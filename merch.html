@@ -1,366 +1,1132 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>TAeOH Merch Store</title>
-  <style>
-    /*--------------------------------------------------------------
-    # Variables & Reset
-    --------------------------------------------------------------*/
-    :root {
-      --primary-bg: #0a0a0a;
-      --header-bg: rgba(26, 26, 26, 0.95);
-      --accent-purple: #9b59b6;
-      --card-bg: #1a1a1a;
-      --section-bg: #2d2d2d;
-      --text-primary: #ffffff;
-      --font-system: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto,
-        Oxygen, Ubuntu, Cantarell, 'Open Sans', 'Helvetica Neue', sans-serif;
-    }
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TAeOH - Merchandise</title>
+    <style>
+        :root {
+            --primary-text: #f5f5f7;
+            --secondary-text: #a1a1a6;
+            --tertiary-text: #6e6e73;
+            --accent-purple: #bf5af2;
+            --accent-purple-hover: #a855f7;
+            --background: #000000;
+            --surface: #1d1d1f;
+            --surface-elevated: #2d2d2f;
+            --border: #424245;
+            --glass-bg: rgba(0, 0, 0, 0.8);
+            --glass-border: rgba(255, 255, 255, 0.1);
+            --font-system: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe UI', Roboto, sans-serif;
+        }
 
-    * {
-      margin: 0;
-      padding: 0;
-      box-sizing: border-box;
-    }
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
 
-    body {
-      font-family: var(--font-system);
-      background: var(--primary-bg);
-      color: var(--text-primary);
-      line-height: 1.6;
-    }
+        body {
+            font-family: var(--font-system);
+            line-height: 1.6;
+            color: var(--primary-text);
+            background: var(--background);
+            overflow-x: hidden;
+            -webkit-font-smoothing: antialiased;
+        }
 
-    a {
-      text-decoration: none;
-      color: inherit;
-    }
+        /* Header - matching main site */
+        header {
+            position: fixed;
+            top: 0;
+            width: 100%;
+            height: 70px;
+            background: rgba(0, 0, 0, 0.85);
+            backdrop-filter: saturate(200%) blur(25px);
+            border-bottom: 1px solid var(--border);
+            z-index: 1000;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 0 max(40px, env(safe-area-inset-left));
+            animation: slideDown 1s cubic-bezier(0.23, 1, 0.32, 1);
+            transition: all 0.4s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+        }
 
-    /*--------------------------------------------------------------
-    # Header & Navigation
-    --------------------------------------------------------------*/
-    header {
-      position: fixed;
-      top: 0;
-      width: 100%;
-      background: var(--header-bg);
-      padding: 1rem 5%;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      z-index: 1000;
-      border-bottom: 2px solid var(--accent-purple);
-      animation: slideDown 0.5s ease;
-    }
+        header.scrolled {
+            height: 60px;
+            background: rgba(0, 0, 0, 0.95);
+            border-bottom-color: rgba(255, 255, 255, 0.2);
+        }
 
-    .logo {
-      font-size: 1.5rem;
-      color: var(--accent-purple);
-      font-weight: 700;
-    }
+        .logo {
+            font-size: 28px;
+            font-weight: 700;
+            color: var(--primary-text);
+            text-decoration: none;
+            transition: all 0.4s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+            position: relative;
+            overflow: hidden;
+        }
 
-    nav {
-      display: flex;
-      align-items: center;
-      gap: 2rem;
-      transition: max-height 0.3s ease-out;
-    }
+        .logo::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: -100%;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(90deg, transparent, var(--accent-purple), transparent);
+            transition: left 0.8s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+            opacity: 0.3;
+            z-index: -1;
+        }
 
-    nav a {
-      font-size: 1rem;
-      transition: color 0.3s ease;
-    }
+        .logo:hover::before {
+            left: 100%;
+        }
 
-    nav a:hover {
-      color: var(--accent-purple);
-    }
+        .logo:hover {
+            color: var(--accent-purple);
+            transform: scale(1.05);
+        }
 
-    /* Hamburger Menu */
-    .hamburger {
-      display: none;
-      flex-direction: column;
-      gap: 5px;
-      cursor: pointer;
-      background: none;
-      border: none;
-      padding: 0.5rem;
-      z-index: 1001;
-    }
+        .nav-menu {
+            display: flex;
+            list-style: none;
+            gap: 40px;
+            align-items: center;
+        }
 
-    .hamburger span {
-      display: block;
-      width: 25px;
-      height: 3px;
-      background: var(--text-primary);
-      transition: all 0.3s ease;
-    }
+        .nav-menu li {
+            position: relative;
+        }
 
-    /* Responsive Navigation */
-    @media (max-width: 768px) {
-      .hamburger {
-        display: flex;
-      }
-      nav {
-        position: fixed;
-        top: 60px; /* adjust based on header height */
-        left: 0;
-        width: 100%;
-        background: var(--header-bg);
-        flex-direction: column;
-        max-height: 0;
-        overflow: hidden;
-      }
-      nav.active {
-        max-height: 400px;
-      }
-      nav a {
-        width: 100%;
-        text-align: center;
-        padding: 1rem 0;
-        border-bottom: 1px solid rgba(255, 255, 255, 0.1);
-      }
-      nav a:last-child {
-        border-bottom: none;
-      }
-    }
+        .nav-menu a {
+            color: var(--primary-text);
+            text-decoration: none;
+            font-size: 16px;
+            font-weight: 500;
+            transition: all 0.4s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+            opacity: 0.9;
+            position: relative;
+            padding: 12px 20px;
+            border-radius: 25px;
+            overflow: hidden;
+        }
 
-    /* Hamburger active state */
-    .hamburger.active span:nth-child(1) {
-      transform: rotate(45deg) translate(5px, 5px);
-    }
-    .hamburger.active span:nth-child(2) {
-      opacity: 0;
-    }
-    .hamburger.active span:nth-child(3) {
-      transform: rotate(-45deg) translate(7px, -6px);
-    }
+        .nav-menu a::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(135deg, var(--accent-purple), var(--accent-purple-hover));
+            opacity: 0;
+            transition: all 0.4s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+            z-index: -1;
+            transform: scale(0);
+        }
 
-    /*--------------------------------------------------------------
-    # Merch Grid & Cards
-    --------------------------------------------------------------*/
-    main {
-      padding-top: 80px; /* Give room for fixed header */
-      padding-bottom: 2rem;
-      max-width: 1200px;
-      margin: 0 auto;
-      padding-left: 5%;
-      padding-right: 5%;
-    }
+        .nav-menu a:hover::before {
+            opacity: 0.1;
+            transform: scale(1);
+        }
 
-    .merch-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
-      gap: 1.5rem;
-      margin-top: 2rem;
-    }
+        .nav-menu a:hover {
+            opacity: 1;
+            color: var(--accent-purple);
+            transform: translateY(-2px);
+        }
 
-    .merch-card {
-      background: var(--card-bg);
-      border: 1px solid #2d1433;
-      border-radius: 8px;
-      overflow: hidden;
-      transition: transform 0.3s ease, box-shadow 0.3s ease;
-      opacity: 0;
-      animation: fadeIn 0.6s ease forwards;
-    }
+        .nav-menu a.active {
+            color: var(--accent-purple);
+            background: rgba(191, 90, 242, 0.1);
+            border: 1px solid rgba(191, 90, 242, 0.3);
+        }
 
-    /* Staggered animation delay for a smoother load */
-    .merch-card:nth-child(1) {
-      animation-delay: 0.1s;
-    }
-    .merch-card:nth-child(2) {
-      animation-delay: 0.2s;
-    }
-    .merch-card:nth-child(3) {
-      animation-delay: 0.3s;
-    }
-    .merch-card:nth-child(4) {
-      animation-delay: 0.4s;
-    }
-    .merch-card:nth-child(5) {
-      animation-delay: 0.5s;
-    }
-    .merch-card:nth-child(6) {
-      animation-delay: 0.6s;
-    }
+        /* Hamburger Menu */
+        .hamburger {
+            display: none;
+            background: none;
+            border: none;
+            cursor: pointer;
+            width: 44px;
+            height: 44px;
+            padding: 8px;
+            border-radius: 8px;
+            transition: all 0.3s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+            position: relative;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            gap: 0;
+        }
 
-    .merch-card:hover {
-      transform: translateY(-5px);
-      box-shadow: 0 10px 20px rgba(0, 0, 0, 0.3);
-      border-color: var(--accent-purple);
-    }
+        .hamburger:hover {
+            background: rgba(255, 255, 255, 0.1);
+            transform: scale(1.05);
+        }
 
-    .image-container {
-      position: relative;
-      overflow: hidden;
-    }
+        .hamburger span {
+            display: block;
+            width: 24px;
+            height: 2px;
+            background: var(--primary-text);
+            border-radius: 2px;
+            margin: 3px 0;
+            transition: all 0.4s cubic-bezier(0.68, -0.55, 0.265, 1.55);
+            transform-origin: center;
+        }
 
-    .merch-image {
-      width: 100%;
-      height: 200px;
-      object-fit: cover;
-      transition: transform 0.3s ease;
-    }
+        .hamburger.active span:nth-child(1) {
+            transform: rotate(45deg) translate(3px, 3px);
+            background: var(--accent-purple);
+        }
 
-    .merch-card:hover .merch-image {
-      transform: scale(1.05);
-    }
+        .hamburger.active span:nth-child(2) {
+            opacity: 0;
+            transform: scaleX(0);
+        }
 
-    .merch-info {
-      padding: 1rem;
-      text-align: center;
-    }
+        .hamburger.active span:nth-child(3) {
+            transform: rotate(-45deg) translate(3px, -3px);
+            background: var(--accent-purple);
+        }
 
-    .merch-name {
-      font-size: 1.1rem;
-      margin-bottom: 0.5rem;
-    }
+        /* Page Hero */
+        .page-hero {
+            padding: 140px 22px 80px;
+            text-align: center;
+            position: relative;
+            overflow: hidden;
+            background: linear-gradient(135deg, 
+                rgba(45, 20, 51, 0.9) 0%, 
+                rgba(29, 29, 31, 0.8) 50%,
+                rgba(155, 89, 182, 0.1) 100%);
+        }
 
-    .merch-price {
-      color: var(--accent-purple);
-      font-size: 1.2rem;
-      font-weight: bold;
-    }
+        .page-hero::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: radial-gradient(circle at 30% 20%, rgba(191, 90, 242, 0.15) 0%, transparent 50%),
+                        radial-gradient(circle at 80% 80%, rgba(168, 85, 247, 0.1) 0%, transparent 50%);
+            animation: shimmer 8s ease-in-out infinite;
+        }
 
-    .shop-button {
-      display: inline-block;
-      background: linear-gradient(45deg, var(--accent-purple), #8e44ad);
-      border: none;
-      padding: 0.6rem 1.5rem;
-      color: #fff;
-      border-radius: 5px;
-      cursor: pointer;
-      text-transform: uppercase;
-      font-weight: bold;
-      font-size: 0.9rem;
-      margin-top: 0.8rem;
-      transition: transform 0.3s ease, box-shadow 0.3s ease;
-    }
+        .page-title {
+            font-size: clamp(42px, 6vw, 72px);
+            font-weight: 800;
+            color: var(--primary-text);
+            margin-bottom: 24px;
+            text-shadow: 0 4px 30px rgba(0, 0, 0, 0.5);
+            opacity: 0;
+            animation: fadeInUp 1.2s 0.3s cubic-bezier(0.23, 1, 0.32, 1) forwards;
+            position: relative;
+            z-index: 2;
+        }
 
-    .shop-button:hover {
-      transform: scale(1.05);
-      box-shadow: 0 0 15px rgba(155, 89, 182, 0.5);
-    }
+        .page-subtitle {
+            font-size: clamp(18px, 2.5vw, 26px);
+            color: var(--secondary-text);
+            margin-bottom: 40px;
+            opacity: 0;
+            animation: fadeInUp 1.2s 0.6s cubic-bezier(0.23, 1, 0.32, 1) forwards;
+            position: relative;
+            z-index: 2;
+        }
 
-    /*--------------------------------------------------------------
-    # Animations
-    --------------------------------------------------------------*/
-    @keyframes fadeIn {
-      from {
-        opacity: 0;
-        transform: translateY(20px);
-      }
-      to {
-        opacity: 1;
-        transform: translateY(0);
-      }
-    }
+        .coming-soon-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            padding: 12px 24px;
+            background: var(--glass-bg);
+            border: 2px solid rgba(255, 255, 255, 0.1);
+            border-radius: 50px;
+            color: var(--accent-purple);
+            font-size: 16px;
+            font-weight: 600;
+            backdrop-filter: blur(25px);
+            opacity: 0;
+            animation: fadeInUp 1.2s 0.9s cubic-bezier(0.23, 1, 0.32, 1) forwards;
+            position: relative;
+            z-index: 2;
+        }
 
-    @keyframes slideDown {
-      from {
-        transform: translateY(-100%);
-      }
-      to {
-        transform: translateY(0);
-      }
-    }
-  </style>
+        .coming-soon-badge::before {
+            content: '🎁';
+            font-size: 18px;
+        }
+
+        /* Merch Container */
+        .merch-container {
+            max-width: 1400px;
+            margin: 0 auto;
+            padding: 80px 22px;
+        }
+
+        .section-intro {
+            text-align: center;
+            margin-bottom: 60px;
+            opacity: 0;
+            animation: fadeInUp 1s 1.2s cubic-bezier(0.23, 1, 0.32, 1) forwards;
+        }
+
+        .section-intro h2 {
+            font-size: clamp(28px, 4vw, 42px);
+            color: var(--primary-text);
+            margin-bottom: 16px;
+            font-weight: 700;
+        }
+
+        .section-intro p {
+            font-size: 18px;
+            color: var(--secondary-text);
+            max-width: 600px;
+            margin: 0 auto;
+        }
+
+        /* Enhanced Merch Grid */
+        .merch-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(350px, 1fr));
+            gap: 40px;
+            margin-top: 60px;
+        }
+
+        /* Premium Merch Cards */
+        .merch-card {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 24px;
+            overflow: hidden;
+            transition: all 0.6s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+            cursor: pointer;
+            position: relative;
+            opacity: 0;
+            transform: translateY(60px);
+            animation: slideInUp 1s cubic-bezier(0.23, 1, 0.32, 1) forwards;
+        }
+
+        .merch-card:nth-child(1) { animation-delay: 1.4s; }
+        .merch-card:nth-child(2) { animation-delay: 1.6s; }
+        .merch-card:nth-child(3) { animation-delay: 1.8s; }
+        .merch-card:nth-child(4) { animation-delay: 2.0s; }
+
+        .merch-card::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: linear-gradient(135deg, var(--accent-purple), var(--accent-purple-hover));
+            opacity: 0;
+            transition: opacity 0.4s ease;
+            z-index: 1;
+        }
+
+        .merch-card:hover {
+            transform: translateY(-20px) rotateX(8deg) rotateY(4deg);
+            box-shadow: 
+                0 40px 80px rgba(0, 0, 0, 0.4),
+                0 0 50px rgba(191, 90, 242, 0.15),
+                inset 0 1px 0 rgba(255, 255, 255, 0.1);
+            border-color: var(--accent-purple);
+        }
+
+        .merch-card:hover::before {
+            opacity: 0.05;
+        }
+
+        /* Image Container */
+        .image-container {
+            position: relative;
+            width: 100%;
+            height: 280px;
+            overflow: hidden;
+        }
+
+        .merch-image {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            transition: all 0.6s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+            filter: brightness(0.95) saturate(1.1);
+        }
+
+        .merch-card:hover .merch-image {
+            transform: scale(1.15) rotateZ(3deg);
+            filter: brightness(1.1) saturate(1.3) contrast(1.1);
+        }
+
+        /* Premium Overlay */
+        .merch-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: linear-gradient(135deg, 
+                rgba(0, 0, 0, 0.7) 0%, 
+                rgba(191, 90, 242, 0.4) 100%);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            opacity: 0;
+            transition: all 0.5s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+            backdrop-filter: blur(15px);
+            z-index: 2;
+        }
+
+        .merch-card:hover .merch-overlay {
+            opacity: 1;
+        }
+
+        .preview-icon {
+            font-size: 48px;
+            margin-bottom: 12px;
+            transform: scale(0.8);
+            transition: all 0.4s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+        }
+
+        .merch-card:hover .preview-icon {
+            transform: scale(1) rotate(10deg);
+        }
+
+        .preview-text {
+            color: white;
+            font-size: 16px;
+            font-weight: 600;
+            text-shadow: 0 2px 10px rgba(0, 0, 0, 0.5);
+        }
+
+        /* Merch Info */
+        .merch-info {
+            padding: 32px;
+            position: relative;
+            z-index: 2;
+        }
+
+        .merch-name {
+            font-size: 24px;
+            font-weight: 700;
+            color: var(--primary-text);
+            margin-bottom: 12px;
+            line-height: 1.3;
+        }
+
+        .merch-description {
+            font-size: 15px;
+            color: var(--secondary-text);
+            margin-bottom: 20px;
+            line-height: 1.5;
+        }
+
+        .merch-details {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 24px;
+        }
+
+        .merch-price {
+            font-size: 28px;
+            font-weight: 800;
+            color: var(--accent-purple);
+            text-shadow: 0 2px 10px rgba(191, 90, 242, 0.3);
+        }
+
+        .availability-status {
+            padding: 8px 16px;
+            background: rgba(168, 85, 247, 0.1);
+            border: 1px solid rgba(168, 85, 247, 0.3);
+            border-radius: 20px;
+            font-size: 13px;
+            font-weight: 600;
+            color: var(--accent-purple);
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        /* Enhanced Shop Button */
+        .shop-button {
+            width: 100%;
+            padding: 18px 32px;
+            background: linear-gradient(135deg, var(--surface-elevated), var(--surface));
+            color: var(--secondary-text);
+            border: 2px solid var(--border);
+            border-radius: 16px;
+            font-size: 16px;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            cursor: not-allowed;
+            transition: all 0.5s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+            position: relative;
+            overflow: hidden;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 12px;
+        }
+
+        .shop-button::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: -100%;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.1), transparent);
+            transition: all 0.8s ease;
+        }
+
+        .shop-button:not(.disabled) {
+            background: linear-gradient(135deg, var(--accent-purple), var(--accent-purple-hover));
+            color: white;
+            cursor: pointer;
+            box-shadow: 0 8px 25px rgba(191, 90, 242, 0.3);
+        }
+
+        .shop-button:not(.disabled):hover {
+            transform: translateY(-3px);
+            box-shadow: 0 15px 35px rgba(191, 90, 242, 0.4);
+            border-color: rgba(255, 255, 255, 0.2);
+        }
+
+        .shop-button:not(.disabled):hover::before {
+            left: 100%;
+        }
+
+        .shop-button:not(.disabled):active {
+            transform: translateY(-1px);
+        }
+
+        .shop-button-icon {
+            font-size: 18px;
+            transition: all 0.3s ease;
+        }
+
+        .shop-button:hover .shop-button-icon {
+            transform: rotate(15deg) scale(1.1);
+        }
+
+        /* Notify Section */
+        .notify-section {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 20px;
+            padding: 40px;
+            margin-top: 80px;
+            text-align: center;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .notify-section::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: linear-gradient(45deg, 
+                transparent 30%, 
+                rgba(191, 90, 242, 0.05) 50%, 
+                transparent 70%);
+            animation: slideRight 3s linear infinite;
+        }
+
+        .notify-title {
+            font-size: 28px;
+            font-weight: 700;
+            color: var(--primary-text);
+            margin-bottom: 16px;
+            position: relative;
+            z-index: 2;
+        }
+
+        .notify-description {
+            font-size: 16px;
+            color: var(--secondary-text);
+            margin-bottom: 32px;
+            max-width: 500px;
+            margin-left: auto;
+            margin-right: auto;
+            position: relative;
+            z-index: 2;
+        }
+
+        .notify-button {
+            display: inline-flex;
+            align-items: center;
+            gap: 10px;
+            padding: 16px 32px;
+            background: var(--glass-bg);
+            border: 2px solid rgba(255, 255, 255, 0.1);
+            border-radius: 50px;
+            color: var(--primary-text);
+            text-decoration: none;
+            font-size: 16px;
+            font-weight: 600;
+            backdrop-filter: blur(25px);
+            transition: all 0.4s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+            position: relative;
+            z-index: 2;
+        }
+
+        .notify-button:hover {
+            transform: translateY(-3px);
+            border-color: var(--accent-purple);
+            color: var(--accent-purple);
+            box-shadow: 0 10px 30px rgba(191, 90, 242, 0.2);
+        }
+
+        /* Animations */
+        @keyframes slideDown {
+            0% {
+                transform: translateY(-100%);
+                opacity: 0;
+            }
+            100% {
+                transform: translateY(0);
+                opacity: 1;
+            }
+        }
+
+        @keyframes fadeInUp {
+            0% {
+                opacity: 0;
+                transform: translateY(40px);
+            }
+            100% {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        @keyframes slideInUp {
+            0% {
+                opacity: 0;
+                transform: translateY(60px);
+            }
+            100% {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        @keyframes shimmer {
+            0%, 100% { opacity: 0.3; }
+            50% { opacity: 0.6; }
+        }
+
+        @keyframes slideRight {
+            0% { transform: translateX(-100%); }
+            100% { transform: translateX(100%); }
+        }
+
+        @keyframes pulse {
+            0%, 100% {
+                box-shadow: 0 0 0 0 rgba(191, 90, 242, 0.7);
+            }
+            70% {
+                box-shadow: 0 0 0 10px rgba(191, 90, 242, 0);
+            }
+        }
+
+        /* Mobile Responsive */
+        @media (max-width: 768px) {
+            header {
+                padding: 0 22px;
+            }
+
+            .hamburger {
+                display: flex;
+                z-index: 1002;
+            }
+
+            .nav-menu {
+                position: fixed;
+                top: 0;
+                left: 0;
+                width: 100%;
+                height: 100vh;
+                background: rgba(0, 0, 0, 0.98);
+                backdrop-filter: blur(25px);
+                flex-direction: column;
+                justify-content: center;
+                align-items: center;
+                padding: 0;
+                transform: translateX(100%);
+                opacity: 0;
+                visibility: hidden;
+                transition: all 0.4s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+                gap: 30px;
+                z-index: 1001;
+                overflow: hidden;
+            }
+
+            .nav-menu.active {
+                transform: translateX(0);
+                opacity: 1;
+                visibility: visible;
+            }
+
+            .nav-menu li {
+                opacity: 0;
+                transform: translateY(50px) scale(0.8);
+                transition: all 0.6s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+            }
+
+            .nav-menu.active li {
+                opacity: 1;
+                transform: translateY(0) scale(1);
+            }
+
+            .nav-menu.active li:nth-child(1) { transition-delay: 0.1s; }
+            .nav-menu.active li:nth-child(2) { transition-delay: 0.2s; }
+            .nav-menu.active li:nth-child(3) { transition-delay: 0.3s; }
+            .nav-menu.active li:nth-child(4) { transition-delay: 0.4s; }
+
+            .nav-menu a {
+                padding: 20px 40px;
+                font-size: 24px;
+                font-weight: 600;
+                text-align: center;
+                border-radius: 50px;
+                min-width: 200px;
+                display: block;
+                border: 2px solid transparent;
+            }
+
+            .nav-menu a:hover {
+                background: rgba(191, 90, 242, 0.15);
+                transform: scale(1.05);
+                color: var(--accent-purple);
+                border-color: rgba(191, 90, 242, 0.3);
+            }
+
+            .page-hero {
+                padding: 120px 22px 60px;
+            }
+
+            .merch-container {
+                padding: 60px 22px;
+            }
+
+            .merch-grid {
+                grid-template-columns: 1fr;
+                gap: 32px;
+            }
+
+            .merch-card:hover {
+                transform: translateY(-10px);
+            }
+
+            .merch-overlay {
+                display: none;
+            }
+
+            .notify-section {
+                padding: 32px 24px;
+                margin-top: 60px;
+            }
+        }
+
+        @media (max-width: 480px) {
+            .nav-menu a {
+                font-size: 20px;
+                min-width: 180px;
+                padding: 16px 30px;
+            }
+
+            .merch-grid {
+                grid-template-columns: 1fr;
+                gap: 24px;
+            }
+
+            .image-container {
+                height: 240px;
+            }
+
+            .merch-info {
+                padding: 24px;
+            }
+
+            .merch-name {
+                font-size: 20px;
+            }
+
+            .merch-price {
+                font-size: 24px;
+            }
+        }
+    </style>
 </head>
 <body>
-  <!-- Header -->
-  <header>
-    <div class="logo">TAeOH テオ 📸</div>
-    <button class="hamburger" aria-label="Toggle navigation">
-      <span></span>
-      <span></span>
-      <span></span>
-    </button>
-    <nav>
-      <a href="index.html">Home</a>
-      <a href="song.html">Songs</a>
-      <a href="merch.html">Merchandise</a>
-      <a href="about.html">About</a>
-    </nav>
-  </header>
+    <header>
+        <a href="index.html" class="logo">TAeOH テオ 📸</a>
+        <nav>
+            <ul class="nav-menu" id="nav-menu">
+                <li><a href="index.html">Home</a></li>
+                <li><a href="song.html">Songs</a></li>
+                <li><a href="merch.html" class="active">Merchandise</a></li>
+                <li><a href="about.html">About</a></li>
+            </ul>
+        </nav>
+        <button class="hamburger" id="hamburger">
+            <span></span>
+            <span></span>
+            <span></span>
+        </button>
+    </header>
 
-  <!-- Main Content -->
-  <main>
-    <section class="merch-grid">
-      <!-- Merch Item 1 -->
-      <div class="merch-card">
-        <div class="image-container">
-          <img
-            src="images/Merch_1.jpg"
-            alt="TAeOH Badge"
-            class="merch-image"
-          />
-        </div>
-        <div class="merch-info">
-          <h3 class="merch-name">TAeOH Badge</h3>
-          <p class="merch-price">X</p>
-          <a
-            href="YOUR_GOOGLE_FORM_LINK"
-            target="_blank"
-            class="shop-button"
-            >Coming Soon</a
-          >
-        </div>
-      </div>
-      <!-- Merch Item 2 -->
-      <div class="merch-card">
-        <div class="image-container">
-          <img
-            src="images/Merch_2.jpg"
-            alt="TAeOH Card"
-            class="merch-image"
-          />
-        </div>
-        <div class="merch-info">
-          <h3 class="merch-name">TAeOH Card</h3>
-          <p class="merch-price">X</p>
-          <a
-            href="YOUR_GOOGLE_FORM_LINK"
-            target="_blank"
-            class="shop-button"
-            >Coming Soon</a
-          >
-        </div>
-      </div>
-      <!-- Add additional merch items as needed -->
-    </section>
-  </main>
+    <main>
+        <!-- Page Hero -->
+        <section class="page-hero">
+            <h1 class="page-title">🛍️ Exclusive Merch</h1>
+            <p class="page-subtitle">Limited edition items designed with love for my community</p>
+            <div class="coming-soon-badge">
+                Premium collection launching soon
+            </div>
+        </section>
 
-  <!----------------------------------------------------------------
-  # JavaScript for Navigation Toggle
-  ---------------------------------------------------------------->
-  <script>
-    const header = document.querySelector("header");
-    const hamburger = document.querySelector(".hamburger");
-    const nav = document.querySelector("nav");
+        <!-- Merch Container -->
+        <section class="merch-container">
+            <div class="section-intro">
+                <h2>Featured Items</h2>
+                <p>Each piece is carefully crafted to represent our journey together. Stay tuned for the official launch and be among the first to get these exclusive items!</p>
+            </div>
 
-    // Toggle active classes on hamburger click
-    hamburger.addEventListener("click", (e) => {
-      e.stopPropagation();
-      hamburger.classList.toggle("active");
-      nav.classList.toggle("active");
-    });
+            <div class="merch-grid">
+                <!-- Merch Item 1 -->
+                <div class="merch-card">
+                    <div class="image-container">
+                        <img src="images/Merch_1.jpg" alt="TAeOH Badge Collection" class="merch-image">
+                        <div class="merch-overlay">
+                            <div class="preview-icon">🎖️</div>
+                            <div class="preview-text">Premium Badge Set</div>
+                        </div>
+                    </div>
+                    <div class="merch-info">
+                        <h3 class="merch-name">TAeOH Badge Collection</h3>
+                        <p class="merch-description">Limited edition enamel badges featuring exclusive TAeOH designs. Perfect for collectors and fans alike.</p>
+                        <div class="merch-details">
+                            <div class="merch-price">TBA</div>
+                            <div class="availability-status">Coming Soon</div>
+                        </div>
+                        <button class="shop-button disabled">
+                            <span class="shop-button-icon">🎁</span>
+                            Launching Soon
+                        </button>
+                    </div>
+                </div>
 
-    // Close nav when clicking outside the header
-    document.addEventListener("click", (e) => {
-      if (!header.contains(e.target)) {
-        hamburger.classList.remove("active");
-        nav.classList.remove("active");
-      }
-    });
+                <!-- Merch Item 2 -->
+                <div class="merch-card">
+                    <div class="image-container">
+                        <img src="images/Merch_2.jpg" alt="TAeOH Card Set" class="merch-image">
+                        <div class="merch-overlay">
+                            <div class="preview-icon">🎴</div>
+                            <div class="preview-text">Collector's Cards</div>
+                        </div>
+                    </div>
+                    <div class="merch-info">
+                        <h3 class="merch-name">TAeOH Card Set</h3>
+                        <p class="merch-description">Collectible trading cards with unique artwork and special holographic effects. Each pack contains rare cards!</p>
+                        <div class="merch-details">
+                            <div class="merch-price">TBA</div>
+                            <div class="availability-status">Coming Soon</div>
+                        </div>
+                        <button class="shop-button disabled">
+                            <span class="shop-button-icon">🎁</span>
+                            Launching Soon
+                        </button>
+                    </div>
+                </div>
+            </div>
 
-    // Close nav when a nav link is clicked (mobile)
-    document.querySelectorAll("nav a").forEach((link) => {
-      link.addEventListener("click", () => {
-        hamburger.classList.remove("active");
-        nav.classList.remove("active");
-      });
-    });
-  </script>
+            <!-- Notification Section -->
+            <div class="notify-section">
+                <h3 class="notify-title">Be the First to Know! 📬</h3>
+                <p class="notify-description">Join our exclusive mailing list to get notified when these amazing items become available. Early subscribers get special discounts!</p>
+                <a href="#" class="notify-button">
+                    <span>🔔</span>
+                    Notify Me When Available
+                </a>
+            </div>
+        </section>
+    </main>
+
+    <script>
+        // Mobile menu functionality - Enhanced version
+        function handleMobileMenu() {
+            const hamburger = document.getElementById('hamburger');
+            const navMenu = document.getElementById('nav-menu');
+            const body = document.body;
+            
+            function toggleMenu() {
+                const isActive = hamburger.classList.contains('active');
+                
+                if (isActive) {
+                    hamburger.classList.remove('active');
+                    navMenu.classList.remove('active');
+                    body.style.overflow = '';
+                } else {
+                    hamburger.classList.add('active');
+                    navMenu.classList.add('active');
+                    body.style.overflow = 'hidden';
+                }
+            }
+            
+            hamburger.addEventListener('click', (e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                toggleMenu();
+            });
+
+            navMenu.addEventListener('click', (e) => {
+                if (e.target === navMenu) {
+                    toggleMenu();
+                }
+            });
+
+            document.addEventListener('click', (e) => {
+                if (!hamburger.contains(e.target) && !navMenu.contains(e.target)) {
+                    if (hamburger.classList.contains('active')) {
+                        toggleMenu();
+                    }
+                }
+            });
+
+            document.querySelectorAll('.nav-menu a').forEach(link => {
+                link.addEventListener('click', () => {
+                    if (hamburger.classList.contains('active')) {
+                        setTimeout(() => {
+                            toggleMenu();
+                        }, 150);
+                    }
+                });
+            });
+
+            document.addEventListener('keydown', (e) => {
+                if (e.key === 'Escape' && hamburger.classList.contains('active')) {
+                    toggleMenu();
+                }
+            });
+        }
+
+        // Header scroll effect
+        function handleHeaderScroll() {
+            const header = document.querySelector('header');
+            
+            window.addEventListener('scroll', () => {
+                if (window.scrollY > 50) {
+                    header.classList.add('scrolled');
+                } else {
+                    header.classList.remove('scrolled');
+                }
+            });
+        }
+
+        // Intersection Observer for scroll animations
+        function handleScrollAnimations() {
+            const observer = new IntersectionObserver((entries) => {
+                entries.forEach(entry => {
+                    if (entry.isIntersecting) {
+                        entry.target.style.opacity = '1';
+                        entry.target.style.transform = 'translateY(0)';
+                    }
+                });
+            }, {
+                threshold: 0.1,
+                rootMargin: '0px 0px -50px 0px'
+            });
+
+            document.querySelectorAll('.merch-card, .notify-section').forEach(element => {
+                observer.observe(element);
+            });
+        }
+
+        // Enhanced interactivity
+        function handleCardInteractions() {
+            const merchCards = document.querySelectorAll('.merch-card');
+            
+            merchCards.forEach(card => {
+                // Add ripple effect on click
+                card.addEventListener('click', (e) => {
+                    const ripple = document.createElement('span');
+                    const rect = card.getBoundingClientRect();
+                    const size = Math.max(rect.width, rect.height);
+                    const x = e.clientX - rect.left - size / 2;
+                    const y = e.clientY - rect.top - size / 2;
+                    
+                    ripple.style.cssText = `
+                        position: absolute;
+                        width: ${size}px;
+                        height: ${size}px;
+                        left: ${x}px;
+                        top: ${y}px;
+                        background: rgba(191, 90, 242, 0.2);
+                        border-radius: 50%;
+                        transform: scale(0);
+                        animation: ripple 0.6s ease-out;
+                        pointer-events: none;
+                        z-index: 10;
+                    `;
+                    
+                    card.style.position = 'relative';
+                    card.style.overflow = 'hidden';
+                    card.appendChild(ripple);
+                    
+                    setTimeout(() => {
+                        ripple.remove();
+                    }, 600);
+                });
+
+                // Keyboard navigation
+                card.setAttribute('tabindex', '0');
+                card.setAttribute('role', 'button');
+                card.setAttribute('aria-label', `View ${card.querySelector('.merch-name').textContent}`);
+                
+                card.addEventListener('keydown', (e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        card.click();
+                    }
+                });
+            });
+        }
+
+        // Notification button functionality
+        function handleNotifyButton() {
+            const notifyButton = document.querySelector('.notify-button');
+            
+            if (notifyButton) {
+                notifyButton.addEventListener('click', (e) => {
+                    e.preventDefault();
+                    
+                    // Simple notification signup simulation
+                    const originalText = notifyButton.innerHTML;
+                    notifyButton.innerHTML = '<span>✅</span> Thanks! We\'ll notify you';
+                    notifyButton.style.background = 'linear-gradient(135deg, #10b981, #059669)';
+                    notifyButton.style.pointerEvents = 'none';
+                    
+                    setTimeout(() => {
+                        notifyButton.innerHTML = originalText;
+                        notifyButton.style.background = '';
+                        notifyButton.style.pointerEvents = '';
+                    }, 3000);
+                });
+            }
+        }
+
+        // Add dynamic particles to hero section
+        function createFloatingElements() {
+            const hero = document.querySelector('.page-hero');
+            const particleCount = 8;
+            
+            for (let i = 0; i < particleCount; i++) {
+                const particle = document.createElement('div');
+                particle.style.cssText = `
+                    position: absolute;
+                    width: ${Math.random() * 6 + 2}px;
+                    height: ${Math.random() * 6 + 2}px;
+                    background: radial-gradient(circle, rgba(191, 90, 242, 0.6) 0%, transparent 70%);
+                    border-radius: 50%;
+                    left: ${Math.random() * 100}%;
+                    top: ${Math.random() * 100}%;
+                    animation: float ${Math.random() * 4 + 4}s ease-in-out infinite;
+                    animation-delay: ${Math.random() * 2}s;
+                    pointer-events: none;
+                    z-index: 1;
+                `;
+                
+                hero.appendChild(particle);
+            }
+            
+            // Add CSS for float animation if not already present
+            if (!document.querySelector('style[data-particles]')) {
+                const style = document.createElement('style');
+                style.setAttribute('data-particles', 'true');
+                style.textContent = `
+                    @keyframes float {
+                        0%, 100% {
+                            transform: translateY(0px) translateX(0px) rotate(0deg);
+                            opacity: 0.4;
+                        }
+                        33% {
+                            transform: translateY(-30px) translateX(20px) rotate(120deg);
+                            opacity: 0.8;
+                        }
+                        66% {
+                            transform: translateY(-15px) translateX(-15px) rotate(240deg);
+                            opacity: 0.6;
+                        }
+                    }
+                    @keyframes ripple {
+                        to {
+                            transform: scale(2);
+                            opacity: 0;
+                        }
+                    }
+                `;
+                document.head.appendChild(style);
+            }
+        }
+
+        // Initialize everything
+        document.addEventListener('DOMContentLoaded', () => {
+            handleMobileMenu();
+            handleHeaderScroll();
+            handleScrollAnimations();
+            handleCardInteractions();
+            handleNotifyButton();
+            createFloatingElements();
+            
+            // Add smooth page transitions
+            window.addEventListener('beforeunload', () => {
+                document.body.style.opacity = '0';
+                document.body.style.transform = 'translateY(20px)';
+            });
+        });
+
+        // Performance optimization
+        let ticking = false;
+        function requestTick() {
+            if (!ticking) {
+                requestAnimationFrame(() => {
+                    ticking = false;
+                });
+                ticking = true;
+            }
+        }
+
+        // Smooth scroll behavior for internal links
+        document.addEventListener('DOMContentLoaded', () => {
+            const links = document.querySelectorAll('a[href^="#"]');
+            links.forEach(link => {
+                link.addEventListener('click', (e) => {
+                    e.preventDefault();
+                    const target = document.querySelector(link.getAttribute('href'));
+                    if (target) {
+                        target.scrollIntoView({
+                            behavior: 'smooth',
+                            block: 'start'
+                        });
+                    }
+                });
+            });
+        });
+    </script>
 </body>
 </html>

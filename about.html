@@ -1,692 +1,1258 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>About TAeOH</title>
-  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-  <style>
-    /* Global Styles */
-    * {
-      margin: 0;
-      padding: 0;
-      box-sizing: border-box;
-      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-    }
-    
-    body {
-      background: linear-gradient(135deg, #0a0410, #1a0c25);
-      color: white;
-      overflow-x: hidden;
-      min-height: 100vh;
-    }
-    
-    /* Header Styles */
-    header {
-      position: fixed;
-      top: 0;
-      width: 100%;
-      padding: 1.2rem 5%;
-      background: rgba(26, 13, 37, 0.95);
-      backdrop-filter: blur(10px);
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      z-index: 1000;
-      animation: slideDown 0.5s ease;
-      border-bottom: 1px solid rgba(155, 89, 182, 0.3);
-    }
-    
-    .logo {
-      font-size: 1.8rem;
-      color: #9b59b6;
-      font-weight: 700;
-      display: flex;
-      align-items: center;
-      gap: 10px;
-    }
-    
-    .logo i {
-      animation: pulse 2s infinite;
-    }
-    
-    @keyframes pulse {
-      0% { transform: scale(1); }
-      50% { transform: scale(1.1); }
-      100% { transform: scale(1); }
-    }
-    
-    nav {
-      display: flex;
-      gap: 2rem;
-    }
-    
-    nav a {
-      color: white;
-      text-decoration: none;
-      font-weight: 500;
-      position: relative;
-      padding: 5px 0;
-      transition: all 0.3s ease;
-    }
-    
-    nav a:hover {
-      color: #9b59b6;
-    }
-    
-    nav a::after {
-      content: '';
-      position: absolute;
-      width: 100%;
-      height: 2px;
-      background: #9b59b6;
-      bottom: 0;
-      left: 0;
-      transform: scaleX(0);
-      transform-origin: right;
-      transition: transform 0.3s ease;
-    }
-    
-    nav a:hover::after {
-      transform: scaleX(1);
-      transform-origin: left;
-    }
-    
-    .hamburger {
-      display: none;
-      background: none;
-      border: none;
-      cursor: pointer;
-      padding: 10px;
-      z-index: 1001;
-    }
-    
-    .hamburger span {
-      display: block;
-      width: 25px;
-      height: 3px;
-      background: white;
-      margin: 5px 0;
-      transition: all 0.3s ease;
-    }
-    
-    /* Hero Section */
-    .vtuber-hero {
-      height: 100vh;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      text-align: center;
-      position: relative;
-      overflow: hidden;
-      padding: 0 5%;
-    }
-    
-    #particles-js {
-      position: absolute;
-      width: 100%;
-      height: 100%;
-      top: 0;
-      left: 0;
-    }
-    
-    .hero-content {
-      position: relative;
-      z-index: 2;
-      max-width: 800px;
-      padding: 20px;
-    }
-    
-    .vtuber-hero h1 {
-      font-size: clamp(2.5rem, 8vw, 4.5rem);
-      margin-bottom: 1.5rem;
-      animation: fadeUp 1s ease;
-      text-shadow: 0 0 20px rgba(155, 89, 182, 0.5);
-      background: linear-gradient(45deg, #9b59b6, #e0b0ff);
-      -webkit-background-clip: text;
-      -webkit-text-fill-color: transparent;
-    }
-    
-    .vtuber-hero p {
-      font-size: clamp(1rem, 3vw, 1.4rem);
-      margin-bottom: 2.5rem;
-      animation: fadeUp 1s 0.2s ease backwards;
-      max-width: 600px;
-      margin-left: auto;
-      margin-right: auto;
-      color: rgba(255, 255, 255, 0.9);
-    }
-    
-    .vtuber-image {
-  width: 100%;
-  max-width: 1200px;
-  height: 400px;
-  margin: 2rem auto;
-  background: url('./images/Body.jpg') center/cover no-repeat;
-  border-radius: 1rem;
-  filter: drop-shadow(0 20px 30px rgba(0, 0, 0, 0.4));
-  animation: float 8s ease-in-out infinite;
-}
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TAeOH - About</title>
+    <style>
+        :root {
+            --primary-text: #f5f5f7;
+            --secondary-text: #a1a1a6;
+            --tertiary-text: #6e6e73;
+            --accent-purple: #bf5af2;
+            --accent-purple-hover: #a855f7;
+            --background: #000000;
+            --surface: #1d1d1f;
+            --surface-elevated: #2d2d2f;
+            --border: #424245;
+            --glass-bg: rgba(0, 0, 0, 0.8);
+            --glass-border: rgba(255, 255, 255, 0.1);
+            --font-system: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe UI', Roboto, sans-serif;
+        }
 
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
 
-    
-    /* Timeline Section */
-    .timeline-section {
-      padding: 6rem 5%;
-      position: relative;
-    }
-    
-    .section-title {
-      font-size: clamp(1.8rem, 5vw, 2.8rem);
-      text-align: center;
-      margin-bottom: 4rem;
-      color: #9b59b6;
-      position: relative;
-      padding-bottom: 1rem;
-    }
-    
-    .section-title::after {
-      content: '';
-      position: absolute;
-      width: 100px;
-      height: 4px;
-      background: #9b59b6;
-      bottom: 0;
-      left: 50%;
-      transform: translateX(-50%);
-      border-radius: 2px;
-    }
-    
-    .timeline-container {
-      position: relative;
-      max-width: 1000px;
-      margin: 0 auto;
-    }
-    
-    .timeline-line {
-      position: absolute;
-      left: 50%;
-      width: 4px;
-      height: 100%;
-      background: linear-gradient(to bottom, #9b59b6, #8e44ad);
-      transform: translateX(-50%);
-      animation: drawLine 2s ease-out forwards;
-      z-index: 1;
-    }
-    
-    .timeline-items {
-      display: flex;
-      flex-direction: column;
-      gap: 80px;
-    }
-    
-    .timeline-item {
-      background: rgba(45, 45, 45, 0.7);
-      padding: 30px;
-      border-radius: 15px;
-      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
-      position: relative;
-      opacity: 0;
-      transform: translateY(30px);
-      transition: all 0.6s ease;
-      backdrop-filter: blur(10px);
-      border: 1px solid rgba(155, 89, 182, 0.3);
-      z-index: 2;
-      width: calc(50% - 40px);
-    }
-    
-    .timeline-item:nth-child(odd) {
-      align-self: flex-start;
-    }
-    
-    .timeline-item:nth-child(even) {
-      align-self: flex-end;
-    }
-    
-    .timeline-item::before {
-      content: '';
-      position: absolute;
-      width: 25px;
-      height: 25px;
-      background: #9b59b6;
-      border-radius: 50%;
-      top: 30px;
-      box-shadow: 0 0 0 8px rgba(155, 89, 182, 0.2);
-    }
-    
-    .timeline-item:nth-child(odd)::before {
-      right: -40px;
-    }
-    
-    .timeline-item:nth-child(even)::before {
-      left: -40px;
-    }
-    
-    .timeline-item h3 {
-      font-size: 1.8rem;
-      margin-bottom: 15px;
-      color: #e0b0ff;
-      display: flex;
-      align-items: center;
-      gap: 10px;
-    }
-    
-    .timeline-item p {
-      margin-bottom: 15px;
-      color: rgba(255, 255, 255, 0.8);
-      line-height: 1.6;
-    }
-    
-    .timeline-date {
-      display: inline-block;
-      background: rgba(155, 89, 182, 0.3);
-      color: #e0b0ff;
-      padding: 5px 15px;
-      border-radius: 20px;
-      font-weight: 600;
-      margin-bottom: 15px;
-    }
-    
-    .timeline-item.active {
-      opacity: 1;
-      transform: translateY(0);
-    }
-    
-    /* Feature Section */
-    .feature-section {
-      padding: 6rem 5%;
-      background: linear-gradient(135deg, #1a0c25, #0a0410);
-      position: relative;
-    }
-    
-    .feature-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
-      gap: 2rem;
-      max-width: 1200px;
-      margin: 0 auto;
-    }
-    
-    .feature-card {
-      background: rgba(45, 45, 45, 0.7);
-      border-radius: 15px;
-      padding: 30px;
-      text-align: center;
-      transform: translateY(30px);
-      opacity: 0;
-      transition: all 0.6s ease;
-      backdrop-filter: blur(10px);
-      border: 1px solid rgba(155, 89, 182, 0.3);
-      position: relative;
-      overflow: hidden;
-    }
-    
-    .feature-card::before {
-      content: '';
-      position: absolute;
-      width: 100px;
-      height: 100px;
-      background: rgba(155, 89, 182, 0.2);
-      border-radius: 50%;
-      top: -50px;
-      right: -50px;
-    }
-    
-    .feature-card.active {
-      opacity: 1;
-      transform: translateY(0);
-    }
-    
-    .feature-icon {
-      font-size: 3.5rem;
-      margin-bottom: 20px;
-      color: #9b59b6;
-      display: inline-block;
-      animation: float 3s ease-in-out infinite;
-    }
-    
-    .feature-card h3 {
-      font-size: 1.8rem;
-      margin-bottom: 15px;
-      color: #e0b0ff;
-    }
-    
-    .feature-card p {
-      color: rgba(255, 255, 255, 0.8);
-      margin-bottom: 20px;
-    }
-    
-    .feature-card:hover {
-      transform: translateY(-10px);
-      box-shadow: 0 15px 35px rgba(0, 0, 0, 0.3);
-      background: rgba(155, 89, 182, 0.1);
-    }
-    
-    /* Footer */
-    footer {
-      background: rgba(0, 0, 0, 0.5);
-      padding: 3rem 5%;
-      text-align: center;
-      margin-top: 4rem;
-      border-top: 1px solid rgba(155, 89, 182, 0.3);
-    }
-    
-    .social-links {
-      display: flex;
-      justify-content: center;
-      gap: 1.5rem;
-      margin-bottom: 2rem;
-    }
-    
-    .social-links a {
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      width: 50px;
-      height: 50px;
-      border-radius: 50%;
-      background: rgba(155, 89, 182, 0.2);
-      color: white;
-      font-size: 1.5rem;
-      transition: all 0.3s ease;
-    }
-    
-    .social-links a:hover {
-      background: #9b59b6;
-      transform: translateY(-5px);
-    }
-    
-    .copyright {
-      color: rgba(255, 255, 255, 0.7);
-      font-size: 0.9rem;
-    }
-    
-    /* Animations */
-    @keyframes slideDown {
-      from { transform: translateY(-100%); }
-      to { transform: translateY(0); }
-    }
-    
-    @keyframes fadeUp {
-      from { opacity: 0; transform: translateY(30px); }
-      to { opacity: 1; transform: translateY(0); }
-    }
-    
-    @keyframes fadeIn {
-      from { opacity: 0; }
-      to { opacity: 1; }
-    }
-    
-    @keyframes float {
-      0%, 100% { transform: translateY(0); }
-      50% { transform: translateY(-20px); }
-    }
-    
-    @keyframes drawLine {
-      0% { height: 0; }
-      100% { height: 100%; }
-    }
-    
-    /* Responsive Design */
-    @media (max-width: 900px) {
-      .vtuber-image {
-        width: 250px;
-        height: 350px;
-      }
-      
-      .timeline-item {
-        width: 100%;
-        margin-left: 40px;
-      }
-      
-      .timeline-item:nth-child(odd)::before,
-      .timeline-item:nth-child(even)::before {
-        left: -35px;
-        right: auto;
-      }
-      
-      .timeline-line {
-        left: 20px;
-      }
-    }
-    
-    @media (max-width: 768px) {
-      header {
-        flex-direction: column;
-        gap: 15px;
-        padding: 15px;
-      }
-      
-      nav {
-        position: fixed;
-        top: 0;
-        right: -100%;
-        height: 100vh;
-        background: rgba(26, 13, 37, 0.95);
-        backdrop-filter: blur(10px);
-        flex-direction: column;
-        justify-content: center;
-        width: 70%;
-        transition: right 0.4s ease;
-        padding: 2rem;
-      }
-      
-      nav.active {
-        right: 0;
-      }
-      
-      .hamburger {
-        display: block;
-        position: absolute;
-        top: 20px;
-        right: 20px;
-      }
-      
-      .hamburger.active span:nth-child(1) {
-        transform: rotate(45deg) translate(5px, 5px);
-      }
-      
-      .hamburger.active span:nth-child(2) {
-        opacity: 0;
-      }
-      
-      .hamburger.active span:nth-child(3) {
-        transform: rotate(-45deg) translate(7px, -6px);
-      }
-    }
-    
-    @media (max-width: 480px) {
-      .vtuber-hero h1 {
-        font-size: 2.2rem;
-      }
-      
-      .vtuber-hero p {
-        font-size: 1.1rem;
-      }
-      
-      .section-title {
-        font-size: 1.8rem;
-      }
-      
-      .timeline-item {
-        padding: 20px;
-      }
-    }
-  </style>
+        body {
+            font-family: var(--font-system);
+            line-height: 1.6;
+            color: var(--primary-text);
+            background: var(--background);
+            overflow-x: hidden;
+            -webkit-font-smoothing: antialiased;
+        }
+
+        /* Enhanced Header */
+        header {
+            position: fixed;
+            top: 0;
+            width: 100%;
+            height: 70px;
+            background: rgba(0, 0, 0, 0.85);
+            backdrop-filter: saturate(200%) blur(25px);
+            border-bottom: 1px solid var(--border);
+            z-index: 1000;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 0 max(40px, env(safe-area-inset-left));
+            animation: slideDown 1s cubic-bezier(0.23, 1, 0.32, 1);
+            transition: all 0.4s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+        }
+
+        header.scrolled {
+            height: 60px;
+            background: rgba(0, 0, 0, 0.95);
+            border-bottom-color: rgba(255, 255, 255, 0.2);
+        }
+
+        .logo {
+            font-size: 28px;
+            font-weight: 700;
+            color: var(--primary-text);
+            text-decoration: none;
+            transition: all 0.4s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+            position: relative;
+            overflow: hidden;
+        }
+
+        .logo::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: -100%;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(90deg, transparent, var(--accent-purple), transparent);
+            transition: left 0.8s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+            opacity: 0.3;
+            z-index: -1;
+        }
+
+        .logo:hover::before {
+            left: 100%;
+        }
+
+        .logo:hover {
+            color: var(--accent-purple);
+            transform: scale(1.05);
+        }
+
+        .nav-menu {
+            display: flex;
+            list-style: none;
+            gap: 40px;
+            align-items: center;
+        }
+
+        .nav-menu a {
+            color: var(--primary-text);
+            text-decoration: none;
+            font-size: 16px;
+            font-weight: 500;
+            transition: all 0.4s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+            opacity: 0.9;
+            position: relative;
+            padding: 12px 20px;
+            border-radius: 25px;
+            overflow: hidden;
+        }
+
+        .nav-menu a::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(135deg, var(--accent-purple), var(--accent-purple-hover));
+            opacity: 0;
+            transition: all 0.4s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+            z-index: -1;
+            transform: scale(0);
+        }
+
+        .nav-menu a:hover::before {
+            opacity: 0.1;
+            transform: scale(1);
+        }
+
+        .nav-menu a:hover {
+            opacity: 1;
+            color: var(--accent-purple);
+            transform: translateY(-2px);
+        }
+
+        .nav-menu a.active {
+            color: var(--accent-purple);
+            background: rgba(191, 90, 242, 0.1);
+            border: 1px solid rgba(191, 90, 242, 0.3);
+        }
+
+        .hamburger {
+            display: none;
+            background: none;
+            border: none;
+            cursor: pointer;
+            width: 44px;
+            height: 44px;
+            padding: 8px;
+            border-radius: 8px;
+            transition: all 0.3s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+            position: relative;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            gap: 0;
+        }
+
+        .hamburger span {
+            display: block;
+            width: 24px;
+            height: 2px;
+            background: var(--primary-text);
+            border-radius: 2px;
+            margin: 3px 0;
+            transition: all 0.4s cubic-bezier(0.68, -0.55, 0.265, 1.55);
+            transform-origin: center;
+        }
+
+        .hamburger.active span:nth-child(1) {
+            transform: rotate(45deg) translate(3px, 3px);
+            background: var(--accent-purple);
+        }
+
+        .hamburger.active span:nth-child(2) {
+            opacity: 0;
+            transform: scaleX(0);
+        }
+
+        .hamburger.active span:nth-child(3) {
+            transform: rotate(-45deg) translate(3px, -3px);
+            background: var(--accent-purple);
+        }
+
+        /* Cinematic Hero Section */
+        .hero {
+            height: 100vh;
+            position: relative;
+            overflow: hidden;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .hero-background {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 120%;
+            height: 120%;
+            background: url('images/Body.jpg') center/cover no-repeat;
+            z-index: 0;
+            animation: slowZoom 20s ease-in-out infinite, gentlePan 30s linear infinite;
+            filter: brightness(0.7) saturate(1.2);
+        }
+
+        .hero-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(135deg, 
+                rgba(0, 0, 0, 0.8) 0%, 
+                rgba(45, 20, 51, 0.7) 30%,
+                rgba(191, 90, 242, 0.1) 70%,
+                rgba(0, 0, 0, 0.9) 100%);
+            z-index: 1;
+        }
+
+        .particles {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            z-index: 2;
+            overflow: hidden;
+        }
+
+        .particle {
+            position: absolute;
+            background: radial-gradient(circle, rgba(255, 255, 255, 0.8) 0%, rgba(191, 90, 242, 0.6) 50%, transparent 100%);
+            border-radius: 50%;
+            animation: complexFloat 8s ease-in-out infinite;
+            filter: blur(1px);
+        }
+
+        .hero-content {
+            position: relative;
+            z-index: 3;
+            text-align: center;
+            max-width: 1000px;
+            padding: 0 22px;
+        }
+
+        .hero h1 {
+            font-size: clamp(56px, 8vw, 120px);
+            font-weight: 900;
+            line-height: 1.0;
+            letter-spacing: -0.03em;
+            margin-bottom: 32px;
+            color: white;
+            text-shadow: 0 8px 40px rgba(0, 0, 0, 0.7);
+            opacity: 0;
+            animation: dramaticFadeInUp 1.8s 0.5s cubic-bezier(0.23, 1, 0.32, 1) forwards;
+            background: linear-gradient(135deg, #ffffff 0%, var(--accent-purple) 50%, #ffffff 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        .hero-subtitle {
+            font-size: clamp(22px, 3.5vw, 36px);
+            font-weight: 400;
+            line-height: 1.4;
+            margin-bottom: 48px;
+            color: rgba(255, 255, 255, 0.9);
+            text-shadow: 0 4px 20px rgba(0, 0, 0, 0.5);
+            opacity: 0;
+            animation: dramaticFadeInUp 1.8s 0.8s cubic-bezier(0.23, 1, 0.32, 1) forwards;
+        }
+
+        .scroll-indicator {
+            position: absolute;
+            bottom: 40px;
+            left: 50%;
+            transform: translateX(-50%);
+            opacity: 0;
+            animation: fadeIn 1s 2.5s ease forwards;
+        }
+
+        .scroll-indicator::before {
+            content: '';
+            display: block;
+            width: 2px;
+            height: 60px;
+            background: linear-gradient(to bottom, var(--accent-purple), transparent);
+            margin: 0 auto 16px;
+            animation: scrollPulse 2s ease-in-out infinite;
+        }
+
+        .scroll-indicator::after {
+            content: 'Scroll to explore';
+            font-size: 14px;
+            color: var(--secondary-text);
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            font-weight: 500;
+        }
+
+        /* Premium Content Sections */
+        .section {
+            padding: 120px 22px;
+            max-width: 1400px;
+            margin: 0 auto;
+            position: relative;
+        }
+
+        .section-header {
+            text-align: center;
+            margin-bottom: 80px;
+            opacity: 0;
+            transform: translateY(50px);
+            transition: all 1s cubic-bezier(0.23, 1, 0.32, 1);
+        }
+
+        .section-header.visible {
+            opacity: 1;
+            transform: translateY(0);
+        }
+
+        .section-title {
+            font-size: clamp(42px, 6vw, 72px);
+            font-weight: 800;
+            line-height: 1.1;
+            letter-spacing: -0.02em;
+            margin-bottom: 24px;
+            color: var(--primary-text);
+            position: relative;
+        }
+
+        .section-title::after {
+            content: '';
+            position: absolute;
+            bottom: -16px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 80px;
+            height: 4px;
+            background: linear-gradient(90deg, var(--accent-purple), var(--accent-purple-hover));
+            border-radius: 2px;
+        }
+
+        .section-subtitle {
+            font-size: clamp(18px, 2.5vw, 24px);
+            color: var(--secondary-text);
+            font-weight: 400;
+            max-width: 700px;
+            margin: 0 auto;
+        }
+
+        /* Enhanced Timeline */
+        .timeline {
+            position: relative;
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+
+        .timeline::before {
+            content: '';
+            position: absolute;
+            left: 50%;
+            top: 0;
+            transform: translateX(-50%);
+            width: 4px;
+            height: 100%;
+            background: linear-gradient(180deg, var(--accent-purple) 0%, var(--accent-purple-hover) 100%);
+            border-radius: 2px;
+            animation: drawLine 2s ease-out 1s both;
+        }
+
+        .timeline-item {
+            display: flex;
+            margin-bottom: 80px;
+            opacity: 0;
+            transform: translateY(60px);
+            transition: all 0.8s cubic-bezier(0.23, 1, 0.32, 1);
+        }
+
+        .timeline-item.visible {
+            opacity: 1;
+            transform: translateY(0);
+        }
+
+        .timeline-item:nth-child(even) {
+            flex-direction: row-reverse;
+        }
+
+        .timeline-content {
+            flex: 1;
+            max-width: 500px;
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 24px;
+            padding: 40px;
+            margin: 0 40px;
+            position: relative;
+            backdrop-filter: blur(10px);
+            transition: all 0.5s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+        }
+
+        .timeline-content:hover {
+            transform: translateY(-8px);
+            box-shadow: 0 25px 50px rgba(0, 0, 0, 0.3), 0 0 30px rgba(191, 90, 242, 0.1);
+            border-color: var(--accent-purple);
+        }
+
+        .timeline-content::before {
+            content: '';
+            position: absolute;
+            top: 50%;
+            width: 20px;
+            height: 20px;
+            background: var(--accent-purple);
+            border: 4px solid var(--background);
+            border-radius: 50%;
+            transform: translateY(-50%);
+            box-shadow: 0 0 0 4px rgba(191, 90, 242, 0.3);
+        }
+
+        .timeline-item:nth-child(odd) .timeline-content::before {
+            right: -50px;
+        }
+
+        .timeline-item:nth-child(even) .timeline-content::before {
+            left: -50px;
+        }
+
+        .timeline-date {
+            display: inline-block;
+            background: linear-gradient(135deg, var(--accent-purple), var(--accent-purple-hover));
+            color: white;
+            padding: 8px 20px;
+            border-radius: 20px;
+            font-size: 14px;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            margin-bottom: 20px;
+        }
+
+        .timeline-title {
+            font-size: 28px;
+            font-weight: 700;
+            color: var(--primary-text);
+            margin-bottom: 16px;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .timeline-icon {
+            font-size: 24px;
+            color: var(--accent-purple);
+        }
+
+        .timeline-description {
+            font-size: 16px;
+            color: var(--secondary-text);
+            line-height: 1.7;
+            margin-bottom: 12px;
+        }
+
+        /* Stats Section */
+        .stats-section {
+            background: linear-gradient(135deg, 
+                rgba(29, 29, 31, 0.8) 0%, 
+                rgba(45, 45, 47, 0.6) 100%);
+            border-radius: 32px;
+            padding: 80px 40px;
+            margin: 120px 0;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .stats-section::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: linear-gradient(45deg, transparent 30%, rgba(191, 90, 242, 0.05) 50%, transparent 70%);
+            animation: shimmer 3s linear infinite;
+        }
+
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 60px;
+            position: relative;
+            z-index: 2;
+        }
+
+        .stat-item {
+            text-align: center;
+            opacity: 0;
+            transform: translateY(40px);
+            transition: all 0.8s cubic-bezier(0.23, 1, 0.32, 1);
+        }
+
+        .stat-item.visible {
+            opacity: 1;
+            transform: translateY(0);
+        }
+
+        .stat-number {
+            font-size: clamp(48px, 6vw, 72px);
+            font-weight: 900;
+            color: var(--accent-purple);
+            margin-bottom: 12px;
+            display: block;
+            text-shadow: 0 4px 20px rgba(191, 90, 242, 0.3);
+        }
+
+        .stat-label {
+            font-size: 18px;
+            color: var(--secondary-text);
+            font-weight: 500;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        /* Features Grid */
+        .features-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(350px, 1fr));
+            gap: 40px;
+            margin-top: 80px;
+        }
+
+        .feature-card {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 24px;
+            padding: 40px;
+            position: relative;
+            transition: all 0.5s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+            opacity: 0;
+            transform: translateY(40px);
+            overflow: hidden;
+        }
+
+        .feature-card.visible {
+            opacity: 1;
+            transform: translateY(0);
+        }
+
+        .feature-card::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: linear-gradient(135deg, var(--accent-purple), var(--accent-purple-hover));
+            opacity: 0;
+            transition: opacity 0.3s ease;
+            z-index: 1;
+        }
+
+        .feature-card:hover {
+            transform: translateY(-12px);
+            box-shadow: 0 30px 60px rgba(0, 0, 0, 0.4), 0 0 40px rgba(191, 90, 242, 0.15);
+            border-color: var(--accent-purple);
+        }
+
+        .feature-card:hover::before {
+            opacity: 0.03;
+        }
+
+        .feature-card > * {
+            position: relative;
+            z-index: 2;
+        }
+
+        .feature-icon {
+            font-size: 48px;
+            margin-bottom: 24px;
+            display: block;
+            animation: float 4s ease-in-out infinite;
+        }
+
+        .feature-card:nth-child(1) .feature-icon { animation-delay: 0s; }
+        .feature-card:nth-child(2) .feature-icon { animation-delay: 0.5s; }
+        .feature-card:nth-child(3) .feature-icon { animation-delay: 1s; }
+
+        .feature-title {
+            font-size: 24px;
+            font-weight: 700;
+            color: var(--primary-text);
+            margin-bottom: 16px;
+        }
+
+        .feature-description {
+            font-size: 16px;
+            color: var(--secondary-text);
+            line-height: 1.7;
+        }
+
+        /* Social Section */
+        .social-section {
+            background: var(--surface);
+            border-radius: 32px;
+            padding: 80px 40px;
+            text-align: center;
+            margin-top: 120px;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .social-section::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: radial-gradient(circle at 50% 50%, rgba(191, 90, 242, 0.1) 0%, transparent 70%);
+        }
+
+        .social-section > * {
+            position: relative;
+            z-index: 2;
+        }
+
+        .social-title {
+            font-size: clamp(32px, 5vw, 48px);
+            font-weight: 800;
+            color: var(--primary-text);
+            margin-bottom: 24px;
+        }
+
+        .social-subtitle {
+            font-size: 18px;
+            color: var(--secondary-text);
+            margin-bottom: 48px;
+            max-width: 600px;
+            margin-left: auto;
+            margin-right: auto;
+        }
+
+        .social-links {
+            display: flex;
+            justify-content: center;
+            gap: 24px;
+            flex-wrap: wrap;
+        }
+
+        .social-link {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            width: 80px;
+            height: 80px;
+            background: var(--surface-elevated);
+            border: 2px solid var(--border);
+            border-radius: 50%;
+            color: var(--secondary-text);
+            text-decoration: none;
+            font-size: 32px;
+            transition: all 0.4s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+            position: relative;
+            overflow: hidden;
+        }
+
+        .social-link::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: linear-gradient(135deg, var(--accent-purple), var(--accent-purple-hover));
+            opacity: 0;
+            transition: opacity 0.3s ease;
+        }
+
+        .social-link:hover {
+            transform: translateY(-8px) scale(1.1);
+            border-color: var(--accent-purple);
+            color: white;
+            box-shadow: 0 15px 40px rgba(191, 90, 242, 0.3);
+        }
+
+        .social-link:hover::before {
+            opacity: 1;
+        }
+
+        .social-link span {
+            position: relative;
+            z-index: 2;
+        }
+
+        /* Animations */
+        @keyframes slideDown {
+            0% { transform: translateY(-100%); opacity: 0; }
+            100% { transform: translateY(0); opacity: 1; }
+        }
+
+        @keyframes dramaticFadeInUp {
+            0% { opacity: 0; transform: translateY(100px) scale(0.9); }
+            50% { opacity: 0.7; transform: translateY(40px) scale(0.95); }
+            100% { opacity: 1; transform: translateY(0) scale(1); }
+        }
+
+        @keyframes fadeIn {
+            0% { opacity: 0; }
+            100% { opacity: 1; }
+        }
+
+        @keyframes complexFloat {
+            0% { transform: translateY(0) translateX(0) rotate(0deg) scale(1); opacity: 0.4; }
+            25% { transform: translateY(-30px) translateX(20px) rotate(90deg) scale(1.1); opacity: 0.8; }
+            50% { transform: translateY(-15px) translateX(-10px) rotate(180deg) scale(0.9); opacity: 0.6; }
+            75% { transform: translateY(-40px) translateX(15px) rotate(270deg) scale(1.2); opacity: 0.9; }
+            100% { transform: translateY(0) translateX(0) rotate(360deg) scale(1); opacity: 0.4; }
+        }
+
+        @keyframes slowZoom {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.08); }
+        }
+
+        @keyframes gentlePan {
+            0% { transform: translateX(0) translateY(0); }
+            25% { transform: translateX(-2%) translateY(-1%); }
+            50% { transform: translateX(1%) translateY(-2%); }
+            75% { transform: translateX(-1%) translateY(1%); }
+            100% { transform: translateX(0) translateY(0); }
+        }
+
+        @keyframes drawLine {
+            0% { height: 0; }
+            100% { height: 100%; }
+        }
+
+        @keyframes scrollPulse {
+            0%, 100% { opacity: 0.4; }
+            50% { opacity: 1; }
+        }
+
+        @keyframes float {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-12px); }
+        }
+
+        @keyframes shimmer {
+            0% { transform: translateX(-100%); }
+            100% { transform: translateX(100%); }
+        }
+
+        /* Mobile Responsive */
+        @media (max-width: 768px) {
+            header { padding: 0 22px; }
+
+            .hamburger {
+                display: flex;
+                z-index: 1002;
+            }
+
+            .nav-menu {
+                position: fixed;
+                top: 0;
+                left: 0;
+                width: 100%;
+                height: 100vh;
+                background: rgba(0, 0, 0, 0.98);
+                backdrop-filter: blur(25px);
+                flex-direction: column;
+                justify-content: center;
+                align-items: center;
+                padding: 0;
+                transform: translateX(100%);
+                opacity: 0;
+                visibility: hidden;
+                transition: all 0.4s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+                gap: 30px;
+                z-index: 1001;
+            }
+
+            .nav-menu.active {
+                transform: translateX(0);
+                opacity: 1;
+                visibility: visible;
+            }
+
+            .nav-menu li {
+                opacity: 0;
+                transform: translateY(50px) scale(0.8);
+                transition: all 0.6s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+            }
+
+            .nav-menu.active li {
+                opacity: 1;
+                transform: translateY(0) scale(1);
+            }
+
+            .nav-menu.active li:nth-child(1) { transition-delay: 0.1s; }
+            .nav-menu.active li:nth-child(2) { transition-delay: 0.2s; }
+            .nav-menu.active li:nth-child(3) { transition-delay: 0.3s; }
+            .nav-menu.active li:nth-child(4) { transition-delay: 0.4s; }
+
+            .nav-menu a {
+                padding: 20px 40px;
+                font-size: 24px;
+                font-weight: 600;
+                text-align: center;
+                border-radius: 50px;
+                min-width: 200px;
+                display: block;
+                border: 2px solid transparent;
+            }
+
+            .timeline::before { left: 20px; transform: none; }
+            
+            .timeline-item {
+                flex-direction: column;
+                margin-left: 40px;
+            }
+
+            .timeline-item:nth-child(even) {
+                flex-direction: column;
+            }
+
+            .timeline-content {
+                margin: 0;
+            }
+
+            .timeline-content::before {
+                left: -50px !important;
+            }
+
+            .features-grid {
+                grid-template-columns: 1fr;
+                gap: 32px;
+            }
+
+            .stats-grid {
+                grid-template-columns: repeat(2, 1fr);
+                gap: 40px;
+            }
+
+            .social-links {
+                gap: 16px;
+            }
+
+            .social-link {
+                width: 60px;
+                height: 60px;
+                font-size: 24px;
+            }
+        }
+
+        @media (max-width: 480px) {
+            .nav-menu a {
+                font-size: 20px;
+                min-width: 180px;
+                padding: 16px 30px;
+            }
+
+            .section { padding: 80px 22px; }
+            
+            .stats-grid {
+                grid-template-columns: 1fr;
+                gap: 32px;
+            }
+
+            .timeline-content { padding: 24px; }
+            
+            .feature-card { padding: 24px; }
+        }
+    </style>
 </head>
 <body>
-  <!-- Header -->
-  <header>
-    <div class="logo"><i class="fas fa-camera"></i> TAeOH テオ</div>
-    <button class="hamburger">
-      <span></span>
-      <span></span>
-      <span></span>
-    </button>
-    <nav>
-      <a href="index.html">Home</a>
-      <a href="song.html">Songs</a>
-      <a href="merch.html">Merchandise</a>
-      <a href="about.html">About</a>
-    </nav>
-  </header>
+    <header>
+        <a href="index.html" class="logo">TAeOH テオ 📸</a>
+        <nav>
+            <ul class="nav-menu" id="nav-menu">
+                <li><a href="index.html">Home</a></li>
+                <li><a href="song.html">Songs</a></li>
+                <li><a href="merch.html">Merchandise</a></li>
+                <li><a href="about.html" class="active">About</a></li>
+            </ul>
+        </nav>
+        <button class="hamburger" id="hamburger">
+            <span></span>
+            <span></span>
+            <span></span>
+        </button>
+    </header>
 
-  <!-- Hero Section -->
-  <section class="vtuber-hero">
-    <div id="particles-js"></div>
-    <div class="hero-content">
-      <h1>About TAeOH</h1>
-      <p>คุณพร้อมเป็นส่วนหนึ่งในเรื่องราวของผมหรือยังครับ? 🤭</p>
-      <div class="vtuber-image"></div>
-    </div>
-  </section>
+    <main>
+        <!-- Cinematic Hero -->
+        <section class="hero">
+            <div class="hero-background"></div>
+            <div class="hero-overlay"></div>
+            <div class="particles" id="particles">
+                <div class="particle" style="width: 6px; height: 6px; top: 20%; left: 20%; animation-delay: 0s;"></div>
+                <div class="particle" style="width: 8px; height: 8px; top: 60%; left: 80%; animation-delay: 2s;"></div>
+                <div class="particle" style="width: 4px; height: 4px; top: 80%; left: 30%; animation-delay: 4s;"></div>
+            </div>
+            
+            <div class="hero-content">
+                <h1>About TAeOH</h1>
+                <p class="hero-subtitle">คุณพร้อมเป็นส่วนหนึ่งในเรื่องราวของผมหรือยังครับ? 🤭</p>
+            </div>
 
-  <!-- Timeline Section -->
-  <section class="timeline-section">
-    <h2 class="section-title">My Journey</h2>
-    <div class="timeline-container">
-      <div class="timeline-line"></div>
-      <div class="timeline-items">
-        <div class="timeline-item">
-          <span class="timeline-date">2021</span>
-          <h3><i class="fas fa-seedling"></i> The Beginning</h3>
-          <p>My journey as a VTuber started with a simple idea - to create a digital persona that could connect with people around the world. I designed my first model and started streaming on YouTube.</p>
-          <p>At first, it was just me and a few viewers, but we quickly formed a small community of like-minded individuals.</p>
-        </div>
-        
-        <div class="timeline-item">
-          <span class="timeline-date">2022</span>
-          <h3><i class="fas fa-microphone-alt"></i> First Original Song</h3>
-          <p>After months of preparation, I released my first original song "Starlight Dreams". The response was overwhelming, with over 100k views in the first week.</p>
-          <p>This marked a turning point in my career as I began focusing more on music creation alongside streaming.</p>
-        </div>
-        
-        <div class="timeline-item">
-          <span class="timeline-date">2023</span>
-          <h3><i class="fas fa-users"></i> Community Growth</h3>
-          <p>My community grew to over 50,000 subscribers across platforms. I launched my first merchandise line which sold out within 24 hours.</p>
-          <p>I also collaborated with other popular VTubers, expanding my reach and creating unique content for my fans.</p>
-        </div>
-        
-        <div class="timeline-item">
-          <span class="timeline-date">2024</span>
-          <h3><i class="fas fa-globe-asia"></i> International Recognition</h3>
-          <p>This year marked my first international tour with virtual concerts in Japan, Thailand, and South Korea. I released my first EP "Digital Heart" which charted in multiple countries.</p>
-          <p>I'm currently working on a new model with advanced tracking for more expressive performances.</p>
-        </div>
-      </div>
-    </div>
-  </section>
+            <div class="scroll-indicator"></div>
+        </section>
 
-  <!-- Feature Section -->
-  <section class="feature-section">
-    <h2 class="section-title">What Makes Me Unique</h2>
-    <div class="feature-grid">
-      <div class="feature-card">
-        <div class="feature-icon">🎭</div>
-        <h3>Expressive Persona</h3>
-        <p>My character is designed with a rich backstory and personality that shines through in every stream and interaction.</p>
-      </div>
-      
-      <div class="feature-card">
-        <div class="feature-icon">🎤</div>
-        <h3>Musical Talent</h3>
-        <p>With a background in music, I create original songs that blend traditional Thai elements with modern electronic sounds.</p>
-      </div>
-      
-      <div class="feature-card">
-        <div class="feature-icon">💬</div>
-        <h3>Community Focus</h3>
-        <p>My community "Starlight Dreamers" is at the heart of everything I do. I prioritize interaction and create content based on their suggestions.</p>
-      </div>
-    </div>
-  </section>
+        <!-- Journey Timeline -->
+        <section class="section">
+            <div class="section-header">
+                <h2 class="section-title">My Journey</h2>
+                <p class="section-subtitle">From a simple dream to becoming a VTuber - here's how it all began and where we're heading</p>
+            </div>
 
-  <footer>
-    <div class="social-links">
-      <a href="https://www.youtube.com/c/TAeOH" target="_blank"><i class="fab fa-youtube"></i></a>
-      <a href="#"><i class="fab fa-twitter"></i></a>
-      <a href="#"><i class="fab fa-instagram"></i></a>
-      <a href="#"><i class="fab fa-tiktok"></i></a>
-    </div>
-    <p class="copyright">© 2023 TAeOH テオ. All Rights Reserved.</p>
-  </footer>
+            <div class="timeline">
+                <div class="timeline-item">
+                    <div class="timeline-content">
+                        <div class="timeline-date">2021</div>
+                        <h3 class="timeline-title">
+                            <span class="timeline-icon">🌱</span>
+                            The Beginning
+                        </h3>
+                        <p class="timeline-description">My journey as a VTuber started with a simple idea - to create a digital persona that could connect with people around the world. I designed my first model and started streaming on YouTube.</p>
+                        <p class="timeline-description">At first, it was just me and a few viewers, but we quickly formed a small community of like-minded individuals who shared the same passion for music and creativity.</p>
+                    </div>
+                </div>
 
-  <script src="https://cdn.jsdelivr.net/particles.js/2.0.0/particles.min.js"></script>
-  <script>
-    // Mobile menu toggle
-    const hamburger = document.querySelector('.hamburger');
-    const nav = document.querySelector('nav');
-    
-    hamburger.addEventListener('click', () => {
-      hamburger.classList.toggle('active');
-      nav.classList.toggle('active');
-    });
-    
-    // Close menu when clicking a link
-    document.querySelectorAll('nav a').forEach(link => {
-      link.addEventListener('click', () => {
-        hamburger.classList.remove('active');
-        nav.classList.remove('active');
-      });
-    });
-    
-    // Particles.js configuration
-    particlesJS('particles-js', {
-      particles: {
-        number: { value: 100, density: { enable: true, value_area: 800 } },
-        color: { value: "#9b59b6" },
-        shape: { type: "circle" },
-        opacity: { value: 0.5, random: true },
-        size: { value: 3, random: true },
-        line_linked: {
-          enable: true,
-          distance: 150,
-          color: "#8e44ad",
-          opacity: 0.4,
-          width: 1
-        },
-        move: {
-          enable: true,
-          speed: 2,
-          direction: "none",
-          random: true,
-          straight: false,
-          out_mode: "out",
-          bounce: false
+                <div class="timeline-item">
+                    <div class="timeline-content">
+                        <div class="timeline-date">2022</div>
+                        <h3 class="timeline-title">
+                            <span class="timeline-icon">🎤</span>
+                            First Original Song
+                        </h3>
+                        <p class="timeline-description">After months of preparation, I released my first original song "Starlight Dreams". The response was overwhelming, with over 100k views in the first week.</p>
+                        <p class="timeline-description">This marked a turning point in my career as I began focusing more on music creation alongside streaming, discovering my true passion for blending traditional and modern sounds.</p>
+                    </div>
+                </div>
+
+                <div class="timeline-item">
+                    <div class="timeline-content">
+                        <div class="timeline-date">2023</div>
+                        <h3 class="timeline-title">
+                            <span class="timeline-icon">👥</span>
+                            Community Growth
+                        </h3>
+                        <p class="timeline-description">My community grew to over 50,000 subscribers across platforms. I launched my first merchandise line which sold out within 24 hours.</p>
+                        <p class="timeline-description">I also collaborated with other popular VTubers, expanding my reach and creating unique content that brought different communities together in harmony.</p>
+                    </div>
+                </div>
+
+                <div class="timeline-item">
+                    <div class="timeline-content">
+                        <div class="timeline-date">2024</div>
+                        <h3 class="timeline-title">
+                            <span class="timeline-icon">🌍</span>
+                            International Recognition
+                        </h3>
+                        <p class="timeline-description">This year marked my first international tour with virtual concerts in Japan, Thailand, and South Korea. I released my first EP "Digital Heart" which charted in multiple countries.</p>
+                        <p class="timeline-description">I'm currently working on a new model with advanced tracking for more expressive performances and planning even bigger projects for the future.</p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Stats Section -->
+        <section class="stats-section">
+            <div class="section-header">
+                <h2 class="section-title">By The Numbers</h2>
+                <p class="section-subtitle">The incredible journey we've shared together</p>
+            </div>
+
+            <div class="stats-grid">
+                <div class="stat-item">
+                    <span class="stat-number">100K+</span>
+                    <span class="stat-label">Subscribers</span>
+                </div>
+                <div class="stat-item">
+                    <span class="stat-number">50+</span>
+                    <span class="stat-label">Songs Released</span>
+                </div>
+                <div class="stat-item">
+                    <span class="stat-number">500+</span>
+                    <span class="stat-label">Live Streams</span>
+                </div>
+                <div class="stat-item">
+                    <span class="stat-number">15M+</span>
+                    <span class="stat-label">Total Views</span>
+                </div>
+            </div>
+        </section>
+
+        <!-- Features Section -->
+        <section class="section">
+            <div class="section-header">
+                <h2 class="section-title">What Makes Me Unique</h2>
+                <p class="section-subtitle">The special elements that define my content and connect us all</p>
+            </div>
+
+            <div class="features-grid">
+                <div class="feature-card">
+                    <span class="feature-icon">🎭</span>
+                    <h3 class="feature-title">Expressive Persona</h3>
+                    <p class="feature-description">My character is designed with a rich backstory and personality that shines through in every stream and interaction. Each performance tells a story that connects with viewers on an emotional level.</p>
+                </div>
+
+                <div class="feature-card">
+                    <span class="feature-icon">🎵</span>
+                    <h3 class="feature-title">Musical Innovation</h3>
+                    <p class="feature-description">With a background in music, I create original songs that blend traditional Thai elements with modern electronic sounds, creating a unique fusion that represents cultural diversity in digital spaces.</p>
+                </div>
+
+                <div class="feature-card">
+                    <span class="feature-icon">💬</span>
+                    <h3 class="feature-title">Community Focus</h3>
+                    <p class="feature-description">My community "Starlight Dreamers" is at the heart of everything I do. I prioritize interaction and create content based on their suggestions, making everyone feel like part of the creative process.</p>
+                </div>
+            </div>
+        </section>
+
+        <!-- Social Section -->
+        <section class="social-section">
+            <h2 class="social-title">Connect With Me</h2>
+            <p class="social-subtitle">Join our community across platforms and be part of the journey as we create amazing content together</p>
+            
+            <div class="social-links">
+                <a href="https://www.youtube.com/c/TAeOH" target="_blank" class="social-link">
+                    <span>▶️</span>
+                </a>
+                <a href="#" target="_blank" class="social-link">
+                    <span>🐦</span>
+                </a>
+                <a href="#" target="_blank" class="social-link">
+                    <span>📷</span>
+                </a>
+                <a href="#" target="_blank" class="social-link">
+                    <span>🎵</span>
+                </a>
+                <a href="#" target="_blank" class="social-link">
+                    <span>💬</span>
+                </a>
+            </div>
+        </section>
+    </main>
+
+    <script>
+        // Mobile menu functionality
+        function handleMobileMenu() {
+            const hamburger = document.getElementById('hamburger');
+            const navMenu = document.getElementById('nav-menu');
+            const body = document.body;
+            
+            function toggleMenu() {
+                const isActive = hamburger.classList.contains('active');
+                
+                if (isActive) {
+                    hamburger.classList.remove('active');
+                    navMenu.classList.remove('active');
+                    body.style.overflow = '';
+                } else {
+                    hamburger.classList.add('active');
+                    navMenu.classList.add('active');
+                    body.style.overflow = 'hidden';
+                }
+            }
+            
+            hamburger.addEventListener('click', (e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                toggleMenu();
+            });
+
+            navMenu.addEventListener('click', (e) => {
+                if (e.target === navMenu) {
+                    toggleMenu();
+                }
+            });
+
+            document.addEventListener('click', (e) => {
+                if (!hamburger.contains(e.target) && !navMenu.contains(e.target)) {
+                    if (hamburger.classList.contains('active')) {
+                        toggleMenu();
+                    }
+                }
+            });
+
+            document.querySelectorAll('.nav-menu a').forEach(link => {
+                link.addEventListener('click', () => {
+                    if (hamburger.classList.contains('active')) {
+                        setTimeout(() => {
+                            toggleMenu();
+                        }, 150);
+                    }
+                });
+            });
+
+            document.addEventListener('keydown', (e) => {
+                if (e.key === 'Escape' && hamburger.classList.contains('active')) {
+                    toggleMenu();
+                }
+            });
         }
-      },
-      interactivity: {
-        detect_on: "canvas",
-        events: {
-          onhover: { enable: true, mode: "repulse" },
-          onclick: { enable: true, mode: "push" },
-          resize: true
+
+        // Header scroll effect
+        function handleHeaderScroll() {
+            const header = document.querySelector('header');
+            
+            window.addEventListener('scroll', () => {
+                if (window.scrollY > 50) {
+                    header.classList.add('scrolled');
+                } else {
+                    header.classList.remove('scrolled');
+                }
+            });
         }
-      }
-    });
-    
-    // Scroll animations
-    const animateOnScroll = () => {
-      const timelineItems = document.querySelectorAll('.timeline-item');
-      const featureCards = document.querySelectorAll('.feature-card');
-      
-      const observer = new IntersectionObserver((entries) => {
-        entries.forEach(entry => {
-          if (entry.isIntersecting) {
-            entry.target.classList.add('active');
-          }
+
+        // Advanced Intersection Observer
+        function handleScrollAnimations() {
+            const observerOptions = {
+                threshold: 0.15,
+                rootMargin: '0px 0px -50px 0px'
+            };
+
+            const observer = new IntersectionObserver((entries) => {
+                entries.forEach(entry => {
+                    if (entry.isIntersecting) {
+                        entry.target.classList.add('visible');
+                    }
+                });
+            }, observerOptions);
+
+            // Observe all animated elements
+            document.querySelectorAll('.section-header, .timeline-item, .stat-item, .feature-card').forEach(el => {
+                observer.observe(el);
+            });
+        }
+
+        // Counter animation for stats
+        function animateCounters() {
+            const counters = document.querySelectorAll('.stat-number');
+            
+            const observer = new IntersectionObserver((entries) => {
+                entries.forEach(entry => {
+                    if (entry.isIntersecting) {
+                        const counter = entry.target;
+                        const text = counter.textContent;
+                        const number = parseInt(text.replace(/\D/g, ''));
+                        const suffix = text.replace(/[\d,]/g, '');
+                        
+                        let current = 0;
+                        const increment = number / 100;
+                        const timer = setInterval(() => {
+                            current += increment;
+                            if (current >= number) {
+                                current = number;
+                                clearInterval(timer);
+                            }
+                            
+                            let displayNumber = Math.floor(current);
+                            if (displayNumber >= 1000000) {
+                                displayNumber = (displayNumber / 1000000).toFixed(0) + 'M';
+                            } else if (displayNumber >= 1000) {
+                                displayNumber = (displayNumber / 1000).toFixed(0) + 'K';
+                            }
+                            
+                            counter.textContent = displayNumber + suffix.replace(/[KM]/g, '');
+                        }, 20);
+                        
+                        observer.unobserve(counter);
+                    }
+                });
+            }, { threshold: 0.5 });
+
+            counters.forEach(counter => observer.observe(counter));
+        }
+
+        // Create floating particles
+        function createFloatingParticles() {
+            const particles = document.getElementById('particles');
+            const particleCount = 12;
+
+            for (let i = 3; i < particleCount; i++) {
+                const particle = document.createElement('div');
+                particle.className = 'particle';
+                particle.style.width = `${Math.random() * 4 + 2}px`;
+                particle.style.height = particle.style.width;
+                particle.style.left = `${Math.random() * 100}%`;
+                particle.style.top = `${Math.random() * 100}%`;
+                particle.style.animationDelay = `${Math.random() * 6}s`;
+                particle.style.animationDuration = `${Math.random() * 4 + 6}s`;
+                particles.appendChild(particle);
+            }
+        }
+
+        // Enhanced parallax effect
+        function handleParallax() {
+            let ticking = false;
+            
+            function updateParallax() {
+                const scrolled = window.pageYOffset;
+                const parallaxElements = document.querySelectorAll('.hero-background');
+                
+                parallaxElements.forEach(el => {
+                    const speed = 0.5;
+                    el.style.transform = `translateY(${scrolled * speed}px)`;
+                });
+                
+                ticking = false;
+            }
+            
+            window.addEventListener('scroll', () => {
+                if (!ticking) {
+                    requestAnimationFrame(updateParallax);
+                    ticking = true;
+                }
+            });
+        }
+
+        // Initialize everything
+        document.addEventListener('DOMContentLoaded', () => {
+            handleMobileMenu();
+            handleHeaderScroll();
+            handleScrollAnimations();
+            animateCounters();
+            createFloatingParticles();
+            handleParallax();
+            
+            // Stagger timeline animations
+            const timelineItems = document.querySelectorAll('.timeline-item');
+            timelineItems.forEach((item, index) => {
+                item.style.transitionDelay = `${index * 0.2}s`;
+            });
+            
+            // Stagger feature card animations
+            const featureCards = document.querySelectorAll('.feature-card');
+            featureCards.forEach((card, index) => {
+                card.style.transitionDelay = `${index * 0.1}s`;
+            });
         });
-      }, { threshold: 0.3 });
-      
-      timelineItems.forEach(item => observer.observe(item));
-      featureCards.forEach(card => observer.observe(card));
-    };
-    
-    // Initialize everything
-    document.addEventListener('DOMContentLoaded', () => {
-      animateOnScroll();
-    });
-  </script>
+
+        // Performance optimization
+        let resizeTimer;
+        window.addEventListener('resize', () => {
+            clearTimeout(resizeTimer);
+            resizeTimer = setTimeout(() => {
+                // Recalculate animations on resize
+                handleScrollAnimations();
+            }, 250);
+        });
+    </script>
 </body>
 </html>
