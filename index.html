@@ -1,105 +1,380 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <link rel="stylesheet" href="style.css">
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>TAeOH</title>
     <style>
+        :root {
+            --primary-text: #f5f5f7;
+            --secondary-text: #a1a1a6;
+            --tertiary-text: #6e6e73;
+            --accent-purple: #bf5af2;
+            --accent-purple-hover: #a855f7;
+            --background: #000000;
+            --surface: #1d1d1f;
+            --surface-elevated: #2d2d2f;
+            --border: #424245;
+            --glass-bg: rgba(0, 0, 0, 0.8);
+            --glass-border: rgba(255, 255, 255, 0.1);
+        }
+
         * {
             margin: 0;
             padding: 0;
             box-sizing: border-box;
-            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, 'Open Sans', 'Helvetica Neue', sans-serif;
         }
 
         body {
-            background-color: #1a1a1a;
-            color: white;
+            font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe UI', Roboto, sans-serif;
+            line-height: 1.6;
+            color: var(--primary-text);
+            background: var(--background);
+            overflow-x: hidden;
+            -webkit-font-smoothing: antialiased;
         }
 
-        /* Header Styles */
+        /* Header */
         header {
             position: fixed;
             top: 0;
             width: 100%;
-            padding: 1.5rem 5%;
-            background: rgba(26, 26, 26, 0.9);
-            backdrop-filter: blur(10px);
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
+            height: 70px;
+            background: rgba(0, 0, 0, 0.85);
+            backdrop-filter: saturate(200%) blur(25px);
+            border-bottom: 1px solid var(--border);
             z-index: 1000;
-            animation: slideDown 0.5s ease;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 0 max(40px, env(safe-area-inset-left));
+            animation: slideDown 1s cubic-bezier(0.23, 1, 0.32, 1);
+            transition: all 0.4s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+        }
+
+        header.scrolled {
+            height: 60px;
+            background: rgba(0, 0, 0, 0.95);
+            border-bottom-color: rgba(255, 255, 255, 0.2);
         }
 
         .logo {
-            font-size: 1.5rem;
-            color: #9b59b6;
+            font-size: 28px;
             font-weight: 700;
-        }
-
-        nav a {
-            color: white;
+            color: var(--primary-text);
             text-decoration: none;
-            margin-left: 2rem;
-            transition: color 0.3s ease;
+            transition: all 0.4s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+            position: relative;
+            overflow: hidden;
         }
 
-        nav a:hover {
-            color: #9b59b6;
+        .logo::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: -100%;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(90deg, transparent, var(--accent-purple), transparent);
+            transition: left 0.8s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+            opacity: 0.3;
+            z-index: -1;
+        }
+
+        .logo:hover::before {
+            left: 100%;
+        }
+
+        .logo:hover {
+            color: var(--accent-purple);
+            transform: scale(1.05);
+        }
+
+        .nav-menu {
+            display: flex;
+            list-style: none;
+            gap: 40px;
+            align-items: center;
+        }
+
+        .nav-menu li {
+            position: relative;
+        }
+
+        .nav-menu a {
+            color: var(--primary-text);
+            text-decoration: none;
+            font-size: 16px;
+            font-weight: 500;
+            transition: all 0.4s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+            opacity: 0.9;
+            position: relative;
+            padding: 12px 20px;
+            border-radius: 25px;
+            overflow: hidden;
+        }
+
+        .nav-menu a::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(135deg, var(--accent-purple), var(--accent-purple-hover));
+            opacity: 0;
+            transition: all 0.4s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+            z-index: -1;
+            transform: scale(0);
+        }
+
+        .nav-menu a:hover::before {
+            opacity: 0.1;
+            transform: scale(1);
+        }
+
+        .nav-menu a:hover {
+            opacity: 1;
+            color: var(--accent-purple);
+            transform: translateY(-2px);
+        }
+
+        .nav-menu a.active {
+            color: var(--accent-purple);
+            background: rgba(191, 90, 242, 0.1);
+            border: 1px solid rgba(191, 90, 242, 0.3);
+        }
+
+        /* Fixed Hamburger Menu */
+        .hamburger {
+            display: none;
+            background: none;
+            border: none;
+            cursor: pointer;
+            width: 44px;
+            height: 44px;
+            padding: 8px;
+            border-radius: 8px;
+            transition: all 0.3s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+            position: relative;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            gap: 0;
+        }
+
+        .hamburger:hover {
+            background: rgba(255, 255, 255, 0.1);
+            transform: scale(1.05);
+        }
+
+        .hamburger span {
+            display: block;
+            width: 24px;
+            height: 2px;
+            background: var(--primary-text);
+            border-radius: 2px;
+            margin: 3px 0;
+            transition: all 0.4s cubic-bezier(0.68, -0.55, 0.265, 1.55);
+            transform-origin: center;
+        }
+
+        /* Hamburger Animation States */
+        .hamburger.active span:nth-child(1) {
+            transform: rotate(45deg) translate(3px, 3px);
+            background: var(--accent-purple);
+        }
+
+        .hamburger.active span:nth-child(2) {
+            opacity: 0;
+            transform: scaleX(0);
+        }
+
+        .hamburger.active span:nth-child(3) {
+            transform: rotate(-45deg) translate(3px, -3px);
+            background: var(--accent-purple);
         }
 
         /* Hero Section */
         .hero {
             height: 100vh;
+            position: relative;
+            overflow: hidden;
             display: flex;
             align-items: center;
             justify-content: center;
-            background: linear-gradient(45deg, #2d1433, #958dda);
-            position: relative;
+        }
+
+        .hero-background {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 120%;
+            height: 120%;
+            background: url('images/Body.jpg') center/cover no-repeat;
+            z-index: 0;
+            animation: slowZoom 20s ease-in-out infinite, gentlePan 30s linear infinite;
+        }
+
+        .hero-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(135deg, 
+                rgba(45, 20, 51, 0.9) 0%, 
+                rgba(149, 141, 218, 0.7) 50%, 
+                rgba(155, 89, 182, 0.8) 100%);
+            z-index: 1;
+            animation: colorShift 15s ease-in-out infinite;
+        }
+
+        .particles {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            z-index: 2;
             overflow: hidden;
         }
 
+        .particle {
+            position: absolute;
+            background: radial-gradient(circle, rgba(255, 255, 255, 0.8) 0%, rgba(191, 90, 242, 0.6) 50%, transparent 100%);
+            border-radius: 50%;
+            animation: complexFloat 8s ease-in-out infinite;
+            filter: blur(1px);
+        }
+
+        .particle:nth-child(1) {
+            width: 6px;
+            height: 6px;
+            top: 20%;
+            left: 20%;
+            animation-delay: 0s;
+        }
+
+        .particle:nth-child(2) {
+            width: 8px;
+            height: 8px;
+            top: 60%;
+            left: 80%;
+            animation-delay: 2s;
+        }
+
+        .particle:nth-child(3) {
+            width: 4px;
+            height: 4px;
+            top: 80%;
+            left: 30%;
+            animation-delay: 4s;
+        }
+
         .hero-content {
+            position: relative;
+            z-index: 3;
             text-align: center;
-            z-index: 1;
+            max-width: 980px;
+            padding: 0 22px;
         }
 
         .hero h1 {
-            font-size: 4rem;
-            margin-bottom: 1rem;
-            animation: fadeUp 1s ease;
+            font-size: clamp(48px, 8vw, 96px);
+            font-weight: 800;
+            line-height: 1.05;
+            letter-spacing: -0.02em;
+            margin-bottom: 24px;
+            color: white;
+            text-shadow: 0 4px 30px rgba(0, 0, 0, 0.5);
+            opacity: 0;
+            animation: dramaticFadeInUp 1.5s 0.5s cubic-bezier(0.23, 1, 0.32, 1) forwards;
         }
 
         .hero p {
-            font-size: 1.2rem;
-            margin-bottom: 2rem;
-            animation: fadeUp 1s 0.2s ease backwards;
+            font-size: clamp(20px, 2.8vw, 32px);
+            font-weight: 400;
+            line-height: 1.4;
+            margin-bottom: 40px;
+            color: rgba(255, 255, 255, 0.95);
+            text-shadow: 0 2px 15px rgba(0, 0, 0, 0.4);
+            opacity: 0;
+            animation: dramaticFadeInUp 1.5s 0.8s cubic-bezier(0.23, 1, 0.32, 1) forwards;
         }
 
         .cta-button {
-            padding: 1rem 2rem;
-            background: #9b59b6;
-            border: none;
-            border-radius: 30px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px 40px;
+            background: var(--glass-bg);
+            border: 2px solid rgba(255, 255, 255, 0.2);
+            border-radius: 50px;
             color: white;
-            font-size: 1.1rem;
-            cursor: pointer;
-            transition: transform 0.3s ease;
-            animation: fadeUp 1s 0.4s ease backwards;
+            text-decoration: none;
+            font-size: 18px;
+            font-weight: 600;
+            backdrop-filter: blur(25px);
+            transition: all 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            opacity: 0;
+            animation: dramaticFadeInUp 1.5s 1.2s cubic-bezier(0.23, 1, 0.32, 1) forwards;
+            position: relative;
+            overflow: hidden;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .cta-button::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: -100%;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.3), transparent);
+            transition: all 0.6s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+        }
+
+        .cta-button::after {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: radial-gradient(circle at center, var(--accent-purple), transparent);
+            opacity: 0;
+            transition: all 0.5s ease;
+            z-index: -1;
+        }
+
+        .cta-button:hover::before {
+            left: 100%;
+        }
+
+        .cta-button:hover::after {
+            opacity: 0.2;
         }
 
         .cta-button:hover {
-            transform: scale(1.05);
+            transform: translateY(-5px) scale(1.05);
+            box-shadow: 0 25px 50px rgba(0, 0, 0, 0.5), 0 0 30px var(--accent-purple);
+            background: rgba(0, 0, 0, 0.95);
+            border-color: var(--accent-purple);
+            color: var(--accent-purple);
         }
 
-        /* Content Sections */
+        .cta-button:active {
+            transform: translateY(-3px) scale(1.02);
+        }
+
+        /* Sections */
         .section {
-            padding: 5rem 5%;
+            padding: 100px 22px;
+            max-width: 1120px;
+            margin: 0 auto;
             opacity: 0;
             transform: translateY(50px);
-            transition: all 0.6s ease;
+            transition: all 0.8s cubic-bezier(0.25, 0.46, 0.45, 0.94);
         }
 
         .section.visible {
@@ -107,261 +382,683 @@
             transform: translateY(0);
         }
 
-        .section-title {
-            font-size: 2.5rem;
-            margin-bottom: 3rem;
-            color: #9b59b6;
+        .section-header {
+            text-align: center;
+            margin-bottom: 60px;
         }
 
-        /* Merchandise Grid */
+        .section-title {
+            font-size: clamp(32px, 5vw, 56px);
+            font-weight: 700;
+            line-height: 1.1;
+            letter-spacing: -0.015em;
+            margin-bottom: 16px;
+            color: var(--primary-text);
+        }
+
+        .section-subtitle {
+            font-size: clamp(19px, 2.5vw, 28px);
+            color: var(--secondary-text);
+            font-weight: 400;
+        }
+
+        /* Songs Section */
+        .songs-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+            gap: 24px;
+        }
+
+        .song-card {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 18px;
+            padding: 24px;
+            transition: all 0.4s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+            cursor: pointer;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .song-card::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: linear-gradient(135deg, var(--accent-purple), var(--accent-purple-hover));
+            opacity: 0;
+            transition: opacity 0.3s ease;
+            z-index: -1;
+        }
+
+        .song-card:hover {
+            transform: translateY(-12px) rotateY(5deg);
+            box-shadow: 0 25px 50px rgba(0, 0, 0, 0.4);
+            border-color: var(--accent-purple);
+            animation: cardPulse 2s infinite;
+        }
+
+        .song-card:hover::before {
+            opacity: 0.05;
+        }
+
+        .song-artwork {
+            width: 100%;
+            height: 200px;
+            border-radius: 12px;
+            object-fit: cover;
+            margin-bottom: 16px;
+            transition: all 0.5s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+            filter: brightness(0.9);
+        }
+
+        .song-card:hover .song-artwork {
+            transform: scale(1.08) rotateZ(2deg);
+            filter: brightness(1.1) saturate(1.2);
+        }
+
+        .song-title {
+            font-size: 17px;
+            font-weight: 600;
+            margin-bottom: 4px;
+            line-height: 1.3;
+            color: var(--primary-text);
+            display: -webkit-box;
+            -webkit-line-clamp: 2;
+            -webkit-box-orient: vertical;
+            overflow: hidden;
+        }
+
+        .song-artist {
+            font-size: 15px;
+            color: var(--accent-purple);
+            margin-bottom: 8px;
+            font-weight: 500;
+        }
+
+        .song-duration {
+            font-size: 13px;
+            color: var(--tertiary-text);
+        }
+
+        /* Merchandise Section */
         .merch-grid {
             display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
-            gap: 2rem;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 32px;
         }
 
-        .merch-item {
-            background: #2d2d2d;
-            border-radius: 15px;
+        .merch-card {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 18px;
             overflow: hidden;
-            transition: transform 0.3s ease;
+            transition: all 0.4s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+            cursor: pointer;
         }
 
-        .merch-item:hover {
-            transform: translateY(-10px);
+        .merch-card:hover {
+            transform: translateY(-12px) scale(1.02);
+            box-shadow: 0 25px 50px rgba(0, 0, 0, 0.4);
+            border-color: var(--accent-purple);
+            animation: cardPulse 2s infinite;
         }
 
-        /* Music List */
-        .song-list {
-            display: grid;
-            gap: 1rem;
+        .merch-image {
+            width: 100%;
+            height: 240px;
+            object-fit: cover;
+            transition: all 0.5s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+            filter: brightness(0.95);
         }
 
-        .song-item {
-            padding: 1.5rem;
-            background: #2d2d2d;
-            border-radius: 10px;
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            transition: transform 0.3s ease;
+        .merch-card:hover .merch-image {
+            transform: scale(1.1) rotateZ(-1deg);
+            filter: brightness(1.05) contrast(1.1);
         }
 
-        .song-item:hover {
-            transform: translateX(10px);
+        .merch-info {
+            padding: 24px;
+        }
+
+        .merch-title {
+            font-size: 19px;
+            font-weight: 600;
+            margin-bottom: 8px;
+            color: var(--primary-text);
+        }
+
+        .merch-price {
+            font-size: 17px;
+            color: var(--secondary-text);
+            margin-bottom: 16px;
+        }
+
+        .shop-button {
+            width: 100%;
+            padding: 12px;
+            background: var(--surface-elevated);
+            color: var(--secondary-text);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            font-size: 17px;
+            font-weight: 600;
+            cursor: not-allowed;
+            transition: all 0.3s ease;
+        }
+
+        .shop-button:not(:disabled) {
+            background: var(--accent-purple);
+            color: white;
+            cursor: pointer;
+        }
+
+        .shop-button:not(:disabled):hover {
+            background: var(--accent-purple-hover);
+            transform: translateY(-1px);
         }
 
         /* Animations */
         @keyframes slideDown {
-            from {
+            0% {
                 transform: translateY(-100%);
-            }
-            to {
-                transform: translateY(0);
-            }
-        }
-
-        @keyframes fadeUp {
-            from {
                 opacity: 0;
-                transform: translateY(30px);
-            }
-            to {
-                opacity: 1;
-                transform: translateY(0);
-            }
-        }
-
-        /* Floating VTuber Image */
-        .vtuber-image {
-            position: absolute;
-            animation: float 3s ease-in-out infinite;
-        }
-
-        @keyframes float {
-            0%, 100% {
-                transform: translateY(0);
             }
             50% {
-                transform: translateY(-20px);
+                transform: translateY(-50%);
+                opacity: 0.5;
+            }
+            100% {
+                transform: translateY(0);
+                opacity: 1;
+            }
+        }
+
+        @keyframes dramaticFadeInUp {
+            0% {
+                opacity: 0;
+                transform: translateY(80px) scale(0.95);
+            }
+            50% {
+                opacity: 0.6;
+                transform: translateY(30px) scale(0.98);
+            }
+            100% {
+                opacity: 1;
+                transform: translateY(0) scale(1);
+            }
+        }
+
+        @keyframes complexFloat {
+            0% {
+                transform: translateY(0) translateX(0) rotate(0deg) scale(1);
+                opacity: 0.4;
+            }
+            25% {
+                transform: translateY(-30px) translateX(20px) rotate(90deg) scale(1.1);
+                opacity: 0.8;
+            }
+            50% {
+                transform: translateY(-15px) translateX(-10px) rotate(180deg) scale(0.9);
+                opacity: 0.6;
+            }
+            75% {
+                transform: translateY(-40px) translateX(15px) rotate(270deg) scale(1.2);
+                opacity: 0.9;
+            }
+            100% {
+                transform: translateY(0) translateX(0) rotate(360deg) scale(1);
+                opacity: 0.4;
+            }
+        }
+
+        @keyframes slowZoom {
+            0%, 100% {
+                transform: scale(1);
+            }
+            50% {
+                transform: scale(1.08);
+            }
+        }
+
+        @keyframes gentlePan {
+            0% {
+                transform: translateX(0) translateY(0);
+            }
+            25% {
+                transform: translateX(-2%) translateY(-1%);
+            }
+            50% {
+                transform: translateX(1%) translateY(-2%);
+            }
+            75% {
+                transform: translateX(-1%) translateY(1%);
+            }
+            100% {
+                transform: translateX(0) translateY(0);
+            }
+        }
+
+        @keyframes colorShift {
+            0%, 100% {
+                opacity: 1;
+            }
+            33% {
+                opacity: 0.9;
+            }
+            66% {
+                opacity: 0.95;
+            }
+        }
+
+        @keyframes cardPulse {
+            0% {
+                box-shadow: 0 0 0 0 rgba(191, 90, 242, 0.4);
+            }
+            70% {
+                box-shadow: 0 0 0 20px rgba(191, 90, 242, 0);
+            }
+            100% {
+                box-shadow: 0 0 0 0 rgba(191, 90, 242, 0);
+            }
+        }
+
+        /* Fixed Mobile Menu Overlay */
+        @media (max-width: 768px) {
+            header {
+                padding: 0 22px;
+            }
+
+            .hamburger {
+                display: flex;
+                z-index: 1002;
+            }
+
+            .nav-menu {
+                position: fixed;
+                top: 0;
+                left: 0;
+                width: 100%;
+                height: 100vh;
+                background: rgba(0, 0, 0, 0.98);
+                backdrop-filter: blur(25px);
+                flex-direction: column;
+                justify-content: center;
+                align-items: center;
+                padding: 0;
+                transform: translateX(100%);
+                opacity: 0;
+                visibility: hidden;
+                transition: all 0.4s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+                gap: 30px;
+                z-index: 1001;
+                overflow: hidden;
+            }
+
+            .nav-menu.active {
+                transform: translateX(0);
+                opacity: 1;
+                visibility: visible;
+            }
+
+            .nav-menu::before {
+                content: '';
+                position: absolute;
+                top: 0;
+                left: 0;
+                right: 0;
+                bottom: 0;
+                background: radial-gradient(circle at center, rgba(191, 90, 242, 0.1) 0%, transparent 70%);
+                z-index: -1;
+            }
+
+            .nav-menu li {
+                opacity: 0;
+                transform: translateY(50px) scale(0.8);
+                transition: all 0.6s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+            }
+
+            .nav-menu.active li {
+                opacity: 1;
+                transform: translateY(0) scale(1);
+            }
+
+            .nav-menu.active li:nth-child(1) { transition-delay: 0.1s; }
+            .nav-menu.active li:nth-child(2) { transition-delay: 0.2s; }
+            .nav-menu.active li:nth-child(3) { transition-delay: 0.3s; }
+            .nav-menu.active li:nth-child(4) { transition-delay: 0.4s; }
+
+            .nav-menu a {
+                padding: 20px 40px;
+                font-size: 24px;
+                font-weight: 600;
+                text-align: center;
+                transition: all 0.4s ease;
+                border-radius: 50px;
+                min-width: 200px;
+                display: block;
+                border: 2px solid transparent;
+            }
+
+            .nav-menu a:hover {
+                background: rgba(191, 90, 242, 0.15);
+                transform: scale(1.05);
+                color: var(--accent-purple);
+                border-color: rgba(191, 90, 242, 0.3);
+                box-shadow: 0 10px 30px rgba(191, 90, 242, 0.2);
+            }
+
+            .section {
+                padding: 60px 22px;
+            }
+
+            .songs-grid,
+            .merch-grid {
+                grid-template-columns: 1fr;
+                gap: 20px;
+            }
+        }
+
+        @media (max-width: 480px) {
+            .hero h1 {
+                font-size: 40px;
+            }
+            
+            .hero p {
+                font-size: 18px;
+            }
+
+            .nav-menu a {
+                font-size: 20px;
+                min-width: 180px;
+                padding: 16px 30px;
+            }
+
+            .hamburger {
+                width: 40px;
+                height: 40px;
+                padding: 6px;
+            }
+
+            .hamburger span {
+                width: 20px;
+                margin: 2px 0;
             }
         }
     </style>
 </head>
 <body>
     <header>
-        <div class="logo">TAeOH テオ 📸</div>
-        <button class="hamburger">
+        <a href="#" class="logo">TAeOH テオ 📸</a>
+        <nav>
+            <ul class="nav-menu" id="nav-menu">
+                <li><a href="index.html">Home</a></li>
+                <li><a href="song.html">Songs</a></li>
+                <li><a href="merch.html">Merchandise</a></li>
+                <li><a href="about.html">About</a></li>
+            </ul>
+        </nav>
+        <button class="hamburger" id="hamburger">
             <span></span>
             <span></span>
             <span></span>
         </button>
-        <nav>
-            <a href="index.html">Home</a>
-            <a href="song.html">Songs</a>
-            <a href="merch.html">Merchandise</a>
-            <a href="about.html">About</a>
-        </nav>
     </header>
 
-    <section class="hero" id="home">
-        <div class="hero-background"></div>
-        <div class="hero-overlay"></div>
-        <div class="particles" id="particles"></div>
-        
-        <div class="hero-content">
-            <div class="title-wrapper">
-                <h1 class="reveal-text">TAeOH テオ 📸 🤭 Vtuber</h1>
+    <main>
+        <section class="hero" id="home">
+            <div class="hero-background"></div>
+            <div class="hero-overlay"></div>
+            <div class="particles" id="particles">
+                <div class="particle"></div>
+                <div class="particle"></div>
+                <div class="particle"></div>
             </div>
-            <p class="slide-up-text">คุณพร้อมเป็นส่วนหนึ่งในเรื่องราวของผมหรือยังครับ? 🤭</p>
-            <a href="https://www.youtube.com/c/TAeOH" target="_blank" class="cta-button glitch-button">My channel</a>
-        </div>
-    </section>
+            
+            <div class="hero-content">
+                <h1>TAeOH テオ 📸 🤭 Vtuber</h1>
+                <p>คุณพร้อมเป็นส่วนหนึ่งในเรื่องราวของผมหรือยังครับ? 🤭</p>
+                <a href="https://www.youtube.com/c/TAeOH" target="_blank" class="cta-button">
+                    My Channel
+                </a>
+            </div>
+        </section>
 
-    <section class="section" id="songs">
-        <h2 class="section-title" style="text-align: center">Latest Song</h2>
-        <div class="song-list">
-            <!-- Song items will be dynamically generated -->
-        </div>
-    </section>
+        <section class="section" id="songs">
+            <div class="section-header">
+                <h2 class="section-title">Latest Songs</h2>
+                <p class="section-subtitle">Discover my newest musical creations</p>
+            </div>
+            <div class="songs-grid" id="songs-container">
+                <!-- Songs will be loaded here -->
+            </div>
+        </section>
 
-    <section class="section" id="merch">
-        <h2 class="section-title" style="text-align: center">Merchandise</h2>
-        <div class="merch-grid">
-            <div class="merch-card">
-                <div class="image-container">
-                    <img src="images/Merch_1.jpg" alt="Hoodie" class="merch-image">
+        <section class="section" id="merch">
+            <div class="section-header">
+                <h2 class="section-title">Merchandise</h2>
+                <p class="section-subtitle">Exclusive items coming soon</p>
+            </div>
+            <div class="merch-grid">
+                <div class="merch-card">
+                    <img src="images/Merch_1.jpg" alt="Badge Collection" class="merch-image">
+                    <div class="merch-info">
+                        <h3 class="merch-title">Badge Collection</h3>
+                        <p class="merch-price">Price TBA</p>
+                        <button class="shop-button" disabled>Coming Soon</button>
+                    </div>
                 </div>
-                <div class="merch-info">
-                    <h3 class="merch-name">Badge</h3>
-                    <p class="merch-price">X</p>
-                    <button class="shop-button">Coming Soon</button>
+                <div class="merch-card">
+                    <img src="images/Merch_2.jpg" alt="Card Set" class="merch-image">
+                    <div class="merch-info">
+                        <h3 class="merch-title">Card Set</h3>
+                        <p class="merch-price">Price TBA</p>
+                        <button class="shop-button" disabled>Coming Soon</button>
+                    </div>
                 </div>
             </div>
-            <div class="merch-card">
-                <div class="image-container">
-                    <img src="images/Merch_2.jpg" alt="T-Shirt" class="merch-image">
-                </div>
-                <div class="merch-info">
-                    <h3 class="merch-name">Card</h3>
-                    <p class="merch-price">X</p>
-                    <button class="shop-button">Coming Soon</button>
-                </div>
-            </div>
+        </section>
+    </main>
 
-        </div>
-    </section>
     <script>
-        
-        // Intersection Observer for section animations
-        const observer = new IntersectionObserver((entries) => {
-            entries.forEach(entry => {
-                if (entry.isIntersecting) {
-                    entry.target.classList.add('visible');
+        // Songs data
+        const songs = [
+            {
+                title: "〖歌ってみた〗千本桜(Senbonzakura) ►Hermes",
+                artist: "Hermes",
+                duration: "3:45",
+                youtubeId: "A85lgJWrrs0",
+                cover: "images/Song_1.jpg"
+            },
+            {
+                title: "Ruby love",
+                artist: "Marsces",
+                duration: "3:09",
+                youtubeId: "LPuv0kuqunQ",
+                cover: "images/Song_2.jpg"
+            },
+            {
+                title: "〖歌ってみた〗Apple (thai ver.)",
+                artist: "TAeOH◄",
+                duration: "3:31",
+                youtubeId: "UqPC4L_EG2M",
+                cover: "images/Song_3.jpg"
+            }
+        ];
+
+        // Load songs
+        function loadSongs() {
+            const container = document.getElementById('songs-container');
+            
+            songs.forEach(song => {
+                const songCard = document.createElement('div');
+                songCard.className = 'song-card';
+                songCard.innerHTML = `
+                    <img src="${song.cover}" alt="${song.title}" class="song-artwork">
+                    <h3 class="song-title">${song.title}</h3>
+                    <p class="song-artist">${song.artist}</p>
+                    <p class="song-duration">${song.duration}</p>
+                `;
+                
+                songCard.addEventListener('click', () => {
+                    window.open(`https://www.youtube.com/watch?v=${song.youtubeId}`, '_blank');
+                });
+                
+                container.appendChild(songCard);
+            });
+        }
+
+        // Scroll animations
+        function handleScrollAnimations() {
+            const elements = document.querySelectorAll('.section');
+            const observer = new IntersectionObserver((entries) => {
+                entries.forEach(entry => {
+                    if (entry.isIntersecting) {
+                        entry.target.classList.add('visible');
+                    }
+                });
+            }, { 
+                threshold: 0.1,
+                rootMargin: '0px 0px -50px 0px'
+            });
+
+            elements.forEach(el => observer.observe(el));
+        }
+
+        // Mobile menu - Enhanced version
+        function handleMobileMenu() {
+            const hamburger = document.getElementById('hamburger');
+            const navMenu = document.getElementById('nav-menu');
+            const body = document.body;
+            
+            // Toggle menu function
+            function toggleMenu() {
+                const isActive = hamburger.classList.contains('active');
+                
+                if (isActive) {
+                    // Close menu
+                    hamburger.classList.remove('active');
+                    navMenu.classList.remove('active');
+                    body.style.overflow = '';
+                } else {
+                    // Open menu
+                    hamburger.classList.add('active');
+                    navMenu.classList.add('active');
+                    body.style.overflow = 'hidden';
+                }
+            }
+            
+            // Hamburger click event
+            hamburger.addEventListener('click', (e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                toggleMenu();
+            });
+
+            // Close menu when clicking on the overlay (but not on menu items)
+            navMenu.addEventListener('click', (e) => {
+                // Only close if clicking on the nav-menu itself, not its children
+                if (e.target === navMenu) {
+                    toggleMenu();
                 }
             });
-        }, { threshold: 0.1 });
 
-        document.querySelectorAll('.section').forEach(section => {
-            observer.observe(section);
-        });
-     document.querySelectorAll('.glitch-button').forEach(button => {
-        button.setAttribute('data-text', button.textContent);
-    });
-    
-    // Add intersection observer for text animations
-    const textObserver = new IntersectionObserver((entries) => {
-        entries.forEach(entry => {
-            if(entry.isIntersecting) {
-                entry.target.classList.add('animate');
-            }
-        });
-    });
-    
-    document.querySelectorAll('.reveal-text, .slide-up-text').forEach(el => {
-        textObserver.observe(el);
-    });
-    const songs = [
-    {
-        title: "〖歌ってみた〗千本桜(Senbonzakura) ►Hermes",
-        artist: "Hermes",
-        duration: "3:45",
-        youtubeId: "A85lgJWrrs0",
-        cover: "images/Song_1.jpg"
-    },
-    {
-            title: "Ruby love",
-            artist: "Marsces",
-            duration: "3:09",
-            youtubeId: "LPuv0kuqunQ",
-            cover: "images/Song_2.jpg"
-        },
-    {
-            title: "〖歌ってみた〗Apple (thai ver.)",
-            artist: "TAeOH◄",
-            duration: "3:31",
-            youtubeId: "UqPC4L_EG2M",
-            cover: "images/Song_3.jpg"
-        },
-    // Add more songs here
-];
+            // Close menu when clicking outside
+            document.addEventListener('click', (e) => {
+                if (!hamburger.contains(e.target) && !navMenu.contains(e.target)) {
+                    if (hamburger.classList.contains('active')) {
+                        toggleMenu();
+                    }
+                }
+            });
 
-const songList = document.querySelector('.song-list');
+            // Handle navigation links
+            document.querySelectorAll('.nav-menu a').forEach(link => {
+                link.addEventListener('click', () => {
+                    // Close the mobile menu when a link is clicked
+                    if (hamburger.classList.contains('active')) {
+                        setTimeout(() => {
+                            toggleMenu();
+                        }, 150); // Small delay for better UX
+                    }
+                });
+            });
 
-songs.forEach(song => {
-    const songItem = document.createElement('div');
-    songItem.className = 'song-item';
-    songItem.innerHTML = `
-        <div class="album-art">
-            <img src="${song.cover}" alt="${song.title}">
-        </div>
-        <div class="song-info">
-            <span class="song-title">${song.title}</span>
-            <span class="song-artist">${song.artist}</span>
-            <span class="song-duration">${song.duration}</span>
-        </div>
-        <button class="play-button" data-yt="${song.youtubeId}"></button>
-    `;
-    
-    songItem.addEventListener('click', function(e) {
-        if(!e.target.classList.contains('play-button')) {
-            window.open(`https://www.youtube.com/watch?v=${song.youtubeId}`, '_blank');
+            // Handle escape key
+            document.addEventListener('keydown', (e) => {
+                if (e.key === 'Escape' && hamburger.classList.contains('active')) {
+                    toggleMenu();
+                }
+            });
         }
-    });
 
-    songList.appendChild(songItem);
-});
+        // Smooth scrolling for internal links only
+        function handleNavigation() {
+            document.querySelectorAll('a[href^="#"]').forEach(anchor => {
+                anchor.addEventListener('click', function (e) {
+                    e.preventDefault();
+                    const target = document.querySelector(this.getAttribute('href'));
+                    if (target) {
+                        const headerOffset = 70;
+                        const elementPosition = target.getBoundingClientRect().top;
+                        const offsetPosition = elementPosition + window.pageYOffset - headerOffset;
 
-document.querySelectorAll('.play-button').forEach(button => {
-    button.addEventListener('click', function() {
-        const ytId = this.dataset.yt;
-        window.open(`https://www.youtube.com/watch?v=${ytId}`, '_blank');
-    });
-});
-    // Mobile menu functionality
-const hamburger = document.querySelector('.hamburger');
-const nav = document.querySelector('nav');
+                        window.scrollTo({
+                            top: offsetPosition,
+                            behavior: 'smooth'
+                        });
+                    }
+                });
+            });
+        }
 
-hamburger.addEventListener('click', () => {
-    hamburger.classList.toggle('active');
-    nav.classList.toggle('active');
-});
+        // Header scroll effect
+        function handleHeaderScroll() {
+            const header = document.querySelector('header');
+            let lastScrollY = window.scrollY;
 
-// Close menu when clicking outside
-document.addEventListener('click', (e) => {
-    if (!header.contains(e.target)) {
-        hamburger.classList.remove('active');
-        nav.classList.remove('active');
-    }
-});
+            window.addEventListener('scroll', () => {
+                const currentScrollY = window.scrollY;
+                
+                if (currentScrollY > 50) {
+                    header.classList.add('scrolled');
+                } else {
+                    header.classList.remove('scrolled');
+                }
 
-// Close menu after clicking a link
-document.querySelectorAll('nav a').forEach(link => {
-    link.addEventListener('click', () => {
-        hamburger.classList.remove('active');
-        nav.classList.remove('active');
-    });
-});
+                lastScrollY = currentScrollY;
+            });
+        }
+
+        // Initialize everything
+        document.addEventListener('DOMContentLoaded', () => {
+            loadSongs();
+            handleScrollAnimations();
+            handleMobileMenu();
+            handleNavigation();
+            handleHeaderScroll();
+            createFloatingParticles();
+        });
+
+        // Add dynamic particles
+        function createFloatingParticles() {
+            const particles = document.getElementById('particles');
+            const particleCount = 15;
+
+            for (let i = 3; i < particleCount; i++) {
+                const particle = document.createElement('div');
+                particle.className = 'particle';
+                particle.style.width = `${Math.random() * 4 + 2}px`;
+                particle.style.height = particle.style.width;
+                particle.style.left = `${Math.random() * 100}%`;
+                particle.style.top = `${Math.random() * 100}%`;
+                particle.style.animationDelay = `${Math.random() * 6}s`;
+                particle.style.animationDuration = `${Math.random() * 4 + 4}s`;
+                particles.appendChild(particle);
+            }
+        }
     </script>
 </body>
 </html>
