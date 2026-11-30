@@ -1931,7 +1931,7 @@ const HERO_CSS = `
   }
   .ea-name { --ea-mask-top: 0.115em; --ea-mask-bottom: 0.115em; position: static; display: block; line-height: 1; }
   .ea-name-first, .ea-name-last { position: absolute; white-space: nowrap; }
-  .ea-name-first { top: calc(var(--ea-top) - 0.1em); left: -0.02em; margin: 0; font-size: calc(215 * var(--ea-u)); }
+  .ea-name-first { top: calc(var(--ea-top) - 0.06em); left: -0.02em; margin: 0; font-size: calc(178 * var(--ea-u)); letter-spacing: -0.035em; }
   .ea-name-last { top: calc(var(--ea-last-top) - 0.08em); right: -0.02em; margin: 0; font-size: calc(168 * var(--ea-u)); }
   .ea-figure::after { display: none; }
 
@@ -1961,7 +1961,7 @@ const HERO_CSS = `
   .ea-intro-rule { width: calc(52 * var(--ea-u)); margin-bottom: calc(22 * var(--ea-u)); }
   .ea-intro-description { max-width: calc(250 * var(--ea-u)); font-size: max(14px, 15 * var(--ea-u)); line-height: 1.6; text-wrap: pretty; }
 
-  .ea-book { position: absolute; z-index: 1; top: var(--ea-top); right: 0; width: calc(344 * var(--ea-u)); }
+  .ea-book { position: absolute; z-index: 1; top: var(--ea-top); right: 0; width: calc(320 * var(--ea-u)); }
   .ea-book-frame { border-radius: calc(14 * var(--ea-u)); height: calc(200 * var(--ea-u)); aspect-ratio: auto; }
   .ea-book-caption { gap: calc(10 * var(--ea-u)); margin-top: calc(8 * var(--ea-u)); }
   .ea-book-label { font-size: max(12px, 14 * var(--ea-u)); }
