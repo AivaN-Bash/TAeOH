@@ -13,16 +13,18 @@ interface PhotoUploaderProps {
   value: string
   onChange: (dataUrl: string) => void
   label: string
+  aspect?: '16/10' | '16/9'
 }
-
-const OUTPUT_WIDTH = 960
-const OUTPUT_HEIGHT = 600 // Exact 16:10 aspect ratio matching Song & Merch cards
 
 /**
  * Apple-minimal Photo Uploader with built-in Crop (drag to pan + zoom) & 90° Rotate.
- * Exports a crisp 960x600 JPEG Data URL ready for direct Neon PostgreSQL storage.
+ * Exports a crisp JPEG Data URL ready for direct Neon PostgreSQL storage.
  */
-export function PhotoUploader({ value, onChange, label }: PhotoUploaderProps) {
+export function PhotoUploader({ value, onChange, label, aspect = '16/10' }: PhotoUploaderProps) {
+  const outputWidth = aspect === '16/9' ? 1120 : 960
+  const outputHeight = aspect === '16/9' ? 630 : 600
+  const aspectClass = aspect === '16/9' ? 'aspect-video' : 'aspect-[16/10]'
+  const aspectLabel = aspect === '16/9' ? '16:9' : '16:10'
   const inputRef = useRef<HTMLInputElement>(null)
   const stageRef = useRef<HTMLDivElement>(null)
   const imgRef = useRef<HTMLImageElement | null>(null)
@@ -96,13 +98,13 @@ export function PhotoUploader({ value, onChange, label }: PhotoUploaderProps) {
       const stageH = stageRect.height || 300
 
       const canvas = document.createElement('canvas')
-      canvas.width = OUTPUT_WIDTH
-      canvas.height = OUTPUT_HEIGHT
+      canvas.width = outputWidth
+      canvas.height = outputHeight
       const ctx = canvas.getContext('2d')
       if (!ctx) return
 
       ctx.fillStyle = '#1d1d1f'
-      ctx.fillRect(0, 0, OUTPUT_WIDTH, OUTPUT_HEIGHT)
+      ctx.fillRect(0, 0, outputWidth, outputHeight)
 
       // Compute cover scale for the rotated image inside the stage
       const isRotated90 = Math.abs(rotation) % 180 === 90
@@ -110,11 +112,11 @@ export function PhotoUploader({ value, onChange, label }: PhotoUploaderProps) {
       const effH = isRotated90 ? naturalSize.w : naturalSize.h
       const baseScale = Math.max(stageW / effW, stageH / effH)
 
-      const ratioX = OUTPUT_WIDTH / stageW
-      const ratioY = OUTPUT_HEIGHT / stageH
+      const ratioX = outputWidth / stageW
+      const ratioY = outputHeight / stageH
 
       ctx.save()
-      ctx.translate(OUTPUT_WIDTH / 2 + offset.x * ratioX, OUTPUT_HEIGHT / 2 + offset.y * ratioY)
+      ctx.translate(outputWidth / 2 + offset.x * ratioX, outputHeight / 2 + offset.y * ratioY)
       ctx.rotate((rotation * Math.PI) / 180)
       const drawW = naturalSize.w * baseScale * zoom * ratioX
       const drawH = naturalSize.h * baseScale * zoom * ratioY
@@ -169,7 +171,7 @@ export function PhotoUploader({ value, onChange, label }: PhotoUploaderProps) {
       {editingSrc ? (
         <div className="space-y-3 rounded-2xl border border-[#1d1d1f]/12 bg-[#f5f5f7] p-3.5">
           <div className="flex items-center justify-between text-[12px]">
-            <span className="font-semibold text-[#1d1d1f]">Drag photo to adjust crop (16:10)</span>
+            <span className="font-semibold text-[#1d1d1f]">Drag photo to adjust crop ({aspectLabel})</span>
             <button
               type="button"
               onClick={() => {
@@ -183,14 +185,14 @@ export function PhotoUploader({ value, onChange, label }: PhotoUploaderProps) {
             </button>
           </div>
 
-          {/* 16:10 Interactive Crop Window */}
+          {/* Interactive Crop Window */}
           <div
             ref={stageRef}
             onPointerDown={handlePointerDown}
             onPointerMove={handlePointerMove}
             onPointerUp={handlePointerUp}
             onPointerCancel={handlePointerUp}
-            className="relative flex aspect-[16/10] w-full cursor-grab touch-none items-center justify-center overflow-hidden rounded-xl bg-[#1d1d1f] select-none active:cursor-grabbing"
+            className={`relative flex ${aspectClass} w-full cursor-grab touch-none items-center justify-center overflow-hidden rounded-xl bg-[#1d1d1f] select-none active:cursor-grabbing`}
           >
             <img
               src={editingSrc}
@@ -277,7 +279,7 @@ export function PhotoUploader({ value, onChange, label }: PhotoUploaderProps) {
         </div>
       ) : value ? (
         <div className="overflow-hidden rounded-2xl border border-[#1d1d1f]/10 bg-[#f5f5f7]">
-          <img src={value} alt="Selected preview" className="aspect-[16/10] w-full object-cover" />
+          <img src={value} alt="Selected preview" className={`${aspectClass} w-full object-cover`} />
           <div className="flex flex-wrap items-center justify-between gap-2 bg-white px-3.5 py-2.5">
             <button
               type="button"

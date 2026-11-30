@@ -1,4 +1,4 @@
-export type SiteCopySection = 'hero' | 'letter' | 'songs' | 'merch'
+export type SiteCopySection = 'hero' | 'letter' | 'schedule' | 'songs' | 'merch'
 
 export interface SiteCopy {
   // Hero Section
@@ -16,6 +16,11 @@ export interface SiteCopy {
   letterMessage1: string
   letterMessage2: string
   letterMessage3: string
+
+  // Live Schedule
+  scheduleTitle: string
+  scheduleSubtitle: string
+  scheduleImageUrl: string
 
   // Songs Section
   homeSongsTitle: string
@@ -48,6 +53,10 @@ export const DEFAULT_SITE_COPY: SiteCopy = {
     'Every song in this archive carries a memory we sang together — search your favorite track in the Songs page.',
   letterMessage3:
     'Limited Badge Collection & Collector Cards are ready for pre-order via our official Google Form.',
+
+  scheduleTitle: 'LIVE SCHEDULE',
+  scheduleSubtitle: 'Updated weekly · Follow @taeotsunaide on X for sudden streams & updates.',
+  scheduleImageUrl: '/images/live-schedule.jpg',
 
   homeSongsTitle: 'FEATURED SONGS',
   pageSongsTitle: 'SONGS & COVERS',

@@ -507,6 +507,7 @@ export function AdminModal({
     const keysBySection: Record<SiteCopySection, (keyof SiteCopy)[]> = {
       hero: ['heroFirstName', 'heroLastName', 'heroRoles', 'heroHeadlineLine1', 'heroHeadlineLine2', 'heroDescription'],
       letter: ['letterEyebrow', 'letterGreeting', 'letterStamp', 'letterMessage1', 'letterMessage2', 'letterMessage3'],
+      schedule: ['scheduleTitle', 'scheduleSubtitle', 'scheduleImageUrl'],
       songs: ['homeSongsTitle', 'pageSongsTitle'],
       merch: ['homeMerchTitle', 'pageMerchTitle', 'merchPageSubtitle', 'dropAlertTitle', 'dropAlertSubtitle', 'dropAlertButton'],
     }
@@ -1195,6 +1196,7 @@ export function AdminModal({
                       [
                         { id: 'hero', label: 'Hero' },
                         { id: 'letter', label: 'Note Letter' },
+                        { id: 'schedule', label: 'Schedule' },
                         { id: 'songs', label: 'Songs' },
                         { id: 'merch', label: 'Merch' },
                       ] as const
@@ -1339,6 +1341,35 @@ export function AdminModal({
                         value={copyDraft.letterMessage3}
                         onChange={e => setCopyDraft(p => ({ ...p, letterMessage3: e.target.value }))}
                         className="w-full rounded-2xl border border-[#d2d2d7] bg-[#fbfbfd] p-3.5 text-[14px] focus:border-[#a288c7] focus:bg-white focus:outline-none"
+                      />
+                    </div>
+                  </div>
+                )}
+
+                {copySection === 'schedule' && (
+                  <div className="space-y-4">
+                    <PhotoUploader
+                      label="Weekly Schedule Photo (16:9)"
+                      aspect="16/9"
+                      value={copyDraft.scheduleImageUrl}
+                      onChange={url => setCopyDraft(p => ({ ...p, scheduleImageUrl: url || '/images/live-schedule.jpg' }))}
+                    />
+                    <div>
+                      <label className="mb-1.5 block text-[13px] font-medium text-[#1d1d1f]">Schedule Heading</label>
+                      <input
+                        required
+                        value={copyDraft.scheduleTitle}
+                        onChange={e => setCopyDraft(p => ({ ...p, scheduleTitle: e.target.value }))}
+                        className="h-11 w-full rounded-2xl border border-[#d2d2d7] bg-[#fbfbfd] px-4 text-[14px] focus:border-[#a288c7] focus:bg-white focus:outline-none"
+                      />
+                    </div>
+                    <div>
+                      <label className="mb-1.5 block text-[13px] font-medium text-[#1d1d1f]">Schedule Subtitle</label>
+                      <input
+                        required
+                        value={copyDraft.scheduleSubtitle}
+                        onChange={e => setCopyDraft(p => ({ ...p, scheduleSubtitle: e.target.value }))}
+                        className="h-11 w-full rounded-2xl border border-[#d2d2d7] bg-[#fbfbfd] px-4 text-[14px] focus:border-[#a288c7] focus:bg-white focus:outline-none"
                       />
                     </div>
                   </div>

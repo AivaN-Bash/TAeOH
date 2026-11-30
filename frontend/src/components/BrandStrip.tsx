@@ -28,7 +28,7 @@ const PLATFORMS = [
   },
   {
     name: 'X',
-    href: 'https://x.com',
+    href: 'https://x.com/taeotsunaide',
     color: '#F5F5F7',
     icon: (
       <svg viewBox="0 0 24 24" className="h-5 w-5" fill="currentColor" aria-hidden="true">

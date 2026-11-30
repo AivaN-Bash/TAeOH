@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { domAnimation, LazyMotion } from 'motion/react'
 import { PencilIcon } from 'lucide-react'
 import { TaeohHero, type TaeohShowcaseDisc } from '@/components/TaeohHero'
+import { LiveScheduleSection } from '@/components/LiveScheduleSection'
 import { PageNavbar, type PageRoute } from '@/components/PageNavbar'
 import { SongsSection } from '@/components/SongsSection'
 import { MerchSection } from '@/components/MerchSection'
@@ -198,6 +199,11 @@ export function App() {
             />
 
             <main>
+              <LiveScheduleSection
+                siteCopy={siteCopy}
+                editMode={isAdminLoggedIn && editMode}
+                onEditSection={() => openCopyEditor('schedule')}
+              />
               <SongsSection
                 songs={homeSongs}
                 totalCount={songs.length}
