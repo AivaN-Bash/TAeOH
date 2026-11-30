@@ -2,11 +2,14 @@ import { useMemo, useState } from 'react'
 import {
   ArrowUpRightIcon,
   CalendarIcon,
+  CheckIcon,
   ClockIcon,
   Gamepad2Icon,
   MicIcon,
   PencilIcon,
+  PlusIcon,
   SparklesIcon,
+  Trash2Icon,
   UsersIcon,
 } from 'lucide-react'
 import { Calendar } from '@/components/ui/calendar'
@@ -20,9 +23,14 @@ import {
 
 interface LiveScheduleSectionProps {
   siteCopy?: SiteCopy
+  isAdminLoggedIn?: boolean
+  onSaveScheduleEvents?: (nextEvents: ScheduleEvent[]) => Promise<void>
   editMode?: boolean
   onEditSection?: () => void
 }
+
+const QUICK_TIMES = ['19:00', '20:00', '21:00', '22:00']
+const CATEGORIES: StreamCategory[] = ['Game', 'Singing', 'Collab', 'Chatting', 'Special']
 
 function toDateKey(date: Date): string {
   const y = date.getFullYear()
@@ -58,6 +66,8 @@ function CategoryBadge({ category }: { category: StreamCategory }) {
 
 export function LiveScheduleSection({
   siteCopy = DEFAULT_SITE_COPY,
+  isAdminLoggedIn = false,
+  onSaveScheduleEvents,
   editMode,
   onEditSection,
 }: LiveScheduleSectionProps) {
@@ -76,6 +86,16 @@ export function LiveScheduleSection({
   const [selectedDate, setSelectedDate] = useState<Date>(() =>
     upcomingEvents[0] ? parseDateKey(upcomingEvents[0].date) : new Date()
   )
+
+  // Effortless inline calendar edit mode (admin only)
+  const [calendarEditing, setCalendarEditing] = useState(false)
+  const [newTitle, setNewTitle] = useState('')
+  const [newTime, setNewTime] = useState('21:00')
+  const [newCategory, setNewCategory] = useState<StreamCategory>('Game')
+  const [newPlatform, setNewPlatform] = useState<'YouTube' | 'Twitch'>('YouTube')
+  const [saving, setSaving] = useState(false)
+  const [savedNotice, setSavedNotice] = useState<string | null>(null)
+  const [errorNotice, setErrorNotice] = useState<string | null>(null)
 
   const selectedKey = toDateKey(selectedDate)
 
@@ -102,6 +122,51 @@ export function LiveScheduleSection({
     day: 'numeric',
   })
 
+  const shortSelectedDate = selectedDate.toLocaleDateString('en-US', {
+    month: 'short',
+    day: 'numeric',
+  })
+
+  const persistEvents = async (nextEvents: ScheduleEvent[], message: string) => {
+    if (!onSaveScheduleEvents) return
+    setSaving(true)
+    setErrorNotice(null)
+    setSavedNotice(null)
+    try {
+      await onSaveScheduleEvents(nextEvents)
+      setSavedNotice(message)
+      window.setTimeout(() => setSavedNotice(null), 2600)
+    } catch {
+      setErrorNotice('Could not save — please sign in again in Studio.')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const handleQuickAdd = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!newTitle.trim() || saving) return
+    const nextEvent: ScheduleEvent = {
+      id: `evt-${Date.now()}`,
+      date: selectedKey,
+      time: newTime.trim() || '21:00',
+      title: newTitle.trim(),
+      category: newCategory,
+      platform: newPlatform,
+    }
+    const nextEvents = [...events, nextEvent].sort(
+      (a, b) => a.date.localeCompare(b.date) || (a.time || '').localeCompare(b.time || '')
+    )
+    setNewTitle('')
+    await persistEvents(nextEvents, `Added to ${shortSelectedDate}!`)
+  }
+
+  const handleQuickDelete = async (id: string) => {
+    if (saving) return
+    const nextEvents = events.filter(ev => ev.id !== id)
+    await persistEvents(nextEvents, 'Removed stream!')
+  }
+
   return (
     <section id="schedule" className="border-t border-[#1d1d1f]/8 bg-[#ede7f6] py-14 text-[#1d1d1f] sm:py-18">
       <div className="mx-auto w-[min(100%-32px,960px)] sm:w-[min(100%-48px,960px)]">
@@ -115,7 +180,7 @@ export function LiveScheduleSection({
                 className="mb-2.5 inline-flex items-center gap-1.5 rounded-full border border-[#a288c7] bg-white px-3 py-1 text-[11px] font-semibold text-[#6f5894] shadow-sm transition hover:bg-[#a288c7] hover:text-white"
               >
                 <PencilIcon className="h-3 w-3" />
-                Edit Live Schedule
+                Edit Heading Text
               </button>
             )}
             <div className="flex items-center gap-2.5">
@@ -127,19 +192,51 @@ export function LiveScheduleSection({
               </h2>
             </div>
             <p className="mt-2 text-[13px] leading-relaxed text-[#6e6e73] sm:text-[14px]">
-              {siteCopy.scheduleSubtitle}
+              {calendarEditing
+                ? 'Tap any date on the calendar, type what you will stream, and tap Add — saves automatically!'
+                : siteCopy.scheduleSubtitle}
             </p>
           </div>
 
-          <a
-            href="https://x.com/taeotsunaide"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex h-9 items-center gap-1.5 self-start rounded-full border border-[#1d1d1f]/15 bg-white px-4 text-[11.5px] font-semibold text-[#1d1d1f] shadow-xs transition hover:-translate-y-0.5 hover:border-[#a288c7] hover:text-[#6f5894] sm:self-end"
-          >
-            <span>@taeotsunaide</span>
-            <ArrowUpRightIcon className="h-3.5 w-3.5" />
-          </a>
+          <div className="flex flex-wrap items-center gap-2 self-start sm:self-end">
+            {isAdminLoggedIn && onSaveScheduleEvents && (
+              <button
+                type="button"
+                onClick={() => {
+                  setCalendarEditing(v => !v)
+                  setSavedNotice(null)
+                  setErrorNotice(null)
+                }}
+                className={`inline-flex h-9 items-center gap-1.5 rounded-full px-4 text-[11.5px] font-semibold shadow-xs transition hover:-translate-y-0.5 ${
+                  calendarEditing
+                    ? 'bg-[#a288c7] text-white'
+                    : 'border border-[#a288c7]/60 bg-white text-[#6f5894] hover:bg-[#a288c7] hover:text-white'
+                }`}
+              >
+                {calendarEditing ? (
+                  <>
+                    <CheckIcon className="h-3.5 w-3.5" />
+                    <span>Done</span>
+                  </>
+                ) : (
+                  <>
+                    <PencilIcon className="h-3.5 w-3.5" />
+                    <span>Edit Calendar</span>
+                  </>
+                )}
+              </button>
+            )}
+
+            <a
+              href="https://x.com/taeotsunaide"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex h-9 items-center gap-1.5 rounded-full border border-[#1d1d1f]/15 bg-white px-4 text-[11.5px] font-semibold text-[#1d1d1f] shadow-xs transition hover:-translate-y-0.5 hover:border-[#a288c7] hover:text-[#6f5894]"
+            >
+              <span>@taeotsunaide</span>
+              <ArrowUpRightIcon className="h-3.5 w-3.5" />
+            </a>
+          </div>
         </div>
 
         {/* Interactive Calendar + Day Stream Details Card */}
@@ -172,13 +269,13 @@ export function LiveScheduleSection({
             </div>
           </div>
 
-          {/* Right: Selected Day Details + Upcoming Streams */}
+          {/* Right: Selected Day Details + Effortless Inline Editor */}
           <div className="flex flex-col justify-between p-5 sm:p-7">
             <div>
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#1d1d1f]/8 pb-4">
                 <div>
                   <p className="text-[11px] font-semibold tracking-[0.14em] text-[#6e6e73] uppercase">
-                    Selected Date
+                    {calendarEditing ? 'Editing Date' : 'Selected Date'}
                   </p>
                   <h3 className="mt-0.5 text-[20px] font-bold tracking-[-0.02em] text-[#1d1d1f] sm:text-[22px]">
                     {formattedSelectedDate}
@@ -198,8 +295,22 @@ export function LiveScheduleSection({
                 </span>
               </div>
 
+              {/* Instant Saved / Error Feedback */}
+              {savedNotice && (
+                <div className="mt-3 flex items-center gap-1.5 rounded-xl bg-[#f2eef8] px-3.5 py-2 text-[12px] font-semibold text-[#6f5894]">
+                  <CheckIcon className="h-3.5 w-3.5" />
+                  {savedNotice}
+                </div>
+              )}
+              {errorNotice && (
+                <div className="mt-3 rounded-xl bg-red-50 px-3.5 py-2 text-[12px] font-semibold text-red-600">
+                  {errorNotice}
+                </div>
+              )}
+
+              {/* Existing Streams on Selected Date */}
               {selectedEvents.length > 0 ? (
-                <ul className="mt-5 space-y-3">
+                <ul className="mt-4 space-y-2.5">
                   {selectedEvents.map(evt => {
                     const streamUrl =
                       evt.platform === 'Twitch'
@@ -219,17 +330,30 @@ export function LiveScheduleSection({
                             </span>
                             <CategoryBadge category={evt.category} />
                           </div>
-                          <a
-                            href={streamUrl}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="inline-flex items-center gap-1 text-[11.5px] font-semibold text-[#6f5894] hover:underline"
-                          >
-                            {evt.platform}
-                            <ArrowUpRightIcon className="h-3 w-3" />
-                          </a>
+
+                          {calendarEditing ? (
+                            <button
+                              type="button"
+                              disabled={saving}
+                              onClick={() => void handleQuickDelete(evt.id)}
+                              className="inline-flex items-center gap-1 rounded-full bg-red-50 px-2.5 py-1 text-[11px] font-semibold text-red-600 transition hover:bg-red-100 disabled:opacity-40"
+                            >
+                              <Trash2Icon className="h-3 w-3" />
+                              Remove
+                            </button>
+                          ) : (
+                            <a
+                              href={streamUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center gap-1 text-[11.5px] font-semibold text-[#6f5894] hover:underline"
+                            >
+                              {evt.platform}
+                              <ArrowUpRightIcon className="h-3 w-3" />
+                            </a>
+                          )}
                         </div>
-                        <p className="mt-2.5 text-[15px] leading-snug font-bold text-[#1d1d1f] sm:text-[16px]">
+                        <p className="mt-2 text-[15px] leading-snug font-bold text-[#1d1d1f] sm:text-[16px]">
                           {evt.title}
                         </p>
                       </li>
@@ -237,12 +361,107 @@ export function LiveScheduleSection({
                   })}
                 </ul>
               ) : (
-                <div className="mt-5 rounded-2xl bg-[#f5f5f7] px-5 py-6 text-center">
-                  <p className="text-[14px] font-semibold text-[#1d1d1f]">Rest Day</p>
-                  <p className="mt-1 text-[12.5px] text-[#6e6e73]">
-                    No stream scheduled for this date. Check the highlighted dates on the calendar!
+                !calendarEditing && (
+                  <div className="mt-5 rounded-2xl bg-[#f5f5f7] px-5 py-6 text-center">
+                    <p className="text-[14px] font-semibold text-[#1d1d1f]">Rest Day</p>
+                    <p className="mt-1 text-[12.5px] text-[#6e6e73]">
+                      No stream scheduled for this date. Check the highlighted dates on the calendar!
+                    </p>
+                  </div>
+                )
+              )}
+
+              {/* Effortless 1-Tap Inline Add Stream Form (Admin Only) */}
+              {calendarEditing && (
+                <form
+                  onSubmit={handleQuickAdd}
+                  className="mt-4 space-y-3 rounded-2xl border border-[#a288c7]/40 bg-[#f7f4fb] p-4"
+                >
+                  <p className="text-[12px] font-bold text-[#6f5894]">
+                    Add a live stream on {shortSelectedDate}
                   </p>
-                </div>
+
+                  <input
+                    type="text"
+                    required
+                    value={newTitle}
+                    onChange={e => setNewTitle(e.target.value)}
+                    placeholder="What game or stream? (e.g. Persona 3 Reload)"
+                    className="h-11 w-full rounded-xl border border-[#d2d2d7] bg-white px-3.5 text-[14px] text-[#1d1d1f] placeholder:text-[#6e6e73]/70 focus:border-[#a288c7] focus:outline-none"
+                  />
+
+                  {/* Quick Time Chips + Custom Time */}
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {QUICK_TIMES.map(t => (
+                      <button
+                        key={t}
+                        type="button"
+                        onClick={() => setNewTime(t)}
+                        className={`rounded-full px-3 py-1 text-[11.5px] font-semibold tabular-nums transition ${
+                          newTime === t
+                            ? 'bg-[#1d1d1f] text-white'
+                            : 'bg-white text-[#6e6e73] hover:text-[#1d1d1f]'
+                        }`}
+                      >
+                        {t}
+                      </button>
+                    ))}
+                    <input
+                      type="text"
+                      value={newTime}
+                      onChange={e => setNewTime(e.target.value)}
+                      aria-label="Custom stream time"
+                      placeholder="21:00"
+                      className="h-7 w-16 rounded-full border border-[#d2d2d7] bg-white px-2.5 text-center text-[11.5px] font-semibold text-[#1d1d1f] tabular-nums focus:border-[#a288c7] focus:outline-none"
+                    />
+                  </div>
+
+                  {/* Quick Category + Platform Pills */}
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex flex-wrap gap-1.5">
+                      {CATEGORIES.map(cat => (
+                        <button
+                          key={cat}
+                          type="button"
+                          onClick={() => setNewCategory(cat)}
+                          className={`rounded-full px-3 py-1 text-[11.5px] font-semibold transition ${
+                            newCategory === cat
+                              ? 'bg-[#a288c7] text-white'
+                              : 'bg-white text-[#6e6e73] hover:text-[#1d1d1f]'
+                          }`}
+                        >
+                          {cat}
+                        </button>
+                      ))}
+                    </div>
+
+                    <div className="inline-flex rounded-full bg-white p-0.5">
+                      {(['YouTube', 'Twitch'] as const).map(plat => (
+                        <button
+                          key={plat}
+                          type="button"
+                          onClick={() => setNewPlatform(plat)}
+                          className={`rounded-full px-2.5 py-1 text-[11px] font-semibold transition ${
+                            newPlatform === plat
+                              ? 'bg-[#1d1d1f] text-white'
+                              : 'text-[#6e6e73] hover:text-[#1d1d1f]'
+                          }`}
+                        >
+                          {plat}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <button
+                    type="submit"
+                    disabled={saving || !newTitle.trim()}
+                    className="inline-flex h-10 w-full items-center justify-center gap-1.5 rounded-full bg-[#a288c7] text-[13px] font-semibold text-white shadow-sm transition hover:bg-[#8d72b5] disabled:opacity-45"
+                  >
+                    <PlusIcon className="h-4 w-4" />
+                    {saving ? 'Saving...' : `Add to ${shortSelectedDate}`}
+                  </button>
+                </form>
               )}
             </div>
 
@@ -273,7 +492,7 @@ export function LiveScheduleSection({
                         }`}
                       >
                         <span className="shrink-0 tabular-nums">{shortLabel}</span>
-                        <span className="truncate max-w-[140px] opacity-85">{evt.title}</span>
+                        <span className="max-w-[140px] truncate opacity-85">{evt.title}</span>
                       </button>
                     )
                   })}

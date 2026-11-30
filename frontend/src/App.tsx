@@ -11,8 +11,8 @@ import { AdminModal } from '@/components/AdminModal'
 import { BackToTop } from '@/components/BackToTop'
 import { StatusScreen } from '@/components/ErrorBoundary'
 import { SEED_MERCH, SEED_SONGS } from '@/data/seed'
-import { DEFAULT_SITE_COPY, mergeSiteCopy, type SiteCopy, type SiteCopySection } from '@/data/siteCopy'
-import { fetchMerch, fetchSiteCopy, fetchSongs, getStoredToken } from '@/lib/api'
+import { DEFAULT_SITE_COPY, mergeSiteCopy, type ScheduleEvent, type SiteCopy, type SiteCopySection } from '@/data/siteCopy'
+import { fetchMerch, fetchSiteCopy, fetchSongs, getStoredToken, saveSiteCopy } from '@/lib/api'
 import type { MerchItem, Song } from '@/types'
 
 function routeFromPath(pathname: string): PageRoute {
@@ -71,6 +71,12 @@ export function App() {
   const openCopyEditor = useCallback((section: SiteCopySection) => {
     setInitialCopySection(section)
     setAdminOpen(true)
+  }, [])
+
+  const handleSaveScheduleEvents = useCallback(async (nextEvents: ScheduleEvent[]) => {
+    const json = JSON.stringify(nextEvents)
+    await saveSiteCopy({ scheduleEventsJson: json })
+    setSiteCopy(prev => ({ ...prev, scheduleEventsJson: json }))
   }, [])
 
   const navigate = useCallback((next: PageRoute) => {
@@ -222,6 +228,8 @@ export function App() {
               />
               <LiveScheduleSection
                 siteCopy={siteCopy}
+                isAdminLoggedIn={isAdminLoggedIn}
+                onSaveScheduleEvents={handleSaveScheduleEvents}
                 editMode={isAdminLoggedIn && editMode}
                 onEditSection={() => openCopyEditor('schedule')}
               />
