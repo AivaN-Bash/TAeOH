@@ -4,6 +4,8 @@ import {
   ArrowUpRightIcon,
   CalendarIcon,
   CheckIcon,
+  ChevronLeftIcon,
+  ChevronRightIcon,
   ClockIcon,
   PencilIcon,
   PlusIcon,
@@ -936,22 +938,49 @@ export function UpcomingEventsSection({
         )}
 
         {events.length > 1 && (
-          <div className="mt-1 flex flex-col items-center gap-2 lg:hidden">
-            <div className="flex items-center gap-1.5" role="group" aria-label="Event carousel navigation">
-              {events.map((ev, idx) => (
-                <button
-                  key={ev.id}
-                  type="button"
-                  aria-label={`Show ${ev.title}`}
-                  onClick={() => scrollToSlide(idx)}
-                  className={`h-1.5 rounded-full transition-all duration-300 ${
-                    activeSlide === idx ? 'w-6 bg-[#a288c7]' : 'w-1.5 bg-[#1d1d1f]/20'
-                  }`}
-                />
-              ))}
+          <div className="mt-2 flex flex-col items-center gap-2 lg:hidden">
+            <div className="flex items-center gap-2" role="group" aria-label="Event carousel navigation">
+              <button
+                type="button"
+                aria-label="Previous event"
+                disabled={activeSlide <= 0}
+                onClick={() => scrollToSlide(Math.max(0, activeSlide - 1))}
+                className="grid h-10 w-10 place-items-center rounded-full border border-[#1d1d1f]/12 bg-white text-[#1d1d1f] shadow-xs transition active:scale-95 disabled:opacity-35"
+              >
+                <ChevronLeftIcon className="h-4 w-4" />
+              </button>
+
+              <div className="flex items-center gap-1 rounded-full bg-white/90 px-2 py-1 shadow-xs">
+                {events.map((ev, idx) => (
+                  <button
+                    key={ev.id}
+                    type="button"
+                    aria-label={`Show ${ev.title}`}
+                    aria-current={activeSlide === idx}
+                    onClick={() => scrollToSlide(idx)}
+                    className="grid h-8 min-w-[28px] place-items-center rounded-full px-1 transition active:scale-90"
+                  >
+                    <span
+                      className={`block h-2.5 rounded-full transition-all duration-300 ${
+                        activeSlide === idx ? 'w-7 bg-[#a288c7]' : 'w-2.5 bg-[#1d1d1f]/25'
+                      }`}
+                    />
+                  </button>
+                ))}
+              </div>
+
+              <button
+                type="button"
+                aria-label="Next event"
+                disabled={activeSlide >= events.length - 1}
+                onClick={() => scrollToSlide(Math.min(events.length - 1, activeSlide + 1))}
+                className="grid h-10 w-10 place-items-center rounded-full border border-[#1d1d1f]/12 bg-white text-[#1d1d1f] shadow-xs transition active:scale-95 disabled:opacity-35"
+              >
+                <ChevronRightIcon className="h-4 w-4" />
+              </button>
             </div>
             <p className="text-[11px] font-medium text-[#6e6e73]">
-              Swipe sideways to browse · Pull card to tug
+              Swipe or tap arrows to browse · Pull card to tug
             </p>
           </div>
         )}

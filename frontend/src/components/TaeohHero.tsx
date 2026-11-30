@@ -531,21 +531,21 @@ const WRITTEN = {
 }
 
 const VtuberIntro = () => {
-  const { INTRO, MOTION, editMode, onEditSection } = useHeroCtx()
+  const { INTRO, MOTION, isAdminLoggedIn, editMode, onEditSection } = useHeroCtx()
   const reduceMotion = useReduce()
   const started = useIntroStarted()
   const start = MOTION.delays.intro
 
   return (
     <div className="ea-intro">
-      {editMode && onEditSection && (
+      {(isAdminLoggedIn || editMode) && onEditSection && (
         <button
           type="button"
           onClick={() => onEditSection('hero')}
           className="mb-2.5 inline-flex items-center gap-1.5 rounded-full border border-[#a288c7] bg-white/95 px-2.5 py-1 text-[10.5px] font-semibold text-[#6f5894] shadow-sm transition hover:bg-[#a288c7] hover:text-white"
         >
           <PencilIcon className="h-3 w-3" />
-          Edit Hero Text
+          Edit Hero
         </button>
       )}
       <m.p
@@ -714,7 +714,7 @@ const Envelope = ({ date }: { date: string }) => {
 }
 
 const StarlightLetter = () => {
-  const { LETTER, MOTION, editMode, onEditSection } = useHeroCtx()
+  const { LETTER, MOTION, isAdminLoggedIn, editMode, onEditSection } = useHeroCtx()
   const [index, setIndex] = useState(0)
   const [typed, setTyped] = useState(0)
   const [stage, setStage] = useState<Stage>('typing')
@@ -774,7 +774,7 @@ const StarlightLetter = () => {
       transition={reveal(reduceMotion, MOTION.delays.pad, 1.15)}
     >
       <p className="sr-only">{`${LETTER.greeting} ${LETTER.messages[0]}`}</p>
-      {editMode && onEditSection && (
+      {(isAdminLoggedIn || editMode) && onEditSection && (
         <button
           type="button"
           onClick={() => onEditSection('letter')}

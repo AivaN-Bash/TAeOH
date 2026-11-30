@@ -49,6 +49,8 @@ interface AdminModalProps {
   onSiteCopyChange: (next: SiteCopy) => void
   editMode: boolean
   onToggleEditMode: () => void
+  initialTab: 'songs' | 'merch' | 'copy' | null
+  onClearInitialTab: () => void
   initialCopySection: SiteCopySection | null
   onClearInitialCopySection: () => void
   isLoggedIn: boolean
@@ -145,6 +147,8 @@ export function AdminModal({
   onSiteCopyChange,
   editMode,
   onToggleEditMode,
+  initialTab,
+  onClearInitialTab,
   initialCopySection,
   onClearInitialCopySection,
   isLoggedIn,
@@ -188,13 +192,18 @@ export function AdminModal({
   useEffect(() => {
     if (open) {
       setCopyDraft(siteCopy)
+      if (initialTab) {
+        setTab(initialTab)
+        if (initialTab !== 'copy') setView('list')
+        onClearInitialTab()
+      }
       if (initialCopySection) {
         setTab('copy')
         setCopySection(initialCopySection)
         onClearInitialCopySection()
       }
     }
-  }, [open, siteCopy, initialCopySection, onClearInitialCopySection])
+  }, [open, siteCopy, initialTab, onClearInitialTab, initialCopySection, onClearInitialCopySection])
 
   const [username, setUsername] = useState('admin')
   const [password, setPassword] = useState('')

@@ -74,10 +74,18 @@ export function App() {
   const [adminOpen, setAdminOpen] = useState(false)
   const [isAdminLoggedIn, setIsAdminLoggedIn] = useState(() => Boolean(getStoredToken()))
   const [editMode, setEditMode] = useState(false)
+  const [initialAdminTab, setInitialAdminTab] = useState<'songs' | 'merch' | 'copy' | null>(null)
   const [initialCopySection, setInitialCopySection] = useState<SiteCopySection | null>(null)
 
   const openCopyEditor = useCallback((section: SiteCopySection) => {
+    setInitialAdminTab('copy')
     setInitialCopySection(section)
+    setAdminOpen(true)
+  }, [])
+
+  const openCatalogManager = useCallback((tab: 'songs' | 'merch') => {
+    setInitialAdminTab(tab)
+    setInitialCopySection(null)
     setAdminOpen(true)
   }, [])
 
@@ -233,6 +241,8 @@ export function App() {
                 mode="home"
                 onViewAll={() => navigate('songs')}
                 siteCopy={siteCopy}
+                isAdminLoggedIn={isAdminLoggedIn}
+                onManageSongs={() => openCatalogManager('songs')}
                 editMode={isAdminLoggedIn && editMode}
                 onEditSection={() => openCopyEditor('songs')}
               />
@@ -242,6 +252,8 @@ export function App() {
                 mode="home"
                 onViewAll={() => navigate('merch')}
                 siteCopy={siteCopy}
+                isAdminLoggedIn={isAdminLoggedIn}
+                onManageMerch={() => openCatalogManager('merch')}
                 editMode={isAdminLoggedIn && editMode}
                 onEditSection={() => openCopyEditor('merch')}
               />
@@ -266,6 +278,8 @@ export function App() {
               dataSource={dataSource}
               mode="page"
               siteCopy={siteCopy}
+              isAdminLoggedIn={isAdminLoggedIn}
+              onManageSongs={() => openCatalogManager('songs')}
               editMode={isAdminLoggedIn && editMode}
               onEditSection={() => openCopyEditor('songs')}
             />
@@ -279,6 +293,8 @@ export function App() {
               items={merch}
               mode="page"
               siteCopy={siteCopy}
+              isAdminLoggedIn={isAdminLoggedIn}
+              onManageMerch={() => openCatalogManager('merch')}
               editMode={isAdminLoggedIn && editMode}
               onEditSection={() => openCopyEditor('merch')}
             />
@@ -330,6 +346,8 @@ export function App() {
           onSiteCopyChange={setSiteCopy}
           editMode={editMode}
           onToggleEditMode={() => setEditMode(v => !v)}
+          initialTab={initialAdminTab}
+          onClearInitialTab={() => setInitialAdminTab(null)}
           initialCopySection={initialCopySection}
           onClearInitialCopySection={() => setInitialCopySection(null)}
           isLoggedIn={isAdminLoggedIn}

@@ -10,6 +10,8 @@ interface MerchSectionProps {
   totalCount?: number
   onViewAll?: () => void
   siteCopy?: SiteCopy
+  isAdminLoggedIn?: boolean
+  onManageMerch?: () => void
   editMode?: boolean
   onEditSection?: () => void
 }
@@ -27,6 +29,8 @@ export function MerchSection({
   totalCount,
   onViewAll,
   siteCopy = DEFAULT_SITE_COPY,
+  isAdminLoggedIn = false,
+  onManageMerch,
   editMode,
   onEditSection,
 }: MerchSectionProps) {
@@ -58,18 +62,42 @@ export function MerchSection({
           </div>
 
           {mode === 'home' && onViewAll ? (
-            <button
-              type="button"
-              onClick={onViewAll}
-              className="inline-flex h-12 items-center gap-2.5 self-start rounded-full bg-[#1d1d1f] px-6 text-xs font-bold tracking-[0.14em] text-white uppercase transition hover:bg-[#a288c7] md:self-end"
-            >
-              <span>View All {totalCount ?? items.length} Merch</span>
-              <ArrowRightIcon className="h-4 w-4" />
-            </button>
+            <div className="flex flex-wrap items-center gap-2.5 self-start md:self-end">
+              {isAdminLoggedIn && onManageMerch && (
+                <button
+                  type="button"
+                  onClick={onManageMerch}
+                  className="inline-flex h-11 items-center gap-1.5 rounded-full border border-[#a288c7]/60 bg-white px-5 text-xs font-bold tracking-[0.1em] text-[#6f5894] uppercase shadow-xs transition hover:-translate-y-0.5 hover:bg-[#a288c7] hover:text-white"
+                >
+                  <PencilIcon className="h-3.5 w-3.5" />
+                  <span>Edit Merch</span>
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={onViewAll}
+                className="inline-flex h-11 items-center gap-2.5 rounded-full bg-[#1d1d1f] px-6 text-xs font-bold tracking-[0.14em] text-white uppercase transition hover:bg-[#a288c7]"
+              >
+                <span>View All {totalCount ?? items.length} Merch</span>
+                <ArrowRightIcon className="h-4 w-4" />
+              </button>
+            </div>
           ) : (
-            <p className="max-w-md text-sm leading-relaxed text-[#6e6e73]">
-              {siteCopy.merchPageSubtitle}
-            </p>
+            <div className="flex flex-col items-start gap-2.5 md:items-end">
+              {isAdminLoggedIn && onManageMerch && (
+                <button
+                  type="button"
+                  onClick={onManageMerch}
+                  className="inline-flex h-9 items-center gap-1.5 rounded-full border border-[#a288c7]/60 bg-white px-4 text-[11.5px] font-bold tracking-[0.08em] text-[#6f5894] uppercase shadow-xs transition hover:-translate-y-0.5 hover:bg-[#a288c7] hover:text-white"
+                >
+                  <PencilIcon className="h-3.5 w-3.5" />
+                  <span>Edit / Reorder Merch</span>
+                </button>
+              )}
+              <p className="max-w-md text-sm leading-relaxed text-[#6e6e73] md:text-right">
+                {siteCopy.merchPageSubtitle}
+              </p>
+            </div>
           )}
         </div>
 

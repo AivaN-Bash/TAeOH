@@ -14,6 +14,8 @@ interface SongsSectionProps {
   totalCount?: number
   onViewAll?: () => void
   siteCopy?: SiteCopy
+  isAdminLoggedIn?: boolean
+  onManageSongs?: () => void
   editMode?: boolean
   onEditSection?: () => void
 }
@@ -34,6 +36,8 @@ export function SongsSection({
   totalCount,
   onViewAll,
   siteCopy = DEFAULT_SITE_COPY,
+  isAdminLoggedIn = false,
+  onManageSongs,
   editMode,
   onEditSection,
 }: SongsSectionProps) {
@@ -90,18 +94,42 @@ export function SongsSection({
           </div>
 
           {mode === 'home' ? (
-            onViewAll && (
-              <button
-                type="button"
-                onClick={onViewAll}
-                className="inline-flex h-12 items-center gap-2.5 self-start rounded-full bg-[#1d1d1f] px-6 text-xs font-bold tracking-[0.14em] text-white uppercase shadow-lg transition hover:bg-white hover:text-[#1d1d1f] lg:self-end"
-              >
-                <span>View All {totalCount ?? songs.length} Songs</span>
-                <ArrowRightIcon className="h-4 w-4" />
-              </button>
-            )
+            <div className="flex flex-wrap items-center gap-2.5 self-start lg:self-end">
+              {isAdminLoggedIn && onManageSongs && (
+                <button
+                  type="button"
+                  onClick={onManageSongs}
+                  className="inline-flex h-11 items-center gap-1.5 rounded-full bg-white px-5 text-xs font-bold tracking-[0.1em] text-[#6f5894] uppercase shadow-md transition hover:-translate-y-0.5 hover:bg-[#f2eef8]"
+                >
+                  <PencilIcon className="h-3.5 w-3.5" />
+                  <span>Edit Songs</span>
+                </button>
+              )}
+              {onViewAll && (
+                <button
+                  type="button"
+                  onClick={onViewAll}
+                  className="inline-flex h-11 items-center gap-2.5 rounded-full bg-[#1d1d1f] px-6 text-xs font-bold tracking-[0.14em] text-white uppercase shadow-lg transition hover:bg-white hover:text-[#1d1d1f]"
+                >
+                  <span>View All {totalCount ?? songs.length} Songs</span>
+                  <ArrowRightIcon className="h-4 w-4" />
+                </button>
+              )}
+            </div>
           ) : (
             <div className="flex w-full flex-col gap-3 lg:max-w-[540px]">
+              {isAdminLoggedIn && onManageSongs && (
+                <div className="flex justify-start lg:justify-end">
+                  <button
+                    type="button"
+                    onClick={onManageSongs}
+                    className="inline-flex h-9 items-center gap-1.5 rounded-full bg-white px-4 text-[11.5px] font-bold tracking-[0.08em] text-[#6f5894] uppercase shadow-sm transition hover:-translate-y-0.5 hover:bg-[#f2eef8]"
+                  >
+                    <PencilIcon className="h-3.5 w-3.5" />
+                    <span>Edit / Reorder Songs</span>
+                  </button>
+                </div>
+              )}
               <div className="relative">
                 <SearchIcon className="pointer-events-none absolute top-1/2 left-4 h-4 w-4 -translate-y-1/2 text-[#1d1d1f]/60" />
                 <input
