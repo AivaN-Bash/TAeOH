@@ -1957,7 +1957,7 @@ const HERO_CSS = `
 .ea-postmark-date { font-family: var(--font-ea-mono); font-weight: 400; letter-spacing: 0.04em; }
 
 @media (min-width: 1024px) and (min-aspect-ratio: 5/4) {
-  .ea-hero { display: grid; grid-template-rows: auto 1fr; }
+  .ea-hero { display: grid; grid-template-rows: 1fr; }
   .ea-stage { position: relative; min-height: calc(var(--ea-w) * 621 / 1600 + 40px); padding: 0; }
   .ea-canvas {
     --ea-u: max(min(100cqw / 1280, (100cqh - 40px) / 621), 100cqw / 1600);
