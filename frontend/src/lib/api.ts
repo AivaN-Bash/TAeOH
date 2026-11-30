@@ -83,6 +83,13 @@ export async function createSong(payload: CreateSongPayload): Promise<Song> {
   })
 }
 
+export async function updateSong(id: number, payload: CreateSongPayload): Promise<Song> {
+  return apiFetch<Song>(`/api/admin/songs/${id}`, {
+    method: 'PUT',
+    body: JSON.stringify(payload),
+  })
+}
+
 export async function deleteSong(id: number): Promise<void> {
   return apiFetch<void>(`/api/admin/songs/${id}`, {
     method: 'DELETE',
@@ -99,6 +106,13 @@ export async function toggleSongFeatured(id: number, featured: boolean): Promise
 export async function createMerch(payload: CreateMerchPayload): Promise<MerchItem> {
   return apiFetch<MerchItem>('/api/admin/merch', {
     method: 'POST',
+    body: JSON.stringify(payload),
+  })
+}
+
+export async function updateMerch(id: number, payload: CreateMerchPayload): Promise<MerchItem> {
+  return apiFetch<MerchItem>(`/api/admin/merch/${id}`, {
+    method: 'PUT',
     body: JSON.stringify(payload),
   })
 }

@@ -213,11 +213,17 @@ export function App() {
           onAuthChange={setIsAdminLoggedIn}
           onCatalogUpdated={loadCatalog}
           onLocalSongAdd={song => setSongs(prev => [...prev, song])}
+          onLocalSongUpdate={song =>
+            setSongs(prev => prev.map(s => (s.id === song.id ? song : s)))
+          }
           onLocalSongDelete={id => setSongs(prev => prev.filter(s => s.id !== id))}
           onLocalSongToggleHome={(id, featured) =>
             setSongs(prev => prev.map(s => (s.id === id ? { ...s, featured } : s)))
           }
           onLocalMerchAdd={item => setMerch(prev => [...prev, item])}
+          onLocalMerchUpdate={item =>
+            setMerch(prev => prev.map(m => (m.id === item.id ? item : m)))
+          }
           onLocalMerchDelete={id => setMerch(prev => prev.filter(m => m.id !== id))}
           onLocalMerchToggleHome={(id, featured) =>
             setMerch(prev => prev.map(m => (m.id === id ? { ...m, featured } : m)))

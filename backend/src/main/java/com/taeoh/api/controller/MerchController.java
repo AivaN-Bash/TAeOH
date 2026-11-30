@@ -40,6 +40,23 @@ public class MerchController {
         return merchItemRepository.save(item);
     }
 
+    @PutMapping("/api/admin/merch/{id}")
+    public MerchItem updateMerch(@PathVariable Long id, @Valid @RequestBody MerchRequest request) {
+        MerchItem item = merchItemRepository.findById(id)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Merch item not found"));
+        item.setName(request.name());
+        item.setEditionLabel(request.editionLabel());
+        item.setDescription(request.description());
+        item.setPrice(request.price());
+        item.setStatus(request.status());
+        item.setImageUrl(request.imageUrl());
+        item.setGoogleFormUrl(request.googleFormUrl());
+        if (request.featured() != null) {
+            item.setFeatured(request.featured());
+        }
+        return merchItemRepository.save(item);
+    }
+
     @PatchMapping("/api/admin/merch/{id}/featured")
     public MerchItem toggleFeatured(@PathVariable Long id, @RequestBody FeaturedToggleRequest request) {
         MerchItem item = merchItemRepository.findById(id)

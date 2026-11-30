@@ -1,6 +1,17 @@
-import { useRef, useState } from 'react'
-import { CheckCircle2Icon, HomeIcon, ImagePlusIcon, LockIcon, LogOutIcon, PlusIcon, Trash2Icon, XIcon } from 'lucide-react'
+import { useState } from 'react'
+import {
+  CheckCircle2Icon,
+  HomeIcon,
+  LockIcon,
+  LogOutIcon,
+  PencilIcon,
+  PlusIcon,
+  SaveIcon,
+  Trash2Icon,
+  XIcon,
+} from 'lucide-react'
 import { TaeohLogo } from '@/components/TaeohLogo'
+import { PhotoUploader } from '@/components/PhotoUploader'
 import {
   createMerch,
   createSong,
@@ -10,6 +21,8 @@ import {
   setStoredToken,
   toggleMerchFeatured,
   toggleSongFeatured,
+  updateMerch,
+  updateSong,
 } from '@/lib/api'
 import type { MerchItem, Song, SongCategory } from '@/types'
 
@@ -22,9 +35,11 @@ interface AdminModalProps {
   onAuthChange: (loggedIn: boolean) => void
   onCatalogUpdated: () => Promise<void>
   onLocalSongAdd: (song: Song) => void
+  onLocalSongUpdate: (song: Song) => void
   onLocalSongDelete: (id: number) => void
   onLocalSongToggleHome: (id: number, featured: boolean) => void
   onLocalMerchAdd: (item: MerchItem) => void
+  onLocalMerchUpdate: (item: MerchItem) => void
   onLocalMerchDelete: (id: number) => void
   onLocalMerchToggleHome: (id: number, featured: boolean) => void
   dataSource: 'api' | 'local'
@@ -37,119 +52,6 @@ function extractYoutubeId(input: string): string {
   return match ? match[1] : trimmed
 }
 
-/** Compresses a dropped/selected image file to a lightweight JPEG Data URL for direct DB storage */
-function compressImageFile(file: File, maxWidth = 900): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader()
-    reader.onerror = () => reject(new Error('Could not read image file'))
-    reader.onload = () => {
-      const img = new Image()
-      img.onerror = () => reject(new Error('Invalid image file'))
-      img.onload = () => {
-        const scale = Math.min(1, maxWidth / img.width)
-        const canvas = document.createElement('canvas')
-        canvas.width = Math.round(img.width * scale)
-        canvas.height = Math.round(img.height * scale)
-        const ctx = canvas.getContext('2d')
-        if (!ctx) {
-          resolve(reader.result as string)
-          return
-        }
-        ctx.drawImage(img, 0, 0, canvas.width, canvas.height)
-        resolve(canvas.toDataURL('image/jpeg', 0.82))
-      }
-      img.src = reader.result as string
-    }
-    reader.readAsDataURL(file)
-  })
-}
-
-interface PhotoDropzoneProps {
-  value: string
-  onChange: (dataUrl: string) => void
-  label: string
-}
-
-function PhotoDropzone({ value, onChange, label }: PhotoDropzoneProps) {
-  const inputRef = useRef<HTMLInputElement>(null)
-  const [dragging, setDragging] = useState(false)
-  const [processing, setProcessing] = useState(false)
-
-  const handleFile = async (file?: File) => {
-    if (!file || !file.type.startsWith('image/')) return
-    setProcessing(true)
-    try {
-      const compressed = await compressImageFile(file)
-      onChange(compressed)
-    } finally {
-      setProcessing(false)
-    }
-  }
-
-  return (
-    <div>
-      <label className="mb-2 block text-[13px] font-medium text-[#1d1d1f]">{label}</label>
-      <input
-        ref={inputRef}
-        type="file"
-        accept="image/*"
-        className="hidden"
-        onChange={e => void handleFile(e.target.files?.[0])}
-      />
-
-      {value ? (
-        <div className="group relative overflow-hidden rounded-2xl border border-[#1d1d1f]/10 bg-[#f5f5f7]">
-          <img src={value} alt="Preview" className="h-44 w-full object-cover" />
-          <div className="absolute inset-0 flex items-center justify-center gap-2 bg-black/40 opacity-0 backdrop-blur-[2px] transition group-hover:opacity-100">
-            <button
-              type="button"
-              onClick={() => inputRef.current?.click()}
-              className="rounded-full bg-white px-4 py-2 text-xs font-semibold text-[#1d1d1f] shadow hover:bg-[#f5f5f7]"
-            >
-              Change Photo
-            </button>
-            <button
-              type="button"
-              onClick={() => onChange('')}
-              className="rounded-full bg-black/70 px-4 py-2 text-xs font-semibold text-white hover:bg-red-600"
-            >
-              Remove
-            </button>
-          </div>
-        </div>
-      ) : (
-        <button
-          type="button"
-          onClick={() => inputRef.current?.click()}
-          onDragOver={e => {
-            e.preventDefault()
-            setDragging(true)
-          }}
-          onDragLeave={() => setDragging(false)}
-          onDrop={e => {
-            e.preventDefault()
-            setDragging(false)
-            void handleFile(e.dataTransfer.files?.[0])
-          }}
-          className={`flex h-40 w-full flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed px-6 text-center transition ${
-            dragging
-              ? 'border-[#af52de] bg-[#af52de]/8'
-              : 'border-[#1d1d1f]/15 bg-[#f5f5f7]/70 hover:border-[#af52de]/60 hover:bg-[#f5f5f7]'
-          }`}
-        >
-          <div className="grid h-11 w-11 place-items-center rounded-full bg-white text-[#af52de] shadow-sm">
-            <ImagePlusIcon className="h-5 w-5" />
-          </div>
-          <p className="text-sm font-semibold text-[#1d1d1f]">
-            {processing ? 'Preparing photo...' : 'Drop a photo here, or click to choose'}
-          </p>
-          <p className="text-xs text-[#6e6e73]">PNG, JPG, or WebP from your device</p>
-        </button>
-      )}
-    </div>
-  )
-}
-
 export function AdminModal({
   open,
   onClose,
@@ -159,15 +61,20 @@ export function AdminModal({
   onAuthChange,
   onCatalogUpdated,
   onLocalSongAdd,
+  onLocalSongUpdate,
   onLocalSongDelete,
   onLocalSongToggleHome,
   onLocalMerchAdd,
+  onLocalMerchUpdate,
   onLocalMerchDelete,
   onLocalMerchToggleHome,
   dataSource,
 }: AdminModalProps) {
   const [tab, setTab] = useState<'songs' | 'merch'>('songs')
-  const [view, setView] = useState<'add' | 'list'>('add')
+  const [view, setView] = useState<'form' | 'list'>('list')
+  const [editingSongId, setEditingSongId] = useState<number | null>(null)
+  const [editingMerchId, setEditingMerchId] = useState<number | null>(null)
+
   const [username, setUsername] = useState('admin')
   const [password, setPassword] = useState('')
   const [statusMsg, setStatusMsg] = useState<string | null>(null)
@@ -188,11 +95,66 @@ export function AdminModal({
   const [editionLabel, setEditionLabel] = useState('LIMITED EDITION')
   const [merchDesc, setMerchDesc] = useState('')
   const [price, setPrice] = useState('฿290 THB')
+  const [merchStatus, setMerchStatus] = useState<MerchItem['status']>('PRE_ORDER')
   const [merchImageUrl, setMerchImageUrl] = useState('')
   const [googleFormUrl, setGoogleFormUrl] = useState('')
   const [merchShowOnHome, setMerchShowOnHome] = useState(true)
 
   if (!open) return null
+
+  const resetSongForm = () => {
+    setEditingSongId(null)
+    setTitle('')
+    setArtist('TAeOH')
+    setDuration('3:45')
+    setYoutubeInput('')
+    setCoverUrl('')
+    setSelectedCategories(['cover', 'taeoh'])
+    setSongShowOnHome(true)
+  }
+
+  const resetMerchForm = () => {
+    setEditingMerchId(null)
+    setMerchName('')
+    setEditionLabel('LIMITED EDITION')
+    setMerchDesc('')
+    setPrice('฿290 THB')
+    setMerchStatus('PRE_ORDER')
+    setMerchImageUrl('')
+    setGoogleFormUrl('')
+    setMerchShowOnHome(true)
+  }
+
+  const startEditSong = (song: Song) => {
+    setErrorMsg(null)
+    setStatusMsg(null)
+    setTab('songs')
+    setEditingSongId(song.id)
+    setTitle(song.title)
+    setArtist(song.artist)
+    setDuration(song.duration)
+    setYoutubeInput(song.youtubeId)
+    setCoverUrl(song.coverUrl)
+    setSelectedCategories(song.categories.length > 0 ? song.categories : ['cover'])
+    setSongShowOnHome(Boolean(song.featured))
+    setView('form')
+  }
+
+  const startEditMerch = (item: MerchItem) => {
+    setErrorMsg(null)
+    setStatusMsg(null)
+    setTab('merch')
+    setEditingMerchId(item.id)
+    setMerchName(item.name)
+    setEditionLabel(item.editionLabel)
+    setMerchDesc(item.description)
+    setPrice(item.price)
+    setMerchStatus(item.status)
+    setMerchImageUrl(item.imageUrl)
+    setGoogleFormUrl(item.googleFormUrl)
+    setMerchShowOnHome(item.featured ?? true)
+    setView('form')
+  }
 
   const toggleCategory = (cat: SongCategory) => {
     setSelectedCategories(prev =>
@@ -224,7 +186,7 @@ export function AdminModal({
     setErrorMsg(null)
   }
 
-  const handleAddSong = async (e: React.FormEvent) => {
+  const handleSaveSong = async (e: React.FormEvent) => {
     e.preventDefault()
     setErrorMsg(null)
     setStatusMsg(null)
@@ -233,50 +195,49 @@ export function AdminModal({
     const cleanYoutubeId = extractYoutubeId(youtubeInput)
     const cats: SongCategory[] = selectedCategories.length > 0 ? selectedCategories : ['cover']
 
+    const payload = {
+      title,
+      artist,
+      duration,
+      youtubeId: cleanYoutubeId,
+      coverUrl: finalCover,
+      categories: cats,
+      releaseYear: new Date().getFullYear(),
+      featured: songShowOnHome,
+    }
+
     setLoading(true)
     try {
-      await createSong({
-        title,
-        artist,
-        duration,
-        youtubeId: cleanYoutubeId,
-        coverUrl: finalCover,
-        categories: cats,
-        releaseYear: new Date().getFullYear(),
-        featured: songShowOnHome,
-      })
-      await onCatalogUpdated()
-      setStatusMsg('Song published!')
-      setTitle('')
-      setYoutubeInput('')
-      setCoverUrl('')
+      if (editingSongId !== null) {
+        const updated = await updateSong(editingSongId, payload)
+        onLocalSongUpdate(updated)
+        await onCatalogUpdated()
+        setStatusMsg('Song updated — live for all visitors!')
+      } else {
+        const created = await createSong(payload)
+        onLocalSongAdd(created)
+        await onCatalogUpdated()
+        setStatusMsg('Song published — live for all visitors!')
+      }
+      resetSongForm()
+      setView('list')
     } catch {
-      onLocalSongAdd({
-        id: Date.now(),
-        title,
-        artist,
-        duration,
-        youtubeId: cleanYoutubeId,
-        coverUrl: finalCover,
-        categories: cats,
-        releaseYear: new Date().getFullYear(),
-        featured: songShowOnHome,
-      })
-      setStatusMsg('Song added to preview.')
-      setTitle('')
-      setYoutubeInput('')
-      setCoverUrl('')
+      setErrorMsg('Could not save song to database. Please sign in again or wait a moment for the API.')
     } finally {
       setLoading(false)
     }
   }
 
   const handleDeleteSong = async (id: number) => {
+    setErrorMsg(null)
+    setStatusMsg(null)
     try {
       await deleteSong(id)
-      await onCatalogUpdated()
-    } catch {
       onLocalSongDelete(id)
+      await onCatalogUpdated()
+      setStatusMsg('Song deleted.')
+    } catch {
+      setErrorMsg('Could not delete song from database.')
     }
   }
 
@@ -295,58 +256,55 @@ export function AdminModal({
     }
   }
 
-  const handleAddMerch = async (e: React.FormEvent) => {
+  const handleSaveMerch = async (e: React.FormEvent) => {
     e.preventDefault()
     setErrorMsg(null)
     setStatusMsg(null)
 
     const finalImg = merchImageUrl || '/images/Merch_1.jpg'
+    const payload = {
+      name: merchName,
+      editionLabel,
+      description: merchDesc,
+      price,
+      status: merchStatus,
+      imageUrl: finalImg,
+      googleFormUrl,
+      featured: merchShowOnHome,
+    }
+
     setLoading(true)
     try {
-      await createMerch({
-        name: merchName,
-        editionLabel,
-        description: merchDesc,
-        price,
-        status: 'PRE_ORDER',
-        imageUrl: finalImg,
-        googleFormUrl,
-        featured: merchShowOnHome,
-      })
-      await onCatalogUpdated()
-      setStatusMsg('Merch item published!')
-      setMerchName('')
-      setMerchDesc('')
-      setMerchImageUrl('')
-      setGoogleFormUrl('')
+      if (editingMerchId !== null) {
+        const updated = await updateMerch(editingMerchId, payload)
+        onLocalMerchUpdate(updated)
+        await onCatalogUpdated()
+        setStatusMsg('Merch updated — live for all visitors!')
+      } else {
+        const created = await createMerch(payload)
+        onLocalMerchAdd(created)
+        await onCatalogUpdated()
+        setStatusMsg('Merch published — live for all visitors!')
+      }
+      resetMerchForm()
+      setView('list')
     } catch {
-      onLocalMerchAdd({
-        id: Date.now(),
-        name: merchName,
-        editionLabel,
-        description: merchDesc,
-        price,
-        status: 'PRE_ORDER',
-        imageUrl: finalImg,
-        googleFormUrl,
-        featured: merchShowOnHome,
-      })
-      setStatusMsg('Merch item added to preview.')
-      setMerchName('')
-      setMerchDesc('')
-      setMerchImageUrl('')
-      setGoogleFormUrl('')
+      setErrorMsg('Could not save merch to database. Please sign in again or wait a moment for the API.')
     } finally {
       setLoading(false)
     }
   }
 
   const handleDeleteMerch = async (id: number) => {
+    setErrorMsg(null)
+    setStatusMsg(null)
     try {
       await deleteMerch(id)
-      await onCatalogUpdated()
-    } catch {
       onLocalMerchDelete(id)
+      await onCatalogUpdated()
+      setStatusMsg('Merch deleted.')
+    } catch {
+      setErrorMsg('Could not delete merch from database.')
     }
   }
 
@@ -365,6 +323,8 @@ export function AdminModal({
     }
   }
 
+  const isEditing = (tab === 'songs' && editingSongId !== null) || (tab === 'merch' && editingMerchId !== null)
+
   return (
     <div
       role="dialog"
@@ -372,7 +332,7 @@ export function AdminModal({
       aria-label="TAeOH Studio"
       className="fixed inset-0 z-[100] flex items-end justify-center bg-black/50 p-0 backdrop-blur-md sm:items-center sm:p-4"
     >
-      <div className="relative max-h-[92svh] w-full max-w-[540px] overflow-y-auto rounded-t-[28px] bg-white p-6 text-[#1d1d1f] shadow-[0_32px_90px_-20px_rgba(0,0,0,0.4)] sm:max-h-[90vh] sm:rounded-[28px] sm:p-8">
+      <div className="relative max-h-[92svh] w-full max-w-[560px] overflow-y-auto rounded-t-[28px] bg-white p-6 text-[#1d1d1f] shadow-[0_32px_90px_-20px_rgba(0,0,0,0.4)] sm:max-h-[90vh] sm:rounded-[28px] sm:p-8">
         {/* Clean Apple Header */}
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-3">
@@ -425,7 +385,7 @@ export function AdminModal({
         {!isLoggedIn ? (
           <form onSubmit={handleLogin} className="mt-7 space-y-5">
             <p className="text-[14px] leading-relaxed text-[#6e6e73]">
-              Sign in to upload new songs, drop cover photos from your device, or update merch links.
+              Sign in to upload, edit, crop &amp; rotate cover photos, or manage what appears on the Home page.
             </p>
             <div>
               <label className="mb-1.5 block text-[13px] font-medium text-[#1d1d1f]">
@@ -464,11 +424,14 @@ export function AdminModal({
         ) : (
           <div className="mt-6">
             {/* Apple Segmented Controls */}
-            <div className="flex items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="inline-flex rounded-full bg-[#f5f5f7] p-1">
                 <button
                   type="button"
-                  onClick={() => setTab('songs')}
+                  onClick={() => {
+                    setTab('songs')
+                    setEditingMerchId(null)
+                  }}
                   className={`rounded-full px-5 py-1.5 text-[13px] font-semibold transition ${
                     tab === 'songs' ? 'bg-white text-[#1d1d1f] shadow-sm' : 'text-[#6e6e73]'
                   }`}
@@ -477,7 +440,10 @@ export function AdminModal({
                 </button>
                 <button
                   type="button"
-                  onClick={() => setTab('merch')}
+                  onClick={() => {
+                    setTab('merch')
+                    setEditingSongId(null)
+                  }}
                   className={`rounded-full px-5 py-1.5 text-[13px] font-semibold transition ${
                     tab === 'merch' ? 'bg-white text-[#1d1d1f] shadow-sm' : 'text-[#6e6e73]'
                   }`}
@@ -489,16 +455,24 @@ export function AdminModal({
               <div className="inline-flex rounded-full bg-[#f5f5f7] p-1">
                 <button
                   type="button"
-                  onClick={() => setView('add')}
+                  onClick={() => {
+                    if (tab === 'songs') resetSongForm()
+                    else resetMerchForm()
+                    setView('form')
+                  }}
                   className={`rounded-full px-3.5 py-1.5 text-[12px] font-semibold transition ${
-                    view === 'add' ? 'bg-[#1d1d1f] text-white' : 'text-[#6e6e73]'
+                    view === 'form' && !isEditing ? 'bg-[#1d1d1f] text-white' : 'text-[#6e6e73]'
                   }`}
                 >
-                  + Add
+                  + Add New
                 </button>
                 <button
                   type="button"
-                  onClick={() => setView('list')}
+                  onClick={() => {
+                    resetSongForm()
+                    resetMerchForm()
+                    setView('list')
+                  }}
                   className={`rounded-full px-3.5 py-1.5 text-[12px] font-semibold transition ${
                     view === 'list' ? 'bg-[#1d1d1f] text-white' : 'text-[#6e6e73]'
                   }`}
@@ -508,13 +482,28 @@ export function AdminModal({
               </div>
             </div>
 
-            {tab === 'songs' && view === 'add' && (
-              <form onSubmit={handleAddSong} className="mt-6 space-y-5">
-                <PhotoDropzone
-                  label="Cover Photo"
-                  value={coverUrl}
-                  onChange={setCoverUrl}
-                />
+            {/* Editing Banner */}
+            {view === 'form' && isEditing && (
+              <div className="mt-5 flex items-center justify-between rounded-2xl bg-[#ede6f5] px-4 py-2.5 text-xs font-semibold text-[#7a29a8]">
+                <span>Editing existing {tab === 'songs' ? 'song' : 'merch item'}</span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    resetSongForm()
+                    resetMerchForm()
+                    setView('list')
+                  }}
+                  className="rounded-full bg-white px-3 py-1 text-[11px] font-semibold text-[#1d1d1f] hover:bg-[#f5f5f7]"
+                >
+                  Cancel Edit
+                </button>
+              </div>
+            )}
+
+            {/* SONG ADD / EDIT FORM */}
+            {tab === 'songs' && view === 'form' && (
+              <form onSubmit={handleSaveSong} className="mt-5 space-y-5">
+                <PhotoUploader label="Cover Photo" value={coverUrl} onChange={setCoverUrl} />
 
                 <div>
                   <label className="mb-1.5 block text-[13px] font-medium text-[#1d1d1f]">
@@ -590,7 +579,6 @@ export function AdminModal({
                   </div>
                 </div>
 
-                {/* Show on Home iOS toggle */}
                 <button
                   type="button"
                   role="switch"
@@ -620,29 +608,35 @@ export function AdminModal({
                   disabled={loading}
                   className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-full bg-[#1d1d1f] text-[14px] font-semibold text-white transition hover:bg-[#af52de] disabled:opacity-50"
                 >
-                  <PlusIcon className="h-4 w-4" />
-                  {loading ? 'Saving...' : 'Publish Song'}
+                  {editingSongId !== null ? <SaveIcon className="h-4 w-4" /> : <PlusIcon className="h-4 w-4" />}
+                  {loading ? 'Saving...' : editingSongId !== null ? 'Save Changes' : 'Publish Song'}
                 </button>
               </form>
             )}
 
+            {/* SONGS MANAGE LIST */}
             {tab === 'songs' && view === 'list' && (
               <ul className="mt-6 space-y-2.5">
-                {songs.map(s => (
+                {songs.map((s, idx) => (
                   <li
                     key={s.id}
-                    className="flex items-center justify-between gap-3 rounded-2xl bg-[#f5f5f7] p-3"
+                    className="flex items-center justify-between gap-2.5 rounded-2xl bg-[#f5f5f7] p-3"
                   >
                     <div className="flex min-w-0 items-center gap-3">
-                      <img src={s.coverUrl} alt="" className="h-12 w-12 rounded-xl object-cover" />
+                      <img src={s.coverUrl} alt="" className="h-12 w-12 shrink-0 rounded-xl object-cover" />
                       <div className="min-w-0">
-                        <p className="truncate text-[14px] font-semibold text-[#1d1d1f]">{s.title}</p>
+                        <p className="truncate text-[14px] font-semibold text-[#1d1d1f]">
+                          <span className="mr-1.5 text-[11px] text-[#af52de] tabular-nums">
+                            {String(idx + 1).padStart(2, '0')}
+                          </span>
+                          {s.title}
+                        </p>
                         <p className="text-[12px] text-[#6e6e73]">
                           {s.artist} · {s.duration}
                         </p>
                       </div>
                     </div>
-                    <div className="flex shrink-0 items-center gap-2">
+                    <div className="flex shrink-0 items-center gap-1.5">
                       <button
                         type="button"
                         onClick={() => void handleToggleSongHome(s)}
@@ -654,13 +648,23 @@ export function AdminModal({
                         title="Toggle visibility on Home page"
                       >
                         <HomeIcon className="h-3.5 w-3.5" />
-                        <span>{s.featured ? 'On Home' : 'Hidden'}</span>
+                        <span className="hidden sm:inline">{s.featured ? 'On Home' : 'Hidden'}</span>
                       </button>
                       <button
                         type="button"
-                        onClick={() => handleDeleteSong(s.id)}
+                        onClick={() => startEditSong(s)}
+                        aria-label={`Edit ${s.title}`}
+                        title="Edit song"
+                        className="grid h-9 w-9 place-items-center rounded-full bg-white text-[#1d1d1f] transition hover:bg-[#ede6f5] hover:text-[#7a29a8]"
+                      >
+                        <PencilIcon className="h-3.5 w-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => void handleDeleteSong(s.id)}
                         aria-label={`Delete ${s.title}`}
-                        className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-white text-[#6e6e73] transition hover:bg-red-50 hover:text-red-600"
+                        title="Delete song"
+                        className="grid h-9 w-9 place-items-center rounded-full bg-white text-[#6e6e73] transition hover:bg-red-50 hover:text-red-600"
                       >
                         <Trash2Icon className="h-4 w-4" />
                       </button>
@@ -670,13 +674,10 @@ export function AdminModal({
               </ul>
             )}
 
-            {tab === 'merch' && view === 'add' && (
-              <form onSubmit={handleAddMerch} className="mt-6 space-y-5">
-                <PhotoDropzone
-                  label="Product Photo"
-                  value={merchImageUrl}
-                  onChange={setMerchImageUrl}
-                />
+            {/* MERCH ADD / EDIT FORM */}
+            {tab === 'merch' && view === 'form' && (
+              <form onSubmit={handleSaveMerch} className="mt-5 space-y-5">
+                <PhotoUploader label="Product Photo" value={merchImageUrl} onChange={setMerchImageUrl} />
 
                 <div>
                   <label className="mb-1.5 block text-[13px] font-medium text-[#1d1d1f]">
@@ -705,14 +706,18 @@ export function AdminModal({
                   </div>
                   <div>
                     <label className="mb-1.5 block text-[13px] font-medium text-[#1d1d1f]">
-                      Badge Label
+                      Status
                     </label>
-                    <input
-                      required
-                      value={editionLabel}
-                      onChange={e => setEditionLabel(e.target.value)}
-                      className="h-11 w-full rounded-2xl border border-[#d2d2d7] bg-[#fbfbfd] px-4 text-[14px] focus:border-[#af52de] focus:bg-white focus:outline-none"
-                    />
+                    <select
+                      value={merchStatus}
+                      onChange={e => setMerchStatus(e.target.value as MerchItem['status'])}
+                      className="h-11 w-full rounded-2xl border border-[#d2d2d7] bg-[#fbfbfd] px-3.5 text-[14px] focus:border-[#af52de] focus:bg-white focus:outline-none"
+                    >
+                      <option value="PRE_ORDER">Pre-Order Open</option>
+                      <option value="AVAILABLE">In Stock</option>
+                      <option value="LIMITED">Limited Edition</option>
+                      <option value="COMING_SOON">Coming Soon</option>
+                    </select>
                   </div>
                 </div>
 
@@ -744,7 +749,6 @@ export function AdminModal({
                   />
                 </div>
 
-                {/* Show on Home iOS toggle */}
                 <button
                   type="button"
                   role="switch"
@@ -774,27 +778,33 @@ export function AdminModal({
                   disabled={loading}
                   className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-full bg-[#1d1d1f] text-[14px] font-semibold text-white transition hover:bg-[#af52de] disabled:opacity-50"
                 >
-                  <PlusIcon className="h-4 w-4" />
-                  {loading ? 'Saving...' : 'Publish Merch'}
+                  {editingMerchId !== null ? <SaveIcon className="h-4 w-4" /> : <PlusIcon className="h-4 w-4" />}
+                  {loading ? 'Saving...' : editingMerchId !== null ? 'Save Changes' : 'Publish Merch'}
                 </button>
               </form>
             )}
 
+            {/* MERCH MANAGE LIST */}
             {tab === 'merch' && view === 'list' && (
               <ul className="mt-6 space-y-2.5">
-                {merch.map(m => (
+                {merch.map((m, idx) => (
                   <li
                     key={m.id}
-                    className="flex items-center justify-between gap-3 rounded-2xl bg-[#f5f5f7] p-3"
+                    className="flex items-center justify-between gap-2.5 rounded-2xl bg-[#f5f5f7] p-3"
                   >
                     <div className="flex min-w-0 items-center gap-3">
-                      <img src={m.imageUrl} alt="" className="h-12 w-12 rounded-xl object-cover" />
+                      <img src={m.imageUrl} alt="" className="h-12 w-12 shrink-0 rounded-xl object-cover" />
                       <div className="min-w-0">
-                        <p className="truncate text-[14px] font-semibold text-[#1d1d1f]">{m.name}</p>
+                        <p className="truncate text-[14px] font-semibold text-[#1d1d1f]">
+                          <span className="mr-1.5 text-[11px] text-[#af52de] tabular-nums">
+                            {String(idx + 1).padStart(2, '0')}
+                          </span>
+                          {m.name}
+                        </p>
                         <p className="text-[12px] text-[#6e6e73]">{m.price}</p>
                       </div>
                     </div>
-                    <div className="flex shrink-0 items-center gap-2">
+                    <div className="flex shrink-0 items-center gap-1.5">
                       <button
                         type="button"
                         onClick={() => void handleToggleMerchHome(m)}
@@ -806,13 +816,23 @@ export function AdminModal({
                         title="Toggle visibility on Home page"
                       >
                         <HomeIcon className="h-3.5 w-3.5" />
-                        <span>{m.featured ?? true ? 'On Home' : 'Hidden'}</span>
+                        <span className="hidden sm:inline">{m.featured ?? true ? 'On Home' : 'Hidden'}</span>
                       </button>
                       <button
                         type="button"
-                        onClick={() => handleDeleteMerch(m.id)}
+                        onClick={() => startEditMerch(m)}
+                        aria-label={`Edit ${m.name}`}
+                        title="Edit merch"
+                        className="grid h-9 w-9 place-items-center rounded-full bg-white text-[#1d1d1f] transition hover:bg-[#ede6f5] hover:text-[#7a29a8]"
+                      >
+                        <PencilIcon className="h-3.5 w-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => void handleDeleteMerch(m.id)}
                         aria-label={`Delete ${m.name}`}
-                        className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-white text-[#6e6e73] transition hover:bg-red-50 hover:text-red-600"
+                        title="Delete merch"
+                        className="grid h-9 w-9 place-items-center rounded-full bg-white text-[#6e6e73] transition hover:bg-red-50 hover:text-red-600"
                       >
                         <Trash2Icon className="h-4 w-4" />
                       </button>
