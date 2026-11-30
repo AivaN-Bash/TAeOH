@@ -67,6 +67,12 @@ public class DataSeeder implements CommandLineRunner {
                 "updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()" +
                 ")"
         );
+        jdbcTemplate.execute(
+                "CREATE INDEX IF NOT EXISTS idx_songs_display_order ON public.songs (display_order, id)"
+        );
+        jdbcTemplate.execute(
+                "CREATE INDEX IF NOT EXISTS idx_merch_display_order ON public.merch_items (display_order, id)"
+        );
 
         if (adminUserRepository.findByUsername(defaultAdminUsername).isEmpty()) {
             AdminUser admin = new AdminUser();

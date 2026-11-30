@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { lazy, memo, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { m, useMotionValue, useReducedMotion, useSpring, useTransform } from 'motion/react'
 import {
   ArrowUpRightIcon,
@@ -12,14 +12,17 @@ import {
   SparklesIcon,
   Trash2Icon,
 } from 'lucide-react'
-import { Calendar } from '@/components/ui/calendar'
-import { PhotoUploader } from '@/components/PhotoUploader'
 import {
   DEFAULT_SITE_COPY,
   parseUpcomingEvents,
   type SiteCopy,
   type UpcomingEvent,
 } from '@/data/siteCopy'
+
+const Calendar = lazy(() => import('@/components/ui/calendar').then(mod => ({ default: mod.Calendar })))
+const PhotoUploader = lazy(() =>
+  import('@/components/PhotoUploader').then(mod => ({ default: mod.PhotoUploader }))
+)
 
 interface UpcomingEventsSectionProps {
   siteCopy?: SiteCopy
@@ -294,44 +297,106 @@ function EventDateTimePicker({
       {/* Matching Pale-Lavender Calendar Popover */}
       {openCal && (
         <div className="absolute right-0 z-50 mt-2 rounded-2xl border-2 border-[#1d1d1f] bg-white p-3 shadow-[5px_5px_0px_#a288c7] sm:left-0 sm:right-auto">
-          <Calendar
-            mode="single"
-            selected={selectedDateObj}
-            onSelect={d => {
-              if (!d) return
-              const isoDate = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
-              setDateText(isoDate)
-              setHint(null)
-              const safeTime = normalizeTimeInput(timeText) ?? '20:00'
-              onChange(`${isoDate}T${safeTime}`)
-              setOpenCal(false)
-            }}
-          />
+          <Suspense fallback={<div className="h-[280px] w-[260px]" />}>
+            <Calendar
+              mode="single"
+              selected={selectedDateObj}
+              onSelect={d => {
+                if (!d) return
+                const isoDate = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+                setDateText(isoDate)
+                setHint(null)
+                const safeTime = normalizeTimeInput(timeText) ?? '20:00'
+                onChange(`${isoDate}T${safeTime}`)
+                setOpenCal(false)
+              }}
+            />
+          </Suspense>
         </div>
       )}
     </div>
   )
 }
 
-function HangingEventCard({
+/** Self-contained 1-second countdown so only these 4 tiles re-render each second */
+const EventCountdown = memo(function EventCountdown({
+  targetIso,
+  onExpire,
+}: {
+  targetIso: string
+  onExpire: () => void
+}) {
+  const [nowMs, setNowMs] = useState(() => Date.now())
+  const expiredRef = useRef(false)
+
+  useEffect(() => {
+    expiredRef.current = false
+    const id = window.setInterval(() => {
+      const now = Date.now()
+      setNowMs(now)
+      if (!expiredRef.current && parseLocalDateTimeMs(targetIso) <= now) {
+        expiredRef.current = true
+        onExpire()
+      }
+    }, 1000)
+    return () => window.clearInterval(id)
+  }, [targetIso, onExpire])
+
+  const countdown = getCountdown(targetIso, nowMs)
+
+  return (
+    <div className="mt-3.5">
+      <p className="mb-1.5 inline-flex items-center gap-1.5 text-[11px] font-medium text-white/65">
+        <ClockIcon className="h-3 w-3 text-[#c4b1e1]" />
+        {countdown.isPast ? 'Event started:' : 'Event starts in:'}
+      </p>
+
+      <div className="grid grid-cols-4 gap-1.5">
+        {[
+          { value: countdown.days, label: 'Days' },
+          { value: countdown.hours, label: 'Hrs' },
+          { value: countdown.minutes, label: 'Min' },
+          { value: countdown.seconds, label: 'Sec' },
+        ].map((unit, idx) => (
+          <div
+            key={unit.label}
+            className={`flex flex-col items-center justify-center rounded-xl border py-2 ${
+              idx === 3
+                ? 'border-[#a288c7]/45 bg-[#231f2e]'
+                : 'border-white/8 bg-white/[0.06]'
+            }`}
+          >
+            <span className="text-[15px] leading-none font-bold text-white tabular-nums xl:text-[16px]">
+              {unit.value}
+            </span>
+            <span className="mt-1 text-[9.5px] font-medium text-white/55">
+              {unit.label}
+            </span>
+          </div>
+        ))}
+      </div>
+    </div>
+  )
+})
+
+const HangingEventCard = memo(function HangingEventCard({
   event,
   index,
   totalCount,
-  nowMs,
   editing,
   onEdit,
   onDelete,
+  onExpire,
 }: {
   event: UpcomingEvent
   index: number
   totalCount: number
-  nowMs: number
   editing: boolean
   onEdit: (ev: UpcomingEvent) => void
   onDelete: (id: string) => void
+  onExpire: () => void
 }) {
   const prefersReduced = useReducedMotion()
-  const countdown = getCountdown(event.eventDate, nowMs)
   const ribbonColor = RIBBON_COLORS[index % RIBBON_COLORS.length]
   const extraDrop = DROP_OFFSETS[index % DROP_OFFSETS.length]
   const restTilt = index % 2 === 0 ? -1.1 : 1.1
@@ -509,38 +574,8 @@ function HangingEventCard({
                 )}
               </div>
 
-              {/* Live Ticking Countdown */}
-              <div className="mt-3.5">
-                <p className="mb-1.5 inline-flex items-center gap-1.5 text-[11px] font-medium text-white/65">
-                  <ClockIcon className="h-3 w-3 text-[#c4b1e1]" />
-                  {countdown.isPast ? 'Event started:' : 'Event starts in:'}
-                </p>
-
-                <div className="grid grid-cols-4 gap-1.5">
-                  {[
-                    { value: countdown.days, label: 'Days' },
-                    { value: countdown.hours, label: 'Hrs' },
-                    { value: countdown.minutes, label: 'Min' },
-                    { value: countdown.seconds, label: 'Sec' },
-                  ].map((unit, idx) => (
-                    <div
-                      key={unit.label}
-                      className={`flex flex-col items-center justify-center rounded-xl border py-2 ${
-                        idx === 3
-                          ? 'border-[#a288c7]/45 bg-[#231f2e]'
-                          : 'border-white/8 bg-white/[0.06]'
-                      }`}
-                    >
-                      <span className="text-[15px] leading-none font-bold text-white tabular-nums xl:text-[16px]">
-                        {unit.value}
-                      </span>
-                      <span className="mt-1 text-[9.5px] font-medium text-white/55">
-                        {unit.label}
-                      </span>
-                    </div>
-                  ))}
-                </div>
-              </div>
+              {/* Live Ticking Countdown (isolated 1s tick) */}
+              <EventCountdown targetIso={event.eventDate} onExpire={onExpire} />
 
               {/* Action CTA Button */}
               <a
@@ -558,7 +593,7 @@ function HangingEventCard({
       </m.div>
     </div>
   )
-}
+})
 
 export function UpcomingEventsSection({
   siteCopy = DEFAULT_SITE_COPY,
@@ -570,7 +605,8 @@ export function UpcomingEventsSection({
     [siteCopy.upcomingEventsJson]
   )
 
-  const [nowMs, setNowMs] = useState(() => Date.now())
+  const [expiryTick, setExpiryTick] = useState(() => Date.now())
+  const handleEventExpire = useCallback(() => setExpiryTick(Date.now()), [])
 
   // Automatically hide/remove events once their countdown reaches zero (max 4)
   const events = useMemo(
@@ -578,10 +614,10 @@ export function UpcomingEventsSection({
       allEvents
         .filter(ev => {
           const ts = parseLocalDateTimeMs(ev.eventDate)
-          return Number.isFinite(ts) && ts > nowMs
+          return Number.isFinite(ts) && ts > expiryTick
         })
         .slice(0, MAX_EVENTS),
-    [allEvents, nowMs]
+    [allEvents, expiryTick]
   )
 
   const railRef = useRef<HTMLDivElement>(null)
@@ -634,11 +670,6 @@ export function UpcomingEventsSection({
   const [saving, setSaving] = useState(false)
   const [notice, setNotice] = useState<string | null>(null)
   const [errorMsg, setErrorMsg] = useState<string | null>(null)
-
-  useEffect(() => {
-    const id = window.setInterval(() => setNowMs(Date.now()), 1000)
-    return () => window.clearInterval(id)
-  }, [])
 
   const resetForm = () => {
     setEditingId(null)
@@ -814,7 +845,9 @@ export function UpcomingEventsSection({
             )}
 
             <div className="grid grid-cols-1 gap-6 lg:grid-cols-[300px_1fr]">
-              <PhotoUploader label="Drop Your Event Photo" value={imageUrl} onChange={setImageUrl} />
+              <Suspense fallback={<div className="aspect-[16/10] w-full rounded-2xl bg-[#f5f5f7]" />}>
+                <PhotoUploader label="Drop Your Event Photo" value={imageUrl} onChange={setImageUrl} />
+              </Suspense>
 
               <div className="flex flex-col justify-between space-y-4">
                 <div className="space-y-3.5">
@@ -933,10 +966,10 @@ export function UpcomingEventsSection({
                 event={ev}
                 index={idx}
                 totalCount={events.length}
-                nowMs={nowMs}
                 editing={editing}
                 onEdit={startEdit}
                 onDelete={id => void handleDelete(id)}
+                onExpire={handleEventExpire}
               />
             ))}
           </div>

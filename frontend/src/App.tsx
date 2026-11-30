@@ -1,16 +1,21 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react'
 import { domAnimation, LazyMotion } from 'motion/react'
 import { PencilIcon } from 'lucide-react'
 import { TaeohHero, type TaeohShowcaseDisc } from '@/components/TaeohHero'
-import { LiveScheduleSection } from '@/components/LiveScheduleSection'
 import { UpcomingEventsSection } from '@/components/UpcomingEventsSection'
 import { PageNavbar, type PageRoute } from '@/components/PageNavbar'
 import { SongsSection } from '@/components/SongsSection'
 import { MerchSection } from '@/components/MerchSection'
 import { BrandStrip } from '@/components/BrandStrip'
-import { AdminModal } from '@/components/AdminModal'
 import { BackToTop } from '@/components/BackToTop'
 import { StatusScreen } from '@/components/ErrorBoundary'
+
+const LiveScheduleSection = lazy(() =>
+  import('@/components/LiveScheduleSection').then(m => ({ default: m.LiveScheduleSection }))
+)
+const AdminModal = lazy(() =>
+  import('@/components/AdminModal').then(m => ({ default: m.AdminModal }))
+)
 import { SEED_MERCH, SEED_SONGS } from '@/data/seed'
 import {
   DEFAULT_SITE_COPY,
@@ -257,13 +262,15 @@ export function App() {
                 editMode={isAdminLoggedIn && editMode}
                 onEditSection={() => openCopyEditor('merch')}
               />
-              <LiveScheduleSection
-                siteCopy={siteCopy}
-                isAdminLoggedIn={isAdminLoggedIn}
-                onSaveScheduleEvents={handleSaveScheduleEvents}
-                editMode={isAdminLoggedIn && editMode}
-                onEditSection={() => openCopyEditor('schedule')}
-              />
+              <Suspense fallback={<div className="h-[460px] bg-[#ede7f6]" />}>
+                <LiveScheduleSection
+                  siteCopy={siteCopy}
+                  isAdminLoggedIn={isAdminLoggedIn}
+                  onSaveScheduleEvents={handleSaveScheduleEvents}
+                  editMode={isAdminLoggedIn && editMode}
+                  onEditSection={() => openCopyEditor('schedule')}
+                />
+              </Suspense>
               <BrandStrip onNavigate={navigate} />
             </main>
           </>
@@ -337,49 +344,53 @@ export function App() {
           </div>
         )}
 
-        <AdminModal
-          open={adminOpen}
-          onClose={() => setAdminOpen(false)}
-          songs={songs}
-          merch={merch}
-          siteCopy={siteCopy}
-          onSiteCopyChange={setSiteCopy}
-          editMode={editMode}
-          onToggleEditMode={() => setEditMode(v => !v)}
-          initialTab={initialAdminTab}
-          onClearInitialTab={() => setInitialAdminTab(null)}
-          initialCopySection={initialCopySection}
-          onClearInitialCopySection={() => setInitialCopySection(null)}
-          isLoggedIn={isAdminLoggedIn}
-          onAuthChange={loggedIn => {
-            setIsAdminLoggedIn(loggedIn)
-            if (!loggedIn) setEditMode(false)
-          }}
-          onCatalogUpdated={loadCatalog}
-          onLocalSongAdd={song => setSongs(prev => sortByDisplayOrder([...prev, song]))}
-          onLocalSongUpdate={song =>
-            setSongs(prev => sortByDisplayOrder(prev.map(s => (s.id === song.id ? song : s))))
-          }
-          onLocalSongDelete={id => setSongs(prev => prev.filter(s => s.id !== id))}
-          onLocalSongToggleHome={(id, featured) =>
-            setSongs(prev => prev.map(s => (s.id === id ? { ...s, featured } : s)))
-          }
-          onLocalSongOrderChange={(id, displayOrder) =>
-            setSongs(prev => swapFeaturedOrder(prev, id, displayOrder, false))
-          }
-          onLocalMerchAdd={item => setMerch(prev => sortByDisplayOrder([...prev, item]))}
-          onLocalMerchUpdate={item =>
-            setMerch(prev => sortByDisplayOrder(prev.map(m => (m.id === item.id ? item : m))))
-          }
-          onLocalMerchDelete={id => setMerch(prev => prev.filter(m => m.id !== id))}
-          onLocalMerchToggleHome={(id, featured) =>
-            setMerch(prev => prev.map(m => (m.id === id ? { ...m, featured } : m)))
-          }
-          onLocalMerchOrderChange={(id, displayOrder) =>
-            setMerch(prev => swapFeaturedOrder(prev, id, displayOrder, true))
-          }
-          dataSource={dataSource}
-        />
+        {adminOpen && (
+          <Suspense fallback={null}>
+            <AdminModal
+              open={adminOpen}
+              onClose={() => setAdminOpen(false)}
+              songs={songs}
+              merch={merch}
+              siteCopy={siteCopy}
+              onSiteCopyChange={setSiteCopy}
+              editMode={editMode}
+              onToggleEditMode={() => setEditMode(v => !v)}
+              initialTab={initialAdminTab}
+              onClearInitialTab={() => setInitialAdminTab(null)}
+              initialCopySection={initialCopySection}
+              onClearInitialCopySection={() => setInitialCopySection(null)}
+              isLoggedIn={isAdminLoggedIn}
+              onAuthChange={loggedIn => {
+                setIsAdminLoggedIn(loggedIn)
+                if (!loggedIn) setEditMode(false)
+              }}
+              onCatalogUpdated={loadCatalog}
+              onLocalSongAdd={song => setSongs(prev => sortByDisplayOrder([...prev, song]))}
+              onLocalSongUpdate={song =>
+                setSongs(prev => sortByDisplayOrder(prev.map(s => (s.id === song.id ? song : s))))
+              }
+              onLocalSongDelete={id => setSongs(prev => prev.filter(s => s.id !== id))}
+              onLocalSongToggleHome={(id, featured) =>
+                setSongs(prev => prev.map(s => (s.id === id ? { ...s, featured } : s)))
+              }
+              onLocalSongOrderChange={(id, displayOrder) =>
+                setSongs(prev => swapFeaturedOrder(prev, id, displayOrder, false))
+              }
+              onLocalMerchAdd={item => setMerch(prev => sortByDisplayOrder([...prev, item]))}
+              onLocalMerchUpdate={item =>
+                setMerch(prev => sortByDisplayOrder(prev.map(m => (m.id === item.id ? item : m))))
+              }
+              onLocalMerchDelete={id => setMerch(prev => prev.filter(m => m.id !== id))}
+              onLocalMerchToggleHome={(id, featured) =>
+                setMerch(prev => prev.map(m => (m.id === id ? { ...m, featured } : m)))
+              }
+              onLocalMerchOrderChange={(id, displayOrder) =>
+                setMerch(prev => swapFeaturedOrder(prev, id, displayOrder, true))
+              }
+              dataSource={dataSource}
+            />
+          </Suspense>
+        )}
       </div>
     </LazyMotion>
   )
