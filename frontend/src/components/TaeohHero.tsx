@@ -535,9 +535,9 @@ const InkSplash = ({ onOpen }: { onOpen: () => void }) => {
       style={{ maskImage, WebkitMaskImage: maskImage }}
       onPointerDown={open}
     >
-      <div className="ea-wrap flex h-19 shrink-0 items-center justify-between">
+      <div className="ea-wrap flex h-19 shrink-0 items-center justify-center sm:justify-between">
         <m.p
-          className="text-ea-page/70 flex gap-[0.6em] text-[11px] font-medium tracking-[0.2em] uppercase"
+          className="text-ea-page/70 flex gap-[0.6em] text-[10px] font-medium tracking-[0.18em] uppercase sm:text-[11px] sm:tracking-[0.2em]"
           initial={{ opacity: 0 }}
           animate={tracing ? { opacity: 1 } : undefined}
           transition={{ delay: 0.15, duration: 0.7 }}
@@ -549,19 +549,19 @@ const InkSplash = ({ onOpen }: { onOpen: () => void }) => {
             </Fragment>
           ))}
         </m.p>
-        <span className="font-mono-tech text-[11px] tracking-[0.18em] text-[#f5f5f7]/50 uppercase">
+        <span className="hidden text-[11px] font-medium tracking-[0.16em] text-[#f5f5f7]/50 uppercase sm:inline">
           Click or press any key
         </span>
       </div>
 
-      <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
-        <svg viewBox="0 23 1000 414" className="ea-splash-name font-ea-display font-extrabold">
+      <div className="pointer-events-none absolute inset-0 flex items-center justify-center px-5">
+        <svg viewBox="0 0 1280 440" className="ea-splash-name font-ea-display font-extrabold">
           <defs>
             <clipPath id={wipeId}>
               <m.rect
                 x={0}
                 y={0}
-                width={1000}
+                width={1280}
                 height={440}
                 style={{ originX: 0 }}
                 initial={{ scaleX: 0 }}
@@ -575,30 +575,37 @@ const InkSplash = ({ onOpen }: { onOpen: () => void }) => {
                 cy={230}
                 r={FLOOD.fromRadius}
                 initial={{ x: -260, scale: 1 }}
-                animate={tracing ? { x: 500, scale: FLOOD.toRadius / FLOOD.fromRadius } : undefined}
+                animate={tracing ? { x: 640, scale: (FLOOD.toRadius * 1.2) / FLOOD.fromRadius } : undefined}
                 transition={{ delay: SPLASH.floodAt, duration: SPLASH.floodDuration, ease: SWEEP_EASE }}
               />
             </clipPath>
           </defs>
 
           <g clipPath={`url(#${wipeId})`} filter="url(#ea-ink-outline)" textAnchor="middle">
-            <text x={500} y={248} fontSize={230} letterSpacing="0.02em" fill="var(--color-ea-accent)">
+            <text x={640} y={230} fontSize={190} letterSpacing="-0.02em" fill="var(--color-ea-accent)">
               {NAME.first.toUpperCase()}
             </text>
-            <text x={500} y={414} fontSize={170} letterSpacing="0.02em" fill="var(--color-ea-page)">
+            <text x={640} y={390} fontSize={145} letterSpacing="-0.02em" fill="var(--color-ea-page)">
               {NAME.last.toUpperCase()}
             </text>
           </g>
 
           <g clipPath={`url(#${clipId})`} textAnchor="middle">
-            <text x={500} y={248} fontSize={230} letterSpacing="0.02em" fill="var(--color-ea-accent)">
+            <text x={640} y={230} fontSize={190} letterSpacing="-0.02em" fill="var(--color-ea-accent)">
               {NAME.first.toUpperCase()}
             </text>
-            <text x={500} y={414} fontSize={170} letterSpacing="0.02em" fill="var(--color-ea-page)">
+            <text x={640} y={390} fontSize={145} letterSpacing="-0.02em" fill="var(--color-ea-page)">
               {NAME.last.toUpperCase()}
             </text>
           </g>
         </svg>
+      </div>
+
+      {/* Mobile-friendly bottom hint */}
+      <div className="pointer-events-none mt-auto pb-8 text-center sm:hidden">
+        <span className="text-[11px] font-medium tracking-[0.18em] text-[#f5f5f7]/45 uppercase">
+          Tap anywhere to skip
+        </span>
       </div>
     </m.div>
   )
