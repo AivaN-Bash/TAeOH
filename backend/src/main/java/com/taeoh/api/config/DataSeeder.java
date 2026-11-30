@@ -73,6 +73,13 @@ public class DataSeeder implements CommandLineRunner {
         jdbcTemplate.execute(
                 "CREATE INDEX IF NOT EXISTS idx_merch_display_order ON public.merch_items (display_order, id)"
         );
+        jdbcTemplate.execute(
+                "ALTER TABLE IF EXISTS public.merch_items DROP CONSTRAINT IF EXISTS merch_items_status_check"
+        );
+        jdbcTemplate.execute(
+                "ALTER TABLE IF EXISTS public.merch_items ADD CONSTRAINT merch_items_status_check " +
+                "CHECK (status IN ('AVAILABLE', 'PRE_ORDER', 'LIMITED', 'COMING_SOON', 'SOLD_OUT'))"
+        );
 
         if (adminUserRepository.findByUsername(defaultAdminUsername).isEmpty()) {
             AdminUser admin = new AdminUser();

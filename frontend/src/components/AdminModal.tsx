@@ -1044,6 +1044,7 @@ export function AdminModal({
                       <option value="AVAILABLE">In Stock</option>
                       <option value="LIMITED">Limited Edition</option>
                       <option value="COMING_SOON">Coming Soon</option>
+                      <option value="SOLD_OUT">Sold Out</option>
                     </select>
                   </div>
                 </div>

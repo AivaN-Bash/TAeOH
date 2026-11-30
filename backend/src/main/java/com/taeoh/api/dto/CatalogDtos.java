@@ -31,8 +31,8 @@ public class CatalogDtos {
             @NotBlank String price,
             @NotBlank
             @Pattern(
-                    regexp = "^(AVAILABLE|PRE_ORDER|LIMITED|COMING_SOON)$",
-                    message = "must be AVAILABLE, PRE_ORDER, LIMITED, or COMING_SOON"
+                    regexp = "^(AVAILABLE|PRE_ORDER|LIMITED|COMING_SOON|SOLD_OUT)$",
+                    message = "must be AVAILABLE, PRE_ORDER, LIMITED, COMING_SOON, or SOLD_OUT"
             )
             String status,
             @NotBlank String imageUrl,

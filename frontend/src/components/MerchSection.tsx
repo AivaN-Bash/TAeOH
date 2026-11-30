@@ -21,6 +21,7 @@ const STATUS_BADGE: Record<MerchItem['status'], string> = {
   PRE_ORDER: 'Pre-Order Open',
   LIMITED: 'Limited Edition',
   COMING_SOON: 'Notify / Waitlist',
+  SOLD_OUT: 'Sold Out',
 }
 
 export function MerchSection({
@@ -115,16 +116,29 @@ export function MerchSection({
           <div className="grid grid-cols-1 gap-8 lg:grid-cols-2">
             {items.map((item, idx) => {
               const num = String(idx + 1).padStart(2, '0')
+              const isSoldOut = item.status === 'SOLD_OUT'
               return (
                 <article
                   key={item.id}
-                  className="group flex flex-col overflow-hidden rounded-3xl border-2 border-[#1d1d1f] bg-white shadow-[6px_6px_0px_#1d1d1f] transition duration-300 hover:-translate-y-1.5 hover:shadow-[10px_10px_0px_#a288c7]"
+                  className={cn(
+                    'group flex flex-col overflow-hidden rounded-3xl border-2 border-[#1d1d1f] bg-white shadow-[6px_6px_0px_#1d1d1f] transition duration-300',
+                    isSoldOut
+                      ? 'opacity-95'
+                      : 'hover:-translate-y-1.5 hover:shadow-[10px_10px_0px_#a288c7]'
+                  )}
                 >
                   <div className="flex items-center justify-between border-b border-[#1d1d1f]/10 px-6 py-4">
                     <span className="inline-flex -skew-x-6 rounded-md bg-[#1d1d1f] px-2.5 py-1 text-[11px] font-bold tracking-[0.12em] text-white tabular-nums uppercase">
                       MERCH {num}
                     </span>
-                    <span className="rounded-full bg-[#f2eef8] px-3 py-1 text-[11px] font-semibold text-[#6f5894]">
+                    <span
+                      className={cn(
+                        'rounded-full px-3 py-1 text-[11px] font-semibold',
+                        isSoldOut
+                          ? 'bg-[#1d1d1f]/8 text-[#6e6e73]'
+                          : 'bg-[#f2eef8] text-[#6f5894]'
+                      )}
+                    >
                       {STATUS_BADGE[item.status]}
                     </span>
                   </div>
@@ -135,17 +149,74 @@ export function MerchSection({
                       alt={item.name}
                       loading="lazy"
                       decoding="async"
-                      className="h-full w-full object-cover transition duration-500 group-hover:scale-105"
+                      className={cn(
+                        'h-full w-full object-cover transition duration-500',
+                        isSoldOut
+                          ? 'scale-[1.01] grayscale opacity-40 brightness-90'
+                          : 'group-hover:scale-105'
+                      )}
                     />
                     <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#1d1d1f]/65 via-transparent to-transparent" />
-                    <span className="absolute right-5 bottom-4 -skew-x-6 rounded-lg border border-[#1d1d1f] bg-white px-3.5 py-1.5 text-xs font-bold text-[#1d1d1f] shadow-[3px_3px_0px_#1d1d1f]">
+
+                    {/* Apple-Editorial Geometric Cross Sold Out Overlay */}
+                    {isSoldOut && (
+                      <div
+                        aria-label="Sold out"
+                        className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center bg-[#16151a]/38 backdrop-blur-[1.5px]"
+                      >
+                        <div className="relative flex flex-col items-center justify-center">
+                          {/* Adapted minimalist 4-way diagonal cross-arrow emblem */}
+                          <svg
+                            viewBox="0 0 88 96"
+                            aria-hidden="true"
+                            className="h-20 w-20 text-white/88 drop-shadow-[0_6px_18px_rgba(0,0,0,0.45)] sm:h-24 sm:w-24"
+                            fill="none"
+                          >
+                            {/* Clean top architectural bar */}
+                            <rect x="14" y="6" width="60" height="10" rx="3" fill="currentColor" opacity="0.92" />
+                            {/* Crisp 4-way geometric diagonal cross with corner arrowheads */}
+                            <path
+                              d="M22 26 L66 70 M66 26 L22 70"
+                              stroke="currentColor"
+                              strokeWidth="6.5"
+                              strokeLinecap="round"
+                            />
+                            {/* Four corner chevrons */}
+                            <path
+                              d="M20 42 V24 H38 M50 24 H68 V42 M68 54 V72 H50 M38 72 H20 V54"
+                              stroke="currentColor"
+                              strokeWidth="6"
+                              strokeLinecap="round"
+                              strokeLinejoin="round"
+                            />
+                          </svg>
+
+                          {/* Frosted Apple Sold Out Pill */}
+                          <span className="mt-1.5 inline-flex -skew-x-6 items-center rounded-md border border-[#1d1d1f]/15 bg-white/95 px-3.5 py-1 text-[11px] font-extrabold tracking-[0.18em] text-[#1d1d1f] uppercase shadow-[3px_3px_0px_#a288c7] backdrop-blur-md">
+                            SOLD OUT
+                          </span>
+                        </div>
+                      </div>
+                    )}
+
+                    <span
+                      className={cn(
+                        'absolute right-5 bottom-4 -skew-x-6 rounded-lg border border-[#1d1d1f] bg-white px-3.5 py-1.5 text-xs font-bold text-[#1d1d1f] shadow-[3px_3px_0px_#1d1d1f]',
+                        isSoldOut && 'line-through opacity-70'
+                      )}
+                    >
                       {item.price}
                     </span>
                   </div>
 
                   <div className="flex flex-1 flex-col justify-between gap-6 p-6 sm:p-8">
                     <div>
-                      <h3 className="text-[22px] leading-tight font-bold tracking-[-0.025em] text-[#1d1d1f] sm:text-[26px]">
+                      <h3
+                        className={cn(
+                          'text-[22px] leading-tight font-bold tracking-[-0.025em] sm:text-[26px]',
+                          isSoldOut ? 'text-[#6e6e73]' : 'text-[#1d1d1f]'
+                        )}
+                      >
                         {item.name}
                       </h3>
                       <p className="mt-3 text-sm leading-relaxed text-[#6e6e73]">
@@ -158,16 +229,26 @@ export function MerchSection({
                         ITEM {num} / {String(items.length).padStart(2, '0')}
                       </div>
 
-                      <a
-                        href={item.googleFormUrl}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="inline-flex items-center gap-2.5 rounded-full bg-[#1d1d1f] px-6 py-3 text-xs font-bold tracking-[0.14em] text-white uppercase transition hover:bg-[#a288c7]"
-                      >
-                        <ShoppingBagIcon className="h-4 w-4" />
-                        <span>Buy · Google Form</span>
-                        <ExternalLinkIcon className="h-3.5 w-3.5" />
-                      </a>
+                      {isSoldOut ? (
+                        <span
+                          aria-disabled="true"
+                          className="inline-flex cursor-not-allowed items-center gap-2 rounded-full bg-[#e8e8ed] px-6 py-3 text-xs font-bold tracking-[0.14em] text-[#6e6e73] uppercase select-none"
+                        >
+                          <ShoppingBagIcon className="h-4 w-4 opacity-60" />
+                          <span>Sold Out</span>
+                        </span>
+                      ) : (
+                        <a
+                          href={item.googleFormUrl}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="inline-flex items-center gap-2.5 rounded-full bg-[#1d1d1f] px-6 py-3 text-xs font-bold tracking-[0.14em] text-white uppercase transition hover:bg-[#a288c7]"
+                        >
+                          <ShoppingBagIcon className="h-4 w-4" />
+                          <span>Buy · Google Form</span>
+                          <ExternalLinkIcon className="h-3.5 w-3.5" />
+                        </a>
+                      )}
                     </div>
                   </div>
                 </article>

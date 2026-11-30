@@ -19,7 +19,7 @@ export interface MerchItem {
   editionLabel: string
   description: string
   price: string
-  status: 'AVAILABLE' | 'PRE_ORDER' | 'LIMITED' | 'COMING_SOON'
+  status: 'AVAILABLE' | 'PRE_ORDER' | 'LIMITED' | 'COMING_SOON' | 'SOLD_OUT'
   imageUrl: string
   googleFormUrl: string
   featured?: boolean

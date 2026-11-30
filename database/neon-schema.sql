@@ -34,7 +34,7 @@ CREATE TABLE IF NOT EXISTS public.merch_items (
   description TEXT NOT NULL,
   price TEXT NOT NULL,
   status TEXT NOT NULL DEFAULT 'PRE_ORDER'
-    CHECK (status IN ('AVAILABLE', 'PRE_ORDER', 'LIMITED', 'COMING_SOON')),
+    CHECK (status IN ('AVAILABLE', 'PRE_ORDER', 'LIMITED', 'COMING_SOON', 'SOLD_OUT')),
   image_url TEXT NOT NULL,
   google_form_url TEXT NOT NULL,
   featured BOOLEAN NOT NULL DEFAULT TRUE,
