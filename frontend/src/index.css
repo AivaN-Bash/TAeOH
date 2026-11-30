@@ -5,18 +5,18 @@
   --color-apple-surface: #ffffff;
   --color-apple-ink: #1d1d1f;
   --color-apple-muted: #6e6e73;
-  --color-apple-purple: #af52de;
-  --color-apple-purple-bright: #bf5af2;
-  --color-apple-indigo: #5e5ce6;
-  --color-apple-lavender: #ede6f5;
+  --color-apple-purple: #a288c7;
+  --color-apple-purple-bright: #c4b1e1;
+  --color-apple-indigo: #9da8e8;
+  --color-apple-lavender: #f2eef8;
   --color-apple-border: rgba(29, 29, 31, 0.12);
 
   --color-background: #f5f5f7;
   --color-foreground: #1d1d1f;
   --color-popover: #ffffff;
   --color-popover-foreground: #1d1d1f;
-  --color-accent: #ede6f5;
-  --color-accent-foreground: #7a29a8;
+  --color-accent: #f2eef8;
+  --color-accent-foreground: #6f5894;
   --color-border: rgba(29, 29, 31, 0.12);
 
   --font-impact: 'Anton', Impact, ui-sans-serif, sans-serif;

@@ -63,10 +63,10 @@ export function App() {
     const featured = pool.slice(0, 4)
     const arts: TaeohShowcaseDisc['art'][] = ['starlight', 'violet', 'midnight', 'sakura']
     const palettes = [
-      { cover: '#1d1d1f', type: '#ffffff', spine: '#af52de' },
-      { cover: '#2a183b', type: '#f5f5f7', spine: '#bf5af2' },
-      { cover: '#1d1d1f', type: '#ffffff', spine: '#5e5ce6' },
-      { cover: '#311a47', type: '#f5f5f7', spine: '#af52de' },
+      { cover: '#1d1d1f', type: '#ffffff', spine: '#a288c7' },
+      { cover: '#2a183b', type: '#f5f5f7', spine: '#c4b1e1' },
+      { cover: '#1d1d1f', type: '#ffffff', spine: '#9da8e8' },
+      { cover: '#311a47', type: '#f5f5f7', spine: '#a288c7' },
     ]
     return featured.map((song, idx) => ({
       label: idx === 0 ? 'Latest Release' : `Featured 0${idx + 1}`,

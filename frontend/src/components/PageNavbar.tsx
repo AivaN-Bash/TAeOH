@@ -61,8 +61,8 @@ export function PageNavbar({
                 className={cn(
                   'h-9 rounded-full px-4 text-[12px] font-bold tracking-[0.1em] uppercase transition',
                   active
-                    ? '-skew-x-6 bg-[#af52de] text-white shadow-[3px_3px_0px_#1d1d1f]'
-                    : 'text-[#1d1d1f] hover:bg-[#ede6f5] hover:text-[#7a29a8]'
+                    ? '-skew-x-6 bg-[#a288c7] text-white shadow-[3px_3px_0px_#1d1d1f]'
+                    : 'text-[#1d1d1f] hover:bg-[#f2eef8] hover:text-[#6f5894]'
                 )}
               >
                 {item.label}
@@ -82,8 +82,8 @@ export function PageNavbar({
             className={cn(
               'inline-flex h-9 items-center justify-center gap-2 rounded-full border px-3 text-[11px] font-semibold tracking-[0.1em] uppercase transition lg:h-10 lg:px-4',
               isAdminLoggedIn
-                ? 'border-[#af52de] bg-[#af52de]/10 text-[#7a29a8]'
-                : 'border-[#1d1d1f]/15 bg-white/80 text-[#1d1d1f] hover:border-[#af52de] hover:text-[#af52de]'
+                ? 'border-[#a288c7] bg-[#a288c7]/10 text-[#6f5894]'
+                : 'border-[#1d1d1f]/15 bg-white/80 text-[#1d1d1f] hover:border-[#a288c7] hover:text-[#a288c7]'
             )}
             aria-label="Open TAeOH Studio Admin"
           >
@@ -95,7 +95,7 @@ export function PageNavbar({
             href="https://www.youtube.com/c/TAeOH"
             target="_blank"
             rel="noreferrer"
-            className="hidden h-10 items-center gap-1.5 rounded-full bg-[#1d1d1f] px-4 text-[11px] font-bold tracking-[0.12em] text-white uppercase transition hover:bg-[#af52de] lg:inline-flex"
+            className="hidden h-10 items-center gap-1.5 rounded-full bg-[#1d1d1f] px-4 text-[11px] font-bold tracking-[0.12em] text-white uppercase transition hover:bg-[#a288c7] lg:inline-flex"
           >
             <span>YouTube</span>
             <ArrowUpRightIcon className="h-3.5 w-3.5" />
@@ -138,7 +138,7 @@ export function PageNavbar({
                   className={cn(
                     'flex h-12 items-center justify-between rounded-2xl px-4 text-left text-[17px] font-semibold transition',
                     currentPage === item.id
-                      ? 'bg-[#ede6f5] text-[#7a29a8]'
+                      ? 'bg-[#f2eef8] text-[#6f5894]'
                       : 'text-[#1d1d1f] active:bg-[#f5f5f7]'
                   )}
                 >

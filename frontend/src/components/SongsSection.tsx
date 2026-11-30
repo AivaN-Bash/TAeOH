@@ -57,7 +57,7 @@ export function SongsSection({
     <section
       id="songs"
       className={cn(
-        'relative bg-[#af52de] text-white',
+        'relative bg-[#a288c7] text-white',
         mode === 'page' ? 'min-h-[calc(100svh-56px)] py-14 sm:py-20' : 'py-20 sm:py-24'
       )}
     >
@@ -98,7 +98,7 @@ export function SongsSection({
                     type="button"
                     onClick={() => setQuery('')}
                     aria-label="Clear search"
-                    className="absolute top-1/2 right-3.5 -translate-y-1/2 rounded-full p-1 text-[#6e6e73] hover:bg-[#ede6f5] hover:text-[#1d1d1f]"
+                    className="absolute top-1/2 right-3.5 -translate-y-1/2 rounded-full p-1 text-[#6e6e73] hover:bg-[#f2eef8] hover:text-[#1d1d1f]"
                   >
                     <XIcon className="h-4 w-4" />
                   </button>
@@ -202,7 +202,7 @@ export function SongsSection({
                           <p className="line-clamp-1 text-[13.5px] font-semibold tracking-[-0.01em] drop-shadow">
                             {song.title}
                           </p>
-                          <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full border border-white/25 bg-[#af52de] text-white shadow-md transition group-hover:scale-110">
+                          <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full border border-white/25 bg-[#a288c7] text-white shadow-md transition group-hover:scale-110">
                             <PlayIcon className="h-3.5 w-3.5 fill-current" />
                           </span>
                         </div>

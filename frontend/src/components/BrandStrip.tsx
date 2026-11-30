@@ -49,7 +49,7 @@ const PLATFORMS = [
   {
     name: 'Merch',
     href: '/merch',
-    color: '#BF5AF2',
+    color: '#C4B1E1',
     icon: <TaeohLogo size={28} />,
   },
 ]
@@ -59,8 +59,8 @@ export function BrandStrip({ onNavigate }: BrandStripProps) {
     <footer className="relative overflow-hidden bg-[#0b0b0c] text-[#f5f5f7]">
       {/* Sleek flowing prism glow edge along the top of the footer */}
       <div aria-hidden="true" className="pointer-events-none relative w-full">
-        <div className="animate-prism h-[2px] w-full bg-[linear-gradient(90deg,#af52de,#5e5ce6,#d982ff,#ff6bcb,#af52de)] bg-[length:220%_100%]" />
-        <div className="animate-prism absolute top-0 left-1/2 h-5 w-4/5 -translate-x-1/2 rounded-full bg-[linear-gradient(90deg,#af52de,#5e5ce6,#d982ff,#ff6bcb,#af52de)] bg-[length:220%_100%] opacity-45 blur-xl" />
+        <div className="animate-prism h-[2px] w-full bg-[linear-gradient(90deg,#a288c7,#9da8e8,#d4c4ec,#e5b8dc,#a288c7)] bg-[length:220%_100%]" />
+        <div className="animate-prism absolute top-0 left-1/2 h-5 w-4/5 -translate-x-1/2 rounded-full bg-[linear-gradient(90deg,#a288c7,#9da8e8,#d4c4ec,#e5b8dc,#a288c7)] bg-[length:220%_100%] opacity-45 blur-xl" />
       </div>
 
       {/* Equal-width symmetrical 5-column icon grid */}

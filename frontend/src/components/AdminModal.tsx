@@ -375,8 +375,8 @@ export function AdminModal({
 
         {/* Status Toast */}
         {statusMsg && (
-          <div className="mt-5 flex items-center gap-2 rounded-2xl bg-[#f3e8ff] px-4 py-3 text-[13px] font-medium text-[#6b21a8]">
-            <CheckCircle2Icon className="h-4 w-4 shrink-0 text-[#af52de]" />
+          <div className="mt-5 flex items-center gap-2 rounded-2xl bg-[#f2eef8] px-4 py-3 text-[13px] font-medium text-[#6f5894]">
+            <CheckCircle2Icon className="h-4 w-4 shrink-0 text-[#a288c7]" />
             <span>{statusMsg}</span>
           </div>
         )}
@@ -400,7 +400,7 @@ export function AdminModal({
                 required
                 value={username}
                 onChange={e => setUsername(e.target.value)}
-                className="h-12 w-full rounded-2xl border border-[#d2d2d7] bg-[#fbfbfd] px-4 text-[15px] transition focus:border-[#af52de] focus:bg-white focus:outline-none"
+                className="h-12 w-full rounded-2xl border border-[#d2d2d7] bg-[#fbfbfd] px-4 text-[15px] transition focus:border-[#a288c7] focus:bg-white focus:outline-none"
               />
             </div>
             <div>
@@ -413,13 +413,13 @@ export function AdminModal({
                 value={password}
                 onChange={e => setPassword(e.target.value)}
                 placeholder="Enter your password"
-                className="h-12 w-full rounded-2xl border border-[#d2d2d7] bg-[#fbfbfd] px-4 text-[15px] transition focus:border-[#af52de] focus:bg-white focus:outline-none"
+                className="h-12 w-full rounded-2xl border border-[#d2d2d7] bg-[#fbfbfd] px-4 text-[15px] transition focus:border-[#a288c7] focus:bg-white focus:outline-none"
               />
             </div>
             <button
               type="submit"
               disabled={loading}
-              className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-full bg-[#af52de] text-[15px] font-semibold text-white transition hover:bg-[#9b42ca] disabled:opacity-50"
+              className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-full bg-[#a288c7] text-[15px] font-semibold text-white transition hover:bg-[#8d72b5] disabled:opacity-50"
             >
               <LockIcon className="h-4 w-4" />
               {loading ? 'Signing In...' : 'Continue'}
@@ -488,7 +488,7 @@ export function AdminModal({
 
             {/* Editing Banner */}
             {view === 'form' && isEditing && (
-              <div className="mt-5 flex items-center justify-between rounded-2xl bg-[#ede6f5] px-4 py-2.5 text-xs font-semibold text-[#7a29a8]">
+              <div className="mt-5 flex items-center justify-between rounded-2xl bg-[#f2eef8] px-4 py-2.5 text-xs font-semibold text-[#6f5894]">
                 <span>Editing existing {tab === 'songs' ? 'song' : 'merch item'}</span>
                 <button
                   type="button"
@@ -518,7 +518,7 @@ export function AdminModal({
                     value={title}
                     onChange={e => setTitle(e.target.value)}
                     placeholder="e.g. Apple (Thai Ver.)"
-                    className="h-11 w-full rounded-2xl border border-[#d2d2d7] bg-[#fbfbfd] px-4 text-[14px] focus:border-[#af52de] focus:bg-white focus:outline-none"
+                    className="h-11 w-full rounded-2xl border border-[#d2d2d7] bg-[#fbfbfd] px-4 text-[14px] focus:border-[#a288c7] focus:bg-white focus:outline-none"
                   />
                 </div>
 
@@ -531,7 +531,7 @@ export function AdminModal({
                       required
                       value={artist}
                       onChange={e => setArtist(e.target.value)}
-                      className="h-11 w-full rounded-2xl border border-[#d2d2d7] bg-[#fbfbfd] px-4 text-[14px] focus:border-[#af52de] focus:bg-white focus:outline-none"
+                      className="h-11 w-full rounded-2xl border border-[#d2d2d7] bg-[#fbfbfd] px-4 text-[14px] focus:border-[#a288c7] focus:bg-white focus:outline-none"
                     />
                   </div>
                   <div>
@@ -543,7 +543,7 @@ export function AdminModal({
                       value={duration}
                       onChange={e => setDuration(e.target.value)}
                       placeholder="3:45"
-                      className="h-11 w-full rounded-2xl border border-[#d2d2d7] bg-[#fbfbfd] px-4 text-[14px] focus:border-[#af52de] focus:bg-white focus:outline-none"
+                      className="h-11 w-full rounded-2xl border border-[#d2d2d7] bg-[#fbfbfd] px-4 text-[14px] focus:border-[#a288c7] focus:bg-white focus:outline-none"
                     />
                   </div>
                 </div>
@@ -557,7 +557,7 @@ export function AdminModal({
                     value={youtubeInput}
                     onChange={e => setYoutubeInput(e.target.value)}
                     placeholder="Paste YouTube URL or Video ID"
-                    className="h-11 w-full rounded-2xl border border-[#d2d2d7] bg-[#fbfbfd] px-4 text-[14px] focus:border-[#af52de] focus:bg-white focus:outline-none"
+                    className="h-11 w-full rounded-2xl border border-[#d2d2d7] bg-[#fbfbfd] px-4 text-[14px] focus:border-[#a288c7] focus:bg-white focus:outline-none"
                   />
                 </div>
 
@@ -573,7 +573,7 @@ export function AdminModal({
                         onClick={() => toggleCategory(cat)}
                         className={`rounded-full px-4 py-1.5 text-[12px] font-semibold capitalize transition ${
                           selectedCategories.includes(cat)
-                            ? 'bg-[#af52de] text-white'
+                            ? 'bg-[#a288c7] text-white'
                             : 'bg-[#f5f5f7] text-[#6e6e73] hover:bg-[#e8e8ed]'
                         }`}
                       >
@@ -596,7 +596,7 @@ export function AdminModal({
                   </div>
                   <span
                     className={`inline-flex h-7 w-12 items-center rounded-full p-0.5 transition ${
-                      songShowOnHome ? 'bg-[#af52de]' : 'bg-[#d2d2d7]'
+                      songShowOnHome ? 'bg-[#a288c7]' : 'bg-[#d2d2d7]'
                     }`}
                   >
                     <span
@@ -610,7 +610,7 @@ export function AdminModal({
                 <button
                   type="submit"
                   disabled={loading}
-                  className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-full bg-[#1d1d1f] text-[14px] font-semibold text-white transition hover:bg-[#af52de] disabled:opacity-50"
+                  className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-full bg-[#1d1d1f] text-[14px] font-semibold text-white transition hover:bg-[#a288c7] disabled:opacity-50"
                 >
                   {editingSongId !== null ? <SaveIcon className="h-4 w-4" /> : <PlusIcon className="h-4 w-4" />}
                   {loading ? 'Saving...' : editingSongId !== null ? 'Save Changes' : 'Publish Song'}
@@ -630,7 +630,7 @@ export function AdminModal({
                       <img src={s.coverUrl} alt="" className="h-12 w-12 shrink-0 rounded-xl object-cover" />
                       <div className="min-w-0">
                         <p className="truncate text-[14px] font-semibold text-[#1d1d1f]">
-                          <span className="mr-1.5 text-[11px] text-[#af52de] tabular-nums">
+                          <span className="mr-1.5 text-[11px] text-[#a288c7] tabular-nums">
                             {String(idx + 1).padStart(2, '0')}
                           </span>
                           {s.title}
@@ -646,7 +646,7 @@ export function AdminModal({
                         onClick={() => void handleToggleSongHome(s)}
                         className={`inline-flex h-9 items-center gap-1.5 rounded-full px-3 text-[11px] font-semibold transition ${
                           s.featured
-                            ? 'bg-[#af52de] text-white'
+                            ? 'bg-[#a288c7] text-white'
                             : 'bg-white text-[#6e6e73] hover:text-[#1d1d1f]'
                         }`}
                         title="Toggle visibility on Home page"
@@ -659,7 +659,7 @@ export function AdminModal({
                         onClick={() => startEditSong(s)}
                         aria-label={`Edit ${s.title}`}
                         title="Edit song"
-                        className="grid h-9 w-9 place-items-center rounded-full bg-white text-[#1d1d1f] transition hover:bg-[#ede6f5] hover:text-[#7a29a8]"
+                        className="grid h-9 w-9 place-items-center rounded-full bg-white text-[#1d1d1f] transition hover:bg-[#f2eef8] hover:text-[#6f5894]"
                       >
                         <PencilIcon className="h-3.5 w-3.5" />
                       </button>
@@ -692,7 +692,7 @@ export function AdminModal({
                     value={merchName}
                     onChange={e => setMerchName(e.target.value)}
                     placeholder="e.g. TAeOH Acrylic Stand"
-                    className="h-11 w-full rounded-2xl border border-[#d2d2d7] bg-[#fbfbfd] px-4 text-[14px] focus:border-[#af52de] focus:bg-white focus:outline-none"
+                    className="h-11 w-full rounded-2xl border border-[#d2d2d7] bg-[#fbfbfd] px-4 text-[14px] focus:border-[#a288c7] focus:bg-white focus:outline-none"
                   />
                 </div>
 
@@ -705,7 +705,7 @@ export function AdminModal({
                       required
                       value={price}
                       onChange={e => setPrice(e.target.value)}
-                      className="h-11 w-full rounded-2xl border border-[#d2d2d7] bg-[#fbfbfd] px-4 text-[14px] focus:border-[#af52de] focus:bg-white focus:outline-none"
+                      className="h-11 w-full rounded-2xl border border-[#d2d2d7] bg-[#fbfbfd] px-4 text-[14px] focus:border-[#a288c7] focus:bg-white focus:outline-none"
                     />
                   </div>
                   <div>
@@ -715,7 +715,7 @@ export function AdminModal({
                     <select
                       value={merchStatus}
                       onChange={e => setMerchStatus(e.target.value as MerchItem['status'])}
-                      className="h-11 w-full rounded-2xl border border-[#d2d2d7] bg-[#fbfbfd] px-3.5 text-[14px] focus:border-[#af52de] focus:bg-white focus:outline-none"
+                      className="h-11 w-full rounded-2xl border border-[#d2d2d7] bg-[#fbfbfd] px-3.5 text-[14px] focus:border-[#a288c7] focus:bg-white focus:outline-none"
                     >
                       <option value="PRE_ORDER">Pre-Order Open</option>
                       <option value="AVAILABLE">In Stock</option>
@@ -735,7 +735,7 @@ export function AdminModal({
                     value={googleFormUrl}
                     onChange={e => setGoogleFormUrl(e.target.value)}
                     placeholder="https://docs.google.com/forms/..."
-                    className="h-11 w-full rounded-2xl border border-[#d2d2d7] bg-[#fbfbfd] px-4 text-[14px] focus:border-[#af52de] focus:bg-white focus:outline-none"
+                    className="h-11 w-full rounded-2xl border border-[#d2d2d7] bg-[#fbfbfd] px-4 text-[14px] focus:border-[#a288c7] focus:bg-white focus:outline-none"
                   />
                 </div>
 
@@ -749,7 +749,7 @@ export function AdminModal({
                     value={merchDesc}
                     onChange={e => setMerchDesc(e.target.value)}
                     placeholder="Tell fans about this item..."
-                    className="w-full rounded-2xl border border-[#d2d2d7] bg-[#fbfbfd] p-4 text-[14px] focus:border-[#af52de] focus:bg-white focus:outline-none"
+                    className="w-full rounded-2xl border border-[#d2d2d7] bg-[#fbfbfd] p-4 text-[14px] focus:border-[#a288c7] focus:bg-white focus:outline-none"
                   />
                 </div>
 
@@ -766,7 +766,7 @@ export function AdminModal({
                   </div>
                   <span
                     className={`inline-flex h-7 w-12 items-center rounded-full p-0.5 transition ${
-                      merchShowOnHome ? 'bg-[#af52de]' : 'bg-[#d2d2d7]'
+                      merchShowOnHome ? 'bg-[#a288c7]' : 'bg-[#d2d2d7]'
                     }`}
                   >
                     <span
@@ -780,7 +780,7 @@ export function AdminModal({
                 <button
                   type="submit"
                   disabled={loading}
-                  className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-full bg-[#1d1d1f] text-[14px] font-semibold text-white transition hover:bg-[#af52de] disabled:opacity-50"
+                  className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-full bg-[#1d1d1f] text-[14px] font-semibold text-white transition hover:bg-[#a288c7] disabled:opacity-50"
                 >
                   {editingMerchId !== null ? <SaveIcon className="h-4 w-4" /> : <PlusIcon className="h-4 w-4" />}
                   {loading ? 'Saving...' : editingMerchId !== null ? 'Save Changes' : 'Publish Merch'}
@@ -800,7 +800,7 @@ export function AdminModal({
                       <img src={m.imageUrl} alt="" className="h-12 w-12 shrink-0 rounded-xl object-cover" />
                       <div className="min-w-0">
                         <p className="truncate text-[14px] font-semibold text-[#1d1d1f]">
-                          <span className="mr-1.5 text-[11px] text-[#af52de] tabular-nums">
+                          <span className="mr-1.5 text-[11px] text-[#a288c7] tabular-nums">
                             {String(idx + 1).padStart(2, '0')}
                           </span>
                           {m.name}
@@ -814,7 +814,7 @@ export function AdminModal({
                         onClick={() => void handleToggleMerchHome(m)}
                         className={`inline-flex h-9 items-center gap-1.5 rounded-full px-3 text-[11px] font-semibold transition ${
                           m.featured ?? true
-                            ? 'bg-[#af52de] text-white'
+                            ? 'bg-[#a288c7] text-white'
                             : 'bg-white text-[#6e6e73] hover:text-[#1d1d1f]'
                         }`}
                         title="Toggle visibility on Home page"
@@ -827,7 +827,7 @@ export function AdminModal({
                         onClick={() => startEditMerch(m)}
                         aria-label={`Edit ${m.name}`}
                         title="Edit merch"
-                        className="grid h-9 w-9 place-items-center rounded-full bg-white text-[#1d1d1f] transition hover:bg-[#ede6f5] hover:text-[#7a29a8]"
+                        className="grid h-9 w-9 place-items-center rounded-full bg-white text-[#1d1d1f] transition hover:bg-[#f2eef8] hover:text-[#6f5894]"
                       >
                         <PencilIcon className="h-3.5 w-3.5" />
                       </button>

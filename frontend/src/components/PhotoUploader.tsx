@@ -177,7 +177,7 @@ export function PhotoUploader({ value, onChange, label }: PhotoUploaderProps) {
                 setRotation(0)
                 setOffset({ x: 0, y: 0 })
               }}
-              className="font-medium text-[#af52de] hover:underline"
+              className="font-medium text-[#a288c7] hover:underline"
             >
               Reset
             </button>
@@ -228,7 +228,7 @@ export function PhotoUploader({ value, onChange, label }: PhotoUploaderProps) {
                 value={zoom}
                 onChange={e => setZoom(parseFloat(e.target.value))}
                 aria-label="Zoom photo"
-                className="w-full accent-[#af52de]"
+                className="w-full accent-[#a288c7]"
               />
               <span className="w-8 text-right text-[11px] font-semibold text-[#6e6e73] tabular-nums">
                 {zoom.toFixed(1)}x
@@ -240,7 +240,7 @@ export function PhotoUploader({ value, onChange, label }: PhotoUploaderProps) {
                 type="button"
                 onClick={() => setRotation(r => (r - 90 + 360) % 360)}
                 title="Rotate Left 90°"
-                className="grid h-9 w-9 place-items-center rounded-full bg-white text-[#1d1d1f] shadow-sm transition hover:bg-[#ede6f5] hover:text-[#7a29a8]"
+                className="grid h-9 w-9 place-items-center rounded-full bg-white text-[#1d1d1f] shadow-sm transition hover:bg-[#f2eef8] hover:text-[#6f5894]"
               >
                 <RotateCcwIcon className="h-4 w-4" />
               </button>
@@ -248,7 +248,7 @@ export function PhotoUploader({ value, onChange, label }: PhotoUploaderProps) {
                 type="button"
                 onClick={() => setRotation(r => (r + 90) % 360)}
                 title="Rotate Right 90°"
-                className="grid h-9 w-9 place-items-center rounded-full bg-white text-[#1d1d1f] shadow-sm transition hover:bg-[#ede6f5] hover:text-[#7a29a8]"
+                className="grid h-9 w-9 place-items-center rounded-full bg-white text-[#1d1d1f] shadow-sm transition hover:bg-[#f2eef8] hover:text-[#6f5894]"
               >
                 <RotateCwIcon className="h-4 w-4" />
               </button>
@@ -268,7 +268,7 @@ export function PhotoUploader({ value, onChange, label }: PhotoUploaderProps) {
               type="button"
               disabled={saving || !naturalSize}
               onClick={applyCrop}
-              className="inline-flex h-9 items-center gap-1.5 rounded-full bg-[#af52de] px-5 text-xs font-semibold text-white shadow-sm transition hover:bg-[#9b42ca] disabled:opacity-50"
+              className="inline-flex h-9 items-center gap-1.5 rounded-full bg-[#a288c7] px-5 text-xs font-semibold text-white shadow-sm transition hover:bg-[#8d72b5] disabled:opacity-50"
             >
               <CheckIcon className="h-3.5 w-3.5" />
               {saving ? 'Applying...' : 'Use Photo'}
@@ -282,7 +282,7 @@ export function PhotoUploader({ value, onChange, label }: PhotoUploaderProps) {
             <button
               type="button"
               onClick={() => openEditorWithSrc(value)}
-              className="inline-flex items-center gap-1.5 rounded-full bg-[#ede6f5] px-3.5 py-1.5 text-xs font-semibold text-[#7a29a8] transition hover:bg-[#af52de] hover:text-white"
+              className="inline-flex items-center gap-1.5 rounded-full bg-[#f2eef8] px-3.5 py-1.5 text-xs font-semibold text-[#6f5894] transition hover:bg-[#a288c7] hover:text-white"
             >
               <CropIcon className="h-3.5 w-3.5" />
               Crop / Rotate
@@ -321,11 +321,11 @@ export function PhotoUploader({ value, onChange, label }: PhotoUploaderProps) {
           }}
           className={`flex h-40 w-full flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed px-6 text-center transition ${
             draggingFile
-              ? 'border-[#af52de] bg-[#af52de]/8'
-              : 'border-[#1d1d1f]/15 bg-[#f5f5f7]/70 hover:border-[#af52de]/60 hover:bg-[#f5f5f7]'
+              ? 'border-[#a288c7] bg-[#a288c7]/8'
+              : 'border-[#1d1d1f]/15 bg-[#f5f5f7]/70 hover:border-[#a288c7]/60 hover:bg-[#f5f5f7]'
           }`}
         >
-          <div className="grid h-11 w-11 place-items-center rounded-full bg-white text-[#af52de] shadow-sm">
+          <div className="grid h-11 w-11 place-items-center rounded-full bg-white text-[#a288c7] shadow-sm">
             <ImagePlusIcon className="h-5 w-5" />
           </div>
           <p className="text-sm font-semibold text-[#1d1d1f]">

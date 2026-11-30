@@ -210,7 +210,7 @@ const reveal = (reduceMotion: boolean | null, delay: number, duration = 1): Tran
 
 /**
  * Apple-Purple ink duotone & silhouette outline filters.
- * Maps portrait luminance from Apple Space Black (#1d1d1f) through Apple Purple (#af52de) to Apple Light (#f5f5f7).
+ * Maps portrait luminance from Apple Space Black (#1d1d1f) through Apple Purple (#a288c7) to Apple Light (#f5f5f7).
  */
 const PurpleInkFilters = (props: SVGProps<SVGSVGElement>) => {
   return (
@@ -221,9 +221,9 @@ const PurpleInkFilters = (props: SVGProps<SVGSVGElement>) => {
           values="0.2126 0.7152 0.0722 0 0  0.2126 0.7152 0.0722 0 0  0.2126 0.7152 0.0722 0 0  0 0 0 1 0"
         />
         <feComponentTransfer>
-          <feFuncR type="table" tableValues="0.114 0.34 0.686 0.961" />
-          <feFuncG type="table" tableValues="0.114 0.20 0.322 0.961" />
-          <feFuncB type="table" tableValues="0.122 0.45 0.871 0.969" />
+          <feFuncR type="table" tableValues="0.114 0.38 0.635 0.961" />
+          <feFuncG type="table" tableValues="0.114 0.32 0.533 0.961" />
+          <feFuncB type="table" tableValues="0.122 0.52 0.780 0.969" />
         </feComponentTransfer>
       </filter>
 
@@ -935,7 +935,7 @@ const FeaturedDiscShowcase = () => {
           className="relative flex h-full w-full items-center justify-center overflow-hidden [perspective:900px] [mask-image:linear-gradient(to_right,transparent_0%,#000_13%,#000_87%,transparent_100%)] [-webkit-mask-image:linear-gradient(to_right,transparent_0%,#000_13%,#000_87%,transparent_100%)]"
         >
           {/* Soft ambient lavender glow behind center Polaroid */}
-          <span className="pointer-events-none absolute h-[75%] w-[52%] rounded-full bg-[#af52de]/14 blur-2xl" />
+          <span className="pointer-events-none absolute h-[75%] w-[52%] rounded-full bg-[#a288c7]/14 blur-2xl" />
 
           {DISCS.map((item, idx) => {
             const offset = getOffset(idx)
@@ -966,15 +966,15 @@ const FeaturedDiscShowcase = () => {
                       className="h-full w-full object-cover"
                     />
                   ) : (
-                    <span className="block h-full w-full bg-gradient-to-br from-[#af52de] to-[#1d1d1f]" />
+                    <span className="block h-full w-full bg-gradient-to-br from-[#a288c7] to-[#1d1d1f]" />
                   )}
                 </span>
                 <span className="mt-1.5 flex items-center justify-between gap-1.5 px-1">
                   <span className="truncate text-[10px] font-semibold tracking-[-0.01em] text-[#1d1d1f]">
                     {itemTitle}
                   </span>
-                  <span className="inline-flex shrink-0 items-center gap-1 text-[9px] font-semibold text-[#af52de] tabular-nums">
-                    <span className="h-1.5 w-1.5 rounded-full bg-[#af52de]" />
+                  <span className="inline-flex shrink-0 items-center gap-1 text-[9px] font-semibold text-[#a288c7] tabular-nums">
+                    <span className="h-1.5 w-1.5 rounded-full bg-[#a288c7]" />
                     {String(idx + 1).padStart(2, '0')}
                   </span>
                 </span>
@@ -1250,10 +1250,10 @@ const HERO_CSS = `
 [data-slot='taeoh-hero'],
 .ea-hero {
   --color-ea-page: #f5f5f7;
-  --color-ea-accent: #af52de;
+  --color-ea-accent: #a288c7;
   --color-ea-ink: #1d1d1f;
   --color-ea-muted: #6e6e73;
-  --color-ea-paper: #ede6f5;
+  --color-ea-paper: #f2eef8;
 
   --font-ea-display: 'Syne', 'Anton', ui-sans-serif, system-ui, sans-serif;
   --font-ea-sans: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Noto Sans Thai', 'Helvetica Neue', sans-serif;
@@ -1391,7 +1391,7 @@ const HERO_CSS = `
 .ea-letter-mask { clip-path: inset(var(--ea-mask-top) -0.25em var(--ea-mask-bottom) -0.25em); }
 
 .ea-name-first { font-size: 15.2cqw; margin-left: 0; text-shadow: 0.028em 0.028em 0 #1d1d1f; }
-.ea-name-last { align-self: flex-end; font-size: 12.8cqw; margin-right: 0; text-shadow: 0.028em 0.028em 0 #af52de; }
+.ea-name-last { align-self: flex-end; font-size: 12.8cqw; margin-right: 0; text-shadow: 0.028em 0.028em 0 #a288c7; }
 
 .ea-figure::after {
   content: '';
@@ -1400,7 +1400,7 @@ const HERO_CSS = `
   height: 76cqw;
   margin: 4cqw 0 0;
   border-radius: 24px;
-  background: linear-gradient(180deg, #ede6f5 0%, #e4d8f2 100%);
+  background: linear-gradient(180deg, #f2eef8 0%, #e9e2f4 100%);
 }
 .ea-portrait {
   position: absolute;
@@ -1488,7 +1488,7 @@ const HERO_CSS = `
 .ea-wax-seal {
   top: 60%; left: 50%; display: grid; place-items: center; width: 17cqw; aspect-ratio: 1;
   margin: -8.5cqw 0 0 -8.5cqw; border-radius: 50%;
-  background: radial-gradient(circle at 35% 30%, #d982ff, var(--color-ea-accent) 55%, #7a29a8);
+  background: radial-gradient(circle at 35% 30%, #d4c4ec, var(--color-ea-accent) 55%, #6f5894);
   box-shadow: 0 3px 6px rgba(29, 29, 31, 0.3), inset 0 0 0 0.9cqw rgba(255, 255, 255, 0.18);
   color: rgba(245, 245, 247, 0.95); font-size: 7.5cqw; font-weight: 800; line-height: 1;
 }

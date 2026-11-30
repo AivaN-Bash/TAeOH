@@ -30,7 +30,7 @@ export function MerchSection({ items, mode = 'page', totalCount, onViewAll }: Me
         {/* Section Header */}
         <div className="mb-14 flex flex-col gap-5 border-b border-[#1d1d1f]/12 pb-8 md:flex-row md:items-end md:justify-between">
           <div>
-            <h2 className="font-impact text-[clamp(44px,7vw,88px)] leading-[0.9] tracking-[0.01em] text-[#1d1d1f] uppercase [text-shadow:0.045em_0.045em_0_#af52de]">
+            <h2 className="font-impact text-[clamp(44px,7vw,88px)] leading-[0.9] tracking-[0.01em] text-[#1d1d1f] uppercase [text-shadow:0.045em_0.045em_0_#a288c7]">
               {mode === 'home' ? 'FEATURED MERCH' : 'MERCHANDISE'}
             </h2>
           </div>
@@ -39,7 +39,7 @@ export function MerchSection({ items, mode = 'page', totalCount, onViewAll }: Me
             <button
               type="button"
               onClick={onViewAll}
-              className="inline-flex h-12 items-center gap-2.5 self-start rounded-full bg-[#1d1d1f] px-6 text-xs font-bold tracking-[0.14em] text-white uppercase transition hover:bg-[#af52de] md:self-end"
+              className="inline-flex h-12 items-center gap-2.5 self-start rounded-full bg-[#1d1d1f] px-6 text-xs font-bold tracking-[0.14em] text-white uppercase transition hover:bg-[#a288c7] md:self-end"
             >
               <span>View All {totalCount ?? items.length} Merch</span>
               <ArrowRightIcon className="h-4 w-4" />
@@ -70,13 +70,13 @@ export function MerchSection({ items, mode = 'page', totalCount, onViewAll }: Me
               return (
                 <article
                   key={item.id}
-                  className="group flex flex-col overflow-hidden rounded-3xl border-2 border-[#1d1d1f] bg-white shadow-[6px_6px_0px_#1d1d1f] transition duration-300 hover:-translate-y-1.5 hover:shadow-[10px_10px_0px_#af52de]"
+                  className="group flex flex-col overflow-hidden rounded-3xl border-2 border-[#1d1d1f] bg-white shadow-[6px_6px_0px_#1d1d1f] transition duration-300 hover:-translate-y-1.5 hover:shadow-[10px_10px_0px_#a288c7]"
                 >
                   <div className="flex items-center justify-between border-b border-[#1d1d1f]/10 px-6 py-4">
                     <span className="inline-flex -skew-x-6 rounded-md bg-[#1d1d1f] px-2.5 py-1 text-[11px] font-bold tracking-[0.12em] text-white tabular-nums uppercase">
                       MERCH {num}
                     </span>
-                    <span className="rounded-full bg-[#ede6f5] px-3 py-1 text-[11px] font-semibold text-[#7a29a8]">
+                    <span className="rounded-full bg-[#f2eef8] px-3 py-1 text-[11px] font-semibold text-[#6f5894]">
                       {STATUS_BADGE[item.status]}
                     </span>
                   </div>
@@ -114,7 +114,7 @@ export function MerchSection({ items, mode = 'page', totalCount, onViewAll }: Me
                         href={item.googleFormUrl}
                         target="_blank"
                         rel="noreferrer"
-                        className="inline-flex items-center gap-2.5 rounded-full bg-[#1d1d1f] px-6 py-3 text-xs font-bold tracking-[0.14em] text-white uppercase transition hover:bg-[#af52de]"
+                        className="inline-flex items-center gap-2.5 rounded-full bg-[#1d1d1f] px-6 py-3 text-xs font-bold tracking-[0.14em] text-white uppercase transition hover:bg-[#a288c7]"
                       >
                         <ShoppingBagIcon className="h-4 w-4" />
                         <span>Buy · Google Form</span>
@@ -130,7 +130,7 @@ export function MerchSection({ items, mode = 'page', totalCount, onViewAll }: Me
 
         {/* Compact Modern Drop Alerts Card on Merch Page */}
         {mode === 'page' && (
-          <div className="mx-auto mt-14 flex max-w-3xl flex-col items-start justify-between gap-6 rounded-[24px] border-2 border-[#1d1d1f] bg-[#16151a] px-6 py-6 text-white shadow-[5px_5px_0px_#af52de] sm:flex-row sm:items-center sm:px-8 sm:py-7">
+          <div className="mx-auto mt-14 flex max-w-3xl flex-col items-start justify-between gap-6 rounded-[24px] border-2 border-[#1d1d1f] bg-[#16151a] px-6 py-6 text-white shadow-[5px_5px_0px_#a288c7] sm:flex-row sm:items-center sm:px-8 sm:py-7">
             <div className="min-w-0 space-y-1.5">
               <h3 className="text-[19px] leading-snug font-bold tracking-[-0.02em] text-white sm:text-[22px]">
                 Want early access to the next TAeOH drop?
