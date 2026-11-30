@@ -349,12 +349,10 @@ export function AdminModal({
       if (editingSongId !== null) {
         const updated = await updateSong(editingSongId, payload)
         onLocalSongUpdate(updated)
-        await onCatalogUpdated()
         setStatusMsg('Song updated — live for all visitors!')
       } else {
         const created = await createSong(payload)
         onLocalSongAdd(created)
-        await onCatalogUpdated()
         setStatusMsg('Song published — live for all visitors!')
       }
       resetSongForm()
@@ -371,12 +369,12 @@ export function AdminModal({
   const handleDeleteSong = async (id: number) => {
     setErrorMsg(null)
     setStatusMsg(null)
+    onLocalSongDelete(id)
     try {
       await deleteSong(id)
-      onLocalSongDelete(id)
-      await onCatalogUpdated()
       setStatusMsg('Song deleted.')
     } catch {
+      void onCatalogUpdated()
       setErrorMsg('Could not delete song from database.')
     }
   }
@@ -388,7 +386,6 @@ export function AdminModal({
     onLocalSongToggleHome(song.id, next)
     try {
       await toggleSongFeatured(song.id, next)
-      await onCatalogUpdated()
       setStatusMsg(next ? 'Pinned to Home — live for all visitors!' : 'Hidden from Home — live for all visitors!')
     } catch {
       onLocalSongToggleHome(song.id, !next)
@@ -403,7 +400,6 @@ export function AdminModal({
     onLocalSongOrderChange(song.id, nextOrder)
     try {
       await updateSongOrder(song.id, nextOrder)
-      await onCatalogUpdated()
       setStatusMsg(`Order updated to #${nextOrder} — live for all visitors!`)
     } catch (err) {
       onLocalSongOrderChange(song.id, prevOrder)
@@ -437,12 +433,10 @@ export function AdminModal({
       if (editingMerchId !== null) {
         const updated = await updateMerch(editingMerchId, payload)
         onLocalMerchUpdate(updated)
-        await onCatalogUpdated()
         setStatusMsg('Merch updated — live for all visitors!')
       } else {
         const created = await createMerch(payload)
         onLocalMerchAdd(created)
-        await onCatalogUpdated()
         setStatusMsg('Merch published — live for all visitors!')
       }
       resetMerchForm()
@@ -463,7 +457,6 @@ export function AdminModal({
     onLocalMerchOrderChange(item.id, nextOrder)
     try {
       await updateMerchOrder(item.id, nextOrder)
-      await onCatalogUpdated()
       setStatusMsg(`Order updated to #${nextOrder} — live for all visitors!`)
     } catch (err) {
       onLocalMerchOrderChange(item.id, prevOrder)
@@ -486,18 +479,28 @@ export function AdminModal({
     e.preventDefault()
     setErrorMsg(null)
     setStatusMsg(null)
-    setLoading(true)
-    try {
-      const payload: Record<string, string> = {}
-      for (const [k, v] of Object.entries(copyDraft)) {
+
+    // Only transmit keys that actually changed (avoids re-uploading large JSON/image fields)
+    const payload: Record<string, string> = {}
+    for (const [k, v] of Object.entries(copyDraft)) {
+      if (v !== siteCopy[k as keyof SiteCopy]) {
         payload[k] = v
       }
-      snapshotPreviousCopy({ ...siteCopy })
+    }
+    if (Object.keys(payload).length === 0) {
+      setStatusMsg('No changes to save.')
+      return
+    }
+
+    const previous = { ...siteCopy }
+    snapshotPreviousCopy(previous)
+    onSiteCopyChange({ ...copyDraft })
+    setLoading(true)
+    try {
       await saveSiteCopy(payload)
-      onSiteCopyChange({ ...copyDraft })
-      await onCatalogUpdated()
       setStatusMsg('Site text updated — live for all visitors!')
     } catch (err) {
+      onSiteCopyChange(previous)
       const msg = err instanceof Error ? err.message : 'Unknown error'
       if (msg.includes('401') || msg.includes('403')) onAuthChange(false)
       setErrorMsg(`Could not save site text (${msg})`)
@@ -547,12 +550,12 @@ export function AdminModal({
   const handleDeleteMerch = async (id: number) => {
     setErrorMsg(null)
     setStatusMsg(null)
+    onLocalMerchDelete(id)
     try {
       await deleteMerch(id)
-      onLocalMerchDelete(id)
-      await onCatalogUpdated()
       setStatusMsg('Merch deleted.')
     } catch {
+      void onCatalogUpdated()
       setErrorMsg('Could not delete merch from database.')
     }
   }
@@ -564,7 +567,6 @@ export function AdminModal({
     onLocalMerchToggleHome(item.id, next)
     try {
       await toggleMerchFeatured(item.id, next)
-      await onCatalogUpdated()
       setStatusMsg(next ? 'Merch pinned to Home — live for all visitors!' : 'Merch hidden from Home — live for all visitors!')
     } catch {
       onLocalMerchToggleHome(item.id, !next)

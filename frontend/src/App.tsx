@@ -96,14 +96,32 @@ export function App() {
 
   const handleSaveScheduleEvents = useCallback(async (nextEvents: ScheduleEvent[]) => {
     const json = JSON.stringify(nextEvents)
-    await saveSiteCopy({ scheduleEventsJson: json })
-    setSiteCopy(prev => ({ ...prev, scheduleEventsJson: json }))
+    let previousJson = ''
+    setSiteCopy(prev => {
+      previousJson = prev.scheduleEventsJson
+      return { ...prev, scheduleEventsJson: json }
+    })
+    try {
+      await saveSiteCopy({ scheduleEventsJson: json })
+    } catch (err) {
+      setSiteCopy(prev => ({ ...prev, scheduleEventsJson: previousJson }))
+      throw err
+    }
   }, [])
 
   const handleSaveUpcomingEvents = useCallback(async (nextEvents: UpcomingEvent[]) => {
     const json = JSON.stringify(nextEvents)
-    await saveSiteCopy({ upcomingEventsJson: json })
-    setSiteCopy(prev => ({ ...prev, upcomingEventsJson: json }))
+    let previousJson = ''
+    setSiteCopy(prev => {
+      previousJson = prev.upcomingEventsJson
+      return { ...prev, upcomingEventsJson: json }
+    })
+    try {
+      await saveSiteCopy({ upcomingEventsJson: json })
+    } catch (err) {
+      setSiteCopy(prev => ({ ...prev, upcomingEventsJson: previousJson }))
+      throw err
+    }
   }, [])
 
   const navigate = useCallback((next: PageRoute) => {

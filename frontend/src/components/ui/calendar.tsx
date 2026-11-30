@@ -25,13 +25,13 @@ function Calendar({
       'inline-flex size-9 items-center justify-center rounded-full text-[#6e6e73] transition hover:bg-[#f2eef8] hover:text-[#6f5894] p-0 cursor-pointer',
     weekday: 'size-9 sm:size-10 p-0 text-[11px] font-semibold uppercase tracking-[0.06em] text-[#6e6e73]',
     day_button:
-      'relative flex size-9 sm:size-10 cursor-pointer items-center justify-center whitespace-nowrap rounded-xl p-0 text-[13.5px] font-medium text-[#1d1d1f] outline-offset-2 transition-[color,background-color,box-shadow,transform] duration-150 focus:outline-none group-data-[disabled]:pointer-events-none focus-visible:z-10 hover:bg-[#f2eef8] hover:text-[#6f5894] group-data-[selected]:bg-[#a288c7] group-data-[selected]:text-white group-data-[selected]:font-bold group-data-[selected]:shadow-[0_4px_12px_-2px_rgba(162,136,199,0.55)] group-data-[disabled]:text-[#1d1d1f]/25 group-data-[disabled]:line-through group-data-[outside]:text-[#1d1d1f]/25 group-data-[outside]:group-data-[selected]:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#a288c7]',
+      'relative flex size-9 sm:size-10 cursor-pointer items-center justify-center whitespace-nowrap rounded-xl p-0 text-[13.5px] font-medium text-[#1d1d1f] outline-offset-2 transition-[color,background-color,box-shadow,transform] duration-150 focus:outline-none group-data-[disabled]:pointer-events-none focus-visible:z-10 hover:bg-[#f2eef8] hover:text-[#6f5894] group-data-[selected]:bg-[#a288c7] group-data-[selected]:text-white group-data-[selected]:font-bold group-data-[selected]:shadow-[2px_2px_0px_#1d1d1f] group-data-[disabled]:text-[#1d1d1f]/25 group-data-[disabled]:line-through group-data-[outside]:text-[#1d1d1f]/25 group-data-[outside]:group-data-[selected]:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#a288c7]',
     day: 'group size-9 sm:size-10 px-0 text-sm',
     range_start: 'range-start',
     range_end: 'range-end',
     range_middle: 'range-middle',
     today:
-      '*:after:pointer-events-none *:after:absolute *:after:bottom-1 *:after:start-1/2 *:after:z-10 *:after:size-[4px] *:after:-translate-x-1/2 *:after:rounded-full *:after:bg-[#1d1d1f] [&[data-selected]:not(.range-middle)>*]:after:bg-white *:after:transition-colors',
+      '[&>button]:bg-[#ecebef] [&>button]:font-bold [&>button]:text-[#1d1d1f] [&>button]:ring-1 [&>button]:ring-[#1d1d1f]/25',
     outside: 'text-[#6e6e73]/40 data-selected:bg-[#f2eef8] data-selected:text-[#6f5894]',
     hidden: 'invisible',
     week_number: 'size-9 p-0 text-xs font-medium text-[#6e6e73]',

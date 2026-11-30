@@ -7,7 +7,10 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 
 @RestController
@@ -31,7 +34,7 @@ public class SiteCopyController {
     @PutMapping("/api/admin/site-copy")
     @Transactional
     public Map<String, String> updateSiteCopy(@RequestBody Map<String, String> updates) {
-        if (updates == null || updates.size() > 60) {
+        if (updates == null || updates.isEmpty() || updates.size() > 60) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid site copy payload");
         }
 
@@ -45,11 +48,22 @@ public class SiteCopyController {
             if (val == null || val.length() > maxLen) {
                 throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Setting value too long");
             }
-            SiteSetting existing = siteSettingRepository.findById(key).orElse(new SiteSetting(key, val));
-            existing.setValue(val);
-            siteSettingRepository.save(existing);
         }
 
-        return getSiteCopy();
+        // Single batch fetch + single batch save (2 DB round-trips instead of 2N+1)
+        Map<String, SiteSetting> existingByKey = new HashMap<>();
+        for (SiteSetting existing : siteSettingRepository.findAllById(updates.keySet())) {
+            existingByKey.put(existing.getKey(), existing);
+        }
+
+        List<SiteSetting> toSave = new ArrayList<>(updates.size());
+        for (Map.Entry<String, String> entry : updates.entrySet()) {
+            SiteSetting entity = existingByKey.getOrDefault(entry.getKey(), new SiteSetting(entry.getKey(), entry.getValue()));
+            entity.setValue(entry.getValue());
+            toSave.add(entity);
+        }
+        siteSettingRepository.saveAll(toSave);
+
+        return updates;
     }
 }

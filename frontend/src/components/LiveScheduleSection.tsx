@@ -251,19 +251,23 @@ export function LiveScheduleSection({
               modifiers={{ hasLive: liveDates }}
               modifiersClassNames={{
                 hasLive:
-                  'font-bold [&>button]:bg-[#f2eef8] [&>button]:text-[#6f5894] [&>button]:ring-1 [&>button]:ring-[#a288c7]/45 [&[data-selected]>button]:bg-[#a288c7] [&[data-selected]>button]:text-white [&[data-selected]>button]:ring-0',
+                  'font-bold [&>button]:bg-[#1d1d1f] [&>button]:text-white [&>button]:shadow-[2px_2px_0px_#a288c7] [&>button]:ring-0 hover:[&>button]:bg-[#2c2a33] hover:[&>button]:text-white [&[data-selected]>button]:bg-[#a288c7] [&[data-selected]>button]:text-white [&[data-selected]>button]:shadow-[2px_2px_0px_#1d1d1f]',
               }}
             />
 
             {/* Minimal Legend */}
-            <div className="mt-3 flex items-center gap-4 text-[11px] font-medium text-[#6e6e73]">
+            <div className="mt-3 flex flex-wrap items-center justify-center gap-3.5 text-[11px] font-medium text-[#6e6e73]">
               <span className="inline-flex items-center gap-1.5">
-                <span className="h-2.5 w-2.5 rounded-full bg-[#a288c7]" />
+                <span className="h-2.5 w-2.5 rounded-[4px] bg-[#ecebef] ring-1 ring-[#1d1d1f]/25" />
+                Today
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <span className="h-2.5 w-2.5 rounded-[4px] bg-[#a288c7] shadow-[1.5px_1.5px_0px_#1d1d1f]" />
                 Selected
               </span>
               <span className="inline-flex items-center gap-1.5">
-                <span className="h-2.5 w-2.5 rounded-full border border-[#a288c7] bg-[#f2eef8]" />
-                Has Live Stream
+                <span className="h-2.5 w-2.5 rounded-[4px] bg-[#1d1d1f] shadow-[1.5px_1.5px_0px_#a288c7]" />
+                Live Stream
               </span>
             </div>
           </div>
