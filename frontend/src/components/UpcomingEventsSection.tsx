@@ -37,8 +37,24 @@ interface CountdownParts {
   isPast: boolean
 }
 
+/** Parses "YYYY-MM-DDTHH:mm" reliably into local epoch ms across Chrome, Safari, and iOS */
+function parseLocalDateTimeMs(targetIso: string): number {
+  const m = targetIso.trim().match(/^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})(?::(\d{2}))?$/)
+  if (m) {
+    return new Date(
+      Number(m[1]),
+      Number(m[2]) - 1,
+      Number(m[3]),
+      Number(m[4]),
+      Number(m[5]),
+      m[6] ? Number(m[6]) : 0
+    ).getTime()
+  }
+  return new Date(targetIso).getTime()
+}
+
 function getCountdown(targetIso: string, nowMs: number): CountdownParts {
-  const targetMs = new Date(targetIso).getTime()
+  const targetMs = parseLocalDateTimeMs(targetIso)
   if (!Number.isFinite(targetMs) || targetMs <= nowMs) {
     return { days: '00', hours: '00', minutes: '00', seconds: '00', isPast: true }
   }
@@ -57,9 +73,9 @@ function getCountdown(targetIso: string, nowMs: number): CountdownParts {
 }
 
 function formatEventDate(targetIso: string): string {
-  const d = new Date(targetIso)
-  if (Number.isNaN(d.getTime())) return targetIso
-  return d.toLocaleDateString('en-US', {
+  const ms = parseLocalDateTimeMs(targetIso)
+  if (!Number.isFinite(ms)) return targetIso
+  return new Date(ms).toLocaleDateString('en-US', {
     month: 'numeric',
     day: 'numeric',
     year: 'numeric',
@@ -559,7 +575,7 @@ export function UpcomingEventsSection({
     () =>
       allEvents
         .filter(ev => {
-          const ts = new Date(ev.eventDate).getTime()
+          const ts = parseLocalDateTimeMs(ev.eventDate)
           return Number.isFinite(ts) && ts > nowMs
         })
         .slice(0, MAX_EVENTS),
@@ -568,6 +584,12 @@ export function UpcomingEventsSection({
 
   const railRef = useRef<HTMLDivElement>(null)
   const [activeSlide, setActiveSlide] = useState(0)
+
+  useEffect(() => {
+    if (activeSlide >= events.length && events.length > 0) {
+      setActiveSlide(events.length - 1)
+    }
+  }, [activeSlide, events.length])
 
   const handleRailScroll = () => {
     const el = railRef.current
@@ -585,11 +607,11 @@ export function UpcomingEventsSection({
     }
   }
 
-  const prunedRef = useRef<string>('')
+  const prunedRef = useRef<string | null>(null)
   useEffect(() => {
     if (!isAdminLoggedIn || !onSaveUpcomingEvents) return
     if (events.length < allEvents.length) {
-      const sig = events.map(e => e.id).join(',')
+      const sig = `${allEvents.length}:${events.map(e => e.id).join(',')}`
       if (prunedRef.current === sig) return
       prunedRef.current = sig
       void onSaveUpcomingEvents(events).catch(() => {})
@@ -659,6 +681,11 @@ export function UpcomingEventsSection({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!title.trim() || !eventDate || saving || atLimit) return
+    const targetMs = parseLocalDateTimeMs(eventDate)
+    if (!Number.isFinite(targetMs) || targetMs <= Date.now()) {
+      setErrorMsg('Please choose a future date & time so the countdown can run.')
+      return
+    }
     const nextItem: UpcomingEvent = {
       id: editingId ?? `up-${Date.now()}`,
       title: title.trim(),
