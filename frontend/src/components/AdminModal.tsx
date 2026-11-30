@@ -221,8 +221,10 @@ export function AdminModal({
       }
       resetSongForm()
       setView('list')
-    } catch {
-      setErrorMsg('Could not save song to database. Please sign in again or wait a moment for the API.')
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Unknown error'
+      if (msg.includes('401') || msg.includes('403')) onAuthChange(false)
+      setErrorMsg(`Could not save song (${msg})`)
     } finally {
       setLoading(false)
     }
@@ -288,8 +290,10 @@ export function AdminModal({
       }
       resetMerchForm()
       setView('list')
-    } catch {
-      setErrorMsg('Could not save merch to database. Please sign in again or wait a moment for the API.')
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Unknown error'
+      if (msg.includes('401') || msg.includes('403')) onAuthChange(false)
+      setErrorMsg(`Could not save merch (${msg})`)
     } finally {
       setLoading(false)
     }

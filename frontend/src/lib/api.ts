@@ -39,7 +39,11 @@ async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {
 
   if (!res.ok) {
     const text = await res.text().catch(() => res.statusText)
-    throw new Error(text || `HTTP ${res.status}`)
+    if (res.status === 401 || res.status === 403) {
+      setStoredToken(null)
+      throw new Error(`HTTP ${res.status}: Session expired — please Sign Out and Sign In again.`)
+    }
+    throw new Error(`HTTP ${res.status}${text ? `: ${text.slice(0, 140)}` : ''}`)
   }
 
   if (res.status === 204) {
