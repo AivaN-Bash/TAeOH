@@ -322,7 +322,7 @@ export function UpcomingEventsSection({
     return `${d.toISOString().slice(0, 10)}T20:00`
   })
   const [subtitle, setSubtitle] = useState('YouTube Live')
-  const [imageUrl, setImageUrl] = useState('/images/Song_1.jpg')
+  const [imageUrl, setImageUrl] = useState('')
   const [ctaLabel, setCtaLabel] = useState('Set Reminder')
   const [ctaUrl, setCtaUrl] = useState('https://www.youtube.com/c/TAeOH')
   const [saving, setSaving] = useState(false)
@@ -341,7 +341,7 @@ export function UpcomingEventsSection({
     d.setDate(d.getDate() + 3)
     setEventDate(`${d.toISOString().slice(0, 10)}T20:00`)
     setSubtitle('YouTube Live')
-    setImageUrl('/images/Song_1.jpg')
+    setImageUrl('')
     setCtaLabel('Set Reminder')
     setCtaUrl('https://www.youtube.com/c/TAeOH')
   }
@@ -491,83 +491,95 @@ export function UpcomingEventsSection({
               </div>
             )}
 
-            <div className="grid grid-cols-1 gap-5 lg:grid-cols-[280px_1fr]">
-              <PhotoUploader label="Event Cover Photo" value={imageUrl} onChange={setImageUrl} />
+            <div className="grid grid-cols-1 gap-6 lg:grid-cols-[300px_1fr]">
+              <PhotoUploader label="Drop Your Event Photo" value={imageUrl} onChange={setImageUrl} />
 
-              <div className="space-y-3.5">
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                  <div>
-                    <label className="mb-1 block text-[12px] font-semibold text-[#6e6e73]">
-                      Event Title
-                    </label>
-                    <input
-                      required
-                      value={title}
-                      onChange={e => setTitle(e.target.value)}
-                      placeholder="e.g. Starlight Acoustic Night"
-                      className="h-10 w-full rounded-xl border border-[#d2d2d7] bg-[#fbfbfd] px-3.5 text-[13.5px] focus:border-[#a288c7] focus:bg-white focus:outline-none"
-                    />
+              <div className="flex flex-col justify-between space-y-4">
+                <div className="space-y-3.5">
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    <div>
+                      <label className="mb-1 block text-[12px] font-semibold text-[#1d1d1f]">
+                        Event Name
+                      </label>
+                      <input
+                        required
+                        value={title}
+                        onChange={e => setTitle(e.target.value)}
+                        placeholder="e.g. Starlight Acoustic Night"
+                        className="h-11 w-full rounded-2xl border border-[#d2d2d7] bg-[#fbfbfd] px-4 text-[14px] focus:border-[#a288c7] focus:bg-white focus:outline-none"
+                      />
+                    </div>
+                    <div>
+                      <label className="mb-1 block text-[12px] font-semibold text-[#1d1d1f]">
+                        Date &amp; Time (Countdown)
+                      </label>
+                      <input
+                        required
+                        type="datetime-local"
+                        value={eventDate}
+                        onChange={e => setEventDate(e.target.value)}
+                        className="h-11 w-full rounded-2xl border border-[#d2d2d7] bg-[#fbfbfd] px-4 text-[14px] focus:border-[#a288c7] focus:bg-white focus:outline-none"
+                      />
+                    </div>
                   </div>
-                  <div>
-                    <label className="mb-1 block text-[12px] font-semibold text-[#6e6e73]">
-                      Event Date &amp; Time (for Countdown)
-                    </label>
-                    <input
-                      required
-                      type="datetime-local"
-                      value={eventDate}
-                      onChange={e => setEventDate(e.target.value)}
-                      className="h-10 w-full rounded-xl border border-[#d2d2d7] bg-[#fbfbfd] px-3.5 text-[13.5px] focus:border-[#a288c7] focus:bg-white focus:outline-none"
-                    />
+
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                    <div>
+                      <label className="mb-1 block text-[12px] font-medium text-[#6e6e73]">
+                        Short Note
+                      </label>
+                      <input
+                        value={subtitle}
+                        onChange={e => setSubtitle(e.target.value)}
+                        placeholder="YouTube Live"
+                        className="h-10 w-full rounded-xl border border-[#d2d2d7] bg-[#fbfbfd] px-3.5 text-[13px] focus:border-[#a288c7] focus:bg-white focus:outline-none"
+                      />
+                    </div>
+                    <div>
+                      <label className="mb-1 block text-[12px] font-medium text-[#6e6e73]">
+                        Button Text
+                      </label>
+                      <input
+                        value={ctaLabel}
+                        onChange={e => setCtaLabel(e.target.value)}
+                        placeholder="Set Reminder"
+                        className="h-10 w-full rounded-xl border border-[#d2d2d7] bg-[#fbfbfd] px-3.5 text-[13px] focus:border-[#a288c7] focus:bg-white focus:outline-none"
+                      />
+                    </div>
+                    <div>
+                      <label className="mb-1 block text-[12px] font-medium text-[#6e6e73]">
+                        Link URL
+                      </label>
+                      <input
+                        type="url"
+                        value={ctaUrl}
+                        onChange={e => setCtaUrl(e.target.value)}
+                        placeholder="https://youtube.com/..."
+                        className="h-10 w-full rounded-xl border border-[#d2d2d7] bg-[#fbfbfd] px-3.5 text-[13px] focus:border-[#a288c7] focus:bg-white focus:outline-none"
+                      />
+                    </div>
                   </div>
                 </div>
 
-                <div>
-                  <label className="mb-1 block text-[12px] font-semibold text-[#6e6e73]">
-                    Subtitle / Info
-                  </label>
-                  <input
-                    value={subtitle}
-                    onChange={e => setSubtitle(e.target.value)}
-                    placeholder="e.g. YouTube Live · Special Cover Set"
-                    className="h-10 w-full rounded-xl border border-[#d2d2d7] bg-[#fbfbfd] px-3.5 text-[13.5px] focus:border-[#a288c7] focus:bg-white focus:outline-none"
-                  />
+                <div className="flex flex-wrap items-center gap-2.5 pt-1">
+                  <button
+                    type="submit"
+                    disabled={saving || !title.trim()}
+                    className="inline-flex h-11 flex-1 items-center justify-center gap-1.5 rounded-full bg-[#a288c7] px-7 text-[13.5px] font-semibold text-white shadow-sm transition hover:bg-[#8d72b5] disabled:opacity-45 sm:flex-none"
+                  >
+                    <PlusIcon className="h-4 w-4" />
+                    {saving ? 'Saving...' : editingId ? 'Save Changes' : 'Add Event'}
+                  </button>
+                  {editingId && (
+                    <button
+                      type="button"
+                      onClick={resetForm}
+                      className="inline-flex h-11 items-center justify-center rounded-full bg-[#f5f5f7] px-5 text-[13px] font-semibold text-[#6e6e73] transition hover:text-[#1d1d1f]"
+                    >
+                      Cancel
+                    </button>
+                  )}
                 </div>
-
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                  <div>
-                    <label className="mb-1 block text-[12px] font-semibold text-[#6e6e73]">
-                      Button Text
-                    </label>
-                    <input
-                      value={ctaLabel}
-                      onChange={e => setCtaLabel(e.target.value)}
-                      placeholder="Set Reminder"
-                      className="h-10 w-full rounded-xl border border-[#d2d2d7] bg-[#fbfbfd] px-3.5 text-[13.5px] focus:border-[#a288c7] focus:bg-white focus:outline-none"
-                    />
-                  </div>
-                  <div>
-                    <label className="mb-1 block text-[12px] font-semibold text-[#6e6e73]">
-                      Button Link
-                    </label>
-                    <input
-                      type="url"
-                      value={ctaUrl}
-                      onChange={e => setCtaUrl(e.target.value)}
-                      placeholder="https://www.youtube.com/c/TAeOH"
-                      className="h-10 w-full rounded-xl border border-[#d2d2d7] bg-[#fbfbfd] px-3.5 text-[13.5px] focus:border-[#a288c7] focus:bg-white focus:outline-none"
-                    />
-                  </div>
-                </div>
-
-                <button
-                  type="submit"
-                  disabled={saving || !title.trim()}
-                  className="inline-flex h-11 w-full items-center justify-center gap-1.5 rounded-full bg-[#a288c7] text-[13.5px] font-semibold text-white shadow-sm transition hover:bg-[#8d72b5] disabled:opacity-45 sm:w-auto sm:px-7"
-                >
-                  <PlusIcon className="h-4 w-4" />
-                  {saving ? 'Saving...' : editingId ? 'Save Event Changes' : 'Add Hanging Event'}
-                </button>
               </div>
             </div>
           </form>

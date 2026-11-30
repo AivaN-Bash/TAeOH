@@ -278,7 +278,21 @@ export function PhotoUploader({ value, onChange, label, aspect = '16/10' }: Phot
           </div>
         </div>
       ) : value ? (
-        <div className="overflow-hidden rounded-2xl border border-[#1d1d1f]/10 bg-[#f5f5f7]">
+        <div
+          onDragOver={e => {
+            e.preventDefault()
+            setDraggingFile(true)
+          }}
+          onDragLeave={() => setDraggingFile(false)}
+          onDrop={e => {
+            e.preventDefault()
+            setDraggingFile(false)
+            handleFile(e.dataTransfer.files?.[0])
+          }}
+          className={`overflow-hidden rounded-2xl border transition ${
+            draggingFile ? 'border-[#a288c7] ring-2 ring-[#a288c7]/40' : 'border-[#1d1d1f]/10'
+          } bg-[#f5f5f7]`}
+        >
           <img src={value} alt="Selected preview" className={`${aspectClass} w-full object-cover`} />
           <div className="flex flex-wrap items-center justify-between gap-2 bg-white px-3.5 py-2.5">
             <button
@@ -293,9 +307,10 @@ export function PhotoUploader({ value, onChange, label, aspect = '16/10' }: Phot
               <button
                 type="button"
                 onClick={() => inputRef.current?.click()}
-                className="rounded-full bg-[#f5f5f7] px-3.5 py-1.5 text-xs font-semibold text-[#1d1d1f] transition hover:bg-[#e8e8ed]"
+                className="inline-flex items-center gap-1 rounded-full bg-[#f5f5f7] px-3.5 py-1.5 text-xs font-semibold text-[#1d1d1f] transition hover:bg-[#e8e8ed]"
               >
-                Replace
+                <ImagePlusIcon className="h-3.5 w-3.5 text-[#a288c7]" />
+                Drop / Change
               </button>
               <button
                 type="button"
