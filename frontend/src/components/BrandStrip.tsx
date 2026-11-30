@@ -31,7 +31,7 @@ const PLATFORMS = [
     href: 'https://x.com/taeotsunaide',
     color: '#F5F5F7',
     icon: (
-      <svg viewBox="0 0 24 24" className="h-5 w-5" fill="currentColor" aria-hidden="true">
+      <svg viewBox="0 0 24 24" className="h-[22px] w-[22px]" fill="currentColor" aria-hidden="true">
         <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z" />
       </svg>
     ),
@@ -50,7 +50,28 @@ const PLATFORMS = [
     name: 'Merch',
     href: '/merch',
     color: '#C4B1E1',
-    icon: <TaeohLogo size={28} />,
+    icon: <TaeohLogo size={24} />,
+  },
+  {
+    name: 'Email',
+    href: 'mailto:taeohnomemo@gmail.com',
+    title: 'taeohnomemo@gmail.com',
+    color: '#C4B1E1',
+    icon: (
+      <svg
+        viewBox="0 0 24 24"
+        className="h-6 w-6"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        aria-hidden="true"
+      >
+        <rect width="20" height="16" x="2" y="4" rx="3" />
+        <path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7" />
+      </svg>
+    ),
   },
 ]
 
@@ -63,38 +84,51 @@ export function BrandStrip({ onNavigate }: BrandStripProps) {
         <div className="animate-prism absolute top-0 left-1/2 h-5 w-4/5 -translate-x-1/2 rounded-full bg-[linear-gradient(90deg,#a288c7,#9da8e8,#d4c4ec,#e5b8dc,#a288c7)] bg-[length:220%_100%] opacity-45 blur-xl" />
       </div>
 
-      {/* Equal-width symmetrical 5-column icon grid */}
-      <div className="mx-auto grid max-w-[600px] grid-cols-5 items-center justify-items-center gap-2 px-4 py-11 sm:gap-4 sm:py-12">
-        {PLATFORMS.map(item => {
-          const isExternal = item.href.startsWith('http')
-          return (
-            <a
-              key={item.name}
-              href={item.href}
-              target={isExternal ? '_blank' : undefined}
-              rel={isExternal ? 'noopener noreferrer' : undefined}
-              onClick={
-                !isExternal && onNavigate
-                  ? e => {
-                      e.preventDefault()
-                      onNavigate(item.href === '/merch' ? 'merch' : 'home')
-                    }
-                  : undefined
-              }
-              className="group flex w-full flex-col items-center justify-center gap-2.5 text-center transition duration-300 hover:-translate-y-1"
-            >
-              <span
-                className="grid h-8 w-8 place-items-center transition duration-300 group-hover:scale-110"
-                style={{ color: item.color }}
+      {/* Symmetrical equal-width 6-column icon grid (3x2 on mobile, 6x1 on sm+) */}
+      <div className="mx-auto max-w-[680px] px-6 py-11 sm:py-12">
+        <div className="grid grid-cols-3 items-center justify-items-center gap-x-4 gap-y-7 sm:grid-cols-6 sm:gap-x-4 sm:gap-y-0">
+          {PLATFORMS.map(item => {
+            const isExternal = item.href.startsWith('http')
+            const isInternal = item.href.startsWith('/')
+            return (
+              <a
+                key={item.name}
+                href={item.href}
+                title={item.title ?? item.name}
+                target={isExternal ? '_blank' : undefined}
+                rel={isExternal ? 'noopener noreferrer' : undefined}
+                onClick={
+                  isInternal && onNavigate
+                    ? e => {
+                        e.preventDefault()
+                        onNavigate(item.href === '/merch' ? 'merch' : 'home')
+                      }
+                    : undefined
+                }
+                className="group flex w-full flex-col items-center justify-center gap-2.5 text-center transition duration-300 hover:-translate-y-1"
               >
-                {item.icon}
-              </span>
-              <span className="text-[11.5px] font-medium tracking-wide text-white/75 transition group-hover:text-white sm:text-[12px]">
-                {item.name}
-              </span>
-            </a>
-          )
-        })}
+                <span
+                  className="grid h-8 w-8 place-items-center transition duration-300 group-hover:scale-110"
+                  style={{ color: item.color }}
+                >
+                  {item.icon}
+                </span>
+                <span className="not-italic text-[11.5px] leading-none font-medium tracking-wide text-white/75 transition group-hover:text-white sm:text-[12px]">
+                  {item.name}
+                </span>
+              </a>
+            )
+          })}
+        </div>
+
+        <div className="mt-7 flex justify-center border-t border-white/8 pt-5">
+          <a
+            href="mailto:taeohnomemo@gmail.com"
+            className="not-italic text-[11.5px] font-medium tracking-wide text-white/45 transition hover:text-[#c4b1e1]"
+          >
+            taeohnomemo@gmail.com
+          </a>
+        </div>
       </div>
     </footer>
   )
