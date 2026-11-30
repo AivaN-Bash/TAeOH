@@ -22,7 +22,9 @@ import {
   toggleMerchFeatured,
   toggleSongFeatured,
   updateMerch,
+  updateMerchOrder,
   updateSong,
+  updateSongOrder,
 } from '@/lib/api'
 import type { MerchItem, Song, SongCategory } from '@/types'
 
@@ -38,11 +40,71 @@ interface AdminModalProps {
   onLocalSongUpdate: (song: Song) => void
   onLocalSongDelete: (id: number) => void
   onLocalSongToggleHome: (id: number, featured: boolean) => void
+  onLocalSongOrderChange: (id: number, displayOrder: number) => void
   onLocalMerchAdd: (item: MerchItem) => void
   onLocalMerchUpdate: (item: MerchItem) => void
   onLocalMerchDelete: (id: number) => void
   onLocalMerchToggleHome: (id: number, featured: boolean) => void
+  onLocalMerchOrderChange: (id: number, displayOrder: number) => void
   dataSource: 'api' | 'local'
+}
+
+/** Compact inline number input for instant display-order editing (1 = first) */
+function OrderNumberInput({
+  value,
+  label,
+  onCommit,
+}: {
+  value: number
+  label: string
+  onCommit: (nextOrder: number) => void
+}) {
+  const [draft, setDraft] = useState(String(value))
+  const [lastProp, setLastProp] = useState(value)
+
+  if (value !== lastProp) {
+    setLastProp(value)
+    setDraft(String(value))
+  }
+
+  const commit = () => {
+    const parsed = parseInt(draft, 10)
+    if (!Number.isFinite(parsed) || parsed < 1 || parsed > 9999) {
+      setDraft(String(value))
+      return
+    }
+    if (parsed !== value) {
+      onCommit(parsed)
+    }
+  }
+
+  return (
+    <label
+      className="flex shrink-0 items-center gap-0.5 rounded-xl border border-[#1d1d1f]/12 bg-white px-2 py-1 text-[11px] font-semibold text-[#6e6e73] transition focus-within:border-[#a288c7] focus-within:text-[#6f5894]"
+      title={`Display order for ${label} (1 = first)`}
+    >
+      <span className="select-none">#</span>
+      <input
+        type="number"
+        min={1}
+        max={9999}
+        aria-label={`Display order for ${label}`}
+        value={draft}
+        onChange={e => setDraft(e.target.value)}
+        onBlur={commit}
+        onKeyDown={e => {
+          if (e.key === 'Enter') {
+            e.preventDefault()
+            e.currentTarget.blur()
+          } else if (e.key === 'Escape') {
+            setDraft(String(value))
+            e.currentTarget.blur()
+          }
+        }}
+        className="w-8 bg-transparent text-center text-[12px] font-bold text-[#1d1d1f] tabular-nums focus:outline-none [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+      />
+    </label>
+  )
 }
 
 /** Extracts a YouTube Video ID from a full URL or raw ID */
@@ -64,10 +126,12 @@ export function AdminModal({
   onLocalSongUpdate,
   onLocalSongDelete,
   onLocalSongToggleHome,
+  onLocalSongOrderChange,
   onLocalMerchAdd,
   onLocalMerchUpdate,
   onLocalMerchDelete,
   onLocalMerchToggleHome,
+  onLocalMerchOrderChange,
   dataSource,
 }: AdminModalProps) {
   const [tab, setTab] = useState<'songs' | 'merch'>('songs')
@@ -89,6 +153,7 @@ export function AdminModal({
   const [coverUrl, setCoverUrl] = useState('')
   const [selectedCategories, setSelectedCategories] = useState<SongCategory[]>(['cover', 'taeoh'])
   const [songShowOnHome, setSongShowOnHome] = useState(true)
+  const [songOrder, setSongOrder] = useState('')
 
   // Merch form state
   const [merchName, setMerchName] = useState('')
@@ -99,6 +164,7 @@ export function AdminModal({
   const [merchImageUrl, setMerchImageUrl] = useState('')
   const [googleFormUrl, setGoogleFormUrl] = useState('')
   const [merchShowOnHome, setMerchShowOnHome] = useState(true)
+  const [merchOrder, setMerchOrder] = useState('')
 
   if (!open) return null
 
@@ -111,6 +177,7 @@ export function AdminModal({
     setCoverUrl('')
     setSelectedCategories(['cover', 'taeoh'])
     setSongShowOnHome(true)
+    setSongOrder('')
   }
 
   const resetMerchForm = () => {
@@ -123,6 +190,7 @@ export function AdminModal({
     setMerchImageUrl('')
     setGoogleFormUrl('')
     setMerchShowOnHome(true)
+    setMerchOrder('')
   }
 
   const startEditSong = (song: Song) => {
@@ -137,6 +205,7 @@ export function AdminModal({
     setCoverUrl(song.coverUrl)
     setSelectedCategories(song.categories.length > 0 ? song.categories : ['cover'])
     setSongShowOnHome(Boolean(song.featured))
+    setSongOrder(song.displayOrder && song.displayOrder > 0 ? String(song.displayOrder) : '')
     setView('form')
   }
 
@@ -153,6 +222,7 @@ export function AdminModal({
     setMerchImageUrl(item.imageUrl)
     setGoogleFormUrl(item.googleFormUrl)
     setMerchShowOnHome(item.featured ?? true)
+    setMerchOrder(item.displayOrder && item.displayOrder > 0 ? String(item.displayOrder) : '')
     setView('form')
   }
 
@@ -195,6 +265,7 @@ export function AdminModal({
     const cleanYoutubeId = extractYoutubeId(youtubeInput)
     const cats: SongCategory[] = selectedCategories.length > 0 ? selectedCategories : ['cover']
 
+    const parsedOrder = songOrder.trim() ? parseInt(songOrder.trim(), 10) : undefined
     const payload = {
       title,
       artist,
@@ -204,6 +275,7 @@ export function AdminModal({
       categories: cats,
       releaseYear: new Date().getFullYear(),
       featured: songShowOnHome,
+      ...(parsedOrder && parsedOrder >= 1 && parsedOrder <= 9999 ? { displayOrder: parsedOrder } : {}),
     }
 
     setLoading(true)
@@ -258,12 +330,30 @@ export function AdminModal({
     }
   }
 
+  const handleSongOrderChange = async (song: Song, nextOrder: number) => {
+    const prevOrder = song.displayOrder && song.displayOrder > 0 ? song.displayOrder : song.id
+    setErrorMsg(null)
+    setStatusMsg(null)
+    onLocalSongOrderChange(song.id, nextOrder)
+    try {
+      await updateSongOrder(song.id, nextOrder)
+      await onCatalogUpdated()
+      setStatusMsg(`Order updated to #${nextOrder} — live for all visitors!`)
+    } catch (err) {
+      onLocalSongOrderChange(song.id, prevOrder)
+      const msg = err instanceof Error ? err.message : 'Unknown error'
+      if (msg.includes('401') || msg.includes('403')) onAuthChange(false)
+      setErrorMsg(`Could not update order (${msg})`)
+    }
+  }
+
   const handleSaveMerch = async (e: React.FormEvent) => {
     e.preventDefault()
     setErrorMsg(null)
     setStatusMsg(null)
 
     const finalImg = merchImageUrl || '/images/Merch_1.jpg'
+    const parsedOrder = merchOrder.trim() ? parseInt(merchOrder.trim(), 10) : undefined
     const payload = {
       name: merchName,
       editionLabel,
@@ -273,6 +363,7 @@ export function AdminModal({
       imageUrl: finalImg,
       googleFormUrl,
       featured: merchShowOnHome,
+      ...(parsedOrder && parsedOrder >= 1 && parsedOrder <= 9999 ? { displayOrder: parsedOrder } : {}),
     }
 
     setLoading(true)
@@ -296,6 +387,23 @@ export function AdminModal({
       setErrorMsg(`Could not save merch (${msg})`)
     } finally {
       setLoading(false)
+    }
+  }
+
+  const handleMerchOrderChange = async (item: MerchItem, nextOrder: number) => {
+    const prevOrder = item.displayOrder && item.displayOrder > 0 ? item.displayOrder : item.id
+    setErrorMsg(null)
+    setStatusMsg(null)
+    onLocalMerchOrderChange(item.id, nextOrder)
+    try {
+      await updateMerchOrder(item.id, nextOrder)
+      await onCatalogUpdated()
+      setStatusMsg(`Order updated to #${nextOrder} — live for all visitors!`)
+    } catch (err) {
+      onLocalMerchOrderChange(item.id, prevOrder)
+      const msg = err instanceof Error ? err.message : 'Unknown error'
+      if (msg.includes('401') || msg.includes('403')) onAuthChange(false)
+      setErrorMsg(`Could not update order (${msg})`)
     }
   }
 
@@ -583,6 +691,21 @@ export function AdminModal({
                   </div>
                 </div>
 
+                <div>
+                  <label className="mb-1.5 block text-[13px] font-medium text-[#1d1d1f]">
+                    Display Order <span className="font-normal text-[#6e6e73]">(1 = First, optional)</span>
+                  </label>
+                  <input
+                    type="number"
+                    min={1}
+                    max={9999}
+                    value={songOrder}
+                    onChange={e => setSongOrder(e.target.value)}
+                    placeholder={`e.g. ${songs.length + 1}`}
+                    className="h-11 w-full rounded-2xl border border-[#d2d2d7] bg-[#fbfbfd] px-4 text-[14px] tabular-nums focus:border-[#a288c7] focus:bg-white focus:outline-none"
+                  />
+                </div>
+
                 <button
                   type="button"
                   role="switch"
@@ -620,62 +743,69 @@ export function AdminModal({
 
             {/* SONGS MANAGE LIST */}
             {tab === 'songs' && view === 'list' && (
-              <ul className="mt-6 space-y-2.5">
-                {songs.map((s, idx) => (
-                  <li
-                    key={s.id}
-                    className="flex items-center justify-between gap-2.5 rounded-2xl bg-[#f5f5f7] p-3"
-                  >
-                    <div className="flex min-w-0 items-center gap-3">
-                      <img src={s.coverUrl} alt="" className="h-12 w-12 shrink-0 rounded-xl object-cover" />
-                      <div className="min-w-0">
-                        <p className="truncate text-[14px] font-semibold text-[#1d1d1f]">
-                          <span className="mr-1.5 text-[11px] text-[#a288c7] tabular-nums">
-                            {String(idx + 1).padStart(2, '0')}
-                          </span>
-                          {s.title}
-                        </p>
-                        <p className="text-[12px] text-[#6e6e73]">
-                          {s.artist} · {s.duration}
-                        </p>
+              <div className="mt-5">
+                <p className="mb-3 text-[12px] text-[#6e6e73]">
+                  Change the <span className="font-semibold text-[#1d1d1f]">#</span> number and press Enter to set which song displays first (1 = first).
+                </p>
+                <ul className="space-y-2.5">
+                  {songs.map((s, idx) => (
+                    <li
+                      key={s.id}
+                      className="flex items-center justify-between gap-2.5 rounded-2xl bg-[#f5f5f7] p-3"
+                    >
+                      <div className="flex min-w-0 items-center gap-2.5">
+                        <OrderNumberInput
+                          value={s.displayOrder && s.displayOrder > 0 ? s.displayOrder : idx + 1}
+                          label={s.title}
+                          onCommit={nextOrder => void handleSongOrderChange(s, nextOrder)}
+                        />
+                        <img src={s.coverUrl} alt="" className="h-12 w-12 shrink-0 rounded-xl object-cover" />
+                        <div className="min-w-0">
+                          <p className="truncate text-[14px] font-semibold text-[#1d1d1f]">
+                            {s.title}
+                          </p>
+                          <p className="text-[12px] text-[#6e6e73]">
+                            {s.artist} · {s.duration}
+                          </p>
+                        </div>
                       </div>
-                    </div>
-                    <div className="flex shrink-0 items-center gap-1.5">
-                      <button
-                        type="button"
-                        onClick={() => void handleToggleSongHome(s)}
-                        className={`inline-flex h-9 items-center gap-1.5 rounded-full px-3 text-[11px] font-semibold transition ${
-                          s.featured
-                            ? 'bg-[#a288c7] text-white'
-                            : 'bg-white text-[#6e6e73] hover:text-[#1d1d1f]'
-                        }`}
-                        title="Toggle visibility on Home page"
-                      >
-                        <HomeIcon className="h-3.5 w-3.5" />
-                        <span className="hidden sm:inline">{s.featured ? 'On Home' : 'Hidden'}</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => startEditSong(s)}
-                        aria-label={`Edit ${s.title}`}
-                        title="Edit song"
-                        className="grid h-9 w-9 place-items-center rounded-full bg-white text-[#1d1d1f] transition hover:bg-[#f2eef8] hover:text-[#6f5894]"
-                      >
-                        <PencilIcon className="h-3.5 w-3.5" />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => void handleDeleteSong(s.id)}
-                        aria-label={`Delete ${s.title}`}
-                        title="Delete song"
-                        className="grid h-9 w-9 place-items-center rounded-full bg-white text-[#6e6e73] transition hover:bg-red-50 hover:text-red-600"
-                      >
-                        <Trash2Icon className="h-4 w-4" />
-                      </button>
-                    </div>
-                  </li>
-                ))}
-              </ul>
+                      <div className="flex shrink-0 items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => void handleToggleSongHome(s)}
+                          className={`inline-flex h-9 items-center gap-1.5 rounded-full px-3 text-[11px] font-semibold transition ${
+                            s.featured
+                              ? 'bg-[#a288c7] text-white'
+                              : 'bg-white text-[#6e6e73] hover:text-[#1d1d1f]'
+                          }`}
+                          title="Toggle visibility on Home page"
+                        >
+                          <HomeIcon className="h-3.5 w-3.5" />
+                          <span className="hidden sm:inline">{s.featured ? 'On Home' : 'Hidden'}</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => startEditSong(s)}
+                          aria-label={`Edit ${s.title}`}
+                          title="Edit song"
+                          className="grid h-9 w-9 place-items-center rounded-full bg-white text-[#1d1d1f] transition hover:bg-[#f2eef8] hover:text-[#6f5894]"
+                        >
+                          <PencilIcon className="h-3.5 w-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => void handleDeleteSong(s.id)}
+                          aria-label={`Delete ${s.title}`}
+                          title="Delete song"
+                          className="grid h-9 w-9 place-items-center rounded-full bg-white text-[#6e6e73] transition hover:bg-red-50 hover:text-red-600"
+                        >
+                          <Trash2Icon className="h-4 w-4" />
+                        </button>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              </div>
             )}
 
             {/* MERCH ADD / EDIT FORM */}
@@ -753,6 +883,21 @@ export function AdminModal({
                   />
                 </div>
 
+                <div>
+                  <label className="mb-1.5 block text-[13px] font-medium text-[#1d1d1f]">
+                    Display Order <span className="font-normal text-[#6e6e73]">(1 = First, optional)</span>
+                  </label>
+                  <input
+                    type="number"
+                    min={1}
+                    max={9999}
+                    value={merchOrder}
+                    onChange={e => setMerchOrder(e.target.value)}
+                    placeholder={`e.g. ${merch.length + 1}`}
+                    className="h-11 w-full rounded-2xl border border-[#d2d2d7] bg-[#fbfbfd] px-4 text-[14px] tabular-nums focus:border-[#a288c7] focus:bg-white focus:outline-none"
+                  />
+                </div>
+
                 <button
                   type="button"
                   role="switch"
@@ -790,60 +935,67 @@ export function AdminModal({
 
             {/* MERCH MANAGE LIST */}
             {tab === 'merch' && view === 'list' && (
-              <ul className="mt-6 space-y-2.5">
-                {merch.map((m, idx) => (
-                  <li
-                    key={m.id}
-                    className="flex items-center justify-between gap-2.5 rounded-2xl bg-[#f5f5f7] p-3"
-                  >
-                    <div className="flex min-w-0 items-center gap-3">
-                      <img src={m.imageUrl} alt="" className="h-12 w-12 shrink-0 rounded-xl object-cover" />
-                      <div className="min-w-0">
-                        <p className="truncate text-[14px] font-semibold text-[#1d1d1f]">
-                          <span className="mr-1.5 text-[11px] text-[#a288c7] tabular-nums">
-                            {String(idx + 1).padStart(2, '0')}
-                          </span>
-                          {m.name}
-                        </p>
-                        <p className="text-[12px] text-[#6e6e73]">{m.price}</p>
+              <div className="mt-5">
+                <p className="mb-3 text-[12px] text-[#6e6e73]">
+                  Change the <span className="font-semibold text-[#1d1d1f]">#</span> number and press Enter to set which merch item displays first (1 = first).
+                </p>
+                <ul className="space-y-2.5">
+                  {merch.map((m, idx) => (
+                    <li
+                      key={m.id}
+                      className="flex items-center justify-between gap-2.5 rounded-2xl bg-[#f5f5f7] p-3"
+                    >
+                      <div className="flex min-w-0 items-center gap-2.5">
+                        <OrderNumberInput
+                          value={m.displayOrder && m.displayOrder > 0 ? m.displayOrder : idx + 1}
+                          label={m.name}
+                          onCommit={nextOrder => void handleMerchOrderChange(m, nextOrder)}
+                        />
+                        <img src={m.imageUrl} alt="" className="h-12 w-12 shrink-0 rounded-xl object-cover" />
+                        <div className="min-w-0">
+                          <p className="truncate text-[14px] font-semibold text-[#1d1d1f]">
+                            {m.name}
+                          </p>
+                          <p className="text-[12px] text-[#6e6e73]">{m.price}</p>
+                        </div>
                       </div>
-                    </div>
-                    <div className="flex shrink-0 items-center gap-1.5">
-                      <button
-                        type="button"
-                        onClick={() => void handleToggleMerchHome(m)}
-                        className={`inline-flex h-9 items-center gap-1.5 rounded-full px-3 text-[11px] font-semibold transition ${
-                          m.featured ?? true
-                            ? 'bg-[#a288c7] text-white'
-                            : 'bg-white text-[#6e6e73] hover:text-[#1d1d1f]'
-                        }`}
-                        title="Toggle visibility on Home page"
-                      >
-                        <HomeIcon className="h-3.5 w-3.5" />
-                        <span className="hidden sm:inline">{m.featured ?? true ? 'On Home' : 'Hidden'}</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => startEditMerch(m)}
-                        aria-label={`Edit ${m.name}`}
-                        title="Edit merch"
-                        className="grid h-9 w-9 place-items-center rounded-full bg-white text-[#1d1d1f] transition hover:bg-[#f2eef8] hover:text-[#6f5894]"
-                      >
-                        <PencilIcon className="h-3.5 w-3.5" />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => void handleDeleteMerch(m.id)}
-                        aria-label={`Delete ${m.name}`}
-                        title="Delete merch"
-                        className="grid h-9 w-9 place-items-center rounded-full bg-white text-[#6e6e73] transition hover:bg-red-50 hover:text-red-600"
-                      >
-                        <Trash2Icon className="h-4 w-4" />
-                      </button>
-                    </div>
-                  </li>
-                ))}
-              </ul>
+                      <div className="flex shrink-0 items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => void handleToggleMerchHome(m)}
+                          className={`inline-flex h-9 items-center gap-1.5 rounded-full px-3 text-[11px] font-semibold transition ${
+                            m.featured ?? true
+                              ? 'bg-[#a288c7] text-white'
+                              : 'bg-white text-[#6e6e73] hover:text-[#1d1d1f]'
+                          }`}
+                          title="Toggle visibility on Home page"
+                        >
+                          <HomeIcon className="h-3.5 w-3.5" />
+                          <span className="hidden sm:inline">{m.featured ?? true ? 'On Home' : 'Hidden'}</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => startEditMerch(m)}
+                          aria-label={`Edit ${m.name}`}
+                          title="Edit merch"
+                          className="grid h-9 w-9 place-items-center rounded-full bg-white text-[#1d1d1f] transition hover:bg-[#f2eef8] hover:text-[#6f5894]"
+                        >
+                          <PencilIcon className="h-3.5 w-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => void handleDeleteMerch(m.id)}
+                          aria-label={`Delete ${m.name}`}
+                          title="Delete merch"
+                          className="grid h-9 w-9 place-items-center rounded-full bg-white text-[#6e6e73] transition hover:bg-red-50 hover:text-red-600"
+                        >
+                          <Trash2Icon className="h-4 w-4" />
+                        </button>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              </div>
             )}
           </div>
         )}

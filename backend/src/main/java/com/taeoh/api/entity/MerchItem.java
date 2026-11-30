@@ -35,6 +35,9 @@ public class MerchItem {
     @Column(nullable = false, columnDefinition = "boolean not null default true")
     private boolean featured = true;
 
+    @Column(name = "display_order", nullable = false, columnDefinition = "integer not null default 0")
+    private Integer displayOrder = 0;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private OffsetDateTime createdAt = OffsetDateTime.now();
 
@@ -72,6 +75,9 @@ public class MerchItem {
 
     public boolean isFeatured() { return featured; }
     public void setFeatured(boolean featured) { this.featured = featured; }
+
+    public Integer getDisplayOrder() { return displayOrder; }
+    public void setDisplayOrder(Integer displayOrder) { this.displayOrder = displayOrder; }
 
     public OffsetDateTime getCreatedAt() { return createdAt; }
     public OffsetDateTime getUpdatedAt() { return updatedAt; }

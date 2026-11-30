@@ -98,11 +98,13 @@ flowchart LR
 | `POST` | `/api/admin/songs` | `Bearer <JWT>` | Creates a new song record |
 | `PUT` | `/api/admin/songs/{id}` | `Bearer <JWT>` | Updates an existing song record |
 | `PATCH` | `/api/admin/songs/{id}/featured` | `Bearer <JWT>` | Toggles whether a song appears on the Home page |
+| `PATCH` | `/api/admin/songs/{id}/order` | `Bearer <JWT>` | Updates a song's numeric display order (`1` = first) |
 | `DELETE` | `/api/admin/songs/{id}` | `Bearer <JWT>` | Deletes a song record |
-| `GET` | `/api/merch` | Public | Lists merchandise items (ordered by ID) with Google Form URLs |
+| `GET` | `/api/merch` | Public | Lists merchandise items (ordered by display order) with Google Form URLs |
 | `POST` | `/api/admin/merch` | `Bearer <JWT>` | Creates a new merchandise item |
 | `PUT` | `/api/admin/merch/{id}` | `Bearer <JWT>` | Updates an existing merchandise item |
 | `PATCH` | `/api/admin/merch/{id}/featured` | `Bearer <JWT>` | Toggles whether a merch item appears on the Home page |
+| `PATCH` | `/api/admin/merch/{id}/order` | `Bearer <JWT>` | Updates a merch item's numeric display order (`1` = first) |
 | `DELETE` | `/api/admin/merch/{id}` | `Bearer <JWT>` | Deletes a merchandise item |
 
 ---

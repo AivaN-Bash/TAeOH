@@ -19,6 +19,14 @@ function routeFromPath(pathname: string): PageRoute {
   return 'not-found'
 }
 
+function sortByDisplayOrder<T extends { id: number; displayOrder?: number }>(items: T[]): T[] {
+  return [...items].sort((a, b) => {
+    const orderA = a.displayOrder && a.displayOrder > 0 ? a.displayOrder : a.id
+    const orderB = b.displayOrder && b.displayOrder > 0 ? b.displayOrder : b.id
+    return orderA - orderB || a.id - b.id
+  })
+}
+
 export function App() {
   const [page, setPage] = useState<PageRoute>(() => routeFromPath(window.location.pathname))
   const [songs, setSongs] = useState<Song[]>(SEED_SONGS)
@@ -45,9 +53,8 @@ export function App() {
 
   const loadCatalog = useCallback(async () => {
     const [songRes, merchRes] = await Promise.all([fetchSongs(), fetchMerch()])
-    // Always sort ascending by ID so numbering stays strictly 1, 2, 3, 4, 5, 6...
-    setSongs([...songRes.songs].sort((a, b) => a.id - b.id))
-    setMerch([...merchRes.merch].sort((a, b) => a.id - b.id))
+    setSongs(sortByDisplayOrder(songRes.songs))
+    setMerch(sortByDisplayOrder(merchRes.merch))
     setDataSource(songRes.source === 'api' || merchRes.source === 'api' ? 'api' : 'local')
   }, [])
 
@@ -212,21 +219,27 @@ export function App() {
           isLoggedIn={isAdminLoggedIn}
           onAuthChange={setIsAdminLoggedIn}
           onCatalogUpdated={loadCatalog}
-          onLocalSongAdd={song => setSongs(prev => [...prev, song])}
+          onLocalSongAdd={song => setSongs(prev => sortByDisplayOrder([...prev, song]))}
           onLocalSongUpdate={song =>
-            setSongs(prev => prev.map(s => (s.id === song.id ? song : s)))
+            setSongs(prev => sortByDisplayOrder(prev.map(s => (s.id === song.id ? song : s))))
           }
           onLocalSongDelete={id => setSongs(prev => prev.filter(s => s.id !== id))}
           onLocalSongToggleHome={(id, featured) =>
             setSongs(prev => prev.map(s => (s.id === id ? { ...s, featured } : s)))
           }
-          onLocalMerchAdd={item => setMerch(prev => [...prev, item])}
+          onLocalSongOrderChange={(id, displayOrder) =>
+            setSongs(prev => sortByDisplayOrder(prev.map(s => (s.id === id ? { ...s, displayOrder } : s))))
+          }
+          onLocalMerchAdd={item => setMerch(prev => sortByDisplayOrder([...prev, item]))}
           onLocalMerchUpdate={item =>
-            setMerch(prev => prev.map(m => (m.id === item.id ? item : m)))
+            setMerch(prev => sortByDisplayOrder(prev.map(m => (m.id === item.id ? item : m))))
           }
           onLocalMerchDelete={id => setMerch(prev => prev.filter(m => m.id !== id))}
           onLocalMerchToggleHome={(id, featured) =>
             setMerch(prev => prev.map(m => (m.id === id ? { ...m, featured } : m)))
+          }
+          onLocalMerchOrderChange={(id, displayOrder) =>
+            setMerch(prev => sortByDisplayOrder(prev.map(m => (m.id === id ? { ...m, displayOrder } : m))))
           }
           dataSource={dataSource}
         />

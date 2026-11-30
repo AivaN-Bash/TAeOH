@@ -8,13 +8,13 @@ import java.util.List;
 
 public interface SongRepository extends JpaRepository<Song, Long> {
 
-    List<Song> findAllByOrderByIdAsc();
+    List<Song> findAllByOrderByDisplayOrderAscIdAsc();
 
     @Query("""
         SELECT s FROM Song s
         WHERE LOWER(s.title) LIKE LOWER(CONCAT('%', :q, '%'))
            OR LOWER(s.artist) LIKE LOWER(CONCAT('%', :q, '%'))
-        ORDER BY s.id ASC
+        ORDER BY s.displayOrder ASC, s.id ASC
     """)
     List<Song> searchByKeyword(@Param("q") String keyword);
 }

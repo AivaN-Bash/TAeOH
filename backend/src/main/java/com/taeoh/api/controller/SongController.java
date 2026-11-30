@@ -1,6 +1,7 @@
 package com.taeoh.api.controller;
 
 import com.taeoh.api.dto.CatalogDtos.FeaturedToggleRequest;
+import com.taeoh.api.dto.CatalogDtos.OrderRequest;
 import com.taeoh.api.dto.CatalogDtos.SongRequest;
 import com.taeoh.api.entity.Song;
 import com.taeoh.api.repository.SongRepository;
@@ -27,7 +28,7 @@ public class SongController {
     ) {
         List<Song> results = (q != null && !q.isBlank())
                 ? songRepository.searchByKeyword(q.trim())
-                : songRepository.findAllByOrderByIdAsc();
+                : songRepository.findAllByOrderByDisplayOrderAscIdAsc();
 
         if (category != null && !category.isBlank() && !category.equalsIgnoreCase("all")) {
             String target = category.trim().toLowerCase();
@@ -51,6 +52,7 @@ public class SongController {
         song.setCategories(request.categories());
         song.setReleaseYear(request.releaseYear() != null ? request.releaseYear() : 2024);
         song.setFeatured(Boolean.TRUE.equals(request.featured()));
+        song.setDisplayOrder(request.displayOrder() != null ? request.displayOrder() : (int) songRepository.count() + 1);
         return songRepository.save(song);
     }
 
@@ -66,6 +68,7 @@ public class SongController {
         song.setCategories(request.categories());
         if (request.releaseYear() != null) song.setReleaseYear(request.releaseYear());
         if (request.featured() != null) song.setFeatured(request.featured());
+        if (request.displayOrder() != null) song.setDisplayOrder(request.displayOrder());
         return songRepository.save(song);
     }
 
@@ -74,6 +77,14 @@ public class SongController {
         Song song = songRepository.findById(id)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Song not found"));
         song.setFeatured(request.featured());
+        return songRepository.save(song);
+    }
+
+    @PatchMapping("/api/admin/songs/{id}/order")
+    public Song updateOrder(@PathVariable Long id, @Valid @RequestBody OrderRequest request) {
+        Song song = songRepository.findById(id)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Song not found"));
+        song.setDisplayOrder(request.displayOrder());
         return songRepository.save(song);
     }
 

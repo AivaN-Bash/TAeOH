@@ -10,6 +10,7 @@ export interface Song {
   categories: SongCategory[]
   releaseYear?: number
   featured?: boolean
+  displayOrder?: number
 }
 
 export interface MerchItem {
@@ -22,6 +23,7 @@ export interface MerchItem {
   imageUrl: string
   googleFormUrl: string
   featured?: boolean
+  displayOrder?: number
 }
 
 export interface AuthResponse {
@@ -39,6 +41,7 @@ export interface CreateSongPayload {
   categories: SongCategory[]
   releaseYear?: number
   featured?: boolean
+  displayOrder?: number
 }
 
 export interface CreateMerchPayload {
@@ -50,4 +53,5 @@ export interface CreateMerchPayload {
   imageUrl: string
   googleFormUrl: string
   featured?: boolean
+  displayOrder?: number
 }

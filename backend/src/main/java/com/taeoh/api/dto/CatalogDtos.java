@@ -1,7 +1,10 @@
 package com.taeoh.api.dto;
 
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotEmpty;
+import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import java.util.List;
 
@@ -17,7 +20,8 @@ public class CatalogDtos {
             @NotBlank String coverUrl,
             @NotEmpty List<String> categories,
             Integer releaseYear,
-            Boolean featured
+            Boolean featured,
+            @Min(1) @Max(9999) Integer displayOrder
     ) {}
 
     public record MerchRequest(
@@ -35,8 +39,11 @@ public class CatalogDtos {
             @NotBlank
             @Pattern(regexp = "^https?://.+", message = "must be a valid http(s) URL")
             String googleFormUrl,
-            Boolean featured
+            Boolean featured,
+            @Min(1) @Max(9999) Integer displayOrder
     ) {}
 
     public record FeaturedToggleRequest(boolean featured) {}
+
+    public record OrderRequest(@NotNull @Min(1) @Max(9999) Integer displayOrder) {}
 }

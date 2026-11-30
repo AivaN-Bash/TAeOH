@@ -33,12 +33,26 @@ public class DataSeeder implements CommandLineRunner {
 
     @Override
     public void run(String... args) {
-        // Ensure 'featured' and unlimited TEXT image columns exist on pre-existing PostgreSQL tables
+        // Ensure 'featured', 'display_order', and unlimited TEXT image columns exist on pre-existing PostgreSQL tables
         jdbcTemplate.execute(
                 "ALTER TABLE IF EXISTS public.merch_items ADD COLUMN IF NOT EXISTS featured BOOLEAN NOT NULL DEFAULT TRUE"
         );
         jdbcTemplate.execute(
                 "ALTER TABLE IF EXISTS public.songs ADD COLUMN IF NOT EXISTS featured BOOLEAN NOT NULL DEFAULT FALSE"
+        );
+        jdbcTemplate.execute(
+                "ALTER TABLE IF EXISTS public.merch_items ADD COLUMN IF NOT EXISTS display_order INTEGER NOT NULL DEFAULT 0"
+        );
+        jdbcTemplate.execute(
+                "ALTER TABLE IF EXISTS public.songs ADD COLUMN IF NOT EXISTS display_order INTEGER NOT NULL DEFAULT 0"
+        );
+        jdbcTemplate.execute(
+                "WITH ranked AS (SELECT id, ROW_NUMBER() OVER (ORDER BY id ASC) AS rn FROM public.songs) " +
+                "UPDATE public.songs s SET display_order = r.rn FROM ranked r WHERE s.id = r.id AND s.display_order <= 0"
+        );
+        jdbcTemplate.execute(
+                "WITH ranked AS (SELECT id, ROW_NUMBER() OVER (ORDER BY id ASC) AS rn FROM public.merch_items) " +
+                "UPDATE public.merch_items m SET display_order = r.rn FROM ranked r WHERE m.id = r.id AND m.display_order <= 0"
         );
         jdbcTemplate.execute(
                 "ALTER TABLE IF EXISTS public.merch_items ALTER COLUMN image_url TYPE TEXT"

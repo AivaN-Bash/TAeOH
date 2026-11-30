@@ -107,6 +107,13 @@ export async function toggleSongFeatured(id: number, featured: boolean): Promise
   })
 }
 
+export async function updateSongOrder(id: number, displayOrder: number): Promise<Song> {
+  return apiFetch<Song>(`/api/admin/songs/${id}/order`, {
+    method: 'PATCH',
+    body: JSON.stringify({ displayOrder }),
+  })
+}
+
 export async function createMerch(payload: CreateMerchPayload): Promise<MerchItem> {
   return apiFetch<MerchItem>('/api/admin/merch', {
     method: 'POST',
@@ -125,6 +132,13 @@ export async function toggleMerchFeatured(id: number, featured: boolean): Promis
   return apiFetch<MerchItem>(`/api/admin/merch/${id}/featured`, {
     method: 'PATCH',
     body: JSON.stringify({ featured }),
+  })
+}
+
+export async function updateMerchOrder(id: number, displayOrder: number): Promise<MerchItem> {
+  return apiFetch<MerchItem>(`/api/admin/merch/${id}/order`, {
+    method: 'PATCH',
+    body: JSON.stringify({ displayOrder }),
   })
 }
 
