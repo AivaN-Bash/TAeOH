@@ -1,5 +1,6 @@
 package com.taeoh.api.controller;
 
+import com.taeoh.api.dto.CatalogDtos.FeaturedToggleRequest;
 import com.taeoh.api.dto.CatalogDtos.SongRequest;
 import com.taeoh.api.entity.Song;
 import com.taeoh.api.repository.SongRepository;
@@ -65,6 +66,14 @@ public class SongController {
         song.setCategories(request.categories());
         if (request.releaseYear() != null) song.setReleaseYear(request.releaseYear());
         if (request.featured() != null) song.setFeatured(request.featured());
+        return songRepository.save(song);
+    }
+
+    @PatchMapping("/api/admin/songs/{id}/featured")
+    public Song toggleFeatured(@PathVariable Long id, @RequestBody FeaturedToggleRequest request) {
+        Song song = songRepository.findById(id)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Song not found"));
+        song.setFeatured(request.featured());
         return songRepository.save(song);
     }
 

@@ -32,6 +32,9 @@ public class MerchItem {
     @Column(name = "google_form_url", nullable = false)
     private String googleFormUrl;
 
+    @Column(nullable = false)
+    private boolean featured = true;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private OffsetDateTime createdAt = OffsetDateTime.now();
 
@@ -66,6 +69,9 @@ public class MerchItem {
 
     public String getGoogleFormUrl() { return googleFormUrl; }
     public void setGoogleFormUrl(String googleFormUrl) { this.googleFormUrl = googleFormUrl; }
+
+    public boolean isFeatured() { return featured; }
+    public void setFeatured(boolean featured) { this.featured = featured; }
 
     public OffsetDateTime getCreatedAt() { return createdAt; }
     public OffsetDateTime getUpdatedAt() { return updatedAt; }

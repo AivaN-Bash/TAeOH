@@ -107,6 +107,7 @@ export interface TaeohHeroProps {
   letter?: TaeohLetter
   socialLinks?: TaeohSocialLink[]
   onSelectSongFilter?: (filter: string) => void
+  onNavigate?: (page: 'home' | 'songs' | 'merch') => void
   onOpenAdmin?: () => void
   isAdminLoggedIn?: boolean
   reducedMotion?: boolean
@@ -160,6 +161,7 @@ interface HeroContextValue {
   SPLASH: TaeohSplash
   REDUCED: boolean | undefined
   onSelectSongFilter?: (filter: string) => void
+  onNavigate?: (page: 'home' | 'songs' | 'merch') => void
   onOpenAdmin?: () => void
   isAdminLoggedIn?: boolean
 }
@@ -608,7 +610,7 @@ const InkSplash = ({ onOpen }: { onOpen: () => void }) => {
  * - Mobile/Tablet (<lg): Single-row Brand | Admin icon + Menu toggle -> Smooth Apple slide-down sheet
  */
 const HeroNavbar = () => {
-  const { BRAND, MOTION, NAV_CTA, NAV_STATUS, onSelectSongFilter, onOpenAdmin, isAdminLoggedIn } = useHeroCtx()
+  const { BRAND, MOTION, NAV_CTA, NAV_STATUS, onSelectSongFilter, onNavigate, onOpenAdmin, isAdminLoggedIn } = useHeroCtx()
   const [mobileOpen, setMobileOpen] = useState(false)
   const reduceMotion = useReduce()
   const started = useIntroStarted()
@@ -616,12 +618,12 @@ const HeroNavbar = () => {
   const goToSongs = (filter: string) => {
     setMobileOpen(false)
     onSelectSongFilter?.(filter)
-    document.getElementById('songs')?.scrollIntoView({ behavior: 'smooth' })
+    onNavigate?.('songs')
   }
 
-  const goToSection = (id: string) => {
+  const goToPage = (page: 'home' | 'songs' | 'merch') => {
     setMobileOpen(false)
-    document.getElementById(id)?.scrollIntoView({ behavior: 'smooth' })
+    onNavigate?.(page)
   }
 
   useEffect(() => {
@@ -759,29 +761,24 @@ const HeroNavbar = () => {
                 <NavigationMenuContent>
                   <ul className="grid w-[340px] gap-2 p-4">
                     <li>
-                      <a
-                        href="#merch"
-                        className="flex items-start gap-3 rounded-xl p-3 transition hover:bg-[#ede6f5]"
+                      <button
+                        type="button"
+                        onClick={() => goToPage('merch')}
+                        className="flex w-full items-start gap-3 rounded-xl p-3 text-left transition hover:bg-[#ede6f5]"
                       >
                         <ShoppingBagIcon className="mt-0.5 h-5 w-5 shrink-0 text-[#af52de]" />
                         <div>
                           <div className="text-xs font-bold tracking-wider text-[#1d1d1f] uppercase">
-                            Limited Drops
+                            Merchandise Store
                           </div>
                           <p className="mt-0.5 text-xs text-[#6e6e73]">
                             Badge Collection &amp; Holographic Collector Card Set — direct Google Form order.
                           </p>
                         </div>
-                      </a>
+                      </button>
                     </li>
                   </ul>
                 </NavigationMenuContent>
-              </NavigationMenuItem>
-
-              <NavigationMenuItem>
-                <NavigationMenuLink href="#timeline" className={navigationMenuTriggerStyle()}>
-                  Timeline
-                </NavigationMenuLink>
               </NavigationMenuItem>
             </NavigationMenuList>
           </NavigationMenu>
@@ -849,7 +846,7 @@ const HeroNavbar = () => {
             <div className="ea-wrap flex flex-col gap-1 py-5">
               <button
                 type="button"
-                onClick={() => goToSection('top')}
+                onClick={() => goToPage('home')}
                 className="flex h-12 items-center justify-between rounded-2xl px-4 text-left text-[17px] font-semibold text-[#1d1d1f] transition active:bg-[#f5f5f7]"
               >
                 <span>Home</span>
@@ -885,20 +882,11 @@ const HeroNavbar = () => {
 
               <button
                 type="button"
-                onClick={() => goToSection('merch')}
+                onClick={() => goToPage('merch')}
                 className="flex h-12 items-center justify-between rounded-2xl px-4 text-left text-[17px] font-semibold text-[#1d1d1f] transition active:bg-[#f5f5f7]"
               >
                 <span>Merchandise</span>
                 <ShoppingBagIcon className="h-4 w-4 text-[#af52de]" />
-              </button>
-
-              <button
-                type="button"
-                onClick={() => goToSection('timeline')}
-                className="flex h-12 items-center justify-between rounded-2xl px-4 text-left text-[17px] font-semibold text-[#1d1d1f] transition active:bg-[#f5f5f7]"
-              >
-                <span>Dive Timeline</span>
-                <span className="font-mono-tech text-[11px] text-[#af52de]">0m → 400m</span>
               </button>
 
               {NAV_CTA && (
@@ -2061,6 +2049,7 @@ export function TaeohHero({
   letter,
   socialLinks = [],
   onSelectSongFilter,
+  onNavigate,
   onOpenAdmin,
   isAdminLoggedIn,
   reducedMotion,
@@ -2081,6 +2070,7 @@ export function TaeohHero({
     SPLASH: DEFAULT_SPLASH,
     REDUCED: reducedMotion,
     onSelectSongFilter,
+    onNavigate,
     onOpenAdmin,
     isAdminLoggedIn,
   }

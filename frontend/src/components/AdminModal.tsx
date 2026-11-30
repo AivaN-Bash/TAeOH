@@ -1,7 +1,16 @@
 import { useRef, useState } from 'react'
-import { CheckCircle2Icon, ImagePlusIcon, LockIcon, LogOutIcon, PlusIcon, Trash2Icon, XIcon } from 'lucide-react'
+import { CheckCircle2Icon, HomeIcon, ImagePlusIcon, LockIcon, LogOutIcon, PlusIcon, Trash2Icon, XIcon } from 'lucide-react'
 import { TaeohLogo } from '@/components/TaeohLogo'
-import { createMerch, createSong, deleteMerch, deleteSong, loginAdmin, setStoredToken } from '@/lib/api'
+import {
+  createMerch,
+  createSong,
+  deleteMerch,
+  deleteSong,
+  loginAdmin,
+  setStoredToken,
+  toggleMerchFeatured,
+  toggleSongFeatured,
+} from '@/lib/api'
 import type { MerchItem, Song, SongCategory } from '@/types'
 
 interface AdminModalProps {
@@ -14,8 +23,10 @@ interface AdminModalProps {
   onCatalogUpdated: () => Promise<void>
   onLocalSongAdd: (song: Song) => void
   onLocalSongDelete: (id: number) => void
+  onLocalSongToggleHome: (id: number, featured: boolean) => void
   onLocalMerchAdd: (item: MerchItem) => void
   onLocalMerchDelete: (id: number) => void
+  onLocalMerchToggleHome: (id: number, featured: boolean) => void
   dataSource: 'api' | 'local'
 }
 
@@ -149,8 +160,10 @@ export function AdminModal({
   onCatalogUpdated,
   onLocalSongAdd,
   onLocalSongDelete,
+  onLocalSongToggleHome,
   onLocalMerchAdd,
   onLocalMerchDelete,
+  onLocalMerchToggleHome,
   dataSource,
 }: AdminModalProps) {
   const [tab, setTab] = useState<'songs' | 'merch'>('songs')
@@ -168,6 +181,7 @@ export function AdminModal({
   const [youtubeInput, setYoutubeInput] = useState('')
   const [coverUrl, setCoverUrl] = useState('')
   const [selectedCategories, setSelectedCategories] = useState<SongCategory[]>(['cover', 'taeoh'])
+  const [songShowOnHome, setSongShowOnHome] = useState(true)
 
   // Merch form state
   const [merchName, setMerchName] = useState('')
@@ -176,6 +190,7 @@ export function AdminModal({
   const [price, setPrice] = useState('฿290 THB')
   const [merchImageUrl, setMerchImageUrl] = useState('')
   const [googleFormUrl, setGoogleFormUrl] = useState('')
+  const [merchShowOnHome, setMerchShowOnHome] = useState(true)
 
   if (!open) return null
 
@@ -228,6 +243,7 @@ export function AdminModal({
         coverUrl: finalCover,
         categories: cats,
         releaseYear: new Date().getFullYear(),
+        featured: songShowOnHome,
       })
       await onCatalogUpdated()
       setStatusMsg('Song published!')
@@ -244,6 +260,7 @@ export function AdminModal({
         coverUrl: finalCover,
         categories: cats,
         releaseYear: new Date().getFullYear(),
+        featured: songShowOnHome,
       })
       setStatusMsg('Song added to preview.')
       setTitle('')
@@ -263,6 +280,17 @@ export function AdminModal({
     }
   }
 
+  const handleToggleSongHome = async (song: Song) => {
+    const next = !song.featured
+    onLocalSongToggleHome(song.id, next)
+    try {
+      await toggleSongFeatured(song.id, next)
+      await onCatalogUpdated()
+    } catch {
+      // Optimistic update already applied in local preview
+    }
+  }
+
   const handleAddMerch = async (e: React.FormEvent) => {
     e.preventDefault()
     setErrorMsg(null)
@@ -279,6 +307,7 @@ export function AdminModal({
         status: 'PRE_ORDER',
         imageUrl: finalImg,
         googleFormUrl,
+        featured: merchShowOnHome,
       })
       await onCatalogUpdated()
       setStatusMsg('Merch item published!')
@@ -296,6 +325,7 @@ export function AdminModal({
         status: 'PRE_ORDER',
         imageUrl: finalImg,
         googleFormUrl,
+        featured: merchShowOnHome,
       })
       setStatusMsg('Merch item added to preview.')
       setMerchName('')
@@ -313,6 +343,17 @@ export function AdminModal({
       await onCatalogUpdated()
     } catch {
       onLocalMerchDelete(id)
+    }
+  }
+
+  const handleToggleMerchHome = async (item: MerchItem) => {
+    const next = !(item.featured ?? true)
+    onLocalMerchToggleHome(item.id, next)
+    try {
+      await toggleMerchFeatured(item.id, next)
+      await onCatalogUpdated()
+    } catch {
+      // Optimistic update already applied in local preview
     }
   }
 
@@ -541,6 +582,31 @@ export function AdminModal({
                   </div>
                 </div>
 
+                {/* Show on Home iOS toggle */}
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={songShowOnHome}
+                  onClick={() => setSongShowOnHome(v => !v)}
+                  className="flex w-full items-center justify-between rounded-2xl bg-[#f5f5f7] px-4 py-3 text-left"
+                >
+                  <div>
+                    <p className="text-[13px] font-semibold text-[#1d1d1f]">Show on Home page</p>
+                    <p className="text-[11px] text-[#6e6e73]">Turn off to show only on the Songs page</p>
+                  </div>
+                  <span
+                    className={`inline-flex h-7 w-12 items-center rounded-full p-0.5 transition ${
+                      songShowOnHome ? 'bg-[#af52de]' : 'bg-[#d2d2d7]'
+                    }`}
+                  >
+                    <span
+                      className={`h-6 w-6 rounded-full bg-white shadow transition ${
+                        songShowOnHome ? 'translate-x-5' : 'translate-x-0'
+                      }`}
+                    />
+                  </span>
+                </button>
+
                 <button
                   type="submit"
                   disabled={loading}
@@ -568,14 +634,29 @@ export function AdminModal({
                         </p>
                       </div>
                     </div>
-                    <button
-                      type="button"
-                      onClick={() => handleDeleteSong(s.id)}
-                      aria-label={`Delete ${s.title}`}
-                      className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-white text-[#6e6e73] transition hover:bg-red-50 hover:text-red-600"
-                    >
-                      <Trash2Icon className="h-4 w-4" />
-                    </button>
+                    <div className="flex shrink-0 items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => void handleToggleSongHome(s)}
+                        className={`inline-flex h-9 items-center gap-1.5 rounded-full px-3 text-[11px] font-semibold transition ${
+                          s.featured
+                            ? 'bg-[#af52de] text-white'
+                            : 'bg-white text-[#6e6e73] hover:text-[#1d1d1f]'
+                        }`}
+                        title="Toggle visibility on Home page"
+                      >
+                        <HomeIcon className="h-3.5 w-3.5" />
+                        <span>{s.featured ? 'On Home' : 'Hidden'}</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteSong(s.id)}
+                        aria-label={`Delete ${s.title}`}
+                        className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-white text-[#6e6e73] transition hover:bg-red-50 hover:text-red-600"
+                      >
+                        <Trash2Icon className="h-4 w-4" />
+                      </button>
+                    </div>
                   </li>
                 ))}
               </ul>
@@ -655,6 +736,31 @@ export function AdminModal({
                   />
                 </div>
 
+                {/* Show on Home iOS toggle */}
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={merchShowOnHome}
+                  onClick={() => setMerchShowOnHome(v => !v)}
+                  className="flex w-full items-center justify-between rounded-2xl bg-[#f5f5f7] px-4 py-3 text-left"
+                >
+                  <div>
+                    <p className="text-[13px] font-semibold text-[#1d1d1f]">Show on Home page</p>
+                    <p className="text-[11px] text-[#6e6e73]">Turn off to show only on the Merch page</p>
+                  </div>
+                  <span
+                    className={`inline-flex h-7 w-12 items-center rounded-full p-0.5 transition ${
+                      merchShowOnHome ? 'bg-[#af52de]' : 'bg-[#d2d2d7]'
+                    }`}
+                  >
+                    <span
+                      className={`h-6 w-6 rounded-full bg-white shadow transition ${
+                        merchShowOnHome ? 'translate-x-5' : 'translate-x-0'
+                      }`}
+                    />
+                  </span>
+                </button>
+
                 <button
                   type="submit"
                   disabled={loading}
@@ -680,14 +786,29 @@ export function AdminModal({
                         <p className="text-[12px] text-[#6e6e73]">{m.price}</p>
                       </div>
                     </div>
-                    <button
-                      type="button"
-                      onClick={() => handleDeleteMerch(m.id)}
-                      aria-label={`Delete ${m.name}`}
-                      className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-white text-[#6e6e73] transition hover:bg-red-50 hover:text-red-600"
-                    >
-                      <Trash2Icon className="h-4 w-4" />
-                    </button>
+                    <div className="flex shrink-0 items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => void handleToggleMerchHome(m)}
+                        className={`inline-flex h-9 items-center gap-1.5 rounded-full px-3 text-[11px] font-semibold transition ${
+                          m.featured ?? true
+                            ? 'bg-[#af52de] text-white'
+                            : 'bg-white text-[#6e6e73] hover:text-[#1d1d1f]'
+                        }`}
+                        title="Toggle visibility on Home page"
+                      >
+                        <HomeIcon className="h-3.5 w-3.5" />
+                        <span>{m.featured ?? true ? 'On Home' : 'Hidden'}</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteMerch(m.id)}
+                        aria-label={`Delete ${m.name}`}
+                        className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-white text-[#6e6e73] transition hover:bg-red-50 hover:text-red-600"
+                      >
+                        <Trash2Icon className="h-4 w-4" />
+                      </button>
+                    </div>
                   </li>
                 ))}
               </ul>

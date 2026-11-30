@@ -89,10 +89,24 @@ export async function deleteSong(id: number): Promise<void> {
   })
 }
 
+export async function toggleSongFeatured(id: number, featured: boolean): Promise<Song> {
+  return apiFetch<Song>(`/api/admin/songs/${id}/featured`, {
+    method: 'PATCH',
+    body: JSON.stringify({ featured }),
+  })
+}
+
 export async function createMerch(payload: CreateMerchPayload): Promise<MerchItem> {
   return apiFetch<MerchItem>('/api/admin/merch', {
     method: 'POST',
     body: JSON.stringify(payload),
+  })
+}
+
+export async function toggleMerchFeatured(id: number, featured: boolean): Promise<MerchItem> {
+  return apiFetch<MerchItem>(`/api/admin/merch/${id}/featured`, {
+    method: 'PATCH',
+    body: JSON.stringify({ featured }),
   })
 }
 

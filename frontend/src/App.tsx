@@ -1,22 +1,44 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { domAnimation, LazyMotion } from 'motion/react'
 import { TaeohHero, type TaeohShowcaseDisc } from '@/components/TaeohHero'
+import { PageNavbar, type PageRoute } from '@/components/PageNavbar'
 import { SongsSection } from '@/components/SongsSection'
 import { MerchSection } from '@/components/MerchSection'
-import { DeepDiveTimeline } from '@/components/DeepDiveTimeline'
 import { BrandStrip } from '@/components/BrandStrip'
 import { AdminModal } from '@/components/AdminModal'
 import { SEED_MERCH, SEED_SONGS } from '@/data/seed'
 import { fetchMerch, fetchSongs, getStoredToken } from '@/lib/api'
 import type { MerchItem, Song } from '@/types'
 
+function routeFromPath(pathname: string): PageRoute {
+  if (pathname.startsWith('/songs')) return 'songs'
+  if (pathname.startsWith('/merch')) return 'merch'
+  return 'home'
+}
+
 export function App() {
+  const [page, setPage] = useState<PageRoute>(() => routeFromPath(window.location.pathname))
   const [songs, setSongs] = useState<Song[]>(SEED_SONGS)
   const [merch, setMerch] = useState<MerchItem[]>(SEED_MERCH)
   const [dataSource, setDataSource] = useState<'api' | 'local'>('local')
   const [songFilter, setSongFilter] = useState('all')
   const [adminOpen, setAdminOpen] = useState(false)
   const [isAdminLoggedIn, setIsAdminLoggedIn] = useState(() => Boolean(getStoredToken()))
+
+  const navigate = useCallback((next: PageRoute) => {
+    const targetPath = next === 'home' ? '/' : `/${next}`
+    if (window.location.pathname !== targetPath) {
+      window.history.pushState({}, '', targetPath)
+    }
+    setPage(next)
+    window.scrollTo({ top: 0, behavior: 'smooth' })
+  }, [])
+
+  useEffect(() => {
+    const onPop = () => setPage(routeFromPath(window.location.pathname))
+    window.addEventListener('popstate', onPop)
+    return () => window.removeEventListener('popstate', onPop)
+  }, [])
 
   const loadCatalog = useCallback(async () => {
     const [songRes, merchRes] = await Promise.all([fetchSongs(), fetchMerch()])
@@ -29,8 +51,12 @@ export function App() {
     void loadCatalog()
   }, [loadCatalog])
 
+  const homeSongs = useMemo(() => songs.filter(s => Boolean(s.featured)), [songs])
+  const homeMerch = useMemo(() => merch.filter(m => m.featured ?? true), [merch])
+
   const showcaseDiscs = useMemo<TaeohShowcaseDisc[]>(() => {
-    const featured = songs.slice(0, 4)
+    const pool = homeSongs.length > 0 ? homeSongs : songs
+    const featured = pool.slice(0, 4)
     const arts: TaeohShowcaseDisc['art'][] = ['starlight', 'violet', 'midnight', 'sakura']
     const palettes = [
       { cover: '#1d1d1f', type: '#ffffff', spine: '#af52de' },
@@ -55,87 +81,126 @@ export function App() {
       text: `${song.title} — ${song.duration}. Click the purple arrow below to listen on YouTube.`,
       youtubeId: song.youtubeId,
     }))
-  }, [songs])
+  }, [homeSongs, songs])
 
   return (
     <LazyMotion features={domAnimation}>
-    <div className="min-h-screen bg-[#f5f5f7] text-[#1d1d1f]">
-      <TaeohHero
-        brand={{ name: 'TAeOH', href: '#top' }}
-        navStatus={{ label: 'ON AIR', detail: 'STARLIGHT ARCHIVE' }}
-        navCta={{ label: 'YouTube', href: 'https://www.youtube.com/c/TAeOH' }}
-        name={{ first: 'TAeOH', last: 'VTUBER' }}
-        intro={{
-          roles: ['VTUBER', 'VOCALIST', 'STORYTELLER'],
-          headline: ['Songs sung under', 'lavender skies.'],
-          description:
-            'คุณพร้อมเป็นส่วนหนึ่งในเรื่องราวของผมหรือยังครับ? Explore covers, Thai adaptations, collaborations & limited drops.',
-        }}
-        portrait={{
-          src: '/images/vtuber-about.png',
-          alt: 'TAeOH VTuber cut-out portrait',
-          width: 720,
-          height: 820,
-        }}
-        discs={showcaseDiscs}
-        discCard={{
-          href: '#songs',
-          open: 'Inspect release',
-          close: 'Close release',
-          folio: 'TAeOH',
-        }}
-        letter={{
-          eyebrow: 'Note from TAeOH',
-          greeting: 'Dear Starlight,',
-          stamp: 'LIVE\nTONIGHT',
-          postmark: 'TAEOH',
-          seal: 'T',
-          sealing: 'Sealing for next stream',
-          counter: 'Note',
-          messages: [
-            'คุณพร้อมเป็นส่วนหนึ่งในเรื่องราวของผมหรือยังครับ? Thank you for listening to every cover and late-night stream.',
-            'Every song in this archive carries a memory we sang together — search your favorite track below.',
-            'Limited Badge Collection & Collector Cards are ready for pre-order via our official Google Form.',
-          ],
-        }}
-        socialLinks={[
-          { label: 'YouTube', href: 'https://www.youtube.com/c/TAeOH' },
-          { label: 'Songs', href: '#songs' },
-          { label: 'Merch', href: '#merch' },
-          { label: 'Timeline', href: '#timeline' },
-        ]}
-        onSelectSongFilter={setSongFilter}
-        onOpenAdmin={() => setAdminOpen(true)}
-        isAdminLoggedIn={isAdminLoggedIn}
-      />
+      <div className="min-h-screen bg-[#f5f5f7] text-[#1d1d1f]">
+        {page === 'home' ? (
+          <>
+            <TaeohHero
+              brand={{ name: 'TAeOH', href: '/' }}
+              navStatus={{ label: 'ON AIR', detail: 'STARLIGHT ARCHIVE' }}
+              navCta={{ label: 'YouTube', href: 'https://www.youtube.com/c/TAeOH' }}
+              name={{ first: 'TAeOH', last: 'VTUBER' }}
+              intro={{
+                roles: ['VTUBER', 'VOCALIST', 'STORYTELLER'],
+                headline: ['Songs sung under', 'lavender skies.'],
+                description:
+                  'คุณพร้อมเป็นส่วนหนึ่งในเรื่องราวของผมหรือยังครับ? Explore covers, Thai adaptations, collaborations & limited drops.',
+              }}
+              portrait={{
+                src: '/images/vtuber-about.png',
+                alt: 'TAeOH VTuber cut-out portrait',
+                width: 720,
+                height: 820,
+              }}
+              discs={showcaseDiscs}
+              discCard={{
+                href: '/songs',
+                open: 'Inspect release',
+                close: 'Close release',
+                folio: 'TAeOH',
+              }}
+              letter={{
+                eyebrow: 'Note from TAeOH',
+                greeting: 'Dear Starlight,',
+                stamp: 'LIVE\nTONIGHT',
+                postmark: 'TAEOH',
+                seal: 'T',
+                sealing: 'Sealing for next stream',
+                counter: 'Note',
+                messages: [
+                  'คุณพร้อมเป็นส่วนหนึ่งในเรื่องราวของผมหรือยังครับ? Thank you for listening to every cover and late-night stream.',
+                  'Every song in this archive carries a memory we sang together — search your favorite track in the Songs page.',
+                  'Limited Badge Collection & Collector Cards are ready for pre-order via our official Google Form.',
+                ],
+              }}
+              socialLinks={[
+                { label: 'YouTube', href: 'https://www.youtube.com/c/TAeOH' },
+                { label: 'Songs', href: '/songs' },
+                { label: 'Merch', href: '/merch' },
+              ]}
+              onSelectSongFilter={setSongFilter}
+              onNavigate={navigate}
+              onOpenAdmin={() => setAdminOpen(true)}
+              isAdminLoggedIn={isAdminLoggedIn}
+            />
 
-      <main>
-        <SongsSection
+            <main>
+              <SongsSection
+                songs={homeSongs}
+                totalCount={songs.length}
+                activeFilter={songFilter}
+                onFilterChange={setSongFilter}
+                dataSource={dataSource}
+                mode="home"
+                onViewAll={() => navigate('songs')}
+              />
+              <MerchSection
+                items={homeMerch}
+                totalCount={merch.length}
+                mode="home"
+                onViewAll={() => navigate('merch')}
+              />
+              <BrandStrip />
+            </main>
+          </>
+        ) : (
+          <>
+            <PageNavbar
+              currentPage={page}
+              onNavigate={navigate}
+              onOpenAdmin={() => setAdminOpen(true)}
+              isAdminLoggedIn={isAdminLoggedIn}
+            />
+            <main>
+              {page === 'songs' && (
+                <SongsSection
+                  songs={songs}
+                  activeFilter={songFilter}
+                  onFilterChange={setSongFilter}
+                  dataSource={dataSource}
+                  mode="page"
+                />
+              )}
+              {page === 'merch' && <MerchSection items={merch} mode="page" />}
+              <BrandStrip />
+            </main>
+          </>
+        )}
+
+        <AdminModal
+          open={adminOpen}
+          onClose={() => setAdminOpen(false)}
           songs={songs}
-          activeFilter={songFilter}
-          onFilterChange={setSongFilter}
+          merch={merch}
+          isLoggedIn={isAdminLoggedIn}
+          onAuthChange={setIsAdminLoggedIn}
+          onCatalogUpdated={loadCatalog}
+          onLocalSongAdd={song => setSongs(prev => [song, ...prev])}
+          onLocalSongDelete={id => setSongs(prev => prev.filter(s => s.id !== id))}
+          onLocalSongToggleHome={(id, featured) =>
+            setSongs(prev => prev.map(s => (s.id === id ? { ...s, featured } : s)))
+          }
+          onLocalMerchAdd={item => setMerch(prev => [item, ...prev])}
+          onLocalMerchDelete={id => setMerch(prev => prev.filter(m => m.id !== id))}
+          onLocalMerchToggleHome={(id, featured) =>
+            setMerch(prev => prev.map(m => (m.id === id ? { ...m, featured } : m)))
+          }
           dataSource={dataSource}
         />
-        <MerchSection items={merch} />
-        <DeepDiveTimeline />
-        <BrandStrip />
-      </main>
-
-      <AdminModal
-        open={adminOpen}
-        onClose={() => setAdminOpen(false)}
-        songs={songs}
-        merch={merch}
-        isLoggedIn={isAdminLoggedIn}
-        onAuthChange={setIsAdminLoggedIn}
-        onCatalogUpdated={loadCatalog}
-        onLocalSongAdd={song => setSongs(prev => [song, ...prev])}
-        onLocalSongDelete={id => setSongs(prev => prev.filter(s => s.id !== id))}
-        onLocalMerchAdd={item => setMerch(prev => [item, ...prev])}
-        onLocalMerchDelete={id => setMerch(prev => prev.filter(m => m.id !== id))}
-        dataSource={dataSource}
-      />
-    </div>
+      </div>
     </LazyMotion>
   )
 }

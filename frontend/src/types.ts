@@ -21,6 +21,7 @@ export interface MerchItem {
   status: 'AVAILABLE' | 'PRE_ORDER' | 'LIMITED' | 'COMING_SOON'
   imageUrl: string
   googleFormUrl: string
+  featured?: boolean
 }
 
 export interface AuthResponse {
@@ -48,4 +49,5 @@ export interface CreateMerchPayload {
   status: MerchItem['status']
   imageUrl: string
   googleFormUrl: string
+  featured?: boolean
 }

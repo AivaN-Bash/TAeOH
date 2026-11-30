@@ -37,6 +37,7 @@ CREATE TABLE IF NOT EXISTS public.merch_items (
     CHECK (status IN ('AVAILABLE', 'PRE_ORDER', 'LIMITED', 'COMING_SOON')),
   image_url TEXT NOT NULL,
   google_form_url TEXT NOT NULL,
+  featured BOOLEAN NOT NULL DEFAULT TRUE,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );

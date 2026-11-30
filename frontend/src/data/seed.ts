@@ -82,6 +82,7 @@ export const SEED_MERCH: MerchItem[] = [
     status: 'PRE_ORDER',
     imageUrl: '/images/Merch_1.jpg',
     googleFormUrl: `${DEFAULT_GOOGLE_FORM_URL}?usp=pp_url&entry.1000001=TAeOH+Badge+Collection`,
+    featured: true,
   },
   {
     id: 2,
@@ -93,6 +94,7 @@ export const SEED_MERCH: MerchItem[] = [
     status: 'LIMITED',
     imageUrl: '/images/Merch_2.jpg',
     googleFormUrl: `${DEFAULT_GOOGLE_FORM_URL}?usp=pp_url&entry.1000001=TAeOH+Collector+Card+Set`,
+    featured: true,
   },
 ]
 

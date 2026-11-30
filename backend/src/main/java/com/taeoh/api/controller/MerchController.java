@@ -1,5 +1,6 @@
 package com.taeoh.api.controller;
 
+import com.taeoh.api.dto.CatalogDtos.FeaturedToggleRequest;
 import com.taeoh.api.dto.CatalogDtos.MerchRequest;
 import com.taeoh.api.entity.MerchItem;
 import com.taeoh.api.repository.MerchItemRepository;
@@ -35,6 +36,15 @@ public class MerchController {
         item.setStatus(request.status());
         item.setImageUrl(request.imageUrl());
         item.setGoogleFormUrl(request.googleFormUrl());
+        item.setFeatured(request.featured() == null || request.featured());
+        return merchItemRepository.save(item);
+    }
+
+    @PatchMapping("/api/admin/merch/{id}/featured")
+    public MerchItem toggleFeatured(@PathVariable Long id, @RequestBody FeaturedToggleRequest request) {
+        MerchItem item = merchItemRepository.findById(id)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Merch item not found"));
+        item.setFeatured(request.featured());
         return merchItemRepository.save(item);
     }
 

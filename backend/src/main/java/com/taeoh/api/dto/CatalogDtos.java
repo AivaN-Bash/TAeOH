@@ -24,6 +24,9 @@ public class CatalogDtos {
             @NotBlank String price,
             @NotBlank String status,
             @NotBlank String imageUrl,
-            @NotBlank String googleFormUrl
+            @NotBlank String googleFormUrl,
+            Boolean featured
     ) {}
+
+    public record FeaturedToggleRequest(boolean featured) {}
 }
