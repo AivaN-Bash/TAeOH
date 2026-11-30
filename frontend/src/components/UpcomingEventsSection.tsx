@@ -383,6 +383,7 @@ const HangingEventCard = memo(function HangingEventCard({
   event,
   index,
   totalCount,
+  isNearest,
   editing,
   onEdit,
   onDelete,
@@ -391,6 +392,7 @@ const HangingEventCard = memo(function HangingEventCard({
   event: UpcomingEvent
   index: number
   totalCount: number
+  isNearest: boolean
   editing: boolean
   onEdit: (ev: UpcomingEvent) => void
   onDelete: (id: string) => void
@@ -514,79 +516,93 @@ const HangingEventCard = memo(function HangingEventCard({
           />
 
           {/* Event Card (Adapted from Reference + TAeOH Pale Lavender Theme) */}
-          <article className="relative w-full overflow-hidden rounded-[26px] border border-white/12 bg-[#16151a] p-3.5 text-white shadow-[0_22px_44px_-16px_rgba(29,29,31,0.45)] transition duration-300 hover:border-[#a288c7]/60">
-            {/* Punched Lanyard Slot */}
-            <div className="mb-2.5 flex justify-center">
-              <span
-                aria-hidden="true"
-                className="h-[7px] w-[38px] rounded-full bg-[#f5f5f7] shadow-[inset_0_1.5px_3px_rgba(0,0,0,0.45)]"
-              />
-            </div>
+          <article
+            className={
+              isNearest
+                ? 'p5-prism-pass relative w-full text-white transition duration-300'
+                : 'relative w-full overflow-hidden rounded-[26px] border border-white/12 bg-[#16151a] p-3.5 text-white shadow-[0_22px_44px_-16px_rgba(29,29,31,0.45)] transition duration-300 hover:border-[#a288c7]/60'
+            }
+          >
+            <div className={isNearest ? 'relative overflow-hidden rounded-[22.5px] bg-[#16151a] p-3.5' : ''}>
+              {/* Punched Lanyard Slot */}
+              <div className="mb-2.5 flex justify-center">
+                <span
+                  aria-hidden="true"
+                  className="h-[7px] w-[38px] rounded-full bg-[#f5f5f7] shadow-[inset_0_1.5px_3px_rgba(0,0,0,0.45)]"
+                />
+              </div>
 
-            {/* Cover Photo */}
-            <div className="relative aspect-[16/10] w-full overflow-hidden rounded-[18px] bg-[#24222b]">
-              <img
-                src={event.imageUrl || '/images/Song_1.jpg'}
-                alt={event.title}
-                draggable={false}
-                loading="lazy"
-                decoding="async"
-                className="h-full w-full object-cover select-none"
-              />
-              {editing && (
-                <div className="absolute top-2 right-2 flex items-center gap-1.5">
-                  <button
-                    type="button"
-                    onClick={() => onEdit(event)}
-                    className="inline-flex h-8 items-center gap-1 rounded-full bg-white/95 px-2.5 text-[11px] font-semibold text-[#1d1d1f] shadow-md transition hover:bg-[#a288c7] hover:text-white"
-                  >
-                    <PencilIcon className="h-3 w-3" />
-                    Edit
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => onDelete(event.id)}
-                    aria-label={`Remove ${event.title}`}
-                    className="grid h-8 w-8 place-items-center rounded-full bg-white/95 text-red-600 shadow-md transition hover:bg-red-600 hover:text-white"
-                  >
-                    <Trash2Icon className="h-3.5 w-3.5" />
-                  </button>
-                </div>
-              )}
-            </div>
-
-            {/* Event Info */}
-            <div className="px-1 pt-3.5 pb-1">
-              <h3 className="truncate text-[16.5px] leading-tight font-bold tracking-[-0.02em] text-white xl:text-[18px]">
-                {event.title}
-              </h3>
-
-              <div className="mt-1.5 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[11.5px] text-white/60">
-                <span className="inline-flex items-center gap-1 tabular-nums">
-                  <CalendarIcon className="h-3 w-3 text-[#c4b1e1]" />
-                  {formatEventDate(event.eventDate)}
-                </span>
-                {event.subtitle && (
-                  <span className="inline-flex min-w-0 items-center gap-1 truncate">
-                    <SparklesIcon className="h-3 w-3 shrink-0 text-[#c4b1e1]" />
-                    <span className="truncate">{event.subtitle}</span>
+              {/* Cover Photo */}
+              <div className="relative aspect-[16/10] w-full overflow-hidden rounded-[18px] bg-[#24222b]">
+                <img
+                  src={event.imageUrl || '/images/Song_1.jpg'}
+                  alt={event.title}
+                  draggable={false}
+                  loading="lazy"
+                  decoding="async"
+                  className="h-full w-full object-cover select-none"
+                />
+                {isNearest && (
+                  <span className="pointer-events-none absolute top-2.5 left-2.5 inline-flex items-center gap-1.5 rounded-full border border-[#d4c4ec]/50 bg-[#16151a]/80 px-2.5 py-1 text-[10px] font-bold tracking-[0.1em] text-[#f3ebff] uppercase shadow-sm backdrop-blur-md">
+                    <span className="h-1.5 w-1.5 rounded-full bg-[#d4c4ec] shadow-[0_0_8px_#d4c4ec]" />
+                    Up Next
                   </span>
+                )}
+                {editing && (
+                  <div className="absolute top-2 right-2 flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => onEdit(event)}
+                      className="inline-flex h-8 items-center gap-1 rounded-full bg-white/95 px-2.5 text-[11px] font-semibold text-[#1d1d1f] shadow-md transition hover:bg-[#a288c7] hover:text-white"
+                    >
+                      <PencilIcon className="h-3 w-3" />
+                      Edit
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onDelete(event.id)}
+                      aria-label={`Remove ${event.title}`}
+                      className="grid h-8 w-8 place-items-center rounded-full bg-white/95 text-red-600 shadow-md transition hover:bg-red-600 hover:text-white"
+                    >
+                      <Trash2Icon className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
                 )}
               </div>
 
-              {/* Live Ticking Countdown (isolated 1s tick) */}
-              <EventCountdown targetIso={event.eventDate} onExpire={onExpire} />
+              {/* Event Info */}
+              <div className="px-1 pt-3.5 pb-1">
+                <h3 className="truncate text-[16.5px] leading-tight font-bold tracking-[-0.02em] text-white xl:text-[18px]">
+                  {event.title}
+                </h3>
 
-              {/* Action CTA Button */}
-              <a
-                href={event.ctaUrl || 'https://www.youtube.com/c/TAeOH'}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="mt-3.5 inline-flex h-10 w-full items-center justify-center gap-1.5 rounded-xl bg-[#f5f5f7] text-[12.5px] font-semibold text-[#1d1d1f] shadow-sm transition hover:bg-[#a288c7] hover:text-white"
-              >
-                <span>{event.ctaLabel || 'Set Reminder'}</span>
-                <ArrowUpRightIcon className="h-3.5 w-3.5" />
-              </a>
+                <div className="mt-1.5 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[11.5px] text-white/60">
+                  <span className="inline-flex items-center gap-1 tabular-nums">
+                    <CalendarIcon className="h-3 w-3 text-[#c4b1e1]" />
+                    {formatEventDate(event.eventDate)}
+                  </span>
+                  {event.subtitle && (
+                    <span className="inline-flex min-w-0 items-center gap-1 truncate">
+                      <SparklesIcon className="h-3 w-3 shrink-0 text-[#c4b1e1]" />
+                      <span className="truncate">{event.subtitle}</span>
+                    </span>
+                  )}
+                </div>
+
+                {/* Live Ticking Countdown (isolated 1s tick) */}
+                <EventCountdown targetIso={event.eventDate} onExpire={onExpire} />
+
+                {/* Action CTA Button */}
+                <a
+                  href={event.ctaUrl || 'https://www.youtube.com/c/TAeOH'}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="mt-3.5 inline-flex h-10 w-full items-center justify-center gap-1.5 rounded-xl bg-[#f5f5f7] text-[12.5px] font-semibold text-[#1d1d1f] shadow-sm transition hover:bg-[#a288c7] hover:text-white"
+                >
+                  <span>{event.ctaLabel || 'Set Reminder'}</span>
+                  <ArrowUpRightIcon className="h-3.5 w-3.5" />
+                </a>
+              </div>
             </div>
           </article>
         </m.div>
@@ -619,6 +635,24 @@ export function UpcomingEventsSection({
         .slice(0, MAX_EVENTS),
     [allEvents, expiryTick]
   )
+
+  // Prefer the backend-computed nearestUpcomingEventId; fall back to earliest active event if offline or just expired
+  const nearestEventId = useMemo(() => {
+    const serverId = siteCopy.nearestUpcomingEventId?.trim()
+    if (serverId && events.some(ev => ev.id === serverId)) {
+      return serverId
+    }
+    let bestId: string | null = null
+    let bestTs = Infinity
+    for (const ev of events) {
+      const ts = parseLocalDateTimeMs(ev.eventDate)
+      if (Number.isFinite(ts) && ts < bestTs) {
+        bestTs = ts
+        bestId = ev.id
+      }
+    }
+    return bestId
+  }, [events, siteCopy.nearestUpcomingEventId])
 
   const railRef = useRef<HTMLDivElement>(null)
   const [activeSlide, setActiveSlide] = useState(0)
@@ -966,6 +1000,7 @@ export function UpcomingEventsSection({
                 event={ev}
                 index={idx}
                 totalCount={events.length}
+                isNearest={ev.id === nearestEventId}
                 editing={editing}
                 onEdit={startEdit}
                 onDelete={id => void handleDelete(id)}

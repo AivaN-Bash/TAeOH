@@ -155,6 +155,7 @@ export interface SiteCopy {
   upcomingTitle: string
   upcomingSubtitle: string
   upcomingEventsJson: string
+  nearestUpcomingEventId: string
 
   // Songs Section
   homeSongsTitle: string
@@ -196,6 +197,7 @@ export const DEFAULT_SITE_COPY: SiteCopy = {
   upcomingTitle: 'UPCOMING EVENTS',
   upcomingSubtitle: 'Pull or sway a hanging event pass — live countdowns to special streams & drops.',
   upcomingEventsJson: JSON.stringify(DEFAULT_UPCOMING_EVENTS),
+  nearestUpcomingEventId: '',
 
   homeSongsTitle: 'FEATURED SONGS',
   pageSongsTitle: 'SONGS & COVERS',

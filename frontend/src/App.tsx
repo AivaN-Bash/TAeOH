@@ -117,7 +117,10 @@ export function App() {
       return { ...prev, upcomingEventsJson: json }
     })
     try {
-      await saveSiteCopy({ upcomingEventsJson: json })
+      const saved = await saveSiteCopy({ upcomingEventsJson: json })
+      if (saved && typeof saved.nearestUpcomingEventId === 'string') {
+        setSiteCopy(prev => ({ ...prev, nearestUpcomingEventId: saved.nearestUpcomingEventId }))
+      }
     } catch (err) {
       setSiteCopy(prev => ({ ...prev, upcomingEventsJson: previousJson }))
       throw err
