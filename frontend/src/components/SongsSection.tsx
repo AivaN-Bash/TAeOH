@@ -88,7 +88,7 @@ export function SongsSection({
                 Edit Songs Heading
               </button>
             )}
-            <h2 className="font-impact text-[clamp(44px,7vw,92px)] leading-[0.9] tracking-[0.01em] uppercase [text-shadow:0.045em_0.045em_0_#1d1d1f]">
+            <h2 className="font-impact text-[clamp(44px,7vw,92px)] leading-[0.9] tracking-[0.01em] uppercase [text-shadow:0.06em_0.06em_0_#1d1d1f,0_10px_22px_rgba(29,29,31,0.28)]">
               {mode === 'home' ? siteCopy.homeSongsTitle : siteCopy.pageSongsTitle}
             </h2>
           </div>
