@@ -49,13 +49,15 @@ interface AdminModalProps {
   dataSource: 'api' | 'local'
 }
 
-/** Compact inline number input for instant display-order editing (1 = first) */
+/** Compact inline number input for instant display-order swapping (1 = first) */
 function OrderNumberInput({
   value,
+  max,
   label,
   onCommit,
 }: {
   value: number
+  max: number
   label: string
   onCommit: (nextOrder: number) => void
 }) {
@@ -69,25 +71,27 @@ function OrderNumberInput({
 
   const commit = () => {
     const parsed = parseInt(draft, 10)
-    if (!Number.isFinite(parsed) || parsed < 1 || parsed > 9999) {
+    if (!Number.isFinite(parsed) || parsed < 1) {
       setDraft(String(value))
       return
     }
-    if (parsed !== value) {
-      onCommit(parsed)
+    const clamped = Math.min(Math.max(1, max), parsed)
+    setDraft(String(clamped))
+    if (clamped !== value) {
+      onCommit(clamped)
     }
   }
 
   return (
     <label
       className="flex shrink-0 items-center gap-0.5 rounded-xl border border-[#1d1d1f]/12 bg-white px-2 py-1 text-[11px] font-semibold text-[#6e6e73] transition focus-within:border-[#a288c7] focus-within:text-[#6f5894]"
-      title={`Display order for ${label} (1 = first)`}
+      title={`Swap position for ${label} (1–${max})`}
     >
       <span className="select-none">#</span>
       <input
         type="number"
         min={1}
-        max={9999}
+        max={Math.max(1, max)}
         aria-label={`Display order for ${label}`}
         value={draft}
         onChange={e => setDraft(e.target.value)}
@@ -742,71 +746,91 @@ export function AdminModal({
             )}
 
             {/* SONGS MANAGE LIST */}
-            {tab === 'songs' && view === 'list' && (
-              <div className="mt-5">
-                <p className="mb-3 text-[12px] text-[#6e6e73]">
-                  Change the <span className="font-semibold text-[#1d1d1f]">#</span> number and press Enter to set which song displays first (1 = first).
-                </p>
-                <ul className="space-y-2.5">
-                  {songs.map((s, idx) => (
-                    <li
-                      key={s.id}
-                      className="flex items-center justify-between gap-2.5 rounded-2xl bg-[#f5f5f7] p-3"
-                    >
-                      <div className="flex min-w-0 items-center gap-2.5">
-                        <OrderNumberInput
-                          value={s.displayOrder && s.displayOrder > 0 ? s.displayOrder : idx + 1}
-                          label={s.title}
-                          onCommit={nextOrder => void handleSongOrderChange(s, nextOrder)}
-                        />
-                        <img src={s.coverUrl} alt="" className="h-12 w-12 shrink-0 rounded-xl object-cover" />
-                        <div className="min-w-0">
-                          <p className="truncate text-[14px] font-semibold text-[#1d1d1f]">
-                            {s.title}
-                          </p>
-                          <p className="text-[12px] text-[#6e6e73]">
-                            {s.artist} · {s.duration}
-                          </p>
-                        </div>
-                      </div>
-                      <div className="flex shrink-0 items-center gap-1.5">
-                        <button
-                          type="button"
-                          onClick={() => void handleToggleSongHome(s)}
-                          className={`inline-flex h-9 items-center gap-1.5 rounded-full px-3 text-[11px] font-semibold transition ${
-                            s.featured
-                              ? 'bg-[#a288c7] text-white'
-                              : 'bg-white text-[#6e6e73] hover:text-[#1d1d1f]'
-                          }`}
-                          title="Toggle visibility on Home page"
+            {tab === 'songs' && view === 'list' && (() => {
+              const featuredSongs = songs.filter(s => Boolean(s.featured))
+              const hiddenSongs = songs.filter(s => !s.featured)
+              const orderedSongs = [...featuredSongs, ...hiddenSongs]
+
+              return (
+                <div className="mt-5">
+                  <p className="mb-3 text-[12px] text-[#6e6e73]">
+                    Change a <span className="font-semibold text-[#1d1d1f]">#</span> number and press Enter to swap positions (e.g. 2 → 5 swaps #2 and #5). Hidden songs stay unnumbered until shown on Home.
+                  </p>
+                  <ul className="space-y-2.5">
+                    {orderedSongs.map(s => {
+                      const featuredIdx = s.featured ? featuredSongs.findIndex(f => f.id === s.id) : -1
+
+                      return (
+                        <li
+                          key={s.id}
+                          className="flex items-center justify-between gap-2.5 rounded-2xl bg-[#f5f5f7] p-3"
                         >
-                          <HomeIcon className="h-3.5 w-3.5" />
-                          <span className="hidden sm:inline">{s.featured ? 'On Home' : 'Hidden'}</span>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => startEditSong(s)}
-                          aria-label={`Edit ${s.title}`}
-                          title="Edit song"
-                          className="grid h-9 w-9 place-items-center rounded-full bg-white text-[#1d1d1f] transition hover:bg-[#f2eef8] hover:text-[#6f5894]"
-                        >
-                          <PencilIcon className="h-3.5 w-3.5" />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => void handleDeleteSong(s.id)}
-                          aria-label={`Delete ${s.title}`}
-                          title="Delete song"
-                          className="grid h-9 w-9 place-items-center rounded-full bg-white text-[#6e6e73] transition hover:bg-red-50 hover:text-red-600"
-                        >
-                          <Trash2Icon className="h-4 w-4" />
-                        </button>
-                      </div>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            )}
+                          <div className="flex min-w-0 items-center gap-2.5">
+                            {s.featured ? (
+                              <OrderNumberInput
+                                value={featuredIdx + 1}
+                                max={featuredSongs.length}
+                                label={s.title}
+                                onCommit={nextOrder => void handleSongOrderChange(s, nextOrder)}
+                              />
+                            ) : (
+                              <span
+                                title="Hidden from Home — toggle On Home to assign a position"
+                                className="grid h-[30px] w-[52px] shrink-0 place-items-center rounded-xl border border-dashed border-[#1d1d1f]/12 text-[11px] font-medium text-[#6e6e73]/60 select-none"
+                              >
+                                —
+                              </span>
+                            )}
+                            <img src={s.coverUrl} alt="" className="h-12 w-12 shrink-0 rounded-xl object-cover" />
+                            <div className="min-w-0">
+                              <p className="truncate text-[14px] font-semibold text-[#1d1d1f]">
+                                {s.title}
+                              </p>
+                              <p className="text-[12px] text-[#6e6e73]">
+                                {s.artist} · {s.duration}
+                              </p>
+                            </div>
+                          </div>
+                          <div className="flex shrink-0 items-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => void handleToggleSongHome(s)}
+                              className={`inline-flex h-9 items-center gap-1.5 rounded-full px-3 text-[11px] font-semibold transition ${
+                                s.featured
+                                  ? 'bg-[#a288c7] text-white'
+                                  : 'bg-white text-[#6e6e73] hover:text-[#1d1d1f]'
+                              }`}
+                              title="Toggle visibility on Home page"
+                            >
+                              <HomeIcon className="h-3.5 w-3.5" />
+                              <span className="hidden sm:inline">{s.featured ? 'On Home' : 'Hidden'}</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => startEditSong(s)}
+                              aria-label={`Edit ${s.title}`}
+                              title="Edit song"
+                              className="grid h-9 w-9 place-items-center rounded-full bg-white text-[#1d1d1f] transition hover:bg-[#f2eef8] hover:text-[#6f5894]"
+                            >
+                              <PencilIcon className="h-3.5 w-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => void handleDeleteSong(s.id)}
+                              aria-label={`Delete ${s.title}`}
+                              title="Delete song"
+                              className="grid h-9 w-9 place-items-center rounded-full bg-white text-[#6e6e73] transition hover:bg-red-50 hover:text-red-600"
+                            >
+                              <Trash2Icon className="h-4 w-4" />
+                            </button>
+                          </div>
+                        </li>
+                      )
+                    })}
+                  </ul>
+                </div>
+              )
+            })()}
 
             {/* MERCH ADD / EDIT FORM */}
             {tab === 'merch' && view === 'form' && (
@@ -934,69 +958,90 @@ export function AdminModal({
             )}
 
             {/* MERCH MANAGE LIST */}
-            {tab === 'merch' && view === 'list' && (
-              <div className="mt-5">
-                <p className="mb-3 text-[12px] text-[#6e6e73]">
-                  Change the <span className="font-semibold text-[#1d1d1f]">#</span> number and press Enter to set which merch item displays first (1 = first).
-                </p>
-                <ul className="space-y-2.5">
-                  {merch.map((m, idx) => (
-                    <li
-                      key={m.id}
-                      className="flex items-center justify-between gap-2.5 rounded-2xl bg-[#f5f5f7] p-3"
-                    >
-                      <div className="flex min-w-0 items-center gap-2.5">
-                        <OrderNumberInput
-                          value={m.displayOrder && m.displayOrder > 0 ? m.displayOrder : idx + 1}
-                          label={m.name}
-                          onCommit={nextOrder => void handleMerchOrderChange(m, nextOrder)}
-                        />
-                        <img src={m.imageUrl} alt="" className="h-12 w-12 shrink-0 rounded-xl object-cover" />
-                        <div className="min-w-0">
-                          <p className="truncate text-[14px] font-semibold text-[#1d1d1f]">
-                            {m.name}
-                          </p>
-                          <p className="text-[12px] text-[#6e6e73]">{m.price}</p>
-                        </div>
-                      </div>
-                      <div className="flex shrink-0 items-center gap-1.5">
-                        <button
-                          type="button"
-                          onClick={() => void handleToggleMerchHome(m)}
-                          className={`inline-flex h-9 items-center gap-1.5 rounded-full px-3 text-[11px] font-semibold transition ${
-                            m.featured ?? true
-                              ? 'bg-[#a288c7] text-white'
-                              : 'bg-white text-[#6e6e73] hover:text-[#1d1d1f]'
-                          }`}
-                          title="Toggle visibility on Home page"
+            {tab === 'merch' && view === 'list' && (() => {
+              const featuredMerch = merch.filter(m => m.featured ?? true)
+              const hiddenMerch = merch.filter(m => !(m.featured ?? true))
+              const orderedMerch = [...featuredMerch, ...hiddenMerch]
+
+              return (
+                <div className="mt-5">
+                  <p className="mb-3 text-[12px] text-[#6e6e73]">
+                    Change a <span className="font-semibold text-[#1d1d1f]">#</span> number and press Enter to swap positions (e.g. 1 → 2 swaps #1 and #2). Hidden items stay unnumbered until shown on Home.
+                  </p>
+                  <ul className="space-y-2.5">
+                    {orderedMerch.map(m => {
+                      const isFeatured = m.featured ?? true
+                      const featuredIdx = isFeatured ? featuredMerch.findIndex(f => f.id === m.id) : -1
+
+                      return (
+                        <li
+                          key={m.id}
+                          className="flex items-center justify-between gap-2.5 rounded-2xl bg-[#f5f5f7] p-3"
                         >
-                          <HomeIcon className="h-3.5 w-3.5" />
-                          <span className="hidden sm:inline">{m.featured ?? true ? 'On Home' : 'Hidden'}</span>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => startEditMerch(m)}
-                          aria-label={`Edit ${m.name}`}
-                          title="Edit merch"
-                          className="grid h-9 w-9 place-items-center rounded-full bg-white text-[#1d1d1f] transition hover:bg-[#f2eef8] hover:text-[#6f5894]"
-                        >
-                          <PencilIcon className="h-3.5 w-3.5" />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => void handleDeleteMerch(m.id)}
-                          aria-label={`Delete ${m.name}`}
-                          title="Delete merch"
-                          className="grid h-9 w-9 place-items-center rounded-full bg-white text-[#6e6e73] transition hover:bg-red-50 hover:text-red-600"
-                        >
-                          <Trash2Icon className="h-4 w-4" />
-                        </button>
-                      </div>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            )}
+                          <div className="flex min-w-0 items-center gap-2.5">
+                            {isFeatured ? (
+                              <OrderNumberInput
+                                value={featuredIdx + 1}
+                                max={featuredMerch.length}
+                                label={m.name}
+                                onCommit={nextOrder => void handleMerchOrderChange(m, nextOrder)}
+                              />
+                            ) : (
+                              <span
+                                title="Hidden from Home — toggle On Home to assign a position"
+                                className="grid h-[30px] w-[52px] shrink-0 place-items-center rounded-xl border border-dashed border-[#1d1d1f]/12 text-[11px] font-medium text-[#6e6e73]/60 select-none"
+                              >
+                                —
+                              </span>
+                            )}
+                            <img src={m.imageUrl} alt="" className="h-12 w-12 shrink-0 rounded-xl object-cover" />
+                            <div className="min-w-0">
+                              <p className="truncate text-[14px] font-semibold text-[#1d1d1f]">
+                                {m.name}
+                              </p>
+                              <p className="text-[12px] text-[#6e6e73]">{m.price}</p>
+                            </div>
+                          </div>
+                          <div className="flex shrink-0 items-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => void handleToggleMerchHome(m)}
+                              className={`inline-flex h-9 items-center gap-1.5 rounded-full px-3 text-[11px] font-semibold transition ${
+                                isFeatured
+                                  ? 'bg-[#a288c7] text-white'
+                                  : 'bg-white text-[#6e6e73] hover:text-[#1d1d1f]'
+                              }`}
+                              title="Toggle visibility on Home page"
+                            >
+                              <HomeIcon className="h-3.5 w-3.5" />
+                              <span className="hidden sm:inline">{isFeatured ? 'On Home' : 'Hidden'}</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => startEditMerch(m)}
+                              aria-label={`Edit ${m.name}`}
+                              title="Edit merch"
+                              className="grid h-9 w-9 place-items-center rounded-full bg-white text-[#1d1d1f] transition hover:bg-[#f2eef8] hover:text-[#6f5894]"
+                            >
+                              <PencilIcon className="h-3.5 w-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => void handleDeleteMerch(m.id)}
+                              aria-label={`Delete ${m.name}`}
+                              title="Delete merch"
+                              className="grid h-9 w-9 place-items-center rounded-full bg-white text-[#6e6e73] transition hover:bg-red-50 hover:text-red-600"
+                            >
+                              <Trash2Icon className="h-4 w-4" />
+                            </button>
+                          </div>
+                        </li>
+                      )
+                    })}
+                  </ul>
+                </div>
+              )
+            })()}
           </div>
         )}
       </div>

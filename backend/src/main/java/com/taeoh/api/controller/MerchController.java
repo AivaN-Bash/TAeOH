@@ -7,9 +7,11 @@ import com.taeoh.api.entity.MerchItem;
 import com.taeoh.api.repository.MerchItemRepository;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.util.ArrayList;
 import java.util.List;
 
 @RestController
@@ -63,19 +65,76 @@ public class MerchController {
     }
 
     @PatchMapping("/api/admin/merch/{id}/featured")
+    @Transactional
     public MerchItem toggleFeatured(@PathVariable Long id, @RequestBody FeaturedToggleRequest request) {
-        MerchItem item = merchItemRepository.findById(id)
+        MerchItem target = merchItemRepository.findById(id)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Merch item not found"));
-        item.setFeatured(request.featured());
-        return merchItemRepository.save(item);
+        boolean nextFeatured = request.featured();
+        target.setFeatured(nextFeatured);
+
+        List<MerchItem> all = merchItemRepository.findAllByOrderByDisplayOrderAscIdAsc();
+        List<MerchItem> featured = new ArrayList<>();
+        for (MerchItem m : all) {
+            if (m.getId().equals(id)) {
+                m.setFeatured(nextFeatured);
+            }
+            if (m.isFeatured() && !m.getId().equals(id)) {
+                featured.add(m);
+            }
+        }
+        if (nextFeatured) {
+            featured.add(target);
+        } else {
+            target.setDisplayOrder(9999);
+            merchItemRepository.save(target);
+        }
+
+        for (int i = 0; i < featured.size(); i++) {
+            featured.get(i).setDisplayOrder(i + 1);
+        }
+        merchItemRepository.saveAll(featured);
+        return target;
     }
 
     @PatchMapping("/api/admin/merch/{id}/order")
+    @Transactional
     public MerchItem updateOrder(@PathVariable Long id, @Valid @RequestBody OrderRequest request) {
-        MerchItem item = merchItemRepository.findById(id)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Merch item not found"));
-        item.setDisplayOrder(request.displayOrder());
-        return merchItemRepository.save(item);
+        List<MerchItem> all = merchItemRepository.findAllByOrderByDisplayOrderAscIdAsc();
+        List<MerchItem> featured = new ArrayList<>();
+        MerchItem target = null;
+        for (MerchItem m : all) {
+            if (m.getId().equals(id)) {
+                target = m;
+            }
+            if (m.isFeatured()) {
+                featured.add(m);
+            }
+        }
+        if (target == null) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Merch item not found");
+        }
+        if (!target.isFeatured() || featured.size() <= 1) {
+            return target;
+        }
+
+        int oldIdx = -1;
+        for (int i = 0; i < featured.size(); i++) {
+            featured.get(i).setDisplayOrder(i + 1);
+            if (featured.get(i).getId().equals(id)) {
+                oldIdx = i;
+            }
+        }
+
+        int newIdx = Math.max(0, Math.min(featured.size() - 1, request.displayOrder() - 1));
+        if (oldIdx >= 0 && newIdx != oldIdx) {
+            // Direct swap: e.g. #2 <-> #5
+            MerchItem other = featured.get(newIdx);
+            target.setDisplayOrder(newIdx + 1);
+            other.setDisplayOrder(oldIdx + 1);
+        }
+
+        merchItemRepository.saveAll(featured);
+        return target;
     }
 
     @DeleteMapping("/api/admin/merch/{id}")

@@ -27,6 +27,32 @@ function sortByDisplayOrder<T extends { id: number; displayOrder?: number }>(ite
   })
 }
 
+function swapFeaturedOrder<T extends { id: number; featured?: boolean; displayOrder?: number }>(
+  items: T[],
+  targetId: number,
+  nextPos: number,
+  defaultFeatured: boolean
+): T[] {
+  const sorted = sortByDisplayOrder(items)
+  const featured = sorted.filter(item => item.featured ?? defaultFeatured)
+  const hidden = sorted.filter(item => !(item.featured ?? defaultFeatured))
+  const oldIdx = featured.findIndex(item => item.id === targetId)
+  if (oldIdx < 0 || featured.length <= 1) return sorted
+
+  const newIdx = Math.max(0, Math.min(featured.length - 1, nextPos - 1))
+  const reordered = [...featured]
+  if (newIdx !== oldIdx) {
+    const temp = reordered[oldIdx]
+    reordered[oldIdx] = reordered[newIdx]
+    reordered[newIdx] = temp
+  }
+
+  return [
+    ...reordered.map((item, idx) => ({ ...item, displayOrder: idx + 1 })),
+    ...hidden.map(item => ({ ...item, displayOrder: 9999 })),
+  ]
+}
+
 export function App() {
   const [page, setPage] = useState<PageRoute>(() => routeFromPath(window.location.pathname))
   const [songs, setSongs] = useState<Song[]>(SEED_SONGS)
@@ -228,7 +254,7 @@ export function App() {
             setSongs(prev => prev.map(s => (s.id === id ? { ...s, featured } : s)))
           }
           onLocalSongOrderChange={(id, displayOrder) =>
-            setSongs(prev => sortByDisplayOrder(prev.map(s => (s.id === id ? { ...s, displayOrder } : s))))
+            setSongs(prev => swapFeaturedOrder(prev, id, displayOrder, false))
           }
           onLocalMerchAdd={item => setMerch(prev => sortByDisplayOrder([...prev, item]))}
           onLocalMerchUpdate={item =>
@@ -239,7 +265,7 @@ export function App() {
             setMerch(prev => prev.map(m => (m.id === id ? { ...m, featured } : m)))
           }
           onLocalMerchOrderChange={(id, displayOrder) =>
-            setMerch(prev => sortByDisplayOrder(prev.map(m => (m.id === id ? { ...m, displayOrder } : m))))
+            setMerch(prev => swapFeaturedOrder(prev, id, displayOrder, true))
           }
           dataSource={dataSource}
         />

@@ -7,9 +7,11 @@ import com.taeoh.api.entity.Song;
 import com.taeoh.api.repository.SongRepository;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.util.ArrayList;
 import java.util.List;
 
 @RestController
@@ -73,19 +75,77 @@ public class SongController {
     }
 
     @PatchMapping("/api/admin/songs/{id}/featured")
+    @Transactional
     public Song toggleFeatured(@PathVariable Long id, @RequestBody FeaturedToggleRequest request) {
-        Song song = songRepository.findById(id)
+        Song target = songRepository.findById(id)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Song not found"));
-        song.setFeatured(request.featured());
-        return songRepository.save(song);
+        boolean nextFeatured = request.featured();
+        target.setFeatured(nextFeatured);
+
+        List<Song> all = songRepository.findAllByOrderByDisplayOrderAscIdAsc();
+        List<Song> featured = new ArrayList<>();
+        for (Song s : all) {
+            if (s.getId().equals(id)) {
+                s.setFeatured(nextFeatured);
+            }
+            if (s.isFeatured() && !s.getId().equals(id)) {
+                featured.add(s);
+            }
+        }
+        if (nextFeatured) {
+            featured.add(target);
+        } else {
+            target.setDisplayOrder(9999);
+            songRepository.save(target);
+        }
+
+        for (int i = 0; i < featured.size(); i++) {
+            featured.get(i).setDisplayOrder(i + 1);
+        }
+        songRepository.saveAll(featured);
+        return target;
     }
 
     @PatchMapping("/api/admin/songs/{id}/order")
+    @Transactional
     public Song updateOrder(@PathVariable Long id, @Valid @RequestBody OrderRequest request) {
-        Song song = songRepository.findById(id)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Song not found"));
-        song.setDisplayOrder(request.displayOrder());
-        return songRepository.save(song);
+        List<Song> all = songRepository.findAllByOrderByDisplayOrderAscIdAsc();
+        List<Song> featured = new ArrayList<>();
+        Song target = null;
+        for (Song s : all) {
+            if (s.getId().equals(id)) {
+                target = s;
+            }
+            if (s.isFeatured()) {
+                featured.add(s);
+            }
+        }
+        if (target == null) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Song not found");
+        }
+        if (!target.isFeatured() || featured.size() <= 1) {
+            return target;
+        }
+
+        // Normalize featured items to clean 1..N first
+        int oldIdx = -1;
+        for (int i = 0; i < featured.size(); i++) {
+            featured.get(i).setDisplayOrder(i + 1);
+            if (featured.get(i).getId().equals(id)) {
+                oldIdx = i;
+            }
+        }
+
+        int newIdx = Math.max(0, Math.min(featured.size() - 1, request.displayOrder() - 1));
+        if (oldIdx >= 0 && newIdx != oldIdx) {
+            // Direct swap: e.g. #2 <-> #5
+            Song other = featured.get(newIdx);
+            target.setDisplayOrder(newIdx + 1);
+            other.setDisplayOrder(oldIdx + 1);
+        }
+
+        songRepository.saveAll(featured);
+        return target;
     }
 
     @DeleteMapping("/api/admin/songs/{id}")
