@@ -1932,7 +1932,7 @@ const HERO_CSS = `
   .ea-name { --ea-mask-top: 0.115em; --ea-mask-bottom: 0.115em; position: static; display: block; line-height: 1; }
   .ea-name-first, .ea-name-last { position: absolute; white-space: nowrap; }
   .ea-name-first { top: calc(var(--ea-top) - 0.06em); left: -0.02em; margin: 0; font-size: calc(178 * var(--ea-u)); letter-spacing: -0.035em; }
-  .ea-name-last { top: calc(var(--ea-last-top) - 0.08em); right: -0.02em; margin: 0; font-size: calc(168 * var(--ea-u)); }
+  .ea-name-last { top: calc(var(--ea-last-top) - 0.06em); right: -0.02em; margin: 0; font-size: calc(140 * var(--ea-u)); letter-spacing: -0.03em; }
   .ea-figure::after { display: none; }
 
   .ea-pad {
@@ -1955,7 +1955,7 @@ const HERO_CSS = `
 
   .ea-portrait { z-index: 2; top: calc(100% - var(--ea-portrait-h)); bottom: auto; left: var(--ea-portrait-left); right: auto; margin-inline: 0; height: var(--ea-portrait-h); max-width: none; }
 
-  .ea-intro { position: absolute; z-index: 3; top: calc(var(--ea-last-top) + 40 * var(--ea-u)); left: 0; width: calc(260 * var(--ea-u)); }
+  .ea-intro { position: absolute; z-index: 3; top: calc(var(--ea-last-top) + 72 * var(--ea-u)); left: 0; width: calc(240 * var(--ea-u)); }
   .ea-intro-roles { gap: 0.4em 0.55em; font-size: max(10px, 11 * var(--ea-u)); letter-spacing: 0.15em; margin-bottom: calc(16 * var(--ea-u)); }
   .ea-intro-headline { font-size: max(19px, 25 * var(--ea-u)); line-height: 1.14; margin-bottom: calc(22 * var(--ea-u)); }
   .ea-intro-rule { width: calc(52 * var(--ea-u)); margin-bottom: calc(22 * var(--ea-u)); }
