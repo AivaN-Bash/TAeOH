@@ -30,12 +30,12 @@ export function PageNavbar({
 
   return (
     <header className="sticky top-0 z-40 w-full border-b border-[#1d1d1f]/[0.08] bg-[#f5f5f7]/85 backdrop-blur-xl lg:static lg:bg-[#f5f5f7] lg:backdrop-blur-none">
-      <div className="mx-auto flex h-14 w-[min(100%-32px,1440px)] items-center justify-between gap-3 sm:w-[min(100%-48px,1440px)] lg:h-[76px] lg:w-[min(100%-80px,1440px)]">
+      <div className="mx-auto flex h-14 w-[min(100%-32px,1440px)] items-center justify-between gap-3 sm:w-[min(100%-48px,1440px)] lg:grid lg:h-[76px] lg:w-[min(100%-80px,1440px)] lg:grid-cols-[1fr_auto_1fr] lg:items-center">
         {/* Brand */}
         <button
           type="button"
           onClick={() => go('home')}
-          className="group inline-flex items-center gap-2.5"
+          className="group inline-flex items-center gap-2.5 lg:justify-self-start"
         >
           <TaeohLogo size={30} className="transition duration-300 group-hover:scale-105 lg:h-8 lg:w-8" />
           <span className="text-[14px] font-semibold tracking-[-0.01em] text-[#1d1d1f]">
@@ -43,8 +43,8 @@ export function PageNavbar({
           </span>
         </button>
 
-        {/* Desktop Nav Pills */}
-        <nav aria-label="Main navigation" className="hidden items-center gap-1 lg:flex">
+        {/* Desktop Nav Pills — mathematically centered */}
+        <nav aria-label="Main navigation" className="hidden items-center gap-1.5 lg:flex lg:justify-self-center">
           {(
             [
               { id: 'home', label: 'Home' },
@@ -72,7 +72,7 @@ export function PageNavbar({
         </nav>
 
         {/* Right Controls */}
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 lg:justify-self-end">
           <button
             type="button"
             onClick={() => {
