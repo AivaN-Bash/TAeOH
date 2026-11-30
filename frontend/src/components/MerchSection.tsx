@@ -158,44 +158,15 @@ export function MerchSection({
                     />
                     <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#1d1d1f]/65 via-transparent to-transparent" />
 
-                    {/* Apple-Editorial Geometric Cross Sold Out Overlay */}
+                    {/* Clean Impact-Font Sold Out Frame Overlay */}
                     {isSoldOut && (
                       <div
                         aria-label="Sold out"
-                        className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center bg-[#16151a]/38 backdrop-blur-[1.5px]"
+                        className="pointer-events-none absolute inset-0 flex items-center justify-center bg-[#16151a]/42 backdrop-blur-[1.5px]"
                       >
-                        <div className="relative flex flex-col items-center justify-center">
-                          {/* Adapted minimalist 4-way diagonal cross-arrow emblem */}
-                          <svg
-                            viewBox="0 0 88 96"
-                            aria-hidden="true"
-                            className="h-20 w-20 text-white/88 drop-shadow-[0_6px_18px_rgba(0,0,0,0.45)] sm:h-24 sm:w-24"
-                            fill="none"
-                          >
-                            {/* Clean top architectural bar */}
-                            <rect x="14" y="6" width="60" height="10" rx="3" fill="currentColor" opacity="0.92" />
-                            {/* Crisp 4-way geometric diagonal cross with corner arrowheads */}
-                            <path
-                              d="M22 26 L66 70 M66 26 L22 70"
-                              stroke="currentColor"
-                              strokeWidth="6.5"
-                              strokeLinecap="round"
-                            />
-                            {/* Four corner chevrons */}
-                            <path
-                              d="M20 42 V24 H38 M50 24 H68 V42 M68 54 V72 H50 M38 72 H20 V54"
-                              stroke="currentColor"
-                              strokeWidth="6"
-                              strokeLinecap="round"
-                              strokeLinejoin="round"
-                            />
-                          </svg>
-
-                          {/* Frosted Apple Sold Out Pill */}
-                          <span className="mt-1.5 inline-flex -skew-x-6 items-center rounded-md border border-[#1d1d1f]/15 bg-white/95 px-3.5 py-1 text-[11px] font-extrabold tracking-[0.18em] text-[#1d1d1f] uppercase shadow-[3px_3px_0px_#a288c7] backdrop-blur-md">
-                            SOLD OUT
-                          </span>
-                        </div>
+                        <span className="font-impact inline-flex -skew-x-6 items-center rounded-xl border-2 border-white/90 bg-[#1d1d1f]/85 px-6 py-2 text-[clamp(26px,4vw,36px)] leading-none tracking-[0.08em] text-white uppercase shadow-[4px_4px_0px_#a288c7] backdrop-blur-md">
+                          SOLD OUT
+                        </span>
                       </div>
                     )}
 
