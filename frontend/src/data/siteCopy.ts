@@ -82,24 +82,6 @@ export const DEFAULT_UPCOMING_EVENTS: UpcomingEvent[] = [
     ctaLabel: 'Set Reminder',
     ctaUrl: 'https://www.youtube.com/c/TAeOH',
   },
-  {
-    id: 'up-2',
-    title: 'TAeOH × Friends Collab',
-    eventDate: formatOffsetDateTime(9, '21:00'),
-    subtitle: 'Special Guest Stream',
-    imageUrl: '/images/Song_5.jpg',
-    ctaLabel: 'Watch Channel',
-    ctaUrl: 'https://www.youtube.com/c/TAeOH',
-  },
-  {
-    id: 'up-3',
-    title: 'Next Merch Drop Reveal',
-    eventDate: formatOffsetDateTime(15, '19:00'),
-    subtitle: 'Limited Edition Preview',
-    imageUrl: '/images/Merch_2.jpg',
-    ctaLabel: 'Follow Updates',
-    ctaUrl: 'https://x.com/taeotsunaide',
-  },
 ]
 
 export function parseUpcomingEvents(json?: string): UpcomingEvent[] {

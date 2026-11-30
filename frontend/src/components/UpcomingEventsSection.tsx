@@ -26,7 +26,7 @@ interface UpcomingEventsSectionProps {
 }
 
 const RIBBON_COLORS = ['#a288c7', '#9da8e8', '#b89fd6']
-const DROP_OFFSETS = [14, 34, 20, 30, 12]
+const DROP_OFFSETS = [0, 10, 4, 12, 2]
 
 interface CountdownParts {
   days: string
@@ -378,7 +378,7 @@ function HangingEventCard({
           aria-hidden="true"
           className="relative -mt-1 w-[15px] shadow-sm"
           style={{
-            height: `${38 + extraDrop}px`,
+            height: `${24 + extraDrop}px`,
             background: `repeating-linear-gradient(135deg, rgba(255,255,255,0.2) 0 1px, transparent 1px 3px), linear-gradient(90deg, color-mix(in srgb, ${ribbonColor} 78%, #1d1d1f), ${ribbonColor} 45%, color-mix(in srgb, ${ribbonColor} 85%, white) 55%, ${ribbonColor})`,
           }}
         >
@@ -537,12 +537,33 @@ export function UpcomingEventsSection({
   isAdminLoggedIn = false,
   onSaveUpcomingEvents,
 }: UpcomingEventsSectionProps) {
-  const events = useMemo(
+  const allEvents = useMemo(
     () => parseUpcomingEvents(siteCopy.upcomingEventsJson),
     [siteCopy.upcomingEventsJson]
   )
 
   const [nowMs, setNowMs] = useState(() => Date.now())
+
+  // Automatically hide/remove events once their countdown reaches zero
+  const events = useMemo(
+    () =>
+      allEvents.filter(ev => {
+        const ts = new Date(ev.eventDate).getTime()
+        return Number.isFinite(ts) && ts > nowMs
+      }),
+    [allEvents, nowMs]
+  )
+
+  const prunedRef = useRef<string>('')
+  useEffect(() => {
+    if (!isAdminLoggedIn || !onSaveUpcomingEvents) return
+    if (events.length < allEvents.length) {
+      const sig = events.map(e => e.id).join(',')
+      if (prunedRef.current === sig) return
+      prunedRef.current = sig
+      void onSaveUpcomingEvents(events).catch(() => {})
+    }
+  }, [isAdminLoggedIn, onSaveUpcomingEvents, events, allEvents.length])
   const [editing, setEditing] = useState(false)
   const [editingId, setEditingId] = useState<string | null>(null)
   const [title, setTitle] = useState('')
