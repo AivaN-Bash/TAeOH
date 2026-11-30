@@ -25,8 +25,9 @@ interface UpcomingEventsSectionProps {
   onSaveUpcomingEvents?: (nextEvents: UpcomingEvent[]) => Promise<void>
 }
 
-const RIBBON_COLORS = ['#a288c7', '#9da8e8', '#b89fd6']
-const DROP_OFFSETS = [0, 10, 4, 12, 2]
+const MAX_EVENTS = 4
+const RIBBON_COLORS = ['#a288c7', '#9da8e8', '#b89fd6', '#8d72b5']
+const DROP_OFFSETS = [0, 10, 4, 12]
 
 interface CountdownParts {
   days: string
@@ -297,6 +298,7 @@ function EventDateTimePicker({
 function HangingEventCard({
   event,
   index,
+  totalCount,
   nowMs,
   editing,
   onEdit,
@@ -304,6 +306,7 @@ function HangingEventCard({
 }: {
   event: UpcomingEvent
   index: number
+  totalCount: number
   nowMs: number
   editing: boolean
   onEdit: (ev: UpcomingEvent) => void
@@ -350,8 +353,15 @@ function HangingEventCard({
     rawSwing.set(restTilt)
   }
 
+  const widthClass =
+    totalCount >= 4
+      ? 'w-[274px] sm:w-[280px] lg:w-[238px] xl:w-[274px]'
+      : totalCount === 3
+        ? 'w-[280px] sm:w-[292px] lg:w-[284px] xl:w-[300px]'
+        : 'w-[284px] sm:w-[306px]'
+
   return (
-    <div className="relative flex w-[292px] shrink-0 snap-center flex-col items-center sm:w-[310px]">
+    <div className={`relative flex shrink-0 snap-center flex-col items-center ${widthClass}`}>
       {/* Metallic Ring Hooked Around Top Rail */}
       <span
         aria-hidden="true"
@@ -463,50 +473,50 @@ function HangingEventCard({
             </div>
 
             {/* Event Info */}
-            <div className="px-1.5 pt-4 pb-1">
-              <h3 className="truncate text-[18px] leading-tight font-bold tracking-[-0.02em] text-white">
+            <div className="px-1 pt-3.5 pb-1">
+              <h3 className="truncate text-[16.5px] leading-tight font-bold tracking-[-0.02em] text-white xl:text-[18px]">
                 {event.title}
               </h3>
 
-              <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px] text-white/60">
+              <div className="mt-1.5 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[11.5px] text-white/60">
                 <span className="inline-flex items-center gap-1 tabular-nums">
-                  <CalendarIcon className="h-3.5 w-3.5 text-[#c4b1e1]" />
+                  <CalendarIcon className="h-3 w-3 text-[#c4b1e1]" />
                   {formatEventDate(event.eventDate)}
                 </span>
                 {event.subtitle && (
-                  <span className="inline-flex items-center gap-1 truncate">
-                    <SparklesIcon className="h-3.5 w-3.5 shrink-0 text-[#c4b1e1]" />
+                  <span className="inline-flex min-w-0 items-center gap-1 truncate">
+                    <SparklesIcon className="h-3 w-3 shrink-0 text-[#c4b1e1]" />
                     <span className="truncate">{event.subtitle}</span>
                   </span>
                 )}
               </div>
 
               {/* Live Ticking Countdown */}
-              <div className="mt-4">
-                <p className="mb-2 inline-flex items-center gap-1.5 text-[11.5px] font-medium text-white/65">
-                  <ClockIcon className="h-3.5 w-3.5 text-[#c4b1e1]" />
+              <div className="mt-3.5">
+                <p className="mb-1.5 inline-flex items-center gap-1.5 text-[11px] font-medium text-white/65">
+                  <ClockIcon className="h-3 w-3 text-[#c4b1e1]" />
                   {countdown.isPast ? 'Event started:' : 'Event starts in:'}
                 </p>
 
-                <div className="grid grid-cols-4 gap-2">
+                <div className="grid grid-cols-4 gap-1.5">
                   {[
                     { value: countdown.days, label: 'Days' },
-                    { value: countdown.hours, label: 'Hours' },
+                    { value: countdown.hours, label: 'Hrs' },
                     { value: countdown.minutes, label: 'Min' },
                     { value: countdown.seconds, label: 'Sec' },
                   ].map((unit, idx) => (
                     <div
                       key={unit.label}
-                      className={`flex flex-col items-center justify-center rounded-2xl border py-2.5 ${
+                      className={`flex flex-col items-center justify-center rounded-xl border py-2 ${
                         idx === 3
                           ? 'border-[#a288c7]/45 bg-[#231f2e]'
                           : 'border-white/8 bg-white/[0.06]'
                       }`}
                     >
-                      <span className="text-[17px] leading-none font-bold text-white tabular-nums">
+                      <span className="text-[15px] leading-none font-bold text-white tabular-nums xl:text-[16px]">
                         {unit.value}
                       </span>
-                      <span className="mt-1 text-[10px] font-medium text-white/55">
+                      <span className="mt-1 text-[9.5px] font-medium text-white/55">
                         {unit.label}
                       </span>
                     </div>
@@ -519,10 +529,10 @@ function HangingEventCard({
                 href={event.ctaUrl || 'https://www.youtube.com/c/TAeOH'}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="mt-4 inline-flex h-11 w-full items-center justify-center gap-1.5 rounded-2xl bg-[#f5f5f7] text-[13px] font-semibold text-[#1d1d1f] shadow-sm transition hover:bg-[#a288c7] hover:text-white"
+                className="mt-3.5 inline-flex h-10 w-full items-center justify-center gap-1.5 rounded-xl bg-[#f5f5f7] text-[12.5px] font-semibold text-[#1d1d1f] shadow-sm transition hover:bg-[#a288c7] hover:text-white"
               >
                 <span>{event.ctaLabel || 'Set Reminder'}</span>
-                <ArrowUpRightIcon className="h-4 w-4" />
+                <ArrowUpRightIcon className="h-3.5 w-3.5" />
               </a>
             </div>
           </article>
@@ -544,15 +554,36 @@ export function UpcomingEventsSection({
 
   const [nowMs, setNowMs] = useState(() => Date.now())
 
-  // Automatically hide/remove events once their countdown reaches zero
+  // Automatically hide/remove events once their countdown reaches zero (max 4)
   const events = useMemo(
     () =>
-      allEvents.filter(ev => {
-        const ts = new Date(ev.eventDate).getTime()
-        return Number.isFinite(ts) && ts > nowMs
-      }),
+      allEvents
+        .filter(ev => {
+          const ts = new Date(ev.eventDate).getTime()
+          return Number.isFinite(ts) && ts > nowMs
+        })
+        .slice(0, MAX_EVENTS),
     [allEvents, nowMs]
   )
+
+  const railRef = useRef<HTMLDivElement>(null)
+  const [activeSlide, setActiveSlide] = useState(0)
+
+  const handleRailScroll = () => {
+    const el = railRef.current
+    if (!el || events.length <= 1) return
+    const ratio = el.scrollLeft / Math.max(1, el.scrollWidth - el.clientWidth)
+    setActiveSlide(Math.round(ratio * (events.length - 1)))
+  }
+
+  const scrollToSlide = (idx: number) => {
+    const el = railRef.current
+    if (!el) return
+    const card = el.children[idx] as HTMLElement | undefined
+    if (card) {
+      card.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' })
+    }
+  }
 
   const prunedRef = useRef<string>('')
   useEffect(() => {
@@ -623,9 +654,11 @@ export function UpcomingEventsSection({
     }
   }
 
+  const atLimit = !editingId && events.length >= MAX_EVENTS
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (!title.trim() || !eventDate || saving) return
+    if (!title.trim() || !eventDate || saving || atLimit) return
     const nextItem: UpcomingEvent = {
       id: editingId ?? `up-${Date.now()}`,
       title: title.trim(),
@@ -637,7 +670,7 @@ export function UpcomingEventsSection({
     }
     const nextList = editingId
       ? events.map(ev => (ev.id === editingId ? nextItem : ev))
-      : [...events, nextItem]
+      : [...events, nextItem].slice(0, MAX_EVENTS)
     resetForm()
     await persist(nextList, editingId ? 'Event updated!' : 'Event added!')
   }
@@ -715,11 +748,11 @@ export function UpcomingEventsSection({
             onSubmit={handleSubmit}
             className="mb-10 rounded-3xl border-2 border-[#1d1d1f] bg-white p-5 shadow-[5px_5px_0px_#a288c7] sm:p-6"
           >
-            <div className="mb-4 flex items-center justify-between">
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
               <p className="text-[14px] font-bold text-[#1d1d1f]">
-                {editingId ? 'Edit Upcoming Event' : 'Add New Upcoming Event'}
+                {editingId ? 'Edit Upcoming Event' : `Add New Upcoming Event (${events.length}/${MAX_EVENTS})`}
               </p>
-              {editingId && (
+              {editingId ? (
                 <button
                   type="button"
                   onClick={resetForm}
@@ -727,7 +760,11 @@ export function UpcomingEventsSection({
                 >
                   Cancel Edit
                 </button>
-              )}
+              ) : atLimit ? (
+                <span className="rounded-full bg-[#f2eef8] px-3 py-1 text-[11px] font-semibold text-[#6f5894]">
+                  Max {MAX_EVENTS} reached — edit or remove a card below
+                </span>
+              ) : null}
             </div>
 
             {notice && (
@@ -804,11 +841,11 @@ export function UpcomingEventsSection({
                 <div className="flex flex-wrap items-center gap-2.5 pt-1">
                   <button
                     type="submit"
-                    disabled={saving || !title.trim()}
+                    disabled={saving || !title.trim() || atLimit}
                     className="inline-flex h-11 flex-1 items-center justify-center gap-1.5 rounded-full bg-[#a288c7] px-7 text-[13.5px] font-semibold text-white shadow-sm transition hover:bg-[#8d72b5] disabled:opacity-45 sm:flex-none"
                   >
                     <PlusIcon className="h-4 w-4" />
-                    {saving ? 'Saving...' : editingId ? 'Save Changes' : 'Add Event'}
+                    {saving ? 'Saving...' : editingId ? 'Save Changes' : atLimit ? `Max ${MAX_EVENTS} Events` : 'Add Event'}
                   </button>
                   {editingId && (
                     <button
@@ -851,12 +888,17 @@ export function UpcomingEventsSection({
             </p>
           </div>
         ) : (
-          <div className="flex snap-x snap-mandatory gap-6 overflow-x-auto px-6 pt-0 pb-10 [scrollbar-width:none] sm:gap-8 sm:px-10 lg:justify-center [&::-webkit-scrollbar]:hidden">
+          <div
+            ref={railRef}
+            onScroll={handleRailScroll}
+            className="flex snap-x snap-mandatory gap-4 overflow-x-auto px-5 pt-0 pb-8 [scrollbar-width:none] sm:gap-5 sm:px-8 lg:justify-center lg:gap-4 xl:gap-6 [&::-webkit-scrollbar]:hidden"
+          >
             {events.map((ev, idx) => (
               <HangingEventCard
                 key={ev.id}
                 event={ev}
                 index={idx}
+                totalCount={events.length}
                 nowMs={nowMs}
                 editing={editing}
                 onEdit={startEdit}
@@ -867,9 +909,24 @@ export function UpcomingEventsSection({
         )}
 
         {events.length > 1 && (
-          <p className="mt-1 text-center text-[11.5px] font-medium text-[#6e6e73] lg:hidden">
-            Swipe sideways to browse events · Pull a card to tug the lanyard
-          </p>
+          <div className="mt-1 flex flex-col items-center gap-2 lg:hidden">
+            <div className="flex items-center gap-1.5" role="group" aria-label="Event carousel navigation">
+              {events.map((ev, idx) => (
+                <button
+                  key={ev.id}
+                  type="button"
+                  aria-label={`Show ${ev.title}`}
+                  onClick={() => scrollToSlide(idx)}
+                  className={`h-1.5 rounded-full transition-all duration-300 ${
+                    activeSlide === idx ? 'w-6 bg-[#a288c7]' : 'w-1.5 bg-[#1d1d1f]/20'
+                  }`}
+                />
+              ))}
+            </div>
+            <p className="text-[11px] font-medium text-[#6e6e73]">
+              Swipe sideways to browse · Pull card to tug
+            </p>
+          </div>
         )}
       </div>
     </section>
