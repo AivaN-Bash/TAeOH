@@ -74,14 +74,9 @@ export function AdminModal({
       setStatusMsg('Authenticated via Spring Boot JWT.')
       setPassword('')
     } catch {
-      if (dataSource === 'local' && username === 'admin' && password === 'taeoh2026') {
-        onAuthChange(true)
-        setStatusMsg('Offline Demo Mode unlocked (Spring Boot API not detected locally).')
-      } else {
-        setErrorMsg(
-          'Login failed. Ensure Spring Boot backend is running (or use admin / taeoh2026 in offline demo mode).'
-        )
-      }
+      setErrorMsg(
+        'Authentication failed. Verify your credentials and ensure the Spring Boot API is reachable.'
+      )
     } finally {
       setLoading(false)
     }
@@ -261,7 +256,7 @@ export function AdminModal({
                 required
                 value={password}
                 onChange={e => setPassword(e.target.value)}
-                placeholder="Enter admin password (demo: taeoh2026)"
+                placeholder="Enter admin password"
                 className="h-11 w-full rounded-xl border border-[#1d1d1f]/15 bg-white px-4 text-sm focus:border-[#af52de] focus:outline-none"
               />
             </div>

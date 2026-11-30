@@ -25,10 +25,10 @@ spring:
 app:
   jwt:
     # Must be at least 32 characters (256-bit) in production
-    secret: ${JWT_SECRET:TAeOH-Starlight-Archive-Super-Secret-JWT-Signing-Key-2026!}
+    secret: ${JWT_SECRET:local-dev-only-jwt-secret-key-min-32-chars!!}
     expiration-ms: ${JWT_EXPIRATION_MS:86400000}
   admin:
     username: ${ADMIN_USERNAME:admin}
-    password: ${ADMIN_PASSWORD:taeoh2026}
+    password: ${ADMIN_PASSWORD:change-me-in-env}
   cors:
     allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:5173,http://localhost:4173}
