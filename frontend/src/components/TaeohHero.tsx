@@ -127,7 +127,7 @@ const DEFAULT_MOTION: TaeohMotion = {
   bookOpen: 34,
   bookCycle: 3.6,
   spotlight: { radius: 150, readyAfter: 2.0 },
-  cursor: { dot: 10, ring: 44, disc: 76, readLabel: 'Open' },
+  cursor: { dot: 10, ring: 44, disc: 76, readLabel: 'Snap' },
 }
 
 const DEFAULT_SPLASH: TaeohSplash = {
@@ -1205,26 +1205,21 @@ const StarlightLetter = () => {
   )
 }
 
-const COVER_ART = {
-  starlight: CoverStarlight,
-  violet: CoverViolet,
-  midnight: CoverMidnight,
-  sakura: CoverSakura,
-}
+const TURN_SPRING = { stiffness: 180, damping: 22, mass: 0.7 }
 
-const TURN_SPRING = { stiffness: 160, damping: 20, mass: 0.7 }
-const OPEN_SPRING = { stiffness: 90, damping: 17, mass: 0.9 }
-const REST = { rotateY: -24, rotateX: 6 }
-
+/**
+ * Interactive Polaroid Instant-Photo Deck for TAeOH (📸).
+ * Shows the active track as a rounded Polaroid print with peeking neighbor prints on the left & right,
+ * subtle 3D pointer tilt, and a crisp camera-shutter flash when clicking to advance to the next photo.
+ */
 const FeaturedDiscShowcase = () => {
-  const { DISC_CARD, DISCS, MOTION, NAME } = useHeroCtx()
+  const { DISC_CARD, DISCS, MOTION } = useHeroCtx()
   const [index, setIndex] = useState(0)
-  const [open, setOpen] = useState(false)
-  const [cycled, setCycled] = useState(false)
   const [hovered, setHovered] = useState(false)
+  const [flashing, setFlashing] = useState(false)
 
-  const swapRef = useRef<number | null>(null)
   const shownRef = useRef<{ index: number; ms: number } | null>(null)
+  const flashTimerRef = useRef<number | null>(null)
 
   const reduceMotion = useReduce()
   const started = useIntroStarted()
@@ -1233,98 +1228,37 @@ const FeaturedDiscShowcase = () => {
 
   const pointerX = useMotionValue(0)
   const pointerY = useMotionValue(0)
-  const peek = useMotionValue(0)
-  const openness = useMotionValue(0)
   const springX = useSpring(pointerX, TURN_SPRING)
   const springY = useSpring(pointerY, TURN_SPRING)
-  const springPeek = useSpring(peek, TURN_SPRING)
-  const springOpen = useSpring(openness, OPEN_SPRING)
 
-  const rotateY = useTransform(
-    [springX, springOpen],
-    ([x, o]: number[]) => (REST.rotateY + x * MOTION.bookTilt) * (1 - o) + x * 3 * o
-  )
-  const rotateX = useTransform(
-    [springY, springOpen],
-    ([y, o]: number[]) => (REST.rotateX - y * MOTION.bookTilt * 0.5) * (1 - o) - y * 2 * o
-  )
-  const shiftX = useTransform(springOpen, value => `${value * 50}%`)
-  const scale = useTransform(springOpen, value => 1 + value * 0.2)
-  const shadowScale = useTransform(springOpen, value => 1 + value * 1.1)
-  const coverRotate = useTransform(
-    [springPeek, springOpen],
-    ([p, o]: number[]) => -Math.max(p * MOTION.bookOpen, o * 178)
-  )
+  const rotateY = useTransform(springX, x => x * 10)
+  const rotateX = useTransform(springY, y => -y * 7)
 
   const turnActive = finePointer && !reduceMotion
   const { delays } = MOTION
   const safeIndex = DISCS.length > 0 ? index % DISCS.length : 0
   const disc = DISCS[safeIndex]
+  const prevDisc = DISCS.length > 1 ? DISCS[(safeIndex - 1 + DISCS.length) % DISCS.length] : null
+  const nextDisc = DISCS.length > 1 ? DISCS[(safeIndex + 1) % DISCS.length] : null
 
-  // Keep index in bounds whenever Admin toggles songs on/off Home
   useEffect(() => {
     if (DISCS.length > 0 && index >= DISCS.length) {
       setIndex(0)
     }
   }, [DISCS.length, index])
 
-  const coverStyle = {
-    rotateY,
-    rotateX,
-    x: shiftX,
-    scale,
-    '--ea-cover': disc?.colors.cover ?? '#1d1d1f',
-    '--ea-cover-type': disc?.colors.type ?? '#ffffff',
-    '--ea-spine': disc?.colors.spine ?? '#af52de',
-  } as MotionStyle
-
-  const closeBook = () => {
-    setOpen(false)
-    openness.set(0)
-  }
-
-  useEffect(() => {
-    if (!open) return
-    const handleKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') closeBook()
-    }
-    window.addEventListener('keydown', handleKey)
-    return () => window.removeEventListener('keydown', handleKey)
-  })
-
   useEffect(() => {
     return () => {
-      if (swapRef.current) window.clearTimeout(swapRef.current)
+      if (flashTimerRef.current) window.clearTimeout(flashTimerRef.current)
     }
   }, [])
 
-  const handleClick = () => {
-    if (DISCS.length === 0) return
-    peek.set(0)
-    if (!open) {
-      setOpen(true)
-      if (reduceMotion) springOpen.jump(1)
-      openness.set(1)
-      return
-    }
-    closeBook()
-    if (reduceMotion) springOpen.jump(0)
-    swapRef.current = window.setTimeout(
-      () => {
-        setCycled(true)
-        setIndex(current => (current + 1) % DISCS.length)
-      },
-      reduceMotion ? 0 : 650
-    )
-  }
-
   useEffect(() => {
-    if (!started || hovered || open || reduceMotion || !onScreen || DISCS.length <= 1) return
+    if (!started || hovered || reduceMotion || !onScreen || DISCS.length <= 1) return
     const shown = shownRef.current?.index === safeIndex ? shownRef.current.ms : 0
     const begun = performance.now() - shown
     const timer = window.setTimeout(
       () => {
-        setCycled(true)
         setIndex(current => (current + 1) % DISCS.length)
       },
       Math.max(0, MOTION.bookCycle * 1000 - shown)
@@ -1333,20 +1267,25 @@ const FeaturedDiscShowcase = () => {
       shownRef.current = { index: safeIndex, ms: performance.now() - begun }
       window.clearTimeout(timer)
     }
-  }, [started, hovered, open, reduceMotion, onScreen, safeIndex, DISCS.length, MOTION.bookCycle])
+  }, [started, hovered, reduceMotion, onScreen, safeIndex, DISCS.length, MOTION.bookCycle])
 
   useEffect(() => {
     shownRef.current = null
-  }, [hovered, open])
+  }, [hovered])
 
   if (!disc) return null
 
-  const CoverArt = COVER_ART[disc.art]
-
-  const handlePointerEnter = () => {
-    setHovered(true)
-    if (turnActive && !open) peek.set(1)
+  const handleClick = () => {
+    if (DISCS.length <= 1) return
+    if (!reduceMotion) {
+      setFlashing(true)
+      if (flashTimerRef.current) window.clearTimeout(flashTimerRef.current)
+      flashTimerRef.current = window.setTimeout(() => setFlashing(false), 220)
+    }
+    setIndex(current => (current + 1) % DISCS.length)
   }
+
+  const handlePointerEnter = () => setHovered(true)
 
   const handlePointerMove = (event: ReactPointerEvent<HTMLButtonElement>) => {
     if (!turnActive) return
@@ -1359,20 +1298,20 @@ const FeaturedDiscShowcase = () => {
     setHovered(false)
     pointerX.set(0)
     pointerY.set(0)
-    peek.set(0)
   }
 
   const listenHref = disc.youtubeId
     ? `https://www.youtube.com/watch?v=${disc.youtubeId}`
     : DISC_CARD.href
 
+  const shortTitle = disc.title.replace(/〖歌ってみた〗/g, '').trim()
+
   return (
     <figure className="ea-book">
       <m.button
         type="button"
-        aria-expanded={open}
-        aria-label={`${open ? DISC_CARD.close : DISC_CARD.open} ${disc.title}`}
-        className="ea-book-frame block w-full overflow-hidden"
+        aria-label={`Next polaroid snapshot (${disc.title})`}
+        className="ea-book-frame relative block w-full overflow-hidden border border-[#1d1d1f]/12 bg-[#141218]"
         initial={{ clipPath: 'inset(0% 0% 100% 0%)' }}
         animate={started ? { clipPath: 'inset(0% 0% 0% 0%)' } : undefined}
         transition={reveal(reduceMotion, delays.book, 1.05)}
@@ -1381,80 +1320,84 @@ const FeaturedDiscShowcase = () => {
         onPointerLeave={handlePointerLeave}
         onClick={handleClick}
       >
-        <span aria-hidden className="ea-book-stage">
-          <m.span className="ea-book-shadow" style={{ scaleX: shadowScale }} />
-          <AnimatePresence initial={false}>
+        <span aria-hidden className="relative flex h-full w-full items-center justify-center overflow-hidden [perspective:900px]">
+          {/* Subtle purple studio vignette */}
+          <span className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_50%_40%,rgba(175,82,222,0.28),transparent_70%)]" />
+
+          {/* Left peeking Polaroid */}
+          {prevDisc && (
+            <span className="pointer-events-none absolute left-2 top-1/2 h-[72%] aspect-[4/4.4] -translate-x-[36%] -translate-y-1/2 -rotate-6 overflow-hidden rounded-[12px] bg-[#f8f7fa]/90 p-[5px] pb-[18px] opacity-45 shadow-lg">
+              {prevDisc.imageUrl && (
+                <img src={prevDisc.imageUrl} alt="" className="h-full w-full rounded-[8px] object-cover" />
+              )}
+            </span>
+          )}
+
+          {/* Right peeking Polaroid */}
+          {nextDisc && (
+            <span className="pointer-events-none absolute right-2 top-1/2 h-[72%] aspect-[4/4.4] translate-x-[36%] -translate-y-1/2 rotate-6 overflow-hidden rounded-[12px] bg-[#f8f7fa]/90 p-[5px] pb-[18px] opacity-45 shadow-lg">
+              {nextDisc.imageUrl && (
+                <img src={nextDisc.imageUrl} alt="" className="h-full w-full rounded-[8px] object-cover" />
+              )}
+            </span>
+          )}
+
+          {/* Center Active Rounded Polaroid Card */}
+          <AnimatePresence mode="popLayout" initial={false}>
             <m.span
-              key={index}
-              className="ea-book-slot"
-              initial={{ transform: 'translateX(100%)' }}
-              animate={{ transform: 'translateX(0%)' }}
-              exit={{ transform: 'translateX(-100%)' }}
-              transition={reduceMotion ? { duration: 0 } : { duration: 0.9, ease: [0.65, 0, 0.35, 1] }}
+              key={safeIndex}
+              style={{ rotateX, rotateY }}
+              initial={reduceMotion ? false : { opacity: 0, scale: 0.9, x: 42, rotate: 4 }}
+              animate={{ opacity: 1, scale: 1, x: 0, rotate: -1.2 }}
+              exit={reduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.88, x: -46, rotate: -6 }}
+              transition={{ duration: 0.48, ease: EASE }}
+              className="relative z-10 flex h-[86%] aspect-[4/4.5] flex-col rounded-[14px] bg-[#fcfbfe] p-[6px] pb-[8px] shadow-[0_18px_38px_-10px_rgba(0,0,0,0.65)]"
             >
-              <m.span
-                className="ea-book-3d"
-                style={coverStyle}
-                initial={cycled ? false : { y: '18%', opacity: 0 }}
-                animate={started ? { y: '0%', opacity: 1 } : undefined}
-                transition={reveal(reduceMotion, delays.book + 0.35, 1.1)}
-              >
-                <span className="ea-book-back" />
-                <span className="ea-book-edge" />
-                <span className="ea-book-spine">
-                  <span>{disc.title}</span>
+              {/* Rounded Photo Frame */}
+              <span className="relative min-h-0 flex-1 overflow-hidden rounded-[10px] bg-[#1d1d1f]">
+                {disc.imageUrl ? (
+                  <img
+                    src={disc.imageUrl}
+                    alt={disc.title}
+                    className="h-full w-full object-cover"
+                  />
+                ) : (
+                  <span className="block h-full w-full bg-gradient-to-br from-[#af52de] to-[#1d1d1f]" />
+                )}
+              </span>
+
+              {/* Polaroid Bottom Chin */}
+              <span className="mt-1.5 flex items-center justify-between gap-1.5 px-1">
+                <span className="truncate text-[10px] font-semibold tracking-[-0.01em] text-[#1d1d1f]">
+                  {shortTitle}
                 </span>
-                <span className="ea-book-page">
-                  <span className="ea-book-page-text">{disc.text}</span>
-                  <span className="ea-book-folio">{DISC_CARD.folio}</span>
+                <span className="inline-flex shrink-0 items-center gap-1 text-[9px] font-semibold text-[#af52de] tabular-nums">
+                  <span className="h-1.5 w-1.5 rounded-full bg-[#af52de]" />
+                  {String(safeIndex + 1).padStart(2, '0')}
                 </span>
-                <span className="ea-book-hinge">
-                  <m.span className="ea-book-cover" style={{ rotateY: coverRotate }}>
-                    <span className="ea-book-cover-front">
-                      {disc.imageUrl ? (
-                        <>
-                          <img
-                            src={disc.imageUrl}
-                            alt=""
-                            className="ea-book-art object-cover brightness-[0.68] saturate-110"
-                          />
-                          <span className="ea-book-art bg-gradient-to-t from-[#1d1d1f]/90 via-[#1d1d1f]/25 to-[#af52de]/25" />
-                        </>
-                      ) : (
-                        <CoverArt className="ea-book-art" />
-                      )}
-                      <span className="ea-book-title font-ea-display">
-                        {disc.coverLines.map(line => (
-                          <span key={line} className="block">
-                            {line}
-                          </span>
-                        ))}
-                      </span>
-                      <span className="ea-book-byline">
-                        <span>{NAME.first}</span>
-                      </span>
-                    </span>
-                    <span className="ea-book-cover-inside">
-                      <span className="ea-book-page-chapter">{disc.chapter}</span>
-                      <span className="ea-book-inside-title font-ea-display">{disc.chapterTitle}</span>
-                    </span>
-                  </m.span>
-                </span>
-              </m.span>
+              </span>
             </m.span>
           </AnimatePresence>
+
+          {/* Subtle Polaroid Camera Flash Pulse on Click */}
+          <m.span
+            aria-hidden
+            animate={{ opacity: flashing ? 0.65 : 0 }}
+            transition={{ duration: 0.18 }}
+            className="pointer-events-none absolute inset-0 z-20 bg-white"
+          />
         </span>
       </m.button>
 
       <figcaption className="ea-book-caption flex items-center gap-3">
         <m.span
-          className="ea-book-label text-ea-ink mr-auto text-[15px] font-semibold whitespace-nowrap"
+          className="ea-book-label text-ea-ink mr-auto text-[14px] font-semibold whitespace-nowrap"
           initial={{ opacity: 0, transform: 'translateX(-12px)' }}
           animate={started ? { opacity: 1, transform: 'translateX(0px)' } : undefined}
           transition={reveal(reduceMotion, delays.book + 0.45, 0.8)}
         >
           <m.span
-            key={index}
+            key={safeIndex}
             className="block"
             initial={{ opacity: 0, transform: 'translateY(6px)' }}
             animate={{ opacity: 1, transform: 'translateY(0px)' }}
@@ -1463,13 +1406,13 @@ const FeaturedDiscShowcase = () => {
           </m.span>
         </m.span>
         <m.span
-          className="ea-book-topics text-ea-muted text-[13px] whitespace-nowrap"
+          className="ea-book-topics text-ea-muted text-[12.5px] whitespace-nowrap"
           initial={{ opacity: 0 }}
           animate={started ? { opacity: 1 } : undefined}
           transition={reveal(reduceMotion, delays.book + 0.6, 0.8)}
         >
           <m.span
-            key={index}
+            key={safeIndex}
             className="block"
             initial={{ opacity: 0, transform: 'translateY(6px)' }}
             animate={{ opacity: 1, transform: 'translateY(0px)' }}
