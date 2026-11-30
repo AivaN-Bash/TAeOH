@@ -30,10 +30,7 @@ export function MerchSection({ items, mode = 'page', totalCount, onViewAll }: Me
         {/* Section Header */}
         <div className="mb-14 flex flex-col gap-5 border-b border-[#1d1d1f]/12 pb-8 md:flex-row md:items-end md:justify-between">
           <div>
-            <p className="font-mono-tech mb-2 text-[11px] tracking-[0.22em] text-[#af52de] uppercase">
-              {mode === 'home' ? '02 / FEATURED ON HOME' : 'LIMITED EDITION GOODS'} · GOOGLE FORM ORDER
-            </p>
-            <h2 className="font-impact text-[clamp(44px,7vw,88px)] leading-[0.9] tracking-[0.01em] text-[#1d1d1f] uppercase">
+            <h2 className="font-impact text-[clamp(44px,7vw,88px)] leading-[0.9] tracking-[0.01em] text-[#1d1d1f] uppercase [text-shadow:0.045em_0.045em_0_#af52de]">
               {mode === 'home' ? 'FEATURED MERCH' : 'MERCHANDISE'}
             </h2>
           </div>
@@ -131,25 +128,23 @@ export function MerchSection({ items, mode = 'page', totalCount, onViewAll }: Me
           </div>
         )}
 
-        {/* Drop Alerts Banner on Merch Page */}
+        {/* Compact Modern Drop Alerts Card on Merch Page */}
         {mode === 'page' && (
-          <div className="relative mt-16 flex flex-col items-start justify-between gap-8 overflow-hidden rounded-[28px] border-2 border-[#1d1d1f] bg-[#16151a] p-8 text-white shadow-[6px_6px_0px_#af52de] sm:p-12 lg:flex-row lg:items-center">
-            <div className="relative z-10 max-w-xl space-y-3">
-              <span className="inline-flex -skew-x-6 rounded-md bg-[#af52de]/20 px-2.5 py-1 text-[11px] font-bold tracking-[0.14em] text-[#d982ff] uppercase">
-                Starlight Drop Alerts
-              </span>
-              <h3 className="text-[clamp(24px,3.2vw,34px)] leading-[1.18] font-bold tracking-[-0.025em] text-white">
+          <div className="mx-auto mt-14 flex max-w-3xl flex-col items-start justify-between gap-6 rounded-[24px] border-2 border-[#1d1d1f] bg-[#16151a] px-6 py-6 text-white shadow-[5px_5px_0px_#af52de] sm:flex-row sm:items-center sm:px-8 sm:py-7">
+            <div className="min-w-0 space-y-1.5">
+              <h3 className="text-[19px] leading-snug font-bold tracking-[-0.02em] text-white sm:text-[22px]">
                 Want early access to the next TAeOH drop?
               </h3>
-              <p className="text-[15px] leading-relaxed text-white/70">
-                Fill out the official order &amp; pre-registration Google Form to reserve limited acrylic stands and vinyls before they sell out.
+              <p className="text-[13.5px] leading-relaxed text-white/65">
+                Pre-register via Google Form to reserve limited acrylic stands &amp; vinyls.
               </p>
             </div>
-            <div className="relative z-10 shrink-0">
+            <div className="shrink-0">
               <StarlightButton
                 href={items[0]?.googleFormUrl || 'https://docs.google.com/forms'}
                 target="_blank"
                 rel="noreferrer"
+                className="h-11 px-6 text-[12.5px]"
               >
                 <span>Open Order Form</span>
                 <ArrowUpRightIcon className="h-4 w-4 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />

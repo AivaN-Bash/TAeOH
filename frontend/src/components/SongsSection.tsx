@@ -65,11 +65,7 @@ export function SongsSection({
         {/* Editorial Header Row */}
         <div className="mb-10 flex flex-col gap-6 border-b border-white/25 pb-8 lg:flex-row lg:items-end lg:justify-between">
           <div>
-            <p className="font-mono-tech mb-3 text-[11px] tracking-[0.22em] text-white/80 uppercase">
-              {mode === 'home' ? '01 / FEATURED ON HOME' : 'DISCOGRAPHY ARCHIVE'} ·{' '}
-              {dataSource === 'api' ? 'LIVE SPRING API' : 'LOCAL CATALOG'}
-            </p>
-            <h2 className="font-impact text-[clamp(44px,7vw,92px)] leading-[0.9] tracking-[0.01em] uppercase">
+            <h2 className="font-impact text-[clamp(44px,7vw,92px)] leading-[0.9] tracking-[0.01em] uppercase [text-shadow:0.045em_0.045em_0_#1d1d1f]">
               {mode === 'home' ? 'FEATURED SONGS' : 'SONGS & COVERS'}
             </h2>
           </div>
