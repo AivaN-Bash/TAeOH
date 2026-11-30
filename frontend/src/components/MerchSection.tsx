@@ -97,7 +97,7 @@ export function MerchSection({ items, mode = 'page', totalCount, onViewAll }: Me
 
                   <div className="flex flex-1 flex-col justify-between gap-6 p-6 sm:p-8">
                     <div>
-                      <h3 className="font-display text-2xl font-extrabold tracking-tight text-[#1d1d1f] sm:text-3xl">
+                      <h3 className="text-[22px] leading-tight font-bold tracking-[-0.025em] text-[#1d1d1f] sm:text-[26px]">
                         {item.name}
                       </h3>
                       <p className="mt-3 text-sm leading-relaxed text-[#6e6e73]">
