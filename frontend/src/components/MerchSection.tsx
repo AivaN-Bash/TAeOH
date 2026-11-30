@@ -172,6 +172,7 @@ export function MerchSection({
               const num = String(idx + 1).padStart(2, '0')
               const isSoldOut = item.status === 'SOLD_OUT'
               const isComingSoon = item.status === 'COMING_SOON'
+              const isLimited = item.status === 'LIMITED'
               const visual = STATUS_VISUAL[item.status] ?? STATUS_VISUAL.PRE_ORDER
               return (
                 <article
@@ -192,53 +193,67 @@ export function MerchSection({
                     </span>
                   </div>
 
-                  <div className="relative aspect-[16/10] w-full overflow-hidden bg-[#1d1d1f]">
-                    <img
-                      src={item.imageUrl}
-                      alt={item.name}
-                      loading="lazy"
-                      decoding="async"
-                      className={cn('h-full w-full object-cover transition duration-500', visual.imgClass)}
-                    />
-                    <div className={cn('pointer-events-none absolute inset-0', visual.scrimClass)} />
-
-                    {/* Status-Matched Impact-Font Frame Stamp */}
-                    {visual.centered ? (
+                  <div className={cn(isLimited && 'px-3.5 pt-3.5 sm:px-5 sm:pt-4')}>
+                    <div className={cn(isLimited && 'p5-prism-photo')}>
                       <div
-                        aria-label={STATUS_BADGE[item.status]}
-                        className="pointer-events-none absolute inset-0 flex items-center justify-center"
-                      >
-                        <span
-                          className={cn(
-                            'font-impact inline-flex -skew-x-6 items-center rounded-xl border-2 px-6 py-2 text-[clamp(24px,3.8vw,34px)] leading-none tracking-[0.08em] uppercase backdrop-blur-md',
-                            visual.frameClass
-                          )}
-                        >
-                          {visual.stamp}
-                        </span>
-                      </div>
-                    ) : (
-                      <span
                         className={cn(
-                          'font-impact pointer-events-none absolute top-3.5 left-4 inline-flex -skew-x-6 items-center rounded-xl border-2 px-4 py-1.5 text-[17px] leading-none tracking-[0.07em] uppercase backdrop-blur-md sm:top-4 sm:left-5 sm:px-4.5 sm:py-2 sm:text-[21px]',
-                          visual.frameClass
+                          'relative aspect-[16/10] w-full overflow-hidden bg-[#1d1d1f]',
+                          isLimited && 'rounded-[0.9rem]'
                         )}
                       >
-                        {visual.stamp}
-                      </span>
-                    )}
+                        <img
+                          src={item.imageUrl}
+                          alt={item.name}
+                          loading="lazy"
+                          decoding="async"
+                          className={cn('h-full w-full object-cover transition duration-500', visual.imgClass)}
+                        />
+                        <div className={cn('pointer-events-none absolute inset-0', visual.scrimClass)} />
 
-                    <span
-                      className={cn(
-                        'absolute right-5 bottom-4 -skew-x-6 rounded-lg border border-[#1d1d1f] bg-white px-3.5 py-1.5 text-xs font-bold text-[#1d1d1f] shadow-[3px_3px_0px_#1d1d1f]',
-                        isSoldOut && 'line-through opacity-70'
-                      )}
-                    >
-                      {item.price}
-                    </span>
+                        {/* Status-Matched Impact-Font Frame Stamp */}
+                        {visual.centered ? (
+                          <div
+                            aria-label={STATUS_BADGE[item.status]}
+                            className="pointer-events-none absolute inset-0 flex items-center justify-center"
+                          >
+                            <span
+                              className={cn(
+                                'font-impact inline-flex -skew-x-6 items-center rounded-xl border-2 px-6 py-2 text-[clamp(24px,3.8vw,34px)] leading-none tracking-[0.08em] uppercase backdrop-blur-md',
+                                visual.frameClass
+                              )}
+                            >
+                              {visual.stamp}
+                            </span>
+                          </div>
+                        ) : (
+                          <span
+                            className={cn(
+                              'font-impact pointer-events-none absolute top-3.5 left-4 inline-flex -skew-x-6 items-center rounded-xl border-2 px-4 py-1.5 text-[17px] leading-none tracking-[0.07em] uppercase backdrop-blur-md sm:top-4 sm:left-5 sm:px-4.5 sm:py-2 sm:text-[21px]',
+                              visual.frameClass
+                            )}
+                          >
+                            {visual.stamp}
+                          </span>
+                        )}
+
+                        <span
+                          className={cn(
+                            'absolute right-4 bottom-3.5 -skew-x-6 rounded-lg border border-[#1d1d1f] bg-white px-3.5 py-1.5 text-xs font-bold text-[#1d1d1f] shadow-[3px_3px_0px_#1d1d1f] sm:right-5 sm:bottom-4',
+                            isSoldOut && 'line-through opacity-70'
+                          )}
+                        >
+                          {item.price}
+                        </span>
+                      </div>
+                    </div>
                   </div>
 
-                  <div className="flex flex-1 flex-col justify-between gap-6 p-6 sm:p-8">
+                  <div
+                    className={cn(
+                      'flex flex-1 flex-col justify-between gap-6 p-6 sm:p-8',
+                      isLimited && 'pt-5 sm:pt-6'
+                    )}
+                  >
                     <div>
                       <h3
                         className={cn(
