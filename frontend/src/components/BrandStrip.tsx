@@ -1,4 +1,9 @@
 import { TaeohLogo } from '@/components/TaeohLogo'
+import type { PageRoute } from '@/components/PageNavbar'
+
+interface BrandStripProps {
+  onNavigate?: (page: PageRoute) => void
+}
 
 const PLATFORMS = [
   {
@@ -49,7 +54,7 @@ const PLATFORMS = [
   },
 ]
 
-export function BrandStrip() {
+export function BrandStrip({ onNavigate }: BrandStripProps) {
   return (
     <footer className="relative overflow-hidden bg-[#0b0b0c] text-[#f5f5f7]">
       {/* Sleek flowing prism glow edge along the top of the footer */}
@@ -60,25 +65,36 @@ export function BrandStrip() {
 
       {/* Equal-width symmetrical 5-column icon grid */}
       <div className="mx-auto grid max-w-[600px] grid-cols-5 items-center justify-items-center gap-2 px-4 py-11 sm:gap-4 sm:py-12">
-        {PLATFORMS.map(item => (
-          <a
-            key={item.name}
-            href={item.href}
-            target={item.href.startsWith('http') ? '_blank' : undefined}
-            rel={item.href.startsWith('http') ? 'noreferrer' : undefined}
-            className="group flex w-full flex-col items-center justify-center gap-2.5 text-center transition duration-300 hover:-translate-y-1"
-          >
-            <span
-              className="grid h-8 w-8 place-items-center transition duration-300 group-hover:scale-110"
-              style={{ color: item.color }}
+        {PLATFORMS.map(item => {
+          const isExternal = item.href.startsWith('http')
+          return (
+            <a
+              key={item.name}
+              href={item.href}
+              target={isExternal ? '_blank' : undefined}
+              rel={isExternal ? 'noopener noreferrer' : undefined}
+              onClick={
+                !isExternal && onNavigate
+                  ? e => {
+                      e.preventDefault()
+                      onNavigate(item.href === '/merch' ? 'merch' : 'home')
+                    }
+                  : undefined
+              }
+              className="group flex w-full flex-col items-center justify-center gap-2.5 text-center transition duration-300 hover:-translate-y-1"
             >
-              {item.icon}
-            </span>
-            <span className="text-[11.5px] font-medium tracking-wide text-white/75 transition group-hover:text-white sm:text-[12px]">
-              {item.name}
-            </span>
-          </a>
-        ))}
+              <span
+                className="grid h-8 w-8 place-items-center transition duration-300 group-hover:scale-110"
+                style={{ color: item.color }}
+              >
+                {item.icon}
+              </span>
+              <span className="text-[11.5px] font-medium tracking-wide text-white/75 transition group-hover:text-white sm:text-[12px]">
+                {item.name}
+              </span>
+            </a>
+          )
+        })}
       </div>
     </footer>
   )

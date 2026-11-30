@@ -2,7 +2,7 @@
 
 # TAeOH テオ — VTuber Music & Merch Platform
 
-**Editorial VTuber portfolio, searchable discography, Google Form merch storefront, and JWT-protected Admin Studio.**
+**Editorial VTuber portfolio, searchable discography, Google Form merch storefront, and JWT-protected Admin Studio with inline photo crop & rotate.**
 
 [![React 19](https://img.shields.io/badge/React-19-1d1d1f?style=for-the-badge&logo=react&logoColor=bf5af2)](https://react.dev/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.8-1d1d1f?style=for-the-badge&logo=typescript&logoColor=bf5af2)](https://www.typescriptlang.org/)
@@ -18,15 +18,15 @@
 
 ## Overview
 
-Built for **TAeOH テオ**, this full-stack web application pairs an **Apple-Purple editorial design system** (`#AF52DE`, `#BF5AF2`, `#1D1D1F`, `#F5F5F7`) with expressive typography (**Anton**, **Syne**, **Instrument Serif**, **Plus Jakarta Sans**, **IBM Plex Mono**) and a production-ready **Spring Boot + PostgreSQL** backend.
+Built for **TAeOH テオ**, this full-stack web application pairs an **Apple-Purple editorial design system** (`#AF52DE`, `#BF5AF2`, `#1D1D1F`, `#F5F5F7`) with expressive display typography, crisp hard-offset accents, and a production-ready **Spring Boot + PostgreSQL** backend.
 
 ### Key Features
 
-- **Editorial Hero Canvas** — Opening ink splash, custom purple ink cursor, pointer parallax, SVG duotone spotlight over TAeOH's cut-out portrait, interactive 3D disc showcase, and self-writing fan letter.
-- **Radix UI Navigation Menu** — Accessible dropdown navigation with instant category jump links and Admin Studio access.
-- **Searchable Discography** — Real-time keyword search across titles, artists, and tags with category filtering (`All`, `TAeOH`, `Covers`, `Collaborations`) and direct YouTube playback.
-- **Merchandise Storefront** — Editorial drop cards with one-click **Google Form** checkout URLs editable per item from the Admin Studio.
-- **JWT Admin Studio** — Stateless HS256 JWT authentication (`POST /api/auth/login`) backed by BCrypt password hashing for adding and removing songs and merch items without redeploying.
+- **Editorial Hero Canvas (`/`)** — Opening ink splash, custom purple ink cursor, pointer parallax, SVG duotone spotlight over TAeOH's cut-out portrait, interactive **Polaroid instant-photo deck**, and a self-writing fan letter.
+- **Dedicated Multi-Page SPA (`/`, `/songs`, `/merch`)** — Symmetrical `1fr auto 1fr` desktop header (with frosted-glass mobile slide-down sheet), unified navigation, crash recovery `<ErrorBoundary>`, and 404/WIP fallback views.
+- **Searchable Discography (`/songs`)** — Real-time keyword search across titles, artists, and tags with high-contrast category filters (`All`, `TAeOH`, `Covers`, `Collaborations`), live track counter pill, lazy-loaded `16:10` covers, and direct YouTube playback.
+- **Merchandise Storefront (`/merch`)** — Editorial drop cards with one-click **Google Form** checkout URLs editable per item from the Admin Studio, plus a Drop Alerts sign-up card.
+- **TAeOH Studio (JWT Admin)** — Stateless HS256 JWT authentication (`POST /api/auth/login`) backed by BCrypt password hashing for adding, editing, deleting, and toggling `On Home` visibility for songs and merch without redeploying — complete with an inline **`16:10` Photo Crop (drag-to-pan + zoom) & 90° Rotate** editor.
 
 ---
 
@@ -47,35 +47,43 @@ flowchart LR
 
 ```text
 .
-├── frontend/                     # React 19 + TypeScript + Vite + Tailwind CSS v4
-│   ├── public/images/            # VTuber portrait, cover art, and merch assets
+├── frontend/                           # React 19 + TypeScript + Vite + Tailwind CSS v4
+│   ├── public/
+│   │   ├── favicon.svg                 # Polaroid camera brand mark
+│   │   └── images/                     # VTuber portrait, cover art, and merch assets
 │   ├── src/
 │   │   ├── components/
-│   │   │   ├── ui/               # Radix UI NavigationMenu primitives
-│   │   │   ├── TaeohHero.tsx     # Interactive Apple-Purple editorial hero
-│   │   │   ├── SongsSection.tsx  # Editorial discography grid + search/filter
-│   │   │   ├── MerchSection.tsx  # Merch drops with Google Form checkout
-│   │   │   ├── AboutSection.tsx  # VTuber story, stats & 2021–2024 timeline
-│   │   │   └── AdminModal.tsx    # JWT Admin Studio modal
-│   │   ├── data/seed.ts          # Graceful offline fallback catalog
-│   │   └── lib/api.ts            # Typed REST & JWT API client
-│   ├── vercel.json               # Vercel SPA rewrite configuration
-│   └── .env.example              # Frontend environment template
-├── backend/                      # Java 21 + Spring Boot 3.3 REST API
+│   │   │   ├── ui/
+│   │   │   │   └── starlight-button.tsx # Prism-glow CTA button
+│   │   │   ├── TaeohHero.tsx           # Interactive Apple-Purple editorial hero & Polaroid deck
+│   │   │   ├── PageNavbar.tsx          # Symmetrical desktop header & mobile slide-down sheet
+│   │   │   ├── TaeohLogo.tsx           # Minimalist Polaroid camera logo mark
+│   │   │   ├── SongsSection.tsx        # Editorial discography grid + search/filter
+│   │   │   ├── MerchSection.tsx        # Merch drops with Google Form checkout & Drop Alerts
+│   │   │   ├── AdminModal.tsx          # JWT Admin Studio (Add / Edit / Delete / On Home)
+│   │   │   ├── PhotoUploader.tsx       # Drag/drop upload + 16:10 Crop, Zoom & 90° Rotate
+│   │   │   ├── BrandStrip.tsx          # Symmetrical 5-column social footer with prism glow edge
+│   │   │   ├── BackToTop.tsx           # Minimal frosted-glass scroll-to-top button
+│   │   │   └── ErrorBoundary.tsx       # Crash recovery boundary & 404/WIP status screen
+│   │   ├── data/seed.ts                # Graceful offline fallback catalog
+│   │   └── lib/api.ts                  # Typed REST & JWT API client
+│   ├── vercel.json                     # Vercel SPA rewrite configuration
+│   └── .env.example                    # Frontend environment template
+├── backend/                            # Java 21 + Spring Boot 3.3 REST API
 │   ├── src/main/java/com/taeoh/api/
-│   │   ├── config/               # Startup admin seeder (BCrypt)
-│   │   ├── controller/           # Auth, Song, Merch, Health endpoints
-│   │   ├── dto/                  # Validated request/response records
-│   │   ├── entity/               # JPA entities (Song, MerchItem, AdminUser)
-│   │   ├── repository/           # Spring Data JPA repositories
-│   │   └── security/             # JwtService, JwtAuthFilter, SecurityConfig
-│   ├── Dockerfile                # Multi-stage Maven + Temurin 21 image
-│   └── .env.example              # Backend environment template
+│   │   ├── config/
+│   │   │   ├── DataSeeder.java         # Startup admin seeder (BCrypt) & schema safeguard
+│   │   │   └── GlobalExceptionHandler.java # Clean JSON 400/4xx/5xx error responses
+│   │   ├── controller/                 # Auth, Song, Merch, Health endpoints
+│   │   ├── dto/                        # Bean-validated request/response records
+│   │   ├── entity/                     # JPA entities (Song, MerchItem, AdminUser)
+│   │   ├── repository/                 # Spring Data JPA repositories (ordered ascending)
+│   │   └── security/                   # JwtService, JwtAuthFilter, SecurityConfig
+│   ├── Dockerfile                      # Multi-stage Maven + Temurin 21 image
+│   └── .env.example                    # Backend environment template
 ├── database/
-│   └── neon-schema.sql           # Neon PostgreSQL DDL, trigram indexes & seed data
-├── supabase/
-│   └── schema.sql                # Optional Supabase PostgreSQL + RLS migration
-└── render.yaml                   # Render Infrastructure-as-Code Blueprint
+│   └── neon-schema.sql                 # Neon PostgreSQL DDL, trigram indexes & seed data
+└── render.yaml                         # Render Infrastructure-as-Code Blueprint
 ```
 
 ---
@@ -86,22 +94,26 @@ flowchart LR
 | :--- | :--- | :--- | :--- |
 | `GET` | `/api/health` | Public | Health check for Render |
 | `POST` | `/api/auth/login` | Public | Authenticates admin credentials and returns a signed JWT |
-| `GET` | `/api/songs?q=&category=` | Public | Lists songs with optional keyword search & category filter |
+| `GET` | `/api/songs?q=&category=` | Public | Lists songs (ordered by ID) with optional keyword search & category filter |
 | `POST` | `/api/admin/songs` | `Bearer <JWT>` | Creates a new song record |
 | `PUT` | `/api/admin/songs/{id}` | `Bearer <JWT>` | Updates an existing song record |
+| `PATCH` | `/api/admin/songs/{id}/featured` | `Bearer <JWT>` | Toggles whether a song appears on the Home page |
 | `DELETE` | `/api/admin/songs/{id}` | `Bearer <JWT>` | Deletes a song record |
-| `GET` | `/api/merch` | Public | Lists merchandise items with Google Form URLs |
+| `GET` | `/api/merch` | Public | Lists merchandise items (ordered by ID) with Google Form URLs |
 | `POST` | `/api/admin/merch` | `Bearer <JWT>` | Creates a new merchandise item |
+| `PUT` | `/api/admin/merch/{id}` | `Bearer <JWT>` | Updates an existing merchandise item |
+| `PATCH` | `/api/admin/merch/{id}/featured` | `Bearer <JWT>` | Toggles whether a merch item appears on the Home page |
 | `DELETE` | `/api/admin/merch/{id}` | `Bearer <JWT>` | Deletes a merchandise item |
 
 ---
 
-## Security Practices
+## Security & Validation Practices
 
 - **Zero Secrets in Git**: `.env`, `.env.local`, `frontend/.env`, and `backend/.env` are strictly ignored in `.gitignore`. Only sanitized `.env.example` templates are committed.
 - **Stateless JWT Auth**: Admin mutations under `/api/admin/**` require a valid `Authorization: Bearer <token>` signed with an environment-injected `JWT_SECRET`.
 - **Password Hashing**: Admin passwords are stored exclusively as **BCrypt** hashes in PostgreSQL (`admin_users.password_hash`).
-- **Transport & CORS**: Neon PostgreSQL enforces `sslmode=require`, and Spring Security restricts cross-origin requests to configured origins (`CORS_ALLOWED_ORIGINS`).
+- **Strict Input Validation**: DTO records enforce `@NotBlank`, `@Size`, and `@Pattern` constraints on `youtubeId`, merch `status`, and `https://` `googleFormUrl` to prevent malformed payloads and unsafe URL injection, with structured JSON error responses via `GlobalExceptionHandler`.
+- **Transport & CORS**: Neon PostgreSQL enforces `sslmode=require`, and Spring Security restricts cross-origin requests to configured origins (`CORS_ALLOWED_ORIGINS` + Vercel preview patterns).
 
 ---
 

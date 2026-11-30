@@ -165,7 +165,7 @@ export function App() {
                 mode="home"
                 onViewAll={() => navigate('merch')}
               />
-              <BrandStrip />
+              <BrandStrip onNavigate={navigate} />
             </main>
           </>
         )}
@@ -179,14 +179,14 @@ export function App() {
               dataSource={dataSource}
               mode="page"
             />
-            <BrandStrip />
+            <BrandStrip onNavigate={navigate} />
           </main>
         )}
 
         {page === 'merch' && (
           <main>
             <MerchSection items={merch} mode="page" />
-            <BrandStrip />
+            <BrandStrip onNavigate={navigate} />
           </main>
         )}
 
@@ -198,7 +198,7 @@ export function App() {
               description="The page you're looking for is either still being crafted or moved. Jump back to Home, Songs, or Merchandise anytime."
               onGoHome={() => navigate('home')}
             />
-            <BrandStrip />
+            <BrandStrip onNavigate={navigate} />
           </main>
         )}
 

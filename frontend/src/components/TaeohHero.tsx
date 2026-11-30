@@ -1,4 +1,4 @@
-import { createContext, Fragment, useCallback, useContext, useEffect, useId, useRef, useState, useSyncExternalStore } from 'react'
+﻿import { createContext, Fragment, useCallback, useContext, useEffect, useId, useRef, useState, useSyncExternalStore } from 'react'
 import type { PointerEvent as ReactPointerEvent, SVGProps } from 'react'
 import {
   animate,
@@ -13,17 +13,7 @@ import {
   useTransform,
 } from 'motion/react'
 import type { MotionStyle, Transition } from 'motion/react'
-import { ArrowRightIcon, ArrowUpRightIcon, LockIcon, Disc3Icon, ShoppingBagIcon, MenuIcon, XIcon } from 'lucide-react'
-import { TaeohLogo } from '@/components/TaeohLogo'
-import {
-  NavigationMenu,
-  NavigationMenuContent,
-  NavigationMenuItem,
-  NavigationMenuLink,
-  NavigationMenuList,
-  NavigationMenuTrigger,
-  navigationMenuTriggerStyle,
-} from '@/components/ui/navigation-menu'
+import { ArrowUpRightIcon } from 'lucide-react'
 import { cn } from '@/lib/utils'
 
 /* ------------------------------ Props ------------------------------ */
@@ -242,86 +232,6 @@ const PurpleInkFilters = (props: SVGProps<SVGSVGElement>) => {
         <feComposite in="SourceGraphic" in2="inside" operator="out" />
       </filter>
     </svg>
-  )
-}
-
-/* Pastel Purple / Apple Palette fallback cover art */
-const CoverStarlight = (props: SVGProps<SVGSVGElement>) => (
-  <svg viewBox="0 0 100 139" preserveAspectRatio="xMidYMid slice" aria-hidden {...props}>
-    <rect width="100" height="139" fill="#ede6f5" />
-    <circle cx="50" cy="76" r="36" fill="#d9c6ef" />
-    <circle cx="50" cy="76" r="18" fill="#af52de" opacity="0.85" />
-    <rect x="14" y="106" width="72" height="2.4" rx="1.2" fill="#9a64c4" />
-    <rect x="24" y="114" width="52" height="2.4" rx="1.2" fill="#9a64c4" />
-  </svg>
-)
-
-const CoverViolet = (props: SVGProps<SVGSVGElement>) => (
-  <svg viewBox="0 0 100 139" preserveAspectRatio="xMidYMid slice" aria-hidden {...props}>
-    <rect width="100" height="139" fill="#e4dff6" />
-    <circle cx="78" cy="34" r="10" fill="#5e5ce6" opacity="0.4" />
-    <path
-      d="M88 139c-14-20-34-14-30-32s24-16 12-30-42-8-46-22"
-      fill="none"
-      stroke="#af52de"
-      strokeWidth="7"
-      strokeLinecap="round"
-    />
-  </svg>
-)
-
-const CoverMidnight = (props: SVGProps<SVGSVGElement>) => (
-  <svg viewBox="0 0 100 139" preserveAspectRatio="xMidYMid slice" aria-hidden {...props}>
-    <rect width="100" height="139" fill="#1d1d1f" />
-    <circle cx="50" cy="82" r="34" fill="#321d47" />
-    <circle cx="50" cy="82" r="16" fill="#bf5af2" />
-  </svg>
-)
-
-const CoverSakura = (props: SVGProps<SVGSVGElement>) => (
-  <svg viewBox="0 0 100 139" preserveAspectRatio="xMidYMid slice" aria-hidden {...props}>
-    <rect width="100" height="139" fill="#f3e7f7" />
-    <circle cx="30" cy="95" r="26" fill="#e5c1f5" />
-    <circle cx="72" cy="86" r="22" fill="#c792ea" opacity="0.7" />
-  </svg>
-)
-
-type InkButtonProps = {
-  label: string
-  icon?: 'right' | 'up-right'
-  href?: string
-  target?: string
-  disabled?: boolean
-  onClick?: () => void
-  className?: string
-}
-
-const InkButton = ({ label, icon = 'right', href, target, disabled = false, onClick, className }: InkButtonProps) => {
-  const Arrow = icon === 'up-right' ? ArrowUpRightIcon : ArrowRightIcon
-  const classes = cn('ea-cta', icon === 'up-right' && 'ea-cta-diagonal', className)
-
-  const content = (
-    <>
-      <span className="ea-cta-label">{label}</span>
-      <span aria-hidden className="ea-cta-mark">
-        <Arrow className="ea-cta-arrow ea-cta-arrow-out" strokeWidth={2} />
-        <Arrow className="ea-cta-arrow ea-cta-arrow-in" strokeWidth={2} />
-      </span>
-    </>
-  )
-
-  if (href) {
-    return (
-      <a href={href} target={target} rel={target === '_blank' ? 'noreferrer' : undefined} className={classes}>
-        {content}
-      </a>
-    )
-  }
-
-  return (
-    <button type="button" className={classes} disabled={disabled} onClick={onClick}>
-      {content}
-    </button>
   )
 }
 
@@ -611,342 +521,6 @@ const InkSplash = ({ onOpen }: { onOpen: () => void }) => {
   )
 }
 
-/**
- * Apple-style sticky frosted-glass Navbar:
- * - Desktop (lg+): Brand + Status | Radix NavigationMenu | Admin + YouTube CTA
- * - Mobile/Tablet (<lg): Single-row Brand | Admin icon + Menu toggle -> Smooth Apple slide-down sheet
- */
-const HeroNavbar = () => {
-  const { BRAND, MOTION, NAV_CTA, NAV_STATUS, onSelectSongFilter, onNavigate, onOpenAdmin, isAdminLoggedIn } = useHeroCtx()
-  const [mobileOpen, setMobileOpen] = useState(false)
-  const [navMenuValue, setNavMenuValue] = useState('')
-  const reduceMotion = useReduce()
-  const started = useIntroStarted()
-
-  const goToSongs = (filter: string) => {
-    setMobileOpen(false)
-    setNavMenuValue('')
-    onSelectSongFilter?.(filter)
-    onNavigate?.('songs')
-  }
-
-  const goToPage = (page: 'home' | 'songs' | 'merch') => {
-    setMobileOpen(false)
-    setNavMenuValue('')
-    onNavigate?.(page)
-  }
-
-  const toggleMenu = (key: string) => {
-    setNavMenuValue(prev => (prev === key ? '' : key))
-  }
-
-  useEffect(() => {
-    if (!mobileOpen) return
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setMobileOpen(false)
-    }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [mobileOpen])
-
-  return (
-    <header className="sticky top-0 z-40 w-full border-b border-[#1d1d1f]/[0.07] bg-[#f5f5f7]/80 backdrop-blur-xl transition-colors lg:static lg:border-b-0 lg:bg-transparent lg:backdrop-blur-none">
-      <div className="ea-wrap flex h-14 items-center justify-between gap-3 lg:h-[84px]">
-        {/* Left: Iconic Logo Mark + Status */}
-        <div className="flex items-center gap-5">
-          <a
-            href={BRAND.href}
-            aria-label={BRAND.name}
-            onClick={() => setMobileOpen(false)}
-            className="group inline-flex items-center gap-2.5 overflow-y-clip"
-          >
-            <m.span
-              className="inline-flex items-center gap-2.5"
-              initial={{ transform: 'translateY(105%)' }}
-              animate={started ? { transform: 'translateY(0%)' } : undefined}
-              transition={reveal(reduceMotion, MOTION.delays.nav, 0.9)}
-            >
-              <TaeohLogo size={30} className="transition duration-300 group-hover:scale-105 lg:h-8 lg:w-8" />
-              <span className="text-[14px] font-semibold tracking-[-0.01em] text-[#1d1d1f]">
-                {BRAND.name}
-              </span>
-            </m.span>
-          </a>
-
-          <m.p
-            className="hidden items-center gap-2 text-[11px] font-semibold tracking-[0.18em] text-[#6e6e73] uppercase xl:inline-flex"
-            initial={{ opacity: 0 }}
-            animate={started ? { opacity: 1 } : undefined}
-            transition={reveal(reduceMotion, MOTION.delays.nav + 0.4, 0.8)}
-          >
-            <span aria-hidden className="ea-nav-status-dot" />
-            {NAV_STATUS.label}
-            <span aria-hidden className="text-ea-accent">
-              ·
-            </span>
-            <span className="text-ea-ink">{NAV_STATUS.detail}</span>
-          </m.p>
-        </div>
-
-        {/* Center: Desktop Radix UI NavigationMenu */}
-        <m.div
-          className="hidden lg:flex lg:items-center lg:justify-center"
-          initial={{ opacity: 0, transform: 'translateY(8px)' }}
-          animate={started ? { opacity: 1, transform: 'translateY(0px)' } : undefined}
-          transition={reveal(reduceMotion, MOTION.delays.nav + 0.18, 0.8)}
-        >
-          <NavigationMenu value={navMenuValue} onValueChange={setNavMenuValue}>
-            <NavigationMenuList className="gap-1">
-              <NavigationMenuItem>
-                <NavigationMenuLink
-                  href="/"
-                  onClick={e => {
-                    e.preventDefault()
-                    goToPage('home')
-                  }}
-                  className={navigationMenuTriggerStyle()}
-                >
-                  Home
-                </NavigationMenuLink>
-              </NavigationMenuItem>
-
-              <NavigationMenuItem value="music">
-                <NavigationMenuTrigger
-                  onClick={e => {
-                    e.preventDefault()
-                    toggleMenu('music')
-                  }}
-                >
-                  Music
-                </NavigationMenuTrigger>
-                <NavigationMenuContent>
-                  <ul className="grid w-[440px] grid-cols-2 gap-2 p-4">
-                    <li className="row-span-3">
-                      <a
-                        href="/songs"
-                        onClick={e => {
-                          e.preventDefault()
-                          goToSongs('all')
-                        }}
-                        className="flex h-full w-full flex-col justify-between rounded-xl bg-gradient-to-br from-[#1d1d1f] via-[#2c1942] to-[#af52de] p-4 text-white no-underline transition hover:scale-[1.01]"
-                      >
-                        <Disc3Icon className="h-6 w-6 text-[#e5c1f5]" />
-                        <div>
-                          <div className="font-display text-lg font-extrabold tracking-tight">
-                            TAeOH Archive
-                          </div>
-                          <p className="mt-1 text-xs leading-relaxed text-white/80">
-                            Search covers, Thai versions &amp; VTuber collaborations.
-                          </p>
-                        </div>
-                      </a>
-                    </li>
-                    <li>
-                      <button
-                        type="button"
-                        onClick={() => goToSongs('taeoh')}
-                        className="block w-full rounded-xl p-3 text-left transition hover:bg-[#ede6f5]"
-                      >
-                        <div className="text-xs font-bold tracking-wider text-[#1d1d1f] uppercase">
-                          TAeOH Vocals
-                        </div>
-                        <p className="mt-0.5 text-xs text-[#6e6e73]">
-                          Apple (Thai Ver.), Yoru ni Oboreru &amp; more
-                        </p>
-                      </button>
-                    </li>
-                    <li>
-                      <button
-                        type="button"
-                        onClick={() => goToSongs('cover')}
-                        className="block w-full rounded-xl p-3 text-left transition hover:bg-[#ede6f5]"
-                      >
-                        <div className="text-xs font-bold tracking-wider text-[#1d1d1f] uppercase">
-                          All Covers
-                        </div>
-                        <p className="mt-0.5 text-xs text-[#6e6e73]">
-                          Senbonzakura, Ruby Love, Aitakute
-                        </p>
-                      </button>
-                    </li>
-                    <li>
-                      <button
-                        type="button"
-                        onClick={() => goToSongs('collab')}
-                        className="block w-full rounded-xl p-3 text-left transition hover:bg-[#ede6f5]"
-                      >
-                        <div className="text-xs font-bold tracking-wider text-[#1d1d1f] uppercase">
-                          Collaborations
-                        </div>
-                        <p className="mt-0.5 text-xs text-[#6e6e73]">
-                          Duets &amp; special guest releases
-                        </p>
-                      </button>
-                    </li>
-                  </ul>
-                </NavigationMenuContent>
-              </NavigationMenuItem>
-
-              <NavigationMenuItem value="merch">
-                <NavigationMenuTrigger
-                  onClick={e => {
-                    e.preventDefault()
-                    toggleMenu('merch')
-                  }}
-                >
-                  Merch
-                </NavigationMenuTrigger>
-                <NavigationMenuContent>
-                  <ul className="grid w-[340px] gap-2 p-4">
-                    <li>
-                      <button
-                        type="button"
-                        onClick={() => goToPage('merch')}
-                        className="flex w-full items-start gap-3 rounded-xl p-3 text-left transition hover:bg-[#ede6f5]"
-                      >
-                        <ShoppingBagIcon className="mt-0.5 h-5 w-5 shrink-0 text-[#af52de]" />
-                        <div>
-                          <div className="text-xs font-bold tracking-wider text-[#1d1d1f] uppercase">
-                            Merchandise Store
-                          </div>
-                          <p className="mt-0.5 text-xs text-[#6e6e73]">
-                            Badge Collection &amp; Holographic Collector Card Set — direct Google Form order.
-                          </p>
-                        </div>
-                      </button>
-                    </li>
-                  </ul>
-                </NavigationMenuContent>
-              </NavigationMenuItem>
-            </NavigationMenuList>
-          </NavigationMenu>
-        </m.div>
-
-        {/* Right: Desktop Actions + Mobile Compact Controls */}
-        <m.div
-          className="flex items-center gap-2"
-          initial={{ opacity: 0, transform: 'translateY(8px)' }}
-          animate={started ? { opacity: 1, transform: 'translateY(0px)' } : undefined}
-          transition={reveal(reduceMotion, MOTION.delays.nav + 0.28, 0.8)}
-        >
-          {onOpenAdmin && (
-            <button
-              type="button"
-              onClick={() => {
-                setMobileOpen(false)
-                onOpenAdmin()
-              }}
-              className={cn(
-                'inline-flex h-9 items-center justify-center gap-2 rounded-full border px-3 text-[11px] font-semibold tracking-[0.1em] uppercase transition lg:h-11 lg:px-4',
-                isAdminLoggedIn
-                  ? 'border-[#af52de] bg-[#af52de]/10 text-[#7a29a8]'
-                  : 'border-[#1d1d1f]/15 bg-white/80 text-[#1d1d1f] hover:border-[#af52de] hover:text-[#af52de]'
-              )}
-              aria-label="Open TAeOH Studio Admin"
-              title="TAeOH Studio"
-            >
-              <LockIcon className="h-3.5 w-3.5" />
-              <span className="hidden lg:inline">{isAdminLoggedIn ? 'Studio' : 'Admin'}</span>
-            </button>
-          )}
-
-          {/* Desktop YouTube CTA */}
-          {NAV_CTA && (
-            <div className="hidden lg:block">
-              <InkButton label={NAV_CTA.label} href={NAV_CTA.href} target="_blank" icon="up-right" />
-            </div>
-          )}
-
-          {/* Mobile Menu Toggle */}
-          <button
-            type="button"
-            onClick={() => setMobileOpen(prev => !prev)}
-            aria-expanded={mobileOpen}
-            aria-label={mobileOpen ? 'Close navigation menu' : 'Open navigation menu'}
-            className="grid h-9 w-9 place-items-center rounded-full bg-[#1d1d1f]/[0.06] text-[#1d1d1f] transition active:scale-95 lg:hidden"
-          >
-            {mobileOpen ? <XIcon className="h-4 w-4" /> : <MenuIcon className="h-4 w-4" />}
-          </button>
-        </m.div>
-      </div>
-
-      {/* Apple-Style Mobile Slide-Down Sheet */}
-      <AnimatePresence>
-        {mobileOpen && (
-          <m.nav
-            aria-label="Mobile Navigation"
-            initial={{ opacity: 0, height: 0 }}
-            animate={{ opacity: 1, height: 'auto' }}
-            exit={{ opacity: 0, height: 0 }}
-            transition={{ duration: 0.28, ease: EASE }}
-            className="overflow-hidden border-t border-[#1d1d1f]/[0.07] bg-white/95 backdrop-blur-2xl lg:hidden"
-          >
-            <div className="ea-wrap flex flex-col gap-1 py-5">
-              <button
-                type="button"
-                onClick={() => goToPage('home')}
-                className="flex h-12 items-center justify-between rounded-2xl px-4 text-left text-[17px] font-semibold text-[#1d1d1f] transition active:bg-[#f5f5f7]"
-              >
-                <span>Home</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => goToSongs('all')}
-                className="flex h-12 items-center justify-between rounded-2xl px-4 text-left text-[17px] font-semibold text-[#1d1d1f] transition active:bg-[#f5f5f7]"
-              >
-                <span>Songs &amp; Covers</span>
-                <Disc3Icon className="h-4 w-4 text-[#af52de]" />
-              </button>
-
-              {/* Quick Filter Pills inside mobile menu */}
-              <div className="flex flex-wrap gap-2 px-4 pt-1 pb-3">
-                {[
-                  { id: 'all', label: 'All' },
-                  { id: 'taeoh', label: 'TAeOH' },
-                  { id: 'cover', label: 'Covers' },
-                  { id: 'collab', label: 'Collabs' },
-                ].map(item => (
-                  <button
-                    key={item.id}
-                    type="button"
-                    onClick={() => goToSongs(item.id)}
-                    className="rounded-full bg-[#f5f5f7] px-3.5 py-1.5 text-[12px] font-semibold text-[#1d1d1f] transition active:bg-[#af52de] active:text-white"
-                  >
-                    {item.label}
-                  </button>
-                ))}
-              </div>
-
-              <button
-                type="button"
-                onClick={() => goToPage('merch')}
-                className="flex h-12 items-center justify-between rounded-2xl px-4 text-left text-[17px] font-semibold text-[#1d1d1f] transition active:bg-[#f5f5f7]"
-              >
-                <span>Merchandise</span>
-                <ShoppingBagIcon className="h-4 w-4 text-[#af52de]" />
-              </button>
-
-              {NAV_CTA && (
-                <a
-                  href={NAV_CTA.href}
-                  target="_blank"
-                  rel="noreferrer"
-                  onClick={() => setMobileOpen(false)}
-                  className="mt-3 flex h-12 items-center justify-center gap-2 rounded-full bg-[#1d1d1f] text-[14px] font-semibold text-white transition active:scale-[0.98]"
-                >
-                  <span>Watch on {NAV_CTA.label}</span>
-                  <ArrowUpRightIcon className="h-4 w-4" />
-                </a>
-              )}
-            </div>
-          </m.nav>
-        )}
-      </AnimatePresence>
-    </header>
-  )
-}
-
 const WRITTEN = {
   hidden: { opacity: 0, transform: 'translateY(0.45em)', clipPath: 'inset(0% 0% 100% 0%)' },
   shown: { opacity: 1, transform: 'translateY(0em)', clipPath: 'inset(-20% -5% -35% -5%)' },
@@ -1012,7 +586,7 @@ const VtuberIntro = () => {
 }
 
 const SocialLinks = () => {
-  const { MOTION, SOCIAL_LINKS } = useHeroCtx()
+  const { MOTION, SOCIAL_LINKS, onNavigate } = useHeroCtx()
   const reduceMotion = useReduce()
   const started = useIntroStarted()
   const enter = (step: number) => reveal(reduceMotion, MOTION.delays.socials + step * 0.07, 0.8)
@@ -1022,30 +596,49 @@ const SocialLinks = () => {
       aria-label="Social links"
       className="ea-socials text-ea-ink flex items-center gap-2.5 text-[14px] lg:gap-2 lg:text-[13px]"
     >
-      {SOCIAL_LINKS.map((link, index) => (
-        <Fragment key={link.label}>
-          {index > 0 && (
+      {SOCIAL_LINKS.map((link, index) => {
+        const isExternal = /^https?:\/\//i.test(link.href)
+        const internalPage =
+          link.href === '/songs' ? 'songs' : link.href === '/merch' ? 'merch' : link.href === '/' ? 'home' : null
+
+        return (
+          <Fragment key={link.label}>
+            {index > 0 && (
+              <m.li
+                aria-hidden
+                className="text-ea-accent"
+                initial={{ opacity: 0 }}
+                animate={started ? { opacity: 1 } : undefined}
+                transition={enter(index * 2 - 1)}
+              >
+                /
+              </m.li>
+            )}
             <m.li
-              aria-hidden
-              className="text-ea-accent"
-              initial={{ opacity: 0 }}
-              animate={started ? { opacity: 1 } : undefined}
-              transition={enter(index * 2 - 1)}
+              initial={{ opacity: 0, transform: 'translateY(8px)' }}
+              animate={started ? { opacity: 1, transform: 'translateY(0px)' } : undefined}
+              transition={enter(index * 2)}
             >
-              /
+              <a
+                href={link.href}
+                target={isExternal ? '_blank' : undefined}
+                rel={isExternal ? 'noopener noreferrer' : undefined}
+                onClick={
+                  internalPage && onNavigate
+                    ? e => {
+                        e.preventDefault()
+                        onNavigate(internalPage)
+                      }
+                    : undefined
+                }
+                className="ea-link inline-flex min-h-10 items-center"
+              >
+                {link.label}
+              </a>
             </m.li>
-          )}
-          <m.li
-            initial={{ opacity: 0, transform: 'translateY(8px)' }}
-            animate={started ? { opacity: 1, transform: 'translateY(0px)' } : undefined}
-            transition={enter(index * 2)}
-          >
-            <a href={link.href} target="_blank" rel="noreferrer" className="ea-link inline-flex min-h-10 items-center">
-              {link.label}
-            </a>
-          </m.li>
-        </Fragment>
-      ))}
+          </Fragment>
+        )
+      })}
     </ul>
   )
 }
