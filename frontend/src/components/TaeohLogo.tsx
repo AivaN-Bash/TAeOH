@@ -6,32 +6,34 @@ interface TaeohLogoProps {
 }
 
 /**
- * Minimalist geometric emblem for TAeOH (camera aperture + starlight crest in Apple Purple).
+ * Minimalist Polaroid Camera logo mark for TAeOH with a crisp Apple-Purple P5R-inspired offset shadow.
  */
-export function TaeohLogo({ className, size = 30 }: TaeohLogoProps) {
+export function TaeohLogo({ className, size = 34 }: TaeohLogoProps) {
   return (
     <svg
       width={size}
       height={size}
-      viewBox="0 0 40 40"
+      viewBox="0 0 44 44"
       fill="none"
       xmlns="http://www.w3.org/2000/svg"
       aria-hidden="true"
       className={cn('shrink-0', className)}
     >
-      <rect width="40" height="40" rx="11" fill="#1D1D1F" />
-      <path
-        d="M20 7.5L22.9 17.1L32.5 20L22.9 22.9L20 32.5L17.1 22.9L7.5 20L17.1 17.1L20 7.5Z"
-        fill="url(#taeoh-star-grad)"
-      />
-      <circle cx="20" cy="20" r="3.2" fill="#FFFFFF" />
-      <defs>
-        <linearGradient id="taeoh-star-grad" x1="8" y1="8" x2="32" y2="32" gradientUnits="userSpaceOnUse">
-          <stop stopColor="#D982FF" />
-          <stop offset="0.55" stopColor="#AF52DE" />
-          <stop offset="1" stopColor="#5E5CE6" />
-        </linearGradient>
-      </defs>
+      {/* Crisp Apple-Purple offset shadow */}
+      <rect x="6.5" y="7.5" width="32" height="32" rx="10" fill="#AF52DE" />
+      {/* Minimal Polaroid Camera Body */}
+      <rect x="4" y="5" width="32" height="32" rx="10" fill="#1D1D1F" />
+      {/* Inner geometric camera outline */}
+      <rect x="7" y="8" width="26" height="26" rx="7.2" stroke="#FFFFFF" strokeWidth="2.4" />
+      {/* Purple flash dot */}
+      <circle cx="27.5" cy="13.5" r="2.1" fill="#BF5AF2" />
+      {/* Minimal top-left viewfinder bar */}
+      <rect x="11.5" y="12.2" width="5.5" height="2.4" rx="1.2" fill="#FFFFFF" opacity="0.9" />
+      {/* Center lens */}
+      <circle cx="20" cy="22" r="6.4" stroke="#FFFFFF" strokeWidth="2.6" />
+      <circle cx="20" cy="22" r="2.3" fill="#BF5AF2" />
+      {/* Polaroid film slot accent */}
+      <rect x="14.5" y="30.6" width="11" height="1.6" rx="0.8" fill="#FFFFFF" opacity="0.55" />
     </svg>
   )
 }
