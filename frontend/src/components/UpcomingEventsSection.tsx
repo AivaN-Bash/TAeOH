@@ -10,6 +10,7 @@ import {
   SparklesIcon,
   Trash2Icon,
 } from 'lucide-react'
+import { Calendar } from '@/components/ui/calendar'
 import { PhotoUploader } from '@/components/PhotoUploader'
 import {
   DEFAULT_SITE_COPY,
@@ -62,6 +63,235 @@ function formatEventDate(targetIso: string): string {
     day: 'numeric',
     year: 'numeric',
   })
+}
+
+/** Smartly normalizes user-typed date strings (YYYY-MM-DD, YYYY/M/D, DD/MM/YYYY) into YYYY-MM-DD */
+function normalizeDateInput(raw: string): string | null {
+  const s = raw.trim()
+  if (!s) return null
+  // YYYY-MM-DD or YYYY/M/D
+  let m = s.match(/^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})$/)
+  if (m) {
+    const y = Number(m[1])
+    const mo = Number(m[2])
+    const d = Number(m[3])
+    if (mo >= 1 && mo <= 12 && d >= 1 && d <= 31) {
+      return `${y}-${String(mo).padStart(2, '0')}-${String(d).padStart(2, '0')}`
+    }
+    return null
+  }
+  // DD/MM/YYYY or DD-MM-YYYY
+  m = s.match(/^(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})$/)
+  if (m) {
+    const d = Number(m[1])
+    const mo = Number(m[2])
+    const y = Number(m[3])
+    if (mo >= 1 && mo <= 12 && d >= 1 && d <= 31) {
+      return `${y}-${String(mo).padStart(2, '0')}-${String(d).padStart(2, '0')}`
+    }
+  }
+  return null
+}
+
+/** Smartly normalizes user-typed time strings ("20:00", "20.30", "8pm", "8:30 pm", "2000") into HH:mm */
+function normalizeTimeInput(raw: string): string | null {
+  const s = raw.trim().toLowerCase()
+  if (!s) return null
+  // e.g. 8pm, 8:30pm, 8.30 am
+  let m = s.match(/^(\d{1,2})(?:[:.](\d{1,2}))?\s*(am|pm)$/)
+  if (m) {
+    let h = Number(m[1])
+    const min = m[2] ? Number(m[2]) : 0
+    const meridiem = m[3]
+    if (h < 1 || h > 12 || min < 0 || min > 59) return null
+    if (meridiem === 'pm' && h !== 12) h += 12
+    if (meridiem === 'am' && h === 12) h = 0
+    return `${String(h).padStart(2, '0')}:${String(min).padStart(2, '0')}`
+  }
+  // e.g. 20:00, 9:5, 20.30
+  m = s.match(/^(\d{1,2})[:.](\d{1,2})$/)
+  if (m) {
+    const h = Number(m[1])
+    const min = Number(m[2])
+    if (h >= 0 && h <= 23 && min >= 0 && min <= 59) {
+      return `${String(h).padStart(2, '0')}:${String(min).padStart(2, '0')}`
+    }
+    return null
+  }
+  // e.g. 2000 -> 20:00
+  m = s.match(/^(\d{2})(\d{2})$/)
+  if (m) {
+    const h = Number(m[1])
+    const min = Number(m[2])
+    if (h >= 0 && h <= 23 && min >= 0 && min <= 59) {
+      return `${String(h).padStart(2, '0')}:${String(min).padStart(2, '0')}`
+    }
+  }
+  return null
+}
+
+function EventDateTimePicker({
+  value,
+  onChange,
+}: {
+  value: string
+  onChange: (isoLocal: string) => void
+}) {
+  const [initDate, initTime] = value.includes('T') ? value.split('T') : [value, '20:00']
+  const [dateText, setDateText] = useState(initDate || '')
+  const [timeText, setTimeText] = useState((initTime || '20:00').slice(0, 5))
+  const [openCal, setOpenCal] = useState(false)
+  const [hint, setHint] = useState<string | null>(null)
+  const [lastProp, setLastProp] = useState(value)
+  const wrapRef = useRef<HTMLDivElement>(null)
+
+  if (value !== lastProp) {
+    setLastProp(value)
+    const [d, t] = value.includes('T') ? value.split('T') : [value, '20:00']
+    setDateText(d || '')
+    setTimeText((t || '20:00').slice(0, 5))
+    setHint(null)
+  }
+
+  useEffect(() => {
+    if (!openCal) return
+    const onDown = (e: MouseEvent) => {
+      if (wrapRef.current && !wrapRef.current.contains(e.target as Node)) {
+        setOpenCal(false)
+      }
+    }
+    document.addEventListener('mousedown', onDown)
+    return () => document.removeEventListener('mousedown', onDown)
+  }, [openCal])
+
+  const commitDate = (raw: string) => {
+    const norm = normalizeDateInput(raw)
+    if (norm) {
+      setDateText(norm)
+      setHint(null)
+      const safeTime = normalizeTimeInput(timeText) ?? '20:00'
+      onChange(`${norm}T${safeTime}`)
+    } else {
+      setHint('Use YYYY-MM-DD (e.g. 2026-12-03) or pick from calendar')
+    }
+  }
+
+  const commitTime = (raw: string) => {
+    const norm = normalizeTimeInput(raw)
+    if (norm) {
+      setTimeText(norm)
+      setHint(null)
+      const safeDate = normalizeDateInput(dateText)
+      if (safeDate) onChange(`${safeDate}T${norm}`)
+    } else {
+      setHint('Use 24h time like 20:00 or 8:30pm')
+    }
+  }
+
+  const selectedDateObj = (() => {
+    const norm = normalizeDateInput(dateText)
+    if (!norm) return undefined
+    const [y, m, d] = norm.split('-').map(Number)
+    return new Date(y, m - 1, d)
+  })()
+
+  const previewLabel = (() => {
+    const normDate = normalizeDateInput(dateText)
+    const normTime = normalizeTimeInput(timeText)
+    if (!normDate || !normTime) return null
+    const d = new Date(`${normDate}T${normTime}`)
+    if (Number.isNaN(d.getTime())) return null
+    return `${d.toLocaleDateString('en-US', {
+      weekday: 'short',
+      month: 'short',
+      day: 'numeric',
+      year: 'numeric',
+    })} at ${normTime}`
+  })()
+
+  return (
+    <div ref={wrapRef} className="relative">
+      <label className="mb-1 block text-[12px] font-semibold text-[#1d1d1f]">
+        Date &amp; Time <span className="font-normal text-[#6e6e73]">(Type or pick on calendar)</span>
+      </label>
+
+      <div className="grid grid-cols-[1fr_108px] gap-2">
+        {/* Date Input + Pale Lavender Calendar Popover Trigger */}
+        <div className="relative flex items-center">
+          <input
+            type="text"
+            required
+            value={dateText}
+            onChange={e => setDateText(e.target.value)}
+            onBlur={e => commitDate(e.target.value)}
+            placeholder="YYYY-MM-DD"
+            aria-label="Event date (YYYY-MM-DD)"
+            className="h-11 w-full rounded-2xl border border-[#d2d2d7] bg-[#fbfbfd] pr-10 pl-3.5 text-[13.5px] font-medium tabular-nums focus:border-[#a288c7] focus:bg-white focus:outline-none"
+          />
+          <button
+            type="button"
+            onClick={() => setOpenCal(v => !v)}
+            aria-label="Pick date from calendar"
+            title="Pick date from calendar"
+            className={`absolute right-1.5 grid h-8 w-8 place-items-center rounded-xl transition ${
+              openCal
+                ? 'bg-[#a288c7] text-white'
+                : 'text-[#6f5894] hover:bg-[#f2eef8]'
+            }`}
+          >
+            <CalendarIcon className="h-4 w-4" />
+          </button>
+        </div>
+
+        {/* Smart Auto-Correcting Time Input */}
+        <div className="relative flex items-center">
+          <ClockIcon className="pointer-events-none absolute left-3 h-3.5 w-3.5 text-[#6e6e73]" />
+          <input
+            type="text"
+            required
+            value={timeText}
+            onChange={e => setTimeText(e.target.value)}
+            onBlur={e => commitTime(e.target.value)}
+            placeholder="20:00"
+            aria-label="Event time (e.g. 20:00 or 8pm)"
+            className="h-11 w-full rounded-2xl border border-[#d2d2d7] bg-[#fbfbfd] pr-3 pl-8 text-[13.5px] font-medium tabular-nums focus:border-[#a288c7] focus:bg-white focus:outline-none"
+          />
+        </div>
+      </div>
+
+      {/* Live Guide / Auto-Correction Feedback */}
+      {hint ? (
+        <p className="mt-1 text-[11px] font-medium text-amber-600">{hint}</p>
+      ) : previewLabel ? (
+        <p className="mt-1 text-[11px] font-medium text-[#6f5894]">
+          ✓ Countdown target: {previewLabel}
+        </p>
+      ) : (
+        <p className="mt-1 text-[11px] text-[#6e6e73]">
+          Format: <span className="font-semibold">2026-12-03</span> and <span className="font-semibold">20:00</span> (or <span className="font-semibold">8pm</span>)
+        </p>
+      )}
+
+      {/* Matching Pale-Lavender Calendar Popover */}
+      {openCal && (
+        <div className="absolute right-0 z-50 mt-2 rounded-2xl border-2 border-[#1d1d1f] bg-white p-3 shadow-[5px_5px_0px_#a288c7] sm:left-0 sm:right-auto">
+          <Calendar
+            mode="single"
+            selected={selectedDateObj}
+            onSelect={d => {
+              if (!d) return
+              const isoDate = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+              setDateText(isoDate)
+              setHint(null)
+              const safeTime = normalizeTimeInput(timeText) ?? '20:00'
+              onChange(`${isoDate}T${safeTime}`)
+              setOpenCal(false)
+            }}
+          />
+        </div>
+      )}
+    </div>
+  )
 }
 
 function HangingEventCard({
@@ -509,18 +739,7 @@ export function UpcomingEventsSection({
                         className="h-11 w-full rounded-2xl border border-[#d2d2d7] bg-[#fbfbfd] px-4 text-[14px] focus:border-[#a288c7] focus:bg-white focus:outline-none"
                       />
                     </div>
-                    <div>
-                      <label className="mb-1 block text-[12px] font-semibold text-[#1d1d1f]">
-                        Date &amp; Time (Countdown)
-                      </label>
-                      <input
-                        required
-                        type="datetime-local"
-                        value={eventDate}
-                        onChange={e => setEventDate(e.target.value)}
-                        className="h-11 w-full rounded-2xl border border-[#d2d2d7] bg-[#fbfbfd] px-4 text-[14px] focus:border-[#a288c7] focus:bg-white focus:outline-none"
-                      />
-                    </div>
+                    <EventDateTimePicker value={eventDate} onChange={setEventDate} />
                   </div>
 
                   <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
