@@ -1782,7 +1782,7 @@ const HERO_CSS = `
 .ea-figure { grid-area: figure; position: relative; container-type: inline-size; overflow: hidden; border-radius: 24px; }
 .ea-layer { display: contents; }
 
-.ea-ink-first, .ea-ink-last { color: var(--color-ea-accent); filter: url(#ea-ink-outline); }
+.ea-ink-first, .ea-ink-last { color: var(--color-ea-accent); filter: url(#ea-ink-outline); text-shadow: none !important; }
 .ea-ink-last { color: var(--color-ea-ink); }
 .ea-ink-portrait { filter: url(#ea-ink-duotone); }
 
@@ -1790,8 +1790,8 @@ const HERO_CSS = `
 .ea-name-first, .ea-name-last { letter-spacing: -0.025em; }
 .ea-letter-mask { clip-path: inset(var(--ea-mask-top) -0.25em var(--ea-mask-bottom) -0.25em); }
 
-.ea-name-first { font-size: 15.2cqw; margin-left: 0; }
-.ea-name-last { align-self: flex-end; font-size: 12.8cqw; margin-right: 0; }
+.ea-name-first { font-size: 15.2cqw; margin-left: 0; text-shadow: 0.028em 0.028em 0 #1d1d1f; }
+.ea-name-last { align-self: flex-end; font-size: 12.8cqw; margin-right: 0; text-shadow: 0.028em 0.028em 0 #af52de; }
 
 .ea-figure::after {
   content: '';
@@ -1931,7 +1931,7 @@ const HERO_CSS = `
   }
   .ea-name { --ea-mask-top: 0.115em; --ea-mask-bottom: 0.115em; position: static; display: block; line-height: 1; }
   .ea-name-first, .ea-name-last { position: absolute; white-space: nowrap; }
-  .ea-name-first { top: calc(var(--ea-top) - 0.06em); left: -0.02em; margin: 0; font-size: calc(178 * var(--ea-u)); letter-spacing: -0.035em; }
+  .ea-name-first { top: calc(var(--ea-top) - 0.06em); left: -0.02em; margin: 0; font-size: calc(166 * var(--ea-u)); letter-spacing: -0.035em; }
   .ea-name-last { top: calc(var(--ea-last-top) - 0.06em); right: calc(18 * var(--ea-u)); margin: 0; font-size: calc(150 * var(--ea-u)); letter-spacing: -0.03em; }
   .ea-figure::after { display: none; }
 
