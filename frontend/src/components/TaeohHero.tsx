@@ -13,7 +13,7 @@ import {
   useTransform,
 } from 'motion/react'
 import type { MotionStyle, Transition } from 'motion/react'
-import { ArrowRightIcon, ArrowUpRightIcon, LockIcon, Disc3Icon, ShoppingBagIcon } from 'lucide-react'
+import { ArrowRightIcon, ArrowUpRightIcon, LockIcon, Disc3Icon, ShoppingBagIcon, MenuIcon, XIcon } from 'lucide-react'
 import { TaeohLogo } from '@/components/TaeohLogo'
 import {
   NavigationMenu,
@@ -603,26 +603,45 @@ const InkSplash = ({ onOpen }: { onOpen: () => void }) => {
 }
 
 /**
- * HeroNavbar integrating the user's Radix UI NavigationMenu seamlessly into the editorial header.
+ * Apple-style sticky frosted-glass Navbar:
+ * - Desktop (lg+): Brand + Status | Radix NavigationMenu | Admin + YouTube CTA
+ * - Mobile/Tablet (<lg): Single-row Brand | Admin icon + Menu toggle -> Smooth Apple slide-down sheet
  */
 const HeroNavbar = () => {
   const { BRAND, MOTION, NAV_CTA, NAV_STATUS, onSelectSongFilter, onOpenAdmin, isAdminLoggedIn } = useHeroCtx()
+  const [mobileOpen, setMobileOpen] = useState(false)
   const reduceMotion = useReduce()
   const started = useIntroStarted()
 
   const goToSongs = (filter: string) => {
+    setMobileOpen(false)
     onSelectSongFilter?.(filter)
     document.getElementById('songs')?.scrollIntoView({ behavior: 'smooth' })
   }
 
+  const goToSection = (id: string) => {
+    setMobileOpen(false)
+    document.getElementById(id)?.scrollIntoView({ behavior: 'smooth' })
+  }
+
+  useEffect(() => {
+    if (!mobileOpen) return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setMobileOpen(false)
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [mobileOpen])
+
   return (
-    <header className="ea-wrap relative z-40">
-      <div className="flex flex-wrap items-center justify-between gap-3 py-4 lg:h-[84px] lg:flex-nowrap lg:py-0">
+    <header className="sticky top-0 z-40 w-full border-b border-[#1d1d1f]/[0.07] bg-[#f5f5f7]/80 backdrop-blur-xl transition-colors lg:static lg:border-b-0 lg:bg-transparent lg:backdrop-blur-none">
+      <div className="ea-wrap flex h-14 items-center justify-between gap-3 lg:h-[84px]">
         {/* Left: Iconic Logo Mark + Status */}
         <div className="flex items-center gap-5">
           <a
             href={BRAND.href}
             aria-label={BRAND.name}
+            onClick={() => setMobileOpen(false)}
             className="group inline-flex items-center gap-2.5 overflow-y-clip"
           >
             <m.span
@@ -631,8 +650,8 @@ const HeroNavbar = () => {
               animate={started ? { transform: 'translateY(0%)' } : undefined}
               transition={reveal(reduceMotion, MOTION.delays.nav, 0.9)}
             >
-              <TaeohLogo size={32} className="transition duration-300 group-hover:scale-105" />
-              <span className="text-[13px] font-semibold tracking-[0.04em] text-[#1d1d1f]">
+              <TaeohLogo size={30} className="transition duration-300 group-hover:scale-105 lg:h-8 lg:w-8" />
+              <span className="text-[14px] font-semibold tracking-[-0.01em] text-[#1d1d1f]">
                 {BRAND.name}
               </span>
             </m.span>
@@ -653,15 +672,15 @@ const HeroNavbar = () => {
           </m.p>
         </div>
 
-        {/* Center: Radix UI NavigationMenu */}
+        {/* Center: Desktop Radix UI NavigationMenu */}
         <m.div
-          className="order-3 flex w-full justify-center lg:order-2 lg:w-auto"
+          className="hidden lg:flex lg:items-center lg:justify-center"
           initial={{ opacity: 0, transform: 'translateY(8px)' }}
           animate={started ? { opacity: 1, transform: 'translateY(0px)' } : undefined}
           transition={reveal(reduceMotion, MOTION.delays.nav + 0.18, 0.8)}
         >
           <NavigationMenu>
-            <NavigationMenuList className="flex-wrap gap-0.5 sm:gap-1">
+            <NavigationMenuList className="gap-1">
               <NavigationMenuItem>
                 <NavigationMenuLink href="#top" className={navigationMenuTriggerStyle()}>
                   Home
@@ -671,7 +690,7 @@ const HeroNavbar = () => {
               <NavigationMenuItem>
                 <NavigationMenuTrigger>Music</NavigationMenuTrigger>
                 <NavigationMenuContent>
-                  <ul className="grid w-[300px] gap-2 p-4 sm:w-[440px] sm:grid-cols-2">
+                  <ul className="grid w-[440px] grid-cols-2 gap-2 p-4">
                     <li className="row-span-3">
                       <a
                         href="#songs"
@@ -738,7 +757,7 @@ const HeroNavbar = () => {
               <NavigationMenuItem>
                 <NavigationMenuTrigger>Merch</NavigationMenuTrigger>
                 <NavigationMenuContent>
-                  <ul className="grid w-[300px] gap-2 p-4 sm:w-[340px]">
+                  <ul className="grid w-[340px] gap-2 p-4">
                     <li>
                       <a
                         href="#merch"
@@ -762,9 +781,9 @@ const HeroNavbar = () => {
           </NavigationMenu>
         </m.div>
 
-        {/* Right: Admin Studio + YouTube CTA */}
+        {/* Right: Desktop Actions + Mobile Compact Controls */}
         <m.div
-          className="order-2 flex items-center gap-2.5 lg:order-3"
+          className="flex items-center gap-2"
           initial={{ opacity: 0, transform: 'translateY(8px)' }}
           animate={started ? { opacity: 1, transform: 'translateY(0px)' } : undefined}
           transition={reveal(reduceMotion, MOTION.delays.nav + 0.28, 0.8)}
@@ -772,22 +791,117 @@ const HeroNavbar = () => {
           {onOpenAdmin && (
             <button
               type="button"
-              onClick={onOpenAdmin}
+              onClick={() => {
+                setMobileOpen(false)
+                onOpenAdmin()
+              }}
               className={cn(
-                'inline-flex h-11 items-center gap-2 rounded-full border px-4 text-[11px] font-semibold tracking-[0.12em] uppercase transition',
+                'inline-flex h-9 items-center justify-center gap-2 rounded-full border px-3 text-[11px] font-semibold tracking-[0.1em] uppercase transition lg:h-11 lg:px-4',
                 isAdminLoggedIn
                   ? 'border-[#af52de] bg-[#af52de]/10 text-[#7a29a8]'
-                  : 'border-[#1d1d1f]/20 bg-white/70 text-[#1d1d1f] hover:border-[#af52de] hover:text-[#af52de]'
+                  : 'border-[#1d1d1f]/15 bg-white/80 text-[#1d1d1f] hover:border-[#af52de] hover:text-[#af52de]'
               )}
-              title="JWT Admin Studio"
+              aria-label="Open TAeOH Studio Admin"
+              title="TAeOH Studio"
             >
               <LockIcon className="h-3.5 w-3.5" />
-              <span className="hidden sm:inline">{isAdminLoggedIn ? 'Admin Live' : 'Admin'}</span>
+              <span className="hidden lg:inline">{isAdminLoggedIn ? 'Studio' : 'Admin'}</span>
             </button>
           )}
-          {NAV_CTA && <InkButton label={NAV_CTA.label} href={NAV_CTA.href} target="_blank" icon="up-right" />}
+
+          {/* Desktop YouTube CTA */}
+          {NAV_CTA && (
+            <div className="hidden lg:block">
+              <InkButton label={NAV_CTA.label} href={NAV_CTA.href} target="_blank" icon="up-right" />
+            </div>
+          )}
+
+          {/* Mobile Menu Toggle */}
+          <button
+            type="button"
+            onClick={() => setMobileOpen(prev => !prev)}
+            aria-expanded={mobileOpen}
+            aria-label={mobileOpen ? 'Close navigation menu' : 'Open navigation menu'}
+            className="grid h-9 w-9 place-items-center rounded-full bg-[#1d1d1f]/[0.06] text-[#1d1d1f] transition active:scale-95 lg:hidden"
+          >
+            {mobileOpen ? <XIcon className="h-4 w-4" /> : <MenuIcon className="h-4 w-4" />}
+          </button>
         </m.div>
       </div>
+
+      {/* Apple-Style Mobile Slide-Down Sheet */}
+      <AnimatePresence>
+        {mobileOpen && (
+          <m.nav
+            aria-label="Mobile Navigation"
+            initial={{ opacity: 0, height: 0 }}
+            animate={{ opacity: 1, height: 'auto' }}
+            exit={{ opacity: 0, height: 0 }}
+            transition={{ duration: 0.28, ease: EASE }}
+            className="overflow-hidden border-t border-[#1d1d1f]/[0.07] bg-white/95 backdrop-blur-2xl lg:hidden"
+          >
+            <div className="ea-wrap flex flex-col gap-1 py-5">
+              <button
+                type="button"
+                onClick={() => goToSection('top')}
+                className="flex h-12 items-center justify-between rounded-2xl px-4 text-left text-[17px] font-semibold text-[#1d1d1f] transition active:bg-[#f5f5f7]"
+              >
+                <span>Home</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => goToSongs('all')}
+                className="flex h-12 items-center justify-between rounded-2xl px-4 text-left text-[17px] font-semibold text-[#1d1d1f] transition active:bg-[#f5f5f7]"
+              >
+                <span>Songs &amp; Covers</span>
+                <Disc3Icon className="h-4 w-4 text-[#af52de]" />
+              </button>
+
+              {/* Quick Filter Pills inside mobile menu */}
+              <div className="flex flex-wrap gap-2 px-4 pt-1 pb-3">
+                {[
+                  { id: 'all', label: 'All' },
+                  { id: 'taeoh', label: 'TAeOH' },
+                  { id: 'cover', label: 'Covers' },
+                  { id: 'collab', label: 'Collabs' },
+                ].map(item => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => goToSongs(item.id)}
+                    className="rounded-full bg-[#f5f5f7] px-3.5 py-1.5 text-[12px] font-semibold text-[#1d1d1f] transition active:bg-[#af52de] active:text-white"
+                  >
+                    {item.label}
+                  </button>
+                ))}
+              </div>
+
+              <button
+                type="button"
+                onClick={() => goToSection('merch')}
+                className="flex h-12 items-center justify-between rounded-2xl px-4 text-left text-[17px] font-semibold text-[#1d1d1f] transition active:bg-[#f5f5f7]"
+              >
+                <span>Merchandise</span>
+                <ShoppingBagIcon className="h-4 w-4 text-[#af52de]" />
+              </button>
+
+              {NAV_CTA && (
+                <a
+                  href={NAV_CTA.href}
+                  target="_blank"
+                  rel="noreferrer"
+                  onClick={() => setMobileOpen(false)}
+                  className="mt-3 flex h-12 items-center justify-center gap-2 rounded-full bg-[#1d1d1f] text-[14px] font-semibold text-white transition active:scale-[0.98]"
+                >
+                  <span>Watch on {NAV_CTA.label}</span>
+                  <ArrowUpRightIcon className="h-4 w-4" />
+                </a>
+              )}
+            </div>
+          </m.nav>
+        )}
+      </AnimatePresence>
     </header>
   )
 }
@@ -1388,7 +1502,7 @@ const HeroStage = () => {
   const depthActive = finePointer && !reduceMotion
   const spotActive = depthActive && composition && spotReady
   const started = opened || prefersReduced
-  const cursorActive = finePointer && !prefersReduced
+  const cursorActive = finePointer && composition && !prefersReduced
 
   const spotStyle = {
     '--ea-spot-x': spotXVar,
@@ -1668,52 +1782,55 @@ const HERO_CSS = `
   .ea-cta:not(:disabled):hover .ea-cta-arrow-in { transform: translate(0, 0); }
 }
 
-.ea-stage { padding-block: 12px 40px; }
+.ea-stage { padding-block: 16px 44px; }
 .ea-canvas {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  grid-template-areas: 'figure' 'intro' 'pad' 'book' 'socials';
-  row-gap: 40px;
+  grid-template-areas: 'figure' 'intro' 'book' 'pad' 'socials';
+  row-gap: 32px;
 }
-.ea-figure { grid-area: figure; position: relative; container-type: inline-size; }
+.ea-figure { grid-area: figure; position: relative; container-type: inline-size; overflow: hidden; border-radius: 24px; }
 .ea-layer { display: contents; }
 
 .ea-ink-first, .ea-ink-last { color: var(--color-ea-accent); filter: url(#ea-ink-outline); }
 .ea-ink-last { color: var(--color-ea-ink); }
 .ea-ink-portrait { filter: url(#ea-ink-duotone); }
 
-.ea-name { position: relative; display: flex; flex-direction: column; line-height: 0.85; --ea-mask-top: 0.015em; --ea-mask-bottom: 0.015em; }
-.ea-name-first, .ea-name-last { letter-spacing: -0.02em; }
+.ea-name { position: relative; display: flex; flex-direction: column; line-height: 0.9; --ea-mask-top: 0.015em; --ea-mask-bottom: 0.015em; padding-top: 8px; }
+.ea-name-first, .ea-name-last { letter-spacing: -0.025em; }
 .ea-letter-mask { clip-path: inset(var(--ea-mask-top) -0.25em var(--ea-mask-bottom) -0.25em); }
 
-.ea-name-first { font-size: 20cqw; margin-left: -0.02em; }
-.ea-name-last { align-self: flex-end; font-size: 16cqw; margin-right: -0.02em; }
+.ea-name-first { font-size: 15.2cqw; margin-left: 0; }
+.ea-name-last { align-self: flex-end; font-size: 12.8cqw; margin-right: 0; }
 
 .ea-figure::after {
   content: '';
   display: block;
-  width: 64cqw;
-  height: 60cqw;
-  margin: 3cqw 0 0 auto;
-  border-radius: 14px 14px 0 0;
-  background: var(--color-ea-paper);
+  width: 100%;
+  height: 76cqw;
+  margin: 4cqw 0 0;
+  border-radius: 24px;
+  background: linear-gradient(180deg, #ede6f5 0%, #e4d8f2 100%);
 }
 .ea-portrait {
   position: absolute;
   z-index: 1;
-  top: 8cqw;
-  left: -2cqw;
-  height: calc(100% - 8cqw);
+  bottom: 0;
+  left: 0;
+  right: 0;
+  margin-inline: auto;
+  height: 82cqw;
   width: auto;
-  max-width: none;
+  max-width: 92%;
   object-fit: contain;
+  object-position: bottom center;
 }
 
 .ea-intro { grid-area: intro; }
-.ea-intro-roles { display: flex; flex-wrap: wrap; gap: 0.75em; font-size: 11px; letter-spacing: 0.2em; margin-bottom: 14px; }
-.ea-intro-headline { font-size: 24px; line-height: 1.15; letter-spacing: -0.01em; margin-bottom: 20px; }
-.ea-intro-rule { width: 52px; height: 2px; margin-bottom: 20px; }
-.ea-intro-description { max-width: 280px; font-size: 15px; line-height: 1.6; }
+.ea-intro-roles { display: flex; flex-wrap: wrap; gap: 0.65em; font-size: 11px; letter-spacing: 0.18em; margin-bottom: 12px; }
+.ea-intro-headline { font-size: clamp(26px, 7vw, 34px); line-height: 1.12; letter-spacing: -0.02em; margin-bottom: 18px; }
+.ea-intro-rule { width: 48px; height: 2px; margin-bottom: 18px; }
+.ea-intro-description { max-width: 440px; font-size: 15px; line-height: 1.65; }
 
 .ea-book { grid-area: book; }
 .ea-book-frame { position: relative; aspect-ratio: 324 / 207; border-radius: 12px; background: var(--color-ea-paper); container-type: size; }
@@ -1846,7 +1963,7 @@ const HERO_CSS = `
   .ea-letter-field { min-height: 0; font-size: max(13.5px, 16 * var(--ea-u)); }
   .ea-envelope { width: min(100%, 330 * var(--ea-u)); }
 
-  .ea-portrait { z-index: 2; top: calc(100% - var(--ea-portrait-h)); left: var(--ea-portrait-left); height: var(--ea-portrait-h); }
+  .ea-portrait { z-index: 2; top: calc(100% - var(--ea-portrait-h)); bottom: auto; left: var(--ea-portrait-left); right: auto; margin-inline: 0; height: var(--ea-portrait-h); max-width: none; }
 
   .ea-intro { position: absolute; z-index: 3; top: calc(var(--ea-last-top) + 40 * var(--ea-u)); left: 0; width: calc(260 * var(--ea-u)); }
   .ea-intro-roles { gap: 0.4em 0.55em; font-size: max(10px, 11 * var(--ea-u)); letter-spacing: 0.15em; margin-bottom: calc(16 * var(--ea-u)); }
