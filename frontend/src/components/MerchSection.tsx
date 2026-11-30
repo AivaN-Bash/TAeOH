@@ -192,7 +192,7 @@ export function MerchSection({
                   <div
                     className={cn(
                       'flex flex-1 flex-col',
-                      isLimited && 'overflow-hidden rounded-[21.5px] bg-white'
+                      isLimited && 'overflow-hidden rounded-[20px] bg-white'
                     )}
                   >
                     <div className="flex items-center justify-between border-b border-[#1d1d1f]/10 px-6 py-4">
