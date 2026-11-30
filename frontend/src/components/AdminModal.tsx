@@ -15,7 +15,14 @@ import {
 } from 'lucide-react'
 import { TaeohLogo } from '@/components/TaeohLogo'
 import { PhotoUploader } from '@/components/PhotoUploader'
-import { DEFAULT_SITE_COPY, type SiteCopy, type SiteCopySection } from '@/data/siteCopy'
+import {
+  DEFAULT_SITE_COPY,
+  parseScheduleEvents,
+  type ScheduleEvent,
+  type SiteCopy,
+  type SiteCopySection,
+  type StreamCategory,
+} from '@/data/siteCopy'
 import {
   createMerch,
   createSong,
@@ -169,6 +176,14 @@ export function AdminModal({
   const [view, setView] = useState<'form' | 'list'>('list')
   const [editingSongId, setEditingSongId] = useState<number | null>(null)
   const [editingMerchId, setEditingMerchId] = useState<number | null>(null)
+
+  // Live Schedule event draft state
+  const [editingEventId, setEditingEventId] = useState<string | null>(null)
+  const [eventDate, setEventDate] = useState(() => new Date().toISOString().slice(0, 10))
+  const [eventTime, setEventTime] = useState('21:00')
+  const [eventTitle, setEventTitle] = useState('')
+  const [eventCategory, setEventCategory] = useState<StreamCategory>('Game')
+  const [eventPlatform, setEventPlatform] = useState<'YouTube' | 'Twitch'>('YouTube')
 
   useEffect(() => {
     if (open) {
@@ -507,7 +522,7 @@ export function AdminModal({
     const keysBySection: Record<SiteCopySection, (keyof SiteCopy)[]> = {
       hero: ['heroFirstName', 'heroLastName', 'heroRoles', 'heroHeadlineLine1', 'heroHeadlineLine2', 'heroDescription'],
       letter: ['letterEyebrow', 'letterGreeting', 'letterStamp', 'letterMessage1', 'letterMessage2', 'letterMessage3'],
-      schedule: ['scheduleTitle', 'scheduleSubtitle', 'scheduleImageUrl'],
+      schedule: ['scheduleTitle', 'scheduleSubtitle', 'scheduleEventsJson'],
       songs: ['homeSongsTitle', 'pageSongsTitle'],
       merch: ['homeMerchTitle', 'pageMerchTitle', 'merchPageSubtitle', 'dropAlertTitle', 'dropAlertSubtitle', 'dropAlertButton'],
     }
@@ -1346,34 +1361,222 @@ export function AdminModal({
                   </div>
                 )}
 
-                {copySection === 'schedule' && (
-                  <div className="space-y-4">
-                    <PhotoUploader
-                      label="Weekly Schedule Photo (16:9)"
-                      aspect="16/9"
-                      value={copyDraft.scheduleImageUrl}
-                      onChange={url => setCopyDraft(p => ({ ...p, scheduleImageUrl: url || '/images/live-schedule.jpg' }))}
-                    />
-                    <div>
-                      <label className="mb-1.5 block text-[13px] font-medium text-[#1d1d1f]">Schedule Heading</label>
-                      <input
-                        required
-                        value={copyDraft.scheduleTitle}
-                        onChange={e => setCopyDraft(p => ({ ...p, scheduleTitle: e.target.value }))}
-                        className="h-11 w-full rounded-2xl border border-[#d2d2d7] bg-[#fbfbfd] px-4 text-[14px] focus:border-[#a288c7] focus:bg-white focus:outline-none"
-                      />
+                {copySection === 'schedule' && (() => {
+                  const scheduleEvents = parseScheduleEvents(copyDraft.scheduleEventsJson)
+
+                  const upsertEvent = () => {
+                    if (!eventDate || !eventTitle.trim()) return
+                    const nextEvent: ScheduleEvent = {
+                      id: editingEventId ?? `evt-${Date.now()}`,
+                      date: eventDate,
+                      time: eventTime.trim() || '21:00',
+                      title: eventTitle.trim(),
+                      category: eventCategory,
+                      platform: eventPlatform,
+                    }
+                    const nextList = editingEventId
+                      ? scheduleEvents.map(ev => (ev.id === editingEventId ? nextEvent : ev))
+                      : [...scheduleEvents, nextEvent]
+                    nextList.sort(
+                      (a, b) => a.date.localeCompare(b.date) || (a.time || '').localeCompare(b.time || '')
+                    )
+                    setCopyDraft(p => ({ ...p, scheduleEventsJson: JSON.stringify(nextList) }))
+                    setEditingEventId(null)
+                    setEventTitle('')
+                  }
+
+                  const removeEvent = (id: string) => {
+                    const nextList = scheduleEvents.filter(ev => ev.id !== id)
+                    setCopyDraft(p => ({ ...p, scheduleEventsJson: JSON.stringify(nextList) }))
+                    if (editingEventId === id) {
+                      setEditingEventId(null)
+                      setEventTitle('')
+                    }
+                  }
+
+                  const startEditEvent = (ev: ScheduleEvent) => {
+                    setEditingEventId(ev.id)
+                    setEventDate(ev.date)
+                    setEventTime(ev.time)
+                    setEventTitle(ev.title)
+                    setEventCategory(ev.category)
+                    setEventPlatform(ev.platform)
+                  }
+
+                  return (
+                    <div className="space-y-4">
+                      {/* Add / Edit Live Stream Box */}
+                      <div className="space-y-3 rounded-2xl border border-[#1d1d1f]/10 bg-[#f5f5f7] p-4">
+                        <div className="flex items-center justify-between">
+                          <p className="text-[12.5px] font-bold text-[#1d1d1f]">
+                            {editingEventId ? 'Edit Scheduled Stream' : 'Add Live Date & Game'}
+                          </p>
+                          {editingEventId && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setEditingEventId(null)
+                                setEventTitle('')
+                              }}
+                              className="text-[11.5px] font-semibold text-[#6f5894] hover:underline"
+                            >
+                              Cancel Edit
+                            </button>
+                          )}
+                        </div>
+
+                        <div className="grid grid-cols-2 gap-2.5">
+                          <div>
+                            <label className="mb-1 block text-[11.5px] font-medium text-[#6e6e73]">Date</label>
+                            <input
+                              type="date"
+                              value={eventDate}
+                              onChange={e => setEventDate(e.target.value)}
+                              className="h-10 w-full rounded-xl border border-[#d2d2d7] bg-white px-3 text-[13px] focus:border-[#a288c7] focus:outline-none"
+                            />
+                          </div>
+                          <div>
+                            <label className="mb-1 block text-[11.5px] font-medium text-[#6e6e73]">Time</label>
+                            <input
+                              type="text"
+                              value={eventTime}
+                              onChange={e => setEventTime(e.target.value)}
+                              placeholder="21:00"
+                              className="h-10 w-full rounded-xl border border-[#d2d2d7] bg-white px-3 text-[13px] tabular-nums focus:border-[#a288c7] focus:outline-none"
+                            />
+                          </div>
+                        </div>
+
+                        <div className="grid grid-cols-2 gap-2.5">
+                          <div>
+                            <label className="mb-1 block text-[11.5px] font-medium text-[#6e6e73]">Type</label>
+                            <select
+                              value={eventCategory}
+                              onChange={e => setEventCategory(e.target.value as StreamCategory)}
+                              className="h-10 w-full rounded-xl border border-[#d2d2d7] bg-white px-3 text-[13px] focus:border-[#a288c7] focus:outline-none"
+                            >
+                              <option value="Game">Game</option>
+                              <option value="Singing">Singing</option>
+                              <option value="Collab">Collab</option>
+                              <option value="Chatting">Chatting</option>
+                              <option value="Special">Special</option>
+                            </select>
+                          </div>
+                          <div>
+                            <label className="mb-1 block text-[11.5px] font-medium text-[#6e6e73]">Platform</label>
+                            <select
+                              value={eventPlatform}
+                              onChange={e => setEventPlatform(e.target.value as 'YouTube' | 'Twitch')}
+                              className="h-10 w-full rounded-xl border border-[#d2d2d7] bg-white px-3 text-[13px] focus:border-[#a288c7] focus:outline-none"
+                            >
+                              <option value="YouTube">YouTube</option>
+                              <option value="Twitch">Twitch</option>
+                            </select>
+                          </div>
+                        </div>
+
+                        <div>
+                          <label className="mb-1 block text-[11.5px] font-medium text-[#6e6e73]">
+                            Game / Stream Title
+                          </label>
+                          <div className="flex gap-2">
+                            <input
+                              type="text"
+                              value={eventTitle}
+                              onChange={e => setEventTitle(e.target.value)}
+                              onKeyDown={e => {
+                                if (e.key === 'Enter') {
+                                  e.preventDefault()
+                                  upsertEvent()
+                                }
+                              }}
+                              placeholder="e.g. Persona 3 Reload part 6"
+                              className="h-10 min-w-0 flex-1 rounded-xl border border-[#d2d2d7] bg-white px-3 text-[13px] focus:border-[#a288c7] focus:outline-none"
+                            />
+                            <button
+                              type="button"
+                              onClick={upsertEvent}
+                              disabled={!eventTitle.trim() || !eventDate}
+                              className="inline-flex h-10 shrink-0 items-center gap-1 rounded-xl bg-[#a288c7] px-3.5 text-[12px] font-semibold text-white transition hover:bg-[#8d72b5] disabled:opacity-40"
+                            >
+                              <PlusIcon className="h-3.5 w-3.5" />
+                              {editingEventId ? 'Update' : 'Add'}
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* Scheduled Streams List */}
+                      <div>
+                        <p className="mb-2 text-[12px] font-semibold text-[#6e6e73]">
+                          Scheduled Streams ({scheduleEvents.length}) — click Save Site Text below to publish
+                        </p>
+                        {scheduleEvents.length === 0 ? (
+                          <p className="rounded-2xl bg-[#f5f5f7] px-4 py-4 text-center text-[12.5px] text-[#6e6e73]">
+                            No live dates scheduled yet. Add one above!
+                          </p>
+                        ) : (
+                          <ul className="max-h-48 space-y-2 overflow-y-auto pr-1">
+                            {scheduleEvents.map(ev => (
+                              <li
+                                key={ev.id}
+                                className="flex items-center justify-between gap-2 rounded-2xl bg-[#f5f5f7] px-3.5 py-2.5"
+                              >
+                                <div className="min-w-0">
+                                  <p className="text-[11px] font-semibold text-[#6f5894] tabular-nums">
+                                    {ev.date} · {ev.time} · {ev.category} ({ev.platform})
+                                  </p>
+                                  <p className="truncate text-[13px] font-semibold text-[#1d1d1f]">
+                                    {ev.title}
+                                  </p>
+                                </div>
+                                <div className="flex shrink-0 items-center gap-1">
+                                  <button
+                                    type="button"
+                                    onClick={() => startEditEvent(ev)}
+                                    title="Edit stream"
+                                    className="grid h-8 w-8 place-items-center rounded-full bg-white text-[#1d1d1f] transition hover:bg-[#f2eef8] hover:text-[#6f5894]"
+                                  >
+                                    <PencilIcon className="h-3.5 w-3.5" />
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => removeEvent(ev.id)}
+                                    title="Remove stream"
+                                    className="grid h-8 w-8 place-items-center rounded-full bg-white text-[#6e6e73] transition hover:bg-red-50 hover:text-red-600"
+                                  >
+                                    <Trash2Icon className="h-3.5 w-3.5" />
+                                  </button>
+                                </div>
+                              </li>
+                            ))}
+                          </ul>
+                        )}
+                      </div>
+
+                      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                        <div>
+                          <label className="mb-1.5 block text-[13px] font-medium text-[#1d1d1f]">Schedule Heading</label>
+                          <input
+                            required
+                            value={copyDraft.scheduleTitle}
+                            onChange={e => setCopyDraft(p => ({ ...p, scheduleTitle: e.target.value }))}
+                            className="h-11 w-full rounded-2xl border border-[#d2d2d7] bg-[#fbfbfd] px-4 text-[14px] focus:border-[#a288c7] focus:bg-white focus:outline-none"
+                          />
+                        </div>
+                        <div>
+                          <label className="mb-1.5 block text-[13px] font-medium text-[#1d1d1f]">Schedule Subtitle</label>
+                          <input
+                            required
+                            value={copyDraft.scheduleSubtitle}
+                            onChange={e => setCopyDraft(p => ({ ...p, scheduleSubtitle: e.target.value }))}
+                            className="h-11 w-full rounded-2xl border border-[#d2d2d7] bg-[#fbfbfd] px-4 text-[14px] focus:border-[#a288c7] focus:bg-white focus:outline-none"
+                          />
+                        </div>
+                      </div>
                     </div>
-                    <div>
-                      <label className="mb-1.5 block text-[13px] font-medium text-[#1d1d1f]">Schedule Subtitle</label>
-                      <input
-                        required
-                        value={copyDraft.scheduleSubtitle}
-                        onChange={e => setCopyDraft(p => ({ ...p, scheduleSubtitle: e.target.value }))}
-                        className="h-11 w-full rounded-2xl border border-[#d2d2d7] bg-[#fbfbfd] px-4 text-[14px] focus:border-[#a288c7] focus:bg-white focus:outline-none"
-                      />
-                    </div>
-                  </div>
-                )}
+                  )
+                })()}
 
                 {copySection === 'songs' && (
                   <div className="space-y-4">

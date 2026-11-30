@@ -1,5 +1,63 @@
 export type SiteCopySection = 'hero' | 'letter' | 'schedule' | 'songs' | 'merch'
 
+export type StreamCategory = 'Game' | 'Singing' | 'Collab' | 'Chatting' | 'Special'
+
+export interface ScheduleEvent {
+  id: string
+  date: string // YYYY-MM-DD
+  time: string // e.g. "21:00"
+  title: string
+  category: StreamCategory
+  platform: 'YouTube' | 'Twitch'
+}
+
+function formatOffsetDate(daysFromToday: number): string {
+  const d = new Date()
+  d.setDate(d.getDate() + daysFromToday)
+  const y = d.getFullYear()
+  const m = String(d.getMonth() + 1).padStart(2, '0')
+  const day = String(d.getDate()).padStart(2, '0')
+  return `${y}-${m}-${day}`
+}
+
+export const DEFAULT_SCHEDULE_EVENTS: ScheduleEvent[] = [
+  {
+    id: 'evt-1',
+    date: formatOffsetDate(1),
+    time: '21:00',
+    title: 'Labyr — นักเวทเสียงหลง w/บ้านสระโอ',
+    category: 'Collab',
+    platform: 'YouTube',
+  },
+  {
+    id: 'evt-2',
+    date: formatOffsetDate(2),
+    time: '20:00',
+    title: 'Persona 3 Reload — ไต่หอคอยค้นหาความจริง... part 6',
+    category: 'Game',
+    platform: 'YouTube',
+  },
+]
+
+export function parseScheduleEvents(json?: string): ScheduleEvent[] {
+  if (!json) return DEFAULT_SCHEDULE_EVENTS
+  try {
+    const parsed = JSON.parse(json)
+    if (!Array.isArray(parsed)) return DEFAULT_SCHEDULE_EVENTS
+    return parsed
+      .filter(
+        (item): item is ScheduleEvent =>
+          Boolean(item) &&
+          typeof item.id === 'string' &&
+          typeof item.date === 'string' &&
+          typeof item.title === 'string'
+      )
+      .sort((a, b) => a.date.localeCompare(b.date) || (a.time || '').localeCompare(b.time || ''))
+  } catch {
+    return DEFAULT_SCHEDULE_EVENTS
+  }
+}
+
 export interface SiteCopy {
   // Hero Section
   heroFirstName: string
@@ -21,6 +79,7 @@ export interface SiteCopy {
   scheduleTitle: string
   scheduleSubtitle: string
   scheduleImageUrl: string
+  scheduleEventsJson: string
 
   // Songs Section
   homeSongsTitle: string
@@ -55,8 +114,9 @@ export const DEFAULT_SITE_COPY: SiteCopy = {
     'Limited Badge Collection & Collector Cards are ready for pre-order via our official Google Form.',
 
   scheduleTitle: 'LIVE SCHEDULE',
-  scheduleSubtitle: 'Updated weekly · Follow @taeotsunaide on X for sudden streams & updates.',
+  scheduleSubtitle: 'Tap any highlighted date to see what TAeOH is streaming. Follow @taeotsunaide on X for sudden streams.',
   scheduleImageUrl: '/images/live-schedule.jpg',
+  scheduleEventsJson: JSON.stringify(DEFAULT_SCHEDULE_EVENTS),
 
   homeSongsTitle: 'FEATURED SONGS',
   pageSongsTitle: 'SONGS & COVERS',
