@@ -251,7 +251,7 @@ export function LiveScheduleSection({
               modifiers={{ hasLive: liveDates }}
               modifiersClassNames={{
                 hasLive:
-                  'font-bold [&>button]:bg-[#1d1d1f] [&>button]:text-white [&>button]:shadow-[2px_2px_0px_#a288c7] [&>button]:ring-0 hover:[&>button]:bg-[#2c2a33] hover:[&>button]:text-white [&[data-selected]>button]:bg-[#a288c7] [&[data-selected]>button]:text-white [&[data-selected]>button]:shadow-[2px_2px_0px_#1d1d1f]',
+                  'font-bold [&>button]:bg-[#1d1d1f] [&>button]:text-white [&>button]:shadow-[2px_2px_0px_#a288c7] [&>button]:ring-0 hover:[&>button]:bg-[#2c2a33] hover:[&>button]:text-white [&[data-selected]>button]:bg-[#a288c7] [&[data-selected]>button]:text-white [&[data-selected]>button]:ring-2 [&[data-selected]>button]:ring-[#1d1d1f] [&[data-selected]>button]:shadow-[3px_3px_0px_#1d1d1f,0_0_18px_rgba(162,136,199,0.75)] [&[data-selected]>button]:hover:bg-[#8d72b5] [&[data-selected]>button]:hover:text-white',
               }}
             />
 
