@@ -114,10 +114,10 @@ export function SongsSection({
                       type="button"
                       onClick={() => onFilterChange(chip.id)}
                       className={cn(
-                        'min-h-[36px] rounded-full px-4 py-1.5 text-[11px] font-bold tracking-[0.14em] uppercase transition',
+                        'min-h-[36px] rounded-full px-4 py-1.5 text-[11.5px] font-bold tracking-[0.08em] uppercase transition',
                         active
-                          ? 'bg-[#1d1d1f] text-white shadow-md'
-                          : 'border border-white/35 bg-white/10 text-white hover:bg-white/20'
+                          ? 'bg-[#1d1d1f] text-white shadow-[3px_3px_0px_rgba(255,255,255,0.85)]'
+                          : 'bg-white/95 text-[#1d1d1f] shadow-sm hover:bg-white'
                       )}
                     >
                       {chip.label}
