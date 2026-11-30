@@ -1841,10 +1841,10 @@ const HERO_CSS = `
 .ea-letter-sheet, .ea-letter-envelope-view { position: relative; display: flex; flex: 1; flex-direction: column; }
 .ea-letter-sheet {
   padding: 24px 22px 18px;
-  border-radius: 8px;
+  border-radius: 10px;
   background: #ffffff;
-  border: 1px solid rgba(175, 82, 222, 0.14);
-  box-shadow: 0 18px 40px -18px rgba(29, 29, 31, 0.28);
+  border: 1.5px solid #1d1d1f;
+  box-shadow: 6px 6px 0px #1d1d1f, 0 18px 38px -18px rgba(29, 29, 31, 0.22);
 }
 .ea-letter-eyebrow { padding-right: 64px; color: var(--color-ea-muted); font-size: 11px; font-weight: 600; letter-spacing: 0.24em; text-transform: uppercase; }
 .ea-letter-stamp {

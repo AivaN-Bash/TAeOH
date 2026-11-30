@@ -1,4 +1,5 @@
 import { ArrowRightIcon, ArrowUpRightIcon, ExternalLinkIcon, ShoppingBagIcon } from 'lucide-react'
+import { StarlightButton } from '@/components/ui/starlight-button'
 import type { MerchItem } from '@/types'
 import { cn } from '@/lib/utils'
 
@@ -132,27 +133,28 @@ export function MerchSection({ items, mode = 'page', totalCount, onViewAll }: Me
 
         {/* Drop Alerts Banner on Merch Page */}
         {mode === 'page' && (
-          <div className="mt-12 flex flex-col items-start justify-between gap-6 rounded-3xl bg-[#1d1d1f] p-8 text-white sm:flex-row sm:items-center sm:p-10">
-            <div>
-              <p className="font-mono-tech text-[11px] tracking-[0.2em] text-[#bf5af2] uppercase">
-                STARLIGHT DROP ALERTS
-              </p>
-              <h3 className="font-serif-editorial mt-1 text-3xl sm:text-4xl">
+          <div className="relative mt-16 flex flex-col items-start justify-between gap-8 overflow-hidden rounded-[28px] border-2 border-[#1d1d1f] bg-[#16151a] p-8 text-white shadow-[6px_6px_0px_#af52de] sm:p-12 lg:flex-row lg:items-center">
+            <div className="relative z-10 max-w-xl space-y-3">
+              <span className="inline-flex -skew-x-6 rounded-md bg-[#af52de]/20 px-2.5 py-1 text-[11px] font-bold tracking-[0.14em] text-[#d982ff] uppercase">
+                Starlight Drop Alerts
+              </span>
+              <h3 className="text-[clamp(24px,3.2vw,34px)] leading-[1.18] font-bold tracking-[-0.025em] text-white">
                 Want early access to the next TAeOH drop?
               </h3>
-              <p className="mt-1.5 text-sm text-white/70">
-                Fill out the official order &amp; pre-registration Google Form to reserve limited acrylic stands and vinyls.
+              <p className="text-[15px] leading-relaxed text-white/70">
+                Fill out the official order &amp; pre-registration Google Form to reserve limited acrylic stands and vinyls before they sell out.
               </p>
             </div>
-            <a
-              href={items[0]?.googleFormUrl || 'https://docs.google.com/forms'}
-              target="_blank"
-              rel="noreferrer"
-              className="inline-flex shrink-0 items-center gap-2 rounded-full bg-[#af52de] px-6 py-3.5 text-xs font-bold tracking-[0.16em] text-white uppercase transition hover:bg-[#bf5af2]"
-            >
-              <span>Open Order Form</span>
-              <ArrowUpRightIcon className="h-4 w-4" />
-            </a>
+            <div className="relative z-10 shrink-0">
+              <StarlightButton
+                href={items[0]?.googleFormUrl || 'https://docs.google.com/forms'}
+                target="_blank"
+                rel="noreferrer"
+              >
+                <span>Open Order Form</span>
+                <ArrowUpRightIcon className="h-4 w-4 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
+              </StarlightButton>
+            </div>
           </div>
         )}
       </div>
