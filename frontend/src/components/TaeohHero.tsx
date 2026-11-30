@@ -1236,16 +1236,15 @@ const FeaturedDiscShowcase = () => {
 
   const turnActive = finePointer && !reduceMotion
   const { delays } = MOTION
-  const safeIndex = DISCS.length > 0 ? index % DISCS.length : 0
+  const total = DISCS.length
+  const safeIndex = total > 0 ? index % total : 0
   const disc = DISCS[safeIndex]
-  const prevDisc = DISCS.length > 1 ? DISCS[(safeIndex - 1 + DISCS.length) % DISCS.length] : null
-  const nextDisc = DISCS.length > 1 ? DISCS[(safeIndex + 1) % DISCS.length] : null
 
   useEffect(() => {
-    if (DISCS.length > 0 && index >= DISCS.length) {
+    if (total > 0 && index >= total) {
       setIndex(0)
     }
-  }, [DISCS.length, index])
+  }, [total, index])
 
   useEffect(() => {
     return () => {
@@ -1254,12 +1253,12 @@ const FeaturedDiscShowcase = () => {
   }, [])
 
   useEffect(() => {
-    if (!started || hovered || reduceMotion || !onScreen || DISCS.length <= 1) return
+    if (!started || hovered || reduceMotion || !onScreen || total <= 1) return
     const shown = shownRef.current?.index === safeIndex ? shownRef.current.ms : 0
     const begun = performance.now() - shown
     const timer = window.setTimeout(
       () => {
-        setIndex(current => (current + 1) % DISCS.length)
+        setIndex(current => (current + 1) % total)
       },
       Math.max(0, MOTION.bookCycle * 1000 - shown)
     )
@@ -1267,7 +1266,7 @@ const FeaturedDiscShowcase = () => {
       shownRef.current = { index: safeIndex, ms: performance.now() - begun }
       window.clearTimeout(timer)
     }
-  }, [started, hovered, reduceMotion, onScreen, safeIndex, DISCS.length, MOTION.bookCycle])
+  }, [started, hovered, reduceMotion, onScreen, safeIndex, total, MOTION.bookCycle])
 
   useEffect(() => {
     shownRef.current = null
@@ -1276,13 +1275,13 @@ const FeaturedDiscShowcase = () => {
   if (!disc) return null
 
   const handleClick = () => {
-    if (DISCS.length <= 1) return
+    if (total <= 1) return
     if (!reduceMotion) {
       setFlashing(true)
       if (flashTimerRef.current) window.clearTimeout(flashTimerRef.current)
-      flashTimerRef.current = window.setTimeout(() => setFlashing(false), 220)
+      flashTimerRef.current = window.setTimeout(() => setFlashing(false), 180)
     }
-    setIndex(current => (current + 1) % DISCS.length)
+    setIndex(current => (current + 1) % total)
   }
 
   const handlePointerEnter = () => setHovered(true)
@@ -1304,14 +1303,24 @@ const FeaturedDiscShowcase = () => {
     ? `https://www.youtube.com/watch?v=${disc.youtubeId}`
     : DISC_CARD.href
 
-  const shortTitle = disc.title.replace(/〖歌ってみた〗/g, '').trim()
+  // Build ordered slots around safeIndex so cards glide smoothly from right -> center -> left
+  const slideSpring = reduceMotion
+    ? { duration: 0 }
+    : { type: 'spring' as const, stiffness: 210, damping: 28, mass: 0.9 }
+
+  const getOffset = (itemIndex: number) => {
+    let diff = itemIndex - safeIndex
+    if (diff > total / 2) diff -= total
+    if (diff < -total / 2) diff += total
+    return diff
+  }
 
   return (
     <figure className="ea-book">
       <m.button
         type="button"
         aria-label={`Next polaroid snapshot (${disc.title})`}
-        className="ea-book-frame relative block w-full overflow-hidden border border-[#1d1d1f]/12 bg-[#141218]"
+        className="ea-book-frame relative block w-full overflow-hidden !bg-transparent"
         initial={{ clipPath: 'inset(0% 0% 100% 0%)' }}
         animate={started ? { clipPath: 'inset(0% 0% 0% 0%)' } : undefined}
         transition={reveal(reduceMotion, delays.book, 1.05)}
@@ -1320,71 +1329,65 @@ const FeaturedDiscShowcase = () => {
         onPointerLeave={handlePointerLeave}
         onClick={handleClick}
       >
-        <span aria-hidden className="relative flex h-full w-full items-center justify-center overflow-hidden [perspective:900px]">
-          {/* Subtle purple studio vignette */}
-          <span className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_50%_40%,rgba(175,82,222,0.28),transparent_70%)]" />
+        {/* Soft horizontal edge-fade mask so peeking Polaroids blend seamlessly into #f5f5f7 */}
+        <span
+          aria-hidden
+          className="relative flex h-full w-full items-center justify-center overflow-hidden [perspective:900px] [mask-image:linear-gradient(to_right,transparent_0%,#000_13%,#000_87%,transparent_100%)] [-webkit-mask-image:linear-gradient(to_right,transparent_0%,#000_13%,#000_87%,transparent_100%)]"
+        >
+          {/* Soft ambient lavender glow behind center Polaroid */}
+          <span className="pointer-events-none absolute h-[75%] w-[52%] rounded-full bg-[#af52de]/14 blur-2xl" />
 
-          {/* Left peeking Polaroid */}
-          {prevDisc && (
-            <span className="pointer-events-none absolute left-2 top-1/2 h-[72%] aspect-[4/4.4] -translate-x-[36%] -translate-y-1/2 -rotate-6 overflow-hidden rounded-[12px] bg-[#f8f7fa]/90 p-[5px] pb-[18px] opacity-45 shadow-lg">
-              {prevDisc.imageUrl && (
-                <img src={prevDisc.imageUrl} alt="" className="h-full w-full rounded-[8px] object-cover" />
-              )}
-            </span>
-          )}
+          {DISCS.map((item, idx) => {
+            const offset = getOffset(idx)
+            const isCenter = offset === 0
+            const isVisible = Math.abs(offset) <= 1
+            const itemTitle = item.title.replace(/〖歌ってみた〗/g, '').trim()
 
-          {/* Right peeking Polaroid */}
-          {nextDisc && (
-            <span className="pointer-events-none absolute right-2 top-1/2 h-[72%] aspect-[4/4.4] translate-x-[36%] -translate-y-1/2 rotate-6 overflow-hidden rounded-[12px] bg-[#f8f7fa]/90 p-[5px] pb-[18px] opacity-45 shadow-lg">
-              {nextDisc.imageUrl && (
-                <img src={nextDisc.imageUrl} alt="" className="h-full w-full rounded-[8px] object-cover" />
-              )}
-            </span>
-          )}
-
-          {/* Center Active Rounded Polaroid Card */}
-          <AnimatePresence mode="popLayout" initial={false}>
-            <m.span
-              key={safeIndex}
-              style={{ rotateX, rotateY }}
-              initial={reduceMotion ? false : { opacity: 0, scale: 0.9, x: 42, rotate: 4 }}
-              animate={{ opacity: 1, scale: 1, x: 0, rotate: -1.2 }}
-              exit={reduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.88, x: -46, rotate: -6 }}
-              transition={{ duration: 0.48, ease: EASE }}
-              className="relative z-10 flex h-[86%] aspect-[4/4.5] flex-col rounded-[14px] bg-[#fcfbfe] p-[6px] pb-[8px] shadow-[0_18px_38px_-10px_rgba(0,0,0,0.65)]"
-            >
-              {/* Rounded Photo Frame */}
-              <span className="relative min-h-0 flex-1 overflow-hidden rounded-[10px] bg-[#1d1d1f]">
-                {disc.imageUrl ? (
-                  <img
-                    src={disc.imageUrl}
-                    alt={disc.title}
-                    className="h-full w-full object-cover"
-                  />
-                ) : (
-                  <span className="block h-full w-full bg-gradient-to-br from-[#af52de] to-[#1d1d1f]" />
-                )}
-              </span>
-
-              {/* Polaroid Bottom Chin */}
-              <span className="mt-1.5 flex items-center justify-between gap-1.5 px-1">
-                <span className="truncate text-[10px] font-semibold tracking-[-0.01em] text-[#1d1d1f]">
-                  {shortTitle}
+            return (
+              <m.span
+                key={`${item.title}-${idx}`}
+                initial={false}
+                animate={{
+                  x: `${offset * 78}%`,
+                  scale: isCenter ? 1 : 0.82,
+                  rotate: isCenter ? -1 : offset * 7,
+                  opacity: isCenter ? 1 : isVisible ? 0.55 : 0,
+                  zIndex: isCenter ? 20 : isVisible ? 10 : 0,
+                }}
+                transition={slideSpring}
+                style={isCenter ? { rotateX, rotateY } : undefined}
+                className="pointer-events-none absolute flex h-[86%] aspect-[4/4.5] flex-col rounded-[14px] border border-[#1d1d1f]/[0.07] bg-white p-[6px] pb-[8px] shadow-[0_14px_34px_-12px_rgba(29,29,31,0.28)]"
+              >
+                <span className="relative min-h-0 flex-1 overflow-hidden rounded-[10px] bg-[#1d1d1f]">
+                  {item.imageUrl ? (
+                    <img
+                      src={item.imageUrl}
+                      alt={isCenter ? item.title : ''}
+                      className="h-full w-full object-cover"
+                    />
+                  ) : (
+                    <span className="block h-full w-full bg-gradient-to-br from-[#af52de] to-[#1d1d1f]" />
+                  )}
                 </span>
-                <span className="inline-flex shrink-0 items-center gap-1 text-[9px] font-semibold text-[#af52de] tabular-nums">
-                  <span className="h-1.5 w-1.5 rounded-full bg-[#af52de]" />
-                  {String(safeIndex + 1).padStart(2, '0')}
+                <span className="mt-1.5 flex items-center justify-between gap-1.5 px-1">
+                  <span className="truncate text-[10px] font-semibold tracking-[-0.01em] text-[#1d1d1f]">
+                    {itemTitle}
+                  </span>
+                  <span className="inline-flex shrink-0 items-center gap-1 text-[9px] font-semibold text-[#af52de] tabular-nums">
+                    <span className="h-1.5 w-1.5 rounded-full bg-[#af52de]" />
+                    {String(idx + 1).padStart(2, '0')}
+                  </span>
                 </span>
-              </span>
-            </m.span>
-          </AnimatePresence>
+              </m.span>
+            )
+          })}
 
           {/* Subtle Polaroid Camera Flash Pulse on Click */}
           <m.span
             aria-hidden
-            animate={{ opacity: flashing ? 0.65 : 0 }}
-            transition={{ duration: 0.18 }}
-            className="pointer-events-none absolute inset-0 z-20 bg-white"
+            animate={{ opacity: flashing ? 0.55 : 0 }}
+            transition={{ duration: 0.16 }}
+            className="pointer-events-none absolute inset-0 z-30 bg-white"
           />
         </span>
       </m.button>
