@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { domAnimation, LazyMotion } from 'motion/react'
 import { TaeohHero, type TaeohShowcaseDisc } from '@/components/TaeohHero'
 import { SongsSection } from '@/components/SongsSection'
 import { MerchSection } from '@/components/MerchSection'
+import { DeepDiveTimeline } from '@/components/DeepDiveTimeline'
 import { BrandStrip } from '@/components/BrandStrip'
 import { AdminModal } from '@/components/AdminModal'
 import { SEED_MERCH, SEED_SONGS } from '@/data/seed'
@@ -56,6 +58,7 @@ export function App() {
   }, [songs])
 
   return (
+    <LazyMotion features={domAnimation}>
     <div className="min-h-screen bg-[#f5f5f7] text-[#1d1d1f]">
       <TaeohHero
         brand={{ name: 'TAeOH', href: '#top' }}
@@ -99,6 +102,7 @@ export function App() {
           { label: 'YouTube', href: 'https://www.youtube.com/c/TAeOH' },
           { label: 'Songs', href: '#songs' },
           { label: 'Merch', href: '#merch' },
+          { label: 'Timeline', href: '#timeline' },
         ]}
         onSelectSongFilter={setSongFilter}
         onOpenAdmin={() => setAdminOpen(true)}
@@ -113,6 +117,7 @@ export function App() {
           dataSource={dataSource}
         />
         <MerchSection items={merch} />
+        <DeepDiveTimeline />
         <BrandStrip />
       </main>
 
@@ -131,6 +136,7 @@ export function App() {
         dataSource={dataSource}
       />
     </div>
+    </LazyMotion>
   )
 }
 

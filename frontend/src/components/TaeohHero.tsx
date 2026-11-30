@@ -777,6 +777,12 @@ const HeroNavbar = () => {
                   </ul>
                 </NavigationMenuContent>
               </NavigationMenuItem>
+
+              <NavigationMenuItem>
+                <NavigationMenuLink href="#timeline" className={navigationMenuTriggerStyle()}>
+                  Timeline
+                </NavigationMenuLink>
+              </NavigationMenuItem>
             </NavigationMenuList>
           </NavigationMenu>
         </m.div>
@@ -884,6 +890,15 @@ const HeroNavbar = () => {
               >
                 <span>Merchandise</span>
                 <ShoppingBagIcon className="h-4 w-4 text-[#af52de]" />
+              </button>
+
+              <button
+                type="button"
+                onClick={() => goToSection('timeline')}
+                className="flex h-12 items-center justify-between rounded-2xl px-4 text-left text-[17px] font-semibold text-[#1d1d1f] transition active:bg-[#f5f5f7]"
+              >
+                <span>Dive Timeline</span>
+                <span className="font-mono-tech text-[11px] text-[#af52de]">0m → 400m</span>
               </button>
 
               {NAV_CTA && (
