@@ -33,12 +33,18 @@ public class DataSeeder implements CommandLineRunner {
 
     @Override
     public void run(String... args) {
-        // Ensure 'featured' columns exist on pre-existing PostgreSQL tables safely
+        // Ensure 'featured' and unlimited TEXT image columns exist on pre-existing PostgreSQL tables
         jdbcTemplate.execute(
                 "ALTER TABLE IF EXISTS public.merch_items ADD COLUMN IF NOT EXISTS featured BOOLEAN NOT NULL DEFAULT TRUE"
         );
         jdbcTemplate.execute(
                 "ALTER TABLE IF EXISTS public.songs ADD COLUMN IF NOT EXISTS featured BOOLEAN NOT NULL DEFAULT FALSE"
+        );
+        jdbcTemplate.execute(
+                "ALTER TABLE IF EXISTS public.merch_items ALTER COLUMN image_url TYPE TEXT"
+        );
+        jdbcTemplate.execute(
+                "ALTER TABLE IF EXISTS public.songs ALTER COLUMN cover_url TYPE TEXT"
         );
 
         if (adminUserRepository.findByUsername(defaultAdminUsername).isEmpty()) {

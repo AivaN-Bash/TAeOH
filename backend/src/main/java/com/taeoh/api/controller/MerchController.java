@@ -30,7 +30,7 @@ public class MerchController {
     public MerchItem createMerch(@Valid @RequestBody MerchRequest request) {
         MerchItem item = new MerchItem();
         item.setName(request.name());
-        item.setEditionLabel(request.editionLabel());
+        item.setEditionLabel(request.editionLabel() != null && !request.editionLabel().isBlank() ? request.editionLabel() : "LIMITED EDITION");
         item.setDescription(request.description());
         item.setPrice(request.price());
         item.setStatus(request.status());
@@ -45,7 +45,7 @@ public class MerchController {
         MerchItem item = merchItemRepository.findById(id)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Merch item not found"));
         item.setName(request.name());
-        item.setEditionLabel(request.editionLabel());
+        item.setEditionLabel(request.editionLabel() != null && !request.editionLabel().isBlank() ? request.editionLabel() : "LIMITED EDITION");
         item.setDescription(request.description());
         item.setPrice(request.price());
         item.setStatus(request.status());

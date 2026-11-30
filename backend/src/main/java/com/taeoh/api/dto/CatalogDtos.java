@@ -19,7 +19,7 @@ public class CatalogDtos {
 
     public record MerchRequest(
             @NotBlank String name,
-            @NotBlank String editionLabel,
+            String editionLabel,
             @NotBlank String description,
             @NotBlank String price,
             @NotBlank String status,
