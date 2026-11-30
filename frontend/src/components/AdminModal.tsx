@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import {
   CheckCircle2Icon,
+  HistoryIcon,
   HomeIcon,
   LockIcon,
   LogOutIcon,
@@ -157,6 +158,14 @@ export function AdminModal({
   const [tab, setTab] = useState<'songs' | 'merch' | 'copy'>('songs')
   const [copySection, setCopySection] = useState<SiteCopySection>('hero')
   const [copyDraft, setCopyDraft] = useState<SiteCopy>(siteCopy)
+  const [previousCopy, setPreviousCopy] = useState<SiteCopy | null>(() => {
+    try {
+      const raw = localStorage.getItem('taeoh_site_copy_prev')
+      return raw ? (JSON.parse(raw) as SiteCopy) : null
+    } catch {
+      return null
+    }
+  })
   const [view, setView] = useState<'form' | 'list'>('list')
   const [editingSongId, setEditingSongId] = useState<number | null>(null)
   const [editingMerchId, setEditingMerchId] = useState<number | null>(null)
@@ -440,6 +449,15 @@ export function AdminModal({
     }
   }
 
+  const snapshotPreviousCopy = (snapshot: SiteCopy) => {
+    setPreviousCopy(snapshot)
+    try {
+      localStorage.setItem('taeoh_site_copy_prev', JSON.stringify(snapshot))
+    } catch {
+      // Ignore storage quota errors
+    }
+  }
+
   const handleSaveSiteCopy = async (e: React.FormEvent) => {
     e.preventDefault()
     setErrorMsg(null)
@@ -450,6 +468,7 @@ export function AdminModal({
       for (const [k, v] of Object.entries(copyDraft)) {
         payload[k] = v
       }
+      snapshotPreviousCopy({ ...siteCopy })
       await saveSiteCopy(payload)
       onSiteCopyChange({ ...copyDraft })
       await onCatalogUpdated()
@@ -461,6 +480,27 @@ export function AdminModal({
     } finally {
       setLoading(false)
     }
+  }
+
+  const handleLoadPreviousCopy = () => {
+    setErrorMsg(null)
+    const hasUnsavedChanges = JSON.stringify(copyDraft) !== JSON.stringify(siteCopy)
+    if (hasUnsavedChanges) {
+      setCopyDraft({ ...siteCopy })
+      setStatusMsg('Restored your currently live text.')
+      return
+    }
+    if (previousCopy) {
+      setCopyDraft({ ...previousCopy })
+      setStatusMsg('Loaded previous saved text — click Save Site Text to publish.')
+    }
+  }
+
+  const handleResetAllToDefault = () => {
+    setErrorMsg(null)
+    snapshotPreviousCopy({ ...copyDraft })
+    setCopyDraft({ ...DEFAULT_SITE_COPY })
+    setStatusMsg('Reset all text to default — click Save Site Text to publish (or Load Previous to undo).')
   }
 
   const handleResetCopySection = () => {
@@ -1391,14 +1431,36 @@ export function AdminModal({
                   </div>
                 )}
 
-                <button
-                  type="submit"
-                  disabled={loading}
-                  className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-full bg-[#1d1d1f] text-[14px] font-semibold text-white transition hover:bg-[#a288c7] disabled:opacity-50"
-                >
-                  <SaveIcon className="h-4 w-4" />
-                  {loading ? 'Saving...' : 'Save Site Text'}
-                </button>
+                <div className="space-y-2.5 pt-1">
+                  <button
+                    type="submit"
+                    disabled={loading}
+                    className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-full bg-[#1d1d1f] text-[14px] font-semibold text-white transition hover:bg-[#a288c7] disabled:opacity-50"
+                  >
+                    <SaveIcon className="h-4 w-4" />
+                    {loading ? 'Saving...' : 'Save Site Text'}
+                  </button>
+
+                  <div className="grid grid-cols-2 gap-2.5">
+                    <button
+                      type="button"
+                      onClick={handleLoadPreviousCopy}
+                      disabled={!previousCopy && JSON.stringify(copyDraft) === JSON.stringify(siteCopy)}
+                      className="inline-flex h-10 items-center justify-center gap-1.5 rounded-full bg-[#f5f5f7] px-3 text-[12px] font-semibold text-[#1d1d1f] transition hover:bg-[#f2eef8] hover:text-[#6f5894] disabled:opacity-40"
+                    >
+                      <HistoryIcon className="h-3.5 w-3.5" />
+                      Load Previous
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleResetAllToDefault}
+                      className="inline-flex h-10 items-center justify-center gap-1.5 rounded-full bg-[#f5f5f7] px-3 text-[12px] font-semibold text-[#6e6e73] transition hover:bg-red-50 hover:text-red-600"
+                    >
+                      <RotateCcwIcon className="h-3.5 w-3.5" />
+                      Reset All to Default
+                    </button>
+                  </div>
+                </div>
               </form>
             )}
           </div>
