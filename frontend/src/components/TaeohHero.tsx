@@ -1669,7 +1669,7 @@ const HERO_CSS = `
   --color-ea-paper: #ede6f5;
 
   --font-ea-display: 'Syne', 'Anton', ui-sans-serif, system-ui, sans-serif;
-  --font-ea-sans: 'Plus Jakarta Sans', 'Noto Sans Thai', -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-ea-sans: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Noto Sans Thai', 'Helvetica Neue', sans-serif;
   --font-ea-mono: 'IBM Plex Mono', ui-monospace, monospace;
 }
 

@@ -164,108 +164,48 @@ export function SongsSection({
           <div className="grid grid-cols-1 gap-x-6 gap-y-10 md:grid-cols-2 xl:grid-cols-3">
             {filtered.map((song, idx) => {
               const num = String(idx + 1).padStart(2, '0')
-              const styleVariant = idx % 3
 
               return (
                 <article key={song.id} className="group flex flex-col">
-                  {/* Strict fixed aspect-[16/10] frame with absolute inset-0 inner wrapper so all 3 variants match 100% */}
+                  {/* Unified TRACK 04 editorial card style with locked 16:10 frame */}
                   <button
                     type="button"
                     onClick={() => openYoutube(song.youtubeId)}
-                    className="relative block aspect-[16/10] w-full overflow-hidden bg-white text-left text-[#1d1d1f] shadow-[0_24px_50px_-24px_rgba(29,29,31,0.55)] transition duration-500 group-hover:-translate-y-1.5"
+                    className="relative block aspect-[16/10] w-full overflow-hidden rounded-2xl bg-white text-left text-[#1d1d1f] shadow-[0_24px_50px_-24px_rgba(29,29,31,0.55)] transition duration-500 group-hover:-translate-y-1.5"
                   >
                     <div className="absolute inset-0 flex flex-col">
-                      {styleVariant === 0 && (
-                        <>
-                          {/* Variant A: White top strip + artwork below */}
-                          <div className="flex h-[46px] shrink-0 items-center justify-between gap-3 bg-white px-4">
-                            <span className="font-display truncate text-[20px] leading-none font-extrabold tracking-tight text-[#1d1d1f] uppercase">
-                              TRACK {num}
-                            </span>
-                            <span className="font-mono-tech shrink-0 text-[10px] tracking-[0.16em] text-[#6e6e73] uppercase">
-                              {song.duration} · {song.artist}
-                            </span>
-                          </div>
-                          <div className="relative min-h-0 flex-1 overflow-hidden bg-[#1d1d1f]">
-                            <img
-                              src={song.coverUrl}
-                              alt={song.title}
-                              className="h-full w-full object-cover transition duration-700 group-hover:scale-105"
-                            />
-                            <div className="absolute inset-0 bg-gradient-to-t from-[#1d1d1f]/75 via-transparent to-transparent opacity-65 transition group-hover:opacity-85" />
-                            <div className="absolute right-3 bottom-3 left-3 flex items-end justify-between gap-2 text-white">
-                              <p className="line-clamp-1 text-xs font-semibold tracking-wide">
-                                {song.title}
-                              </p>
-                              <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-[#af52de] text-white transition group-hover:scale-110">
-                                <PlayIcon className="h-3.5 w-3.5 fill-current" />
-                              </span>
-                            </div>
-                          </div>
-                        </>
-                      )}
+                      {/* Crisp white Apple-styled top bar */}
+                      <div className="flex h-[48px] shrink-0 items-center justify-between gap-3 bg-white px-4">
+                        <span className="font-display truncate text-[19px] leading-none font-extrabold tracking-tight text-[#1d1d1f] uppercase">
+                          TRACK {num}
+                        </span>
+                        <span className="shrink-0 text-[12px] font-medium tracking-[-0.01em] text-[#6e6e73]">
+                          {song.duration} · {song.artist}
+                        </span>
+                      </div>
 
-                      {styleVariant === 1 && (
-                        <>
-                          {/* Variant B: Artwork on top + Instrument Serif bottom strip */}
-                          <div className="relative min-h-0 flex-1 overflow-hidden bg-[#1d1d1f]">
-                            <img
-                              src={song.coverUrl}
-                              alt={song.title}
-                              className="h-full w-full object-cover transition duration-700 group-hover:scale-105"
-                            />
-                            <span className="absolute top-3 right-3 grid h-8 w-8 place-items-center rounded-full bg-[#1d1d1f]/80 text-white backdrop-blur-md transition group-hover:bg-[#af52de]">
-                              <PlayIcon className="h-3.5 w-3.5 fill-current" />
-                            </span>
-                          </div>
-                          <div className="flex h-[46px] shrink-0 items-center justify-between gap-3 bg-white px-4">
-                            <span className="font-serif-editorial text-[28px] leading-none tracking-tight text-[#1d1d1f] uppercase">
-                              TRACK {num}
-                            </span>
-                            <div className="min-w-0 text-right">
-                              <p className="truncate text-[11px] font-bold text-[#1d1d1f]">{song.title}</p>
-                              <p className="font-mono-tech text-[10px] text-[#af52de] uppercase">
-                                {song.artist} · {song.duration}
-                              </p>
-                            </div>
-                          </div>
-                        </>
-                      )}
-
-                      {styleVariant === 2 && (
-                        <>
-                          {/* Variant C: Full-bleed artwork with bold condensed Impact overlay */}
-                          <div className="relative h-full w-full overflow-hidden bg-[#1d1d1f]">
-                            <img
-                              src={song.coverUrl}
-                              alt={song.title}
-                              className="h-full w-full object-cover transition duration-700 group-hover:scale-105"
-                            />
-                            <div className="absolute inset-0 bg-gradient-to-t from-[#1d1d1f]/90 via-[#1d1d1f]/20 to-transparent" />
-                            <div className="absolute top-3 right-3 left-3 flex items-center justify-between text-white">
-                              <span className="font-mono-tech rounded-full bg-black/55 px-2.5 py-1 text-[10px] tracking-[0.14em] uppercase backdrop-blur-md">
-                                {song.artist} · {song.duration}
-                              </span>
-                              <span className="grid h-8 w-8 place-items-center rounded-full bg-white text-[#1d1d1f] transition group-hover:bg-[#af52de] group-hover:text-white">
-                                <PlayIcon className="h-3.5 w-3.5 fill-current" />
-                              </span>
-                            </div>
-                            <div className="absolute right-3 bottom-2.5 left-3 flex items-end justify-between gap-2">
-                              <span className="font-impact text-[clamp(32px,3vw,44px)] leading-[0.88] text-white uppercase drop-shadow-md">
-                                TRACK {num}
-                              </span>
-                              <p className="line-clamp-2 max-w-[55%] text-right text-[11px] font-semibold text-white/90">
-                                {song.title}
-                              </p>
-                            </div>
-                          </div>
-                        </>
-                      )}
+                      {/* Full-bleed artwork */}
+                      <div className="relative min-h-0 flex-1 overflow-hidden bg-[#1d1d1f]">
+                        <img
+                          src={song.coverUrl}
+                          alt={song.title}
+                          className="h-full w-full object-cover transition duration-700 group-hover:scale-105"
+                        />
+                        <div className="absolute inset-0 bg-gradient-to-t from-[#1d1d1f]/75 via-transparent to-transparent opacity-65 transition group-hover:opacity-85" />
+                        <div className="absolute right-3.5 bottom-3 left-3.5 flex items-end justify-between gap-2 text-white">
+                          <p className="line-clamp-1 text-[13px] font-semibold tracking-[-0.01em]">
+                            {song.title}
+                          </p>
+                          <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-[#af52de] text-white shadow-md transition group-hover:scale-110">
+                            <PlayIcon className="h-3.5 w-3.5 fill-current" />
+                          </span>
+                        </div>
+                      </div>
                     </div>
                   </button>
 
                   {/* Caption Bar beneath card */}
-                  <div className="mt-2.5 flex items-center justify-between text-[11px] font-bold tracking-[0.14em] uppercase">
+                  <div className="mt-2.5 flex items-center justify-between text-[12px] font-medium tracking-[-0.01em]">
                     <button
                       type="button"
                       onClick={() => openYoutube(song.youtubeId)}
@@ -274,7 +214,7 @@ export function SongsSection({
                       <span className="truncate">{song.title}</span>
                       <ArrowUpRightIcon className="h-3.5 w-3.5 shrink-0" />
                     </button>
-                    <span className="font-mono-tech ml-3 shrink-0 text-white/85">
+                    <span className="ml-3 shrink-0 text-white/80">
                       {idx + 1}/{filtered.length}
                     </span>
                   </div>
