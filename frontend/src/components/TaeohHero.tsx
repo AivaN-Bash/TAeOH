@@ -13,7 +13,8 @@ import {
   useTransform,
 } from 'motion/react'
 import type { MotionStyle, Transition } from 'motion/react'
-import { ArrowRightIcon, ArrowUpRightIcon, LockIcon, Disc3Icon, ShoppingBagIcon, SparklesIcon } from 'lucide-react'
+import { ArrowRightIcon, ArrowUpRightIcon, LockIcon, Disc3Icon, ShoppingBagIcon } from 'lucide-react'
+import { TaeohLogo } from '@/components/TaeohLogo'
 import {
   NavigationMenu,
   NavigationMenuContent,
@@ -617,19 +618,23 @@ const HeroNavbar = () => {
   return (
     <header className="ea-wrap relative z-40">
       <div className="flex flex-wrap items-center justify-between gap-3 py-4 lg:h-[84px] lg:flex-nowrap lg:py-0">
-        {/* Left: Status + Brand */}
+        {/* Left: Iconic Logo Mark + Status */}
         <div className="flex items-center gap-5">
           <a
             href={BRAND.href}
-            className="font-ea-display text-ea-accent overflow-y-clip text-[24px] leading-none font-extrabold tracking-[-0.04em] uppercase sm:text-[28px]"
+            aria-label={BRAND.name}
+            className="group inline-flex items-center gap-2.5 overflow-y-clip"
           >
             <m.span
-              className="block"
+              className="inline-flex items-center gap-2.5"
               initial={{ transform: 'translateY(105%)' }}
               animate={started ? { transform: 'translateY(0%)' } : undefined}
               transition={reveal(reduceMotion, MOTION.delays.nav, 0.9)}
             >
-              {BRAND.name}
+              <TaeohLogo size={32} className="transition duration-300 group-hover:scale-105" />
+              <span className="text-[13px] font-semibold tracking-[0.04em] text-[#1d1d1f]">
+                {BRAND.name}
+              </span>
             </m.span>
           </a>
 
@@ -733,7 +738,7 @@ const HeroNavbar = () => {
               <NavigationMenuItem>
                 <NavigationMenuTrigger>Merch</NavigationMenuTrigger>
                 <NavigationMenuContent>
-                  <ul className="grid w-[300px] gap-2 p-4 sm:w-[380px]">
+                  <ul className="grid w-[300px] gap-2 p-4 sm:w-[340px]">
                     <li>
                       <a
                         href="#merch"
@@ -750,30 +755,8 @@ const HeroNavbar = () => {
                         </div>
                       </a>
                     </li>
-                    <li>
-                      <a
-                        href="#about"
-                        className="flex items-start gap-3 rounded-xl p-3 transition hover:bg-[#ede6f5]"
-                      >
-                        <SparklesIcon className="mt-0.5 h-5 w-5 shrink-0 text-[#5e5ce6]" />
-                        <div>
-                          <div className="text-xs font-bold tracking-wider text-[#1d1d1f] uppercase">
-                            Starlight Story
-                          </div>
-                          <p className="mt-0.5 text-xs text-[#6e6e73]">
-                            2021–2024 milestones, stats &amp; community highlights.
-                          </p>
-                        </div>
-                      </a>
-                    </li>
                   </ul>
                 </NavigationMenuContent>
-              </NavigationMenuItem>
-
-              <NavigationMenuItem>
-                <NavigationMenuLink href="#about" className={navigationMenuTriggerStyle()}>
-                  About
-                </NavigationMenuLink>
               </NavigationMenuItem>
             </NavigationMenuList>
           </NavigationMenu>

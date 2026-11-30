@@ -25,7 +25,7 @@ public class Song {
     @Column(name = "youtube_id", nullable = false)
     private String youtubeId;
 
-    @Column(name = "cover_url", nullable = false)
+    @Column(name = "cover_url", nullable = false, columnDefinition = "text")
     private String coverUrl;
 
     @Column(name = "categories", columnDefinition = "text[]", nullable = false)

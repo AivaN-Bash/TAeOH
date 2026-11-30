@@ -1,5 +1,6 @@
-import { useState } from 'react'
-import { LockIcon, LogOutIcon, PlusIcon, Trash2Icon, XIcon } from 'lucide-react'
+import { useRef, useState } from 'react'
+import { CheckCircle2Icon, ImagePlusIcon, LockIcon, LogOutIcon, PlusIcon, Trash2Icon, XIcon } from 'lucide-react'
+import { TaeohLogo } from '@/components/TaeohLogo'
 import { createMerch, createSong, deleteMerch, deleteSong, loginAdmin, setStoredToken } from '@/lib/api'
 import type { MerchItem, Song, SongCategory } from '@/types'
 
@@ -18,6 +19,126 @@ interface AdminModalProps {
   dataSource: 'api' | 'local'
 }
 
+/** Extracts a YouTube Video ID from a full URL or raw ID */
+function extractYoutubeId(input: string): string {
+  const trimmed = input.trim()
+  const match = trimmed.match(/(?:v=|\/embed\/|youtu\.be\/|\/shorts\/)([a-zA-Z0-9_-]{11})/)
+  return match ? match[1] : trimmed
+}
+
+/** Compresses a dropped/selected image file to a lightweight JPEG Data URL for direct DB storage */
+function compressImageFile(file: File, maxWidth = 900): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader()
+    reader.onerror = () => reject(new Error('Could not read image file'))
+    reader.onload = () => {
+      const img = new Image()
+      img.onerror = () => reject(new Error('Invalid image file'))
+      img.onload = () => {
+        const scale = Math.min(1, maxWidth / img.width)
+        const canvas = document.createElement('canvas')
+        canvas.width = Math.round(img.width * scale)
+        canvas.height = Math.round(img.height * scale)
+        const ctx = canvas.getContext('2d')
+        if (!ctx) {
+          resolve(reader.result as string)
+          return
+        }
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height)
+        resolve(canvas.toDataURL('image/jpeg', 0.82))
+      }
+      img.src = reader.result as string
+    }
+    reader.readAsDataURL(file)
+  })
+}
+
+interface PhotoDropzoneProps {
+  value: string
+  onChange: (dataUrl: string) => void
+  label: string
+}
+
+function PhotoDropzone({ value, onChange, label }: PhotoDropzoneProps) {
+  const inputRef = useRef<HTMLInputElement>(null)
+  const [dragging, setDragging] = useState(false)
+  const [processing, setProcessing] = useState(false)
+
+  const handleFile = async (file?: File) => {
+    if (!file || !file.type.startsWith('image/')) return
+    setProcessing(true)
+    try {
+      const compressed = await compressImageFile(file)
+      onChange(compressed)
+    } finally {
+      setProcessing(false)
+    }
+  }
+
+  return (
+    <div>
+      <label className="mb-2 block text-[13px] font-medium text-[#1d1d1f]">{label}</label>
+      <input
+        ref={inputRef}
+        type="file"
+        accept="image/*"
+        className="hidden"
+        onChange={e => void handleFile(e.target.files?.[0])}
+      />
+
+      {value ? (
+        <div className="group relative overflow-hidden rounded-2xl border border-[#1d1d1f]/10 bg-[#f5f5f7]">
+          <img src={value} alt="Preview" className="h-44 w-full object-cover" />
+          <div className="absolute inset-0 flex items-center justify-center gap-2 bg-black/40 opacity-0 backdrop-blur-[2px] transition group-hover:opacity-100">
+            <button
+              type="button"
+              onClick={() => inputRef.current?.click()}
+              className="rounded-full bg-white px-4 py-2 text-xs font-semibold text-[#1d1d1f] shadow hover:bg-[#f5f5f7]"
+            >
+              Change Photo
+            </button>
+            <button
+              type="button"
+              onClick={() => onChange('')}
+              className="rounded-full bg-black/70 px-4 py-2 text-xs font-semibold text-white hover:bg-red-600"
+            >
+              Remove
+            </button>
+          </div>
+        </div>
+      ) : (
+        <button
+          type="button"
+          onClick={() => inputRef.current?.click()}
+          onDragOver={e => {
+            e.preventDefault()
+            setDragging(true)
+          }}
+          onDragLeave={() => setDragging(false)}
+          onDrop={e => {
+            e.preventDefault()
+            setDragging(false)
+            void handleFile(e.dataTransfer.files?.[0])
+          }}
+          className={`flex h-40 w-full flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed px-6 text-center transition ${
+            dragging
+              ? 'border-[#af52de] bg-[#af52de]/8'
+              : 'border-[#1d1d1f]/15 bg-[#f5f5f7]/70 hover:border-[#af52de]/60 hover:bg-[#f5f5f7]'
+          }`}
+        >
+          <div className="grid h-11 w-11 place-items-center rounded-full bg-white text-[#af52de] shadow-sm">
+            <ImagePlusIcon className="h-5 w-5" />
+          </div>
+          <p className="text-sm font-semibold text-[#1d1d1f]">
+            {processing ? 'Preparing photo...' : 'Drop a photo here, or click to choose'}
+          </p>
+          <p className="text-xs text-[#6e6e73]">PNG, JPG, or WebP from your device</p>
+        </button>
+      )}
+    </div>
+  )
+}
+
 export function AdminModal({
   open,
   onClose,
@@ -33,6 +154,7 @@ export function AdminModal({
   dataSource,
 }: AdminModalProps) {
   const [tab, setTab] = useState<'songs' | 'merch'>('songs')
+  const [view, setView] = useState<'add' | 'list'>('add')
   const [username, setUsername] = useState('admin')
   const [password, setPassword] = useState('')
   const [statusMsg, setStatusMsg] = useState<string | null>(null)
@@ -43,17 +165,17 @@ export function AdminModal({
   const [title, setTitle] = useState('')
   const [artist, setArtist] = useState('TAeOH')
   const [duration, setDuration] = useState('3:45')
-  const [youtubeId, setYoutubeId] = useState('')
-  const [coverUrl, setCoverUrl] = useState('/images/Song_1.jpg')
+  const [youtubeInput, setYoutubeInput] = useState('')
+  const [coverUrl, setCoverUrl] = useState('')
   const [selectedCategories, setSelectedCategories] = useState<SongCategory[]>(['cover', 'taeoh'])
 
   // Merch form state
   const [merchName, setMerchName] = useState('')
-  const [editionLabel, setEditionLabel] = useState('DROP 03 / LIMITED')
+  const [editionLabel, setEditionLabel] = useState('LIMITED EDITION')
   const [merchDesc, setMerchDesc] = useState('')
-  const [price, setPrice] = useState('฿390 THB')
-  const [merchImageUrl, setMerchImageUrl] = useState('/images/Merch_1.jpg')
-  const [googleFormUrl, setGoogleFormUrl] = useState('https://docs.google.com/forms/d/e/your-form-id/viewform')
+  const [price, setPrice] = useState('฿290 THB')
+  const [merchImageUrl, setMerchImageUrl] = useState('')
+  const [googleFormUrl, setGoogleFormUrl] = useState('')
 
   if (!open) return null
 
@@ -71,12 +193,10 @@ export function AdminModal({
     try {
       await loginAdmin(username, password)
       onAuthChange(true)
-      setStatusMsg('Authenticated via Spring Boot JWT.')
+      setStatusMsg('Signed in successfully.')
       setPassword('')
     } catch {
-      setErrorMsg(
-        'Authentication failed. Verify your credentials and ensure the Spring Boot API is reachable.'
-      )
+      setErrorMsg('Wrong username or password. Please try again.')
     } finally {
       setLoading(false)
     }
@@ -85,42 +205,51 @@ export function AdminModal({
   const handleLogout = () => {
     setStoredToken(null)
     onAuthChange(false)
-    setStatusMsg('Signed out.')
+    setStatusMsg(null)
+    setErrorMsg(null)
   }
 
   const handleAddSong = async (e: React.FormEvent) => {
     e.preventDefault()
     setErrorMsg(null)
     setStatusMsg(null)
-    setLoading(true)
+
+    const finalCover = coverUrl || '/images/Song_1.jpg'
+    const cleanYoutubeId = extractYoutubeId(youtubeInput)
     const cats: SongCategory[] = selectedCategories.length > 0 ? selectedCategories : ['cover']
+
+    setLoading(true)
     try {
       await createSong({
         title,
         artist,
         duration,
-        youtubeId,
-        coverUrl,
+        youtubeId: cleanYoutubeId,
+        coverUrl: finalCover,
         categories: cats,
         releaseYear: new Date().getFullYear(),
       })
       await onCatalogUpdated()
-      setStatusMsg('Song saved to Supabase via Spring Boot API.')
+      setStatusMsg('Song published!')
+      setTitle('')
+      setYoutubeInput('')
+      setCoverUrl('')
     } catch {
       onLocalSongAdd({
         id: Date.now(),
         title,
         artist,
         duration,
-        youtubeId,
-        coverUrl,
+        youtubeId: cleanYoutubeId,
+        coverUrl: finalCover,
         categories: cats,
         releaseYear: new Date().getFullYear(),
       })
-      setStatusMsg('Song added to local session preview (connect Spring Boot API to persist to Supabase).')
-    } finally {
+      setStatusMsg('Song added to preview.')
       setTitle('')
-      setYoutubeId('')
+      setYoutubeInput('')
+      setCoverUrl('')
+    } finally {
       setLoading(false)
     }
   }
@@ -138,6 +267,8 @@ export function AdminModal({
     e.preventDefault()
     setErrorMsg(null)
     setStatusMsg(null)
+
+    const finalImg = merchImageUrl || '/images/Merch_1.jpg'
     setLoading(true)
     try {
       await createMerch({
@@ -146,11 +277,15 @@ export function AdminModal({
         description: merchDesc,
         price,
         status: 'PRE_ORDER',
-        imageUrl: merchImageUrl,
+        imageUrl: finalImg,
         googleFormUrl,
       })
       await onCatalogUpdated()
-      setStatusMsg('Merch item saved to Supabase via Spring Boot API.')
+      setStatusMsg('Merch item published!')
+      setMerchName('')
+      setMerchDesc('')
+      setMerchImageUrl('')
+      setGoogleFormUrl('')
     } catch {
       onLocalMerchAdd({
         id: Date.now(),
@@ -159,13 +294,15 @@ export function AdminModal({
         description: merchDesc,
         price,
         status: 'PRE_ORDER',
-        imageUrl: merchImageUrl,
+        imageUrl: finalImg,
         googleFormUrl,
       })
-      setStatusMsg('Merch item added to local session preview.')
-    } finally {
+      setStatusMsg('Merch item added to preview.')
       setMerchName('')
       setMerchDesc('')
+      setMerchImageUrl('')
+      setGoogleFormUrl('')
+    } finally {
       setLoading(false)
     }
   }
@@ -183,25 +320,30 @@ export function AdminModal({
     <div
       role="dialog"
       aria-modal="true"
-      aria-label="TAeOH JWT Admin Studio"
-      className="fixed inset-0 z-[100] flex items-center justify-center bg-[#1d1d1f]/75 p-4 backdrop-blur-md"
+      aria-label="TAeOH Studio"
+      className="fixed inset-0 z-[100] flex items-center justify-center bg-black/50 p-4 backdrop-blur-md"
     >
-      <div className="relative max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-3xl border border-[#1d1d1f]/15 bg-[#f5f5f7] p-6 text-[#1d1d1f] shadow-2xl sm:p-8">
-        <div className="flex items-start justify-between gap-4 border-b border-[#1d1d1f]/10 pb-5">
-          <div>
-            <p className="font-mono-tech text-[11px] tracking-[0.2em] text-[#af52de] uppercase">
-              JWT ADMIN STUDIO · {dataSource === 'api' ? 'CONNECTED TO SPRING BOOT' : 'DEMO FALLBACK'}
-            </p>
-            <h2 className="font-display mt-1 text-2xl font-extrabold uppercase">
-              Manage Songs &amp; Merch
-            </h2>
+      <div className="relative max-h-[90vh] w-full max-w-[540px] overflow-y-auto rounded-[28px] bg-white p-6 text-[#1d1d1f] shadow-[0_32px_90px_-20px_rgba(0,0,0,0.4)] sm:p-8">
+        {/* Clean Apple Header */}
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-3">
+            <TaeohLogo size={34} />
+            <div>
+              <h2 className="text-[19px] font-semibold tracking-tight text-[#1d1d1f]">
+                TAeOH Studio
+              </h2>
+              <p className="text-[12px] text-[#6e6e73]">
+                {dataSource === 'api' ? 'Connected to Live Database' : 'Local Preview'}
+              </p>
+            </div>
           </div>
+
           <div className="flex items-center gap-2">
             {isLoggedIn && (
               <button
                 type="button"
                 onClick={handleLogout}
-                className="inline-flex items-center gap-1.5 rounded-full border border-[#1d1d1f]/15 bg-white px-3.5 py-2 text-[11px] font-bold tracking-wider uppercase hover:border-red-500 hover:text-red-600"
+                className="inline-flex h-9 items-center gap-1.5 rounded-full bg-[#f5f5f7] px-3.5 text-xs font-medium text-[#6e6e73] transition hover:bg-red-50 hover:text-red-600"
               >
                 <LogOutIcon className="h-3.5 w-3.5" />
                 Sign Out
@@ -210,33 +352,34 @@ export function AdminModal({
             <button
               type="button"
               onClick={onClose}
-              aria-label="Close admin studio"
-              className="grid h-9 w-9 place-items-center rounded-full bg-white text-[#1d1d1f] hover:bg-[#ede6f5]"
+              aria-label="Close"
+              className="grid h-9 w-9 place-items-center rounded-full bg-[#f5f5f7] text-[#1d1d1f] transition hover:bg-[#e8e8ed]"
             >
               <XIcon className="h-4 w-4" />
             </button>
           </div>
         </div>
 
+        {/* Status Toast */}
         {statusMsg && (
-          <div className="mt-4 rounded-xl border border-[#af52de]/30 bg-[#ede6f5] px-4 py-3 text-xs font-medium text-[#5a1c80]">
-            {statusMsg}
+          <div className="mt-5 flex items-center gap-2 rounded-2xl bg-[#f3e8ff] px-4 py-3 text-[13px] font-medium text-[#6b21a8]">
+            <CheckCircle2Icon className="h-4 w-4 shrink-0 text-[#af52de]" />
+            <span>{statusMsg}</span>
           </div>
         )}
         {errorMsg && (
-          <div className="mt-4 rounded-xl border border-red-300 bg-red-50 px-4 py-3 text-xs font-medium text-red-700">
+          <div className="mt-5 rounded-2xl bg-red-50 px-4 py-3 text-[13px] font-medium text-red-600">
             {errorMsg}
           </div>
         )}
 
         {!isLoggedIn ? (
-          <form onSubmit={handleLogin} className="mt-6 space-y-4">
-            <p className="text-sm text-[#6e6e73]">
-              Sign in with your Spring Boot JWT admin credentials to add songs, edit tracks, or update
-              merchandise Google Form links.
+          <form onSubmit={handleLogin} className="mt-7 space-y-5">
+            <p className="text-[14px] leading-relaxed text-[#6e6e73]">
+              Sign in to upload new songs, drop cover photos from your device, or update merch links.
             </p>
             <div>
-              <label className="font-mono-tech mb-1.5 block text-[11px] tracking-wider uppercase">
+              <label className="mb-1.5 block text-[13px] font-medium text-[#1d1d1f]">
                 Username
               </label>
               <input
@@ -244,11 +387,11 @@ export function AdminModal({
                 required
                 value={username}
                 onChange={e => setUsername(e.target.value)}
-                className="h-11 w-full rounded-xl border border-[#1d1d1f]/15 bg-white px-4 text-sm focus:border-[#af52de] focus:outline-none"
+                className="h-12 w-full rounded-2xl border border-[#d2d2d7] bg-[#fbfbfd] px-4 text-[15px] transition focus:border-[#af52de] focus:bg-white focus:outline-none"
               />
             </div>
             <div>
-              <label className="font-mono-tech mb-1.5 block text-[11px] tracking-wider uppercase">
+              <label className="mb-1.5 block text-[13px] font-medium text-[#1d1d1f]">
                 Password
               </label>
               <input
@@ -256,244 +399,298 @@ export function AdminModal({
                 required
                 value={password}
                 onChange={e => setPassword(e.target.value)}
-                placeholder="Enter admin password"
-                className="h-11 w-full rounded-xl border border-[#1d1d1f]/15 bg-white px-4 text-sm focus:border-[#af52de] focus:outline-none"
+                placeholder="Enter your password"
+                className="h-12 w-full rounded-2xl border border-[#d2d2d7] bg-[#fbfbfd] px-4 text-[15px] transition focus:border-[#af52de] focus:bg-white focus:outline-none"
               />
             </div>
             <button
               type="submit"
               disabled={loading}
-              className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-full bg-[#1d1d1f] text-xs font-bold tracking-[0.16em] text-white uppercase transition hover:bg-[#af52de] disabled:opacity-50"
+              className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-full bg-[#af52de] text-[15px] font-semibold text-white transition hover:bg-[#9b42ca] disabled:opacity-50"
             >
-              <LockIcon className="h-3.5 w-3.5" />
-              {loading ? 'Signing In...' : 'Authenticate with JWT'}
+              <LockIcon className="h-4 w-4" />
+              {loading ? 'Signing In...' : 'Continue'}
             </button>
           </form>
         ) : (
           <div className="mt-6">
-            <div className="mb-6 flex gap-2">
-              <button
-                type="button"
-                onClick={() => setTab('songs')}
-                className={`rounded-full px-4 py-2 text-xs font-bold tracking-wider uppercase ${
-                  tab === 'songs' ? 'bg-[#af52de] text-white' : 'bg-white text-[#1d1d1f]'
-                }`}
-              >
-                Songs ({songs.length})
-              </button>
-              <button
-                type="button"
-                onClick={() => setTab('merch')}
-                className={`rounded-full px-4 py-2 text-xs font-bold tracking-wider uppercase ${
-                  tab === 'merch' ? 'bg-[#af52de] text-white' : 'bg-white text-[#1d1d1f]'
-                }`}
-              >
-                Merch ({merch.length})
-              </button>
+            {/* Apple Segmented Controls */}
+            <div className="flex items-center justify-between gap-3">
+              <div className="inline-flex rounded-full bg-[#f5f5f7] p-1">
+                <button
+                  type="button"
+                  onClick={() => setTab('songs')}
+                  className={`rounded-full px-5 py-1.5 text-[13px] font-semibold transition ${
+                    tab === 'songs' ? 'bg-white text-[#1d1d1f] shadow-sm' : 'text-[#6e6e73]'
+                  }`}
+                >
+                  Songs ({songs.length})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setTab('merch')}
+                  className={`rounded-full px-5 py-1.5 text-[13px] font-semibold transition ${
+                    tab === 'merch' ? 'bg-white text-[#1d1d1f] shadow-sm' : 'text-[#6e6e73]'
+                  }`}
+                >
+                  Merch ({merch.length})
+                </button>
+              </div>
+
+              <div className="inline-flex rounded-full bg-[#f5f5f7] p-1">
+                <button
+                  type="button"
+                  onClick={() => setView('add')}
+                  className={`rounded-full px-3.5 py-1.5 text-[12px] font-semibold transition ${
+                    view === 'add' ? 'bg-[#1d1d1f] text-white' : 'text-[#6e6e73]'
+                  }`}
+                >
+                  + Add
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setView('list')}
+                  className={`rounded-full px-3.5 py-1.5 text-[12px] font-semibold transition ${
+                    view === 'list' ? 'bg-[#1d1d1f] text-white' : 'text-[#6e6e73]'
+                  }`}
+                >
+                  Manage
+                </button>
+              </div>
             </div>
 
-            {tab === 'songs' ? (
-              <div className="space-y-6">
-                <form onSubmit={handleAddSong} className="grid grid-cols-1 gap-3 rounded-2xl bg-white p-5 sm:grid-cols-2">
-                  <div className="sm:col-span-2">
-                    <label className="font-mono-tech mb-1 block text-[10px] uppercase">Song Title</label>
-                    <input
-                      required
-                      value={title}
-                      onChange={e => setTitle(e.target.value)}
-                      placeholder="〖歌ってみた〗New Song Title"
-                      className="h-10 w-full rounded-lg border border-[#1d1d1f]/15 px-3 text-sm"
-                    />
-                  </div>
+            {tab === 'songs' && view === 'add' && (
+              <form onSubmit={handleAddSong} className="mt-6 space-y-5">
+                <PhotoDropzone
+                  label="Cover Photo"
+                  value={coverUrl}
+                  onChange={setCoverUrl}
+                />
+
+                <div>
+                  <label className="mb-1.5 block text-[13px] font-medium text-[#1d1d1f]">
+                    Song Name
+                  </label>
+                  <input
+                    required
+                    value={title}
+                    onChange={e => setTitle(e.target.value)}
+                    placeholder="e.g. Apple (Thai Ver.)"
+                    className="h-11 w-full rounded-2xl border border-[#d2d2d7] bg-[#fbfbfd] px-4 text-[14px] focus:border-[#af52de] focus:bg-white focus:outline-none"
+                  />
+                </div>
+
+                <div className="grid grid-cols-2 gap-3">
                   <div>
-                    <label className="font-mono-tech mb-1 block text-[10px] uppercase">Artist</label>
+                    <label className="mb-1.5 block text-[13px] font-medium text-[#1d1d1f]">
+                      Artist
+                    </label>
                     <input
                       required
                       value={artist}
                       onChange={e => setArtist(e.target.value)}
-                      className="h-10 w-full rounded-lg border border-[#1d1d1f]/15 px-3 text-sm"
+                      className="h-11 w-full rounded-2xl border border-[#d2d2d7] bg-[#fbfbfd] px-4 text-[14px] focus:border-[#af52de] focus:bg-white focus:outline-none"
                     />
                   </div>
                   <div>
-                    <label className="font-mono-tech mb-1 block text-[10px] uppercase">Duration</label>
+                    <label className="mb-1.5 block text-[13px] font-medium text-[#1d1d1f]">
+                      Length
+                    </label>
                     <input
                       required
                       value={duration}
                       onChange={e => setDuration(e.target.value)}
                       placeholder="3:45"
-                      className="h-10 w-full rounded-lg border border-[#1d1d1f]/15 px-3 text-sm"
+                      className="h-11 w-full rounded-2xl border border-[#d2d2d7] bg-[#fbfbfd] px-4 text-[14px] focus:border-[#af52de] focus:bg-white focus:outline-none"
                     />
                   </div>
-                  <div>
-                    <label className="font-mono-tech mb-1 block text-[10px] uppercase">YouTube Video ID</label>
-                    <input
-                      required
-                      value={youtubeId}
-                      onChange={e => setYoutubeId(e.target.value)}
-                      placeholder="UqPC4L_EG2M"
-                      className="h-10 w-full rounded-lg border border-[#1d1d1f]/15 px-3 text-sm"
-                    />
-                  </div>
-                  <div>
-                    <label className="font-mono-tech mb-1 block text-[10px] uppercase">Cover Image Path / URL</label>
-                    <input
-                      required
-                      value={coverUrl}
-                      onChange={e => setCoverUrl(e.target.value)}
-                      className="h-10 w-full rounded-lg border border-[#1d1d1f]/15 px-3 text-sm"
-                    />
-                  </div>
-                  <div className="sm:col-span-2">
-                    <label className="font-mono-tech mb-1.5 block text-[10px] uppercase">Categories</label>
-                    <div className="flex flex-wrap gap-2">
-                      {(['taeoh', 'cover', 'collab', 'original'] as SongCategory[]).map(cat => (
-                        <button
-                          key={cat}
-                          type="button"
-                          onClick={() => toggleCategory(cat)}
-                          className={`rounded-full px-3 py-1 text-[11px] font-bold uppercase ${
-                            selectedCategories.includes(cat)
-                              ? 'bg-[#1d1d1f] text-white'
-                              : 'bg-[#f5f5f7] text-[#6e6e73]'
-                          }`}
-                        >
-                          {cat}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                  <button
-                    type="submit"
-                    disabled={loading}
-                    className="inline-flex h-10 items-center justify-center gap-1.5 rounded-full bg-[#af52de] text-xs font-bold tracking-wider text-white uppercase hover:bg-[#933ec0] sm:col-span-2"
-                  >
-                    <PlusIcon className="h-4 w-4" />
-                    Add Song
-                  </button>
-                </form>
+                </div>
 
-                <ul className="space-y-2">
-                  {songs.map(s => (
-                    <li
-                      key={s.id}
-                      className="flex items-center justify-between gap-3 rounded-xl bg-white px-4 py-3 text-sm"
-                    >
-                      <div className="flex min-w-0 items-center gap-3">
-                        <img src={s.coverUrl} alt="" className="h-10 w-10 rounded-lg object-cover" />
-                        <div className="min-w-0">
-                          <p className="truncate font-semibold">{s.title}</p>
-                          <p className="font-mono-tech text-[11px] text-[#6e6e73]">
-                            {s.artist} · {s.duration}
-                          </p>
-                        </div>
-                      </div>
+                <div>
+                  <label className="mb-1.5 block text-[13px] font-medium text-[#1d1d1f]">
+                    YouTube Link
+                  </label>
+                  <input
+                    required
+                    value={youtubeInput}
+                    onChange={e => setYoutubeInput(e.target.value)}
+                    placeholder="Paste YouTube URL or Video ID"
+                    className="h-11 w-full rounded-2xl border border-[#d2d2d7] bg-[#fbfbfd] px-4 text-[14px] focus:border-[#af52de] focus:bg-white focus:outline-none"
+                  />
+                </div>
+
+                <div>
+                  <label className="mb-2 block text-[13px] font-medium text-[#1d1d1f]">
+                    Tags
+                  </label>
+                  <div className="flex flex-wrap gap-2">
+                    {(['taeoh', 'cover', 'collab', 'original'] as SongCategory[]).map(cat => (
                       <button
+                        key={cat}
                         type="button"
-                        onClick={() => handleDeleteSong(s.id)}
-                        aria-label={`Delete ${s.title}`}
-                        className="rounded-lg p-2 text-[#6e6e73] hover:bg-red-50 hover:text-red-600"
+                        onClick={() => toggleCategory(cat)}
+                        className={`rounded-full px-4 py-1.5 text-[12px] font-semibold capitalize transition ${
+                          selectedCategories.includes(cat)
+                            ? 'bg-[#af52de] text-white'
+                            : 'bg-[#f5f5f7] text-[#6e6e73] hover:bg-[#e8e8ed]'
+                        }`}
                       >
-                        <Trash2Icon className="h-4 w-4" />
+                        {cat === 'taeoh' ? 'TAeOH' : cat}
                       </button>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            ) : (
-              <div className="space-y-6">
-                <form onSubmit={handleAddMerch} className="grid grid-cols-1 gap-3 rounded-2xl bg-white p-5 sm:grid-cols-2">
-                  <div>
-                    <label className="font-mono-tech mb-1 block text-[10px] uppercase">Merch Name</label>
-                    <input
-                      required
-                      value={merchName}
-                      onChange={e => setMerchName(e.target.value)}
-                      placeholder="TAeOH Acrylic Stand"
-                      className="h-10 w-full rounded-lg border border-[#1d1d1f]/15 px-3 text-sm"
-                    />
+                    ))}
                   </div>
+                </div>
+
+                <button
+                  type="submit"
+                  disabled={loading}
+                  className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-full bg-[#1d1d1f] text-[14px] font-semibold text-white transition hover:bg-[#af52de] disabled:opacity-50"
+                >
+                  <PlusIcon className="h-4 w-4" />
+                  {loading ? 'Saving...' : 'Publish Song'}
+                </button>
+              </form>
+            )}
+
+            {tab === 'songs' && view === 'list' && (
+              <ul className="mt-6 space-y-2.5">
+                {songs.map(s => (
+                  <li
+                    key={s.id}
+                    className="flex items-center justify-between gap-3 rounded-2xl bg-[#f5f5f7] p-3"
+                  >
+                    <div className="flex min-w-0 items-center gap-3">
+                      <img src={s.coverUrl} alt="" className="h-12 w-12 rounded-xl object-cover" />
+                      <div className="min-w-0">
+                        <p className="truncate text-[14px] font-semibold text-[#1d1d1f]">{s.title}</p>
+                        <p className="text-[12px] text-[#6e6e73]">
+                          {s.artist} · {s.duration}
+                        </p>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => handleDeleteSong(s.id)}
+                      aria-label={`Delete ${s.title}`}
+                      className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-white text-[#6e6e73] transition hover:bg-red-50 hover:text-red-600"
+                    >
+                      <Trash2Icon className="h-4 w-4" />
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+
+            {tab === 'merch' && view === 'add' && (
+              <form onSubmit={handleAddMerch} className="mt-6 space-y-5">
+                <PhotoDropzone
+                  label="Product Photo"
+                  value={merchImageUrl}
+                  onChange={setMerchImageUrl}
+                />
+
+                <div>
+                  <label className="mb-1.5 block text-[13px] font-medium text-[#1d1d1f]">
+                    Product Name
+                  </label>
+                  <input
+                    required
+                    value={merchName}
+                    onChange={e => setMerchName(e.target.value)}
+                    placeholder="e.g. TAeOH Acrylic Stand"
+                    className="h-11 w-full rounded-2xl border border-[#d2d2d7] bg-[#fbfbfd] px-4 text-[14px] focus:border-[#af52de] focus:bg-white focus:outline-none"
+                  />
+                </div>
+
+                <div className="grid grid-cols-2 gap-3">
                   <div>
-                    <label className="font-mono-tech mb-1 block text-[10px] uppercase">Price</label>
+                    <label className="mb-1.5 block text-[13px] font-medium text-[#1d1d1f]">
+                      Price
+                    </label>
                     <input
                       required
                       value={price}
                       onChange={e => setPrice(e.target.value)}
-                      className="h-10 w-full rounded-lg border border-[#1d1d1f]/15 px-3 text-sm"
+                      className="h-11 w-full rounded-2xl border border-[#d2d2d7] bg-[#fbfbfd] px-4 text-[14px] focus:border-[#af52de] focus:bg-white focus:outline-none"
                     />
                   </div>
                   <div>
-                    <label className="font-mono-tech mb-1 block text-[10px] uppercase">Edition Label</label>
+                    <label className="mb-1.5 block text-[13px] font-medium text-[#1d1d1f]">
+                      Badge Label
+                    </label>
                     <input
                       required
                       value={editionLabel}
                       onChange={e => setEditionLabel(e.target.value)}
-                      className="h-10 w-full rounded-lg border border-[#1d1d1f]/15 px-3 text-sm"
+                      className="h-11 w-full rounded-2xl border border-[#d2d2d7] bg-[#fbfbfd] px-4 text-[14px] focus:border-[#af52de] focus:bg-white focus:outline-none"
                     />
                   </div>
-                  <div>
-                    <label className="font-mono-tech mb-1 block text-[10px] uppercase">Image Path / URL</label>
-                    <input
-                      required
-                      value={merchImageUrl}
-                      onChange={e => setMerchImageUrl(e.target.value)}
-                      className="h-10 w-full rounded-lg border border-[#1d1d1f]/15 px-3 text-sm"
-                    />
-                  </div>
-                  <div className="sm:col-span-2">
-                    <label className="font-mono-tech mb-1 block text-[10px] uppercase">Google Form Order URL</label>
-                    <input
-                      required
-                      type="url"
-                      value={googleFormUrl}
-                      onChange={e => setGoogleFormUrl(e.target.value)}
-                      className="h-10 w-full rounded-lg border border-[#1d1d1f]/15 px-3 text-sm"
-                    />
-                  </div>
-                  <div className="sm:col-span-2">
-                    <label className="font-mono-tech mb-1 block text-[10px] uppercase">Description</label>
-                    <textarea
-                      required
-                      rows={2}
-                      value={merchDesc}
-                      onChange={e => setMerchDesc(e.target.value)}
-                      className="w-full rounded-lg border border-[#1d1d1f]/15 p-3 text-sm"
-                    />
-                  </div>
-                  <button
-                    type="submit"
-                    disabled={loading}
-                    className="inline-flex h-10 items-center justify-center gap-1.5 rounded-full bg-[#af52de] text-xs font-bold tracking-wider text-white uppercase hover:bg-[#933ec0] sm:col-span-2"
-                  >
-                    <PlusIcon className="h-4 w-4" />
-                    Add Merch Item
-                  </button>
-                </form>
+                </div>
 
-                <ul className="space-y-2">
-                  {merch.map(m => (
-                    <li
-                      key={m.id}
-                      className="flex items-center justify-between gap-3 rounded-xl bg-white px-4 py-3 text-sm"
-                    >
-                      <div className="flex min-w-0 items-center gap-3">
-                        <img src={m.imageUrl} alt="" className="h-10 w-10 rounded-lg object-cover" />
-                        <div className="min-w-0">
-                          <p className="truncate font-semibold">{m.name}</p>
-                          <p className="font-mono-tech text-[11px] text-[#6e6e73]">{m.price}</p>
-                        </div>
+                <div>
+                  <label className="mb-1.5 block text-[13px] font-medium text-[#1d1d1f]">
+                    Google Form Link
+                  </label>
+                  <input
+                    required
+                    type="url"
+                    value={googleFormUrl}
+                    onChange={e => setGoogleFormUrl(e.target.value)}
+                    placeholder="https://docs.google.com/forms/..."
+                    className="h-11 w-full rounded-2xl border border-[#d2d2d7] bg-[#fbfbfd] px-4 text-[14px] focus:border-[#af52de] focus:bg-white focus:outline-none"
+                  />
+                </div>
+
+                <div>
+                  <label className="mb-1.5 block text-[13px] font-medium text-[#1d1d1f]">
+                    Short Description
+                  </label>
+                  <textarea
+                    required
+                    rows={2}
+                    value={merchDesc}
+                    onChange={e => setMerchDesc(e.target.value)}
+                    placeholder="Tell fans about this item..."
+                    className="w-full rounded-2xl border border-[#d2d2d7] bg-[#fbfbfd] p-4 text-[14px] focus:border-[#af52de] focus:bg-white focus:outline-none"
+                  />
+                </div>
+
+                <button
+                  type="submit"
+                  disabled={loading}
+                  className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-full bg-[#1d1d1f] text-[14px] font-semibold text-white transition hover:bg-[#af52de] disabled:opacity-50"
+                >
+                  <PlusIcon className="h-4 w-4" />
+                  {loading ? 'Saving...' : 'Publish Merch'}
+                </button>
+              </form>
+            )}
+
+            {tab === 'merch' && view === 'list' && (
+              <ul className="mt-6 space-y-2.5">
+                {merch.map(m => (
+                  <li
+                    key={m.id}
+                    className="flex items-center justify-between gap-3 rounded-2xl bg-[#f5f5f7] p-3"
+                  >
+                    <div className="flex min-w-0 items-center gap-3">
+                      <img src={m.imageUrl} alt="" className="h-12 w-12 rounded-xl object-cover" />
+                      <div className="min-w-0">
+                        <p className="truncate text-[14px] font-semibold text-[#1d1d1f]">{m.name}</p>
+                        <p className="text-[12px] text-[#6e6e73]">{m.price}</p>
                       </div>
-                      <button
-                        type="button"
-                        onClick={() => handleDeleteMerch(m.id)}
-                        aria-label={`Delete ${m.name}`}
-                        className="rounded-lg p-2 text-[#6e6e73] hover:bg-red-50 hover:text-red-600"
-                      >
-                        <Trash2Icon className="h-4 w-4" />
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => handleDeleteMerch(m.id)}
+                      aria-label={`Delete ${m.name}`}
+                      className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-white text-[#6e6e73] transition hover:bg-red-50 hover:text-red-600"
+                    >
+                      <Trash2Icon className="h-4 w-4" />
+                    </button>
+                  </li>
+                ))}
+              </ul>
             )}
           </div>
         )}

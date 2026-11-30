@@ -26,7 +26,7 @@ public class MerchItem {
     @Column(nullable = false)
     private String status = "PRE_ORDER";
 
-    @Column(name = "image_url", nullable = false)
+    @Column(name = "image_url", nullable = false, columnDefinition = "text")
     private String imageUrl;
 
     @Column(name = "google_form_url", nullable = false)
