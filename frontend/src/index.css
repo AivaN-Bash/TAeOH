@@ -93,6 +93,43 @@ a {
   animation: prism-flow 3.6s linear infinite;
 }
 
+@property --p5-angle {
+  syntax: "<angle>";
+  initial-value: 0deg;
+  inherits: false;
+}
+
+@keyframes p5-orbit {
+  to {
+    --p5-angle: 360deg;
+  }
+}
+
+/* Thin Persona 5R-inspired animated prism light orbiting around stream cards */
+.p5-prism-frame {
+  position: relative;
+  padding: 2px;
+  border-radius: 1rem;
+  background: conic-gradient(
+    from var(--p5-angle),
+    #1d1d1f 0deg,
+    #8d72b5 70deg,
+    #d4c4ec 125deg,
+    #e5b8dc 165deg,
+    #9da8e8 215deg,
+    #1d1d1f 285deg,
+    #1d1d1f 360deg
+  );
+  box-shadow: 4px 4px 0px #1d1d1f, 0 10px 24px -12px rgba(141, 114, 181, 0.45);
+  animation: p5-orbit 4.5s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .p5-prism-frame {
+    animation: none;
+  }
+}
+
 @keyframes wave-drift {
   0% {
     transform: translate3d(0, 0, 0);

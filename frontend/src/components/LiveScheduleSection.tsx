@@ -323,42 +323,44 @@ export function LiveScheduleSection({
                     return (
                       <li
                         key={evt.id}
-                        className="rounded-2xl border border-[#1d1d1f]/10 bg-[#fbfafd] p-4 transition hover:border-[#a288c7]"
+                        className="p5-prism-frame transition duration-300 hover:-translate-y-0.5"
                       >
-                        <div className="flex flex-wrap items-center justify-between gap-2">
-                          <div className="flex items-center gap-2">
-                            <span className="inline-flex items-center gap-1 rounded-full bg-[#1d1d1f] px-2.5 py-0.5 text-[11px] font-bold text-white tabular-nums">
-                              <ClockIcon className="h-3 w-3" />
-                              {evt.time || 'TBA'}
-                            </span>
-                            <CategoryBadge category={evt.category} />
-                          </div>
+                        <div className="rounded-[14px] bg-[#fbfafd] p-4">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <div className="flex items-center gap-2">
+                              <span className="inline-flex -skew-x-6 items-center gap-1 rounded-md bg-[#1d1d1f] px-2.5 py-0.5 text-[11px] font-bold text-white tabular-nums shadow-[2px_2px_0px_#a288c7]">
+                                <ClockIcon className="h-3 w-3" />
+                                {evt.time || 'TBA'}
+                              </span>
+                              <CategoryBadge category={evt.category} />
+                            </div>
 
-                          {calendarEditing ? (
-                            <button
-                              type="button"
-                              disabled={saving}
-                              onClick={() => void handleQuickDelete(evt.id)}
-                              className="inline-flex items-center gap-1 rounded-full bg-red-50 px-2.5 py-1 text-[11px] font-semibold text-red-600 transition hover:bg-red-100 disabled:opacity-40"
-                            >
-                              <Trash2Icon className="h-3 w-3" />
-                              Remove
-                            </button>
-                          ) : (
-                            <a
-                              href={streamUrl}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="inline-flex items-center gap-1 text-[11.5px] font-semibold text-[#6f5894] hover:underline"
-                            >
-                              {evt.platform}
-                              <ArrowUpRightIcon className="h-3 w-3" />
-                            </a>
-                          )}
+                            {calendarEditing ? (
+                              <button
+                                type="button"
+                                disabled={saving}
+                                onClick={() => void handleQuickDelete(evt.id)}
+                                className="inline-flex items-center gap-1 rounded-full bg-red-50 px-2.5 py-1 text-[11px] font-semibold text-red-600 transition hover:bg-red-100 disabled:opacity-40"
+                              >
+                                <Trash2Icon className="h-3 w-3" />
+                                Remove
+                              </button>
+                            ) : (
+                              <a
+                                href={streamUrl}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="inline-flex items-center gap-1 text-[11.5px] font-semibold text-[#6f5894] hover:underline"
+                              >
+                                {evt.platform}
+                                <ArrowUpRightIcon className="h-3 w-3" />
+                              </a>
+                            )}
+                          </div>
+                          <p className="mt-2.5 text-[15px] leading-snug font-bold text-[#1d1d1f] sm:text-[16px]">
+                            {evt.title}
+                          </p>
                         </div>
-                        <p className="mt-2 text-[15px] leading-snug font-bold text-[#1d1d1f] sm:text-[16px]">
-                          {evt.title}
-                        </p>
                       </li>
                     )
                   })}
