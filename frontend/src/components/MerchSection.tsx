@@ -178,82 +178,79 @@ export function MerchSection({
                 <article
                   key={item.id}
                   className={cn(
-                    'group flex flex-col overflow-hidden rounded-3xl border-2 border-[#1d1d1f] bg-white shadow-[6px_6px_0px_#1d1d1f] transition duration-300',
-                    isSoldOut
-                      ? 'opacity-95'
-                      : 'hover:-translate-y-1.5 hover:shadow-[10px_10px_0px_#a288c7]'
+                    'group flex flex-col transition duration-300',
+                    isLimited
+                      ? 'p5-prism-card hover:-translate-y-1.5'
+                      : cn(
+                          'overflow-hidden rounded-3xl border-2 border-[#1d1d1f] bg-white shadow-[6px_6px_0px_#1d1d1f]',
+                          isSoldOut
+                            ? 'opacity-95'
+                            : 'hover:-translate-y-1.5 hover:shadow-[10px_10px_0px_#a288c7]'
+                        )
                   )}
                 >
-                  <div className="flex items-center justify-between border-b border-[#1d1d1f]/10 px-6 py-4">
-                    <span className="inline-flex -skew-x-6 rounded-md bg-[#1d1d1f] px-2.5 py-1 text-[11px] font-bold tracking-[0.12em] text-white tabular-nums uppercase">
-                      MERCH {num}
-                    </span>
-                    <span className={cn('rounded-full px-3 py-1 text-[11px] font-semibold', visual.pillClass)}>
-                      {STATUS_BADGE[item.status]}
-                    </span>
-                  </div>
+                  <div
+                    className={cn(
+                      'flex flex-1 flex-col',
+                      isLimited && 'overflow-hidden rounded-[21.5px] bg-white'
+                    )}
+                  >
+                    <div className="flex items-center justify-between border-b border-[#1d1d1f]/10 px-6 py-4">
+                      <span className="inline-flex -skew-x-6 rounded-md bg-[#1d1d1f] px-2.5 py-1 text-[11px] font-bold tracking-[0.12em] text-white tabular-nums uppercase">
+                        MERCH {num}
+                      </span>
+                      <span className={cn('rounded-full px-3 py-1 text-[11px] font-semibold', visual.pillClass)}>
+                        {STATUS_BADGE[item.status]}
+                      </span>
+                    </div>
 
-                  <div className={cn(isLimited && 'px-3.5 pt-3.5 sm:px-5 sm:pt-4')}>
-                    <div className={cn(isLimited && 'p5-prism-photo')}>
-                      <div
-                        className={cn(
-                          'relative aspect-[16/10] w-full overflow-hidden bg-[#1d1d1f]',
-                          isLimited && 'rounded-[0.9rem]'
-                        )}
-                      >
-                        <img
-                          src={item.imageUrl}
-                          alt={item.name}
-                          loading="lazy"
-                          decoding="async"
-                          className={cn('h-full w-full object-cover transition duration-500', visual.imgClass)}
-                        />
-                        <div className={cn('pointer-events-none absolute inset-0', visual.scrimClass)} />
+                    <div className="relative aspect-[16/10] w-full overflow-hidden bg-[#1d1d1f]">
+                      <img
+                        src={item.imageUrl}
+                        alt={item.name}
+                        loading="lazy"
+                        decoding="async"
+                        className={cn('h-full w-full object-cover transition duration-500', visual.imgClass)}
+                      />
+                      <div className={cn('pointer-events-none absolute inset-0', visual.scrimClass)} />
 
-                        {/* Status-Matched Impact-Font Frame Stamp */}
-                        {visual.centered ? (
-                          <div
-                            aria-label={STATUS_BADGE[item.status]}
-                            className="pointer-events-none absolute inset-0 flex items-center justify-center"
-                          >
-                            <span
-                              className={cn(
-                                'font-impact inline-flex -skew-x-6 items-center rounded-xl border-2 px-6 py-2 text-[clamp(24px,3.8vw,34px)] leading-none tracking-[0.08em] uppercase backdrop-blur-md',
-                                visual.frameClass
-                              )}
-                            >
-                              {visual.stamp}
-                            </span>
-                          </div>
-                        ) : (
+                      {/* Status-Matched Impact-Font Frame Stamp */}
+                      {visual.centered ? (
+                        <div
+                          aria-label={STATUS_BADGE[item.status]}
+                          className="pointer-events-none absolute inset-0 flex items-center justify-center"
+                        >
                           <span
                             className={cn(
-                              'font-impact pointer-events-none absolute top-3.5 left-4 inline-flex -skew-x-6 items-center rounded-xl border-2 px-4 py-1.5 text-[17px] leading-none tracking-[0.07em] uppercase backdrop-blur-md sm:top-4 sm:left-5 sm:px-4.5 sm:py-2 sm:text-[21px]',
+                              'font-impact inline-flex -skew-x-6 items-center rounded-xl border-2 px-6 py-2 text-[clamp(24px,3.8vw,34px)] leading-none tracking-[0.08em] uppercase backdrop-blur-md',
                               visual.frameClass
                             )}
                           >
                             {visual.stamp}
                           </span>
-                        )}
-
+                        </div>
+                      ) : (
                         <span
                           className={cn(
-                            'absolute right-4 bottom-3.5 -skew-x-6 rounded-lg border border-[#1d1d1f] bg-white px-3.5 py-1.5 text-xs font-bold text-[#1d1d1f] shadow-[3px_3px_0px_#1d1d1f] sm:right-5 sm:bottom-4',
-                            isSoldOut && 'line-through opacity-70'
+                            'font-impact pointer-events-none absolute top-3.5 left-4 inline-flex -skew-x-6 items-center rounded-xl border-2 px-4 py-1.5 text-[17px] leading-none tracking-[0.07em] uppercase backdrop-blur-md sm:top-4 sm:left-5 sm:px-4.5 sm:py-2 sm:text-[21px]',
+                            visual.frameClass
                           )}
                         >
-                          {item.price}
+                          {visual.stamp}
                         </span>
-                      </div>
-                    </div>
-                  </div>
+                      )}
 
-                  <div
-                    className={cn(
-                      'flex flex-1 flex-col justify-between gap-6 p-6 sm:p-8',
-                      isLimited && 'pt-5 sm:pt-6'
-                    )}
-                  >
+                      <span
+                        className={cn(
+                          'absolute right-5 bottom-4 -skew-x-6 rounded-lg border border-[#1d1d1f] bg-white px-3.5 py-1.5 text-xs font-bold text-[#1d1d1f] shadow-[3px_3px_0px_#1d1d1f]',
+                          isSoldOut && 'line-through opacity-70'
+                        )}
+                      >
+                        {item.price}
+                      </span>
+                    </div>
+
+                    <div className="flex flex-1 flex-col justify-between gap-6 p-6 sm:p-8">
                     <div>
                       <h3
                         className={cn(
@@ -294,6 +291,7 @@ export function MerchSection({
                         </a>
                       )}
                     </div>
+                  </div>
                   </div>
                 </article>
               )

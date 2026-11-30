@@ -124,11 +124,11 @@ a {
   animation: p5-orbit 4.5s linear infinite;
 }
 
-/* Thin Persona 5R-inspired orbiting prism aura for LIMITED merch photo holder */
-.p5-prism-photo {
+/* Thin Persona 5R-inspired orbiting prism aura for LIMITED merch card frame */
+.p5-prism-card {
   position: relative;
   padding: 2.5px;
-  border-radius: 1.05rem;
+  border-radius: 1.5rem;
   background: conic-gradient(
     from var(--p5-angle),
     #1d1d1f 0deg,
@@ -140,14 +140,20 @@ a {
     #1d1d1f 360deg
   );
   box-shadow:
-    0 0 0 1px rgba(141, 114, 181, 0.22),
-    0 8px 22px -6px rgba(141, 114, 181, 0.45);
+    6px 6px 0px #1d1d1f,
+    0 12px 28px -10px rgba(141, 114, 181, 0.45);
   animation: p5-orbit 4.5s linear infinite;
+}
+
+.p5-prism-card:hover {
+  box-shadow:
+    10px 10px 0px #a288c7,
+    0 14px 32px -8px rgba(141, 114, 181, 0.55);
 }
 
 @media (prefers-reduced-motion: reduce) {
   .p5-prism-frame,
-  .p5-prism-photo {
+  .p5-prism-card {
     animation: none;
   }
 }
