@@ -199,11 +199,6 @@ export function App() {
             />
 
             <main>
-              <LiveScheduleSection
-                siteCopy={siteCopy}
-                editMode={isAdminLoggedIn && editMode}
-                onEditSection={() => openCopyEditor('schedule')}
-              />
               <SongsSection
                 songs={homeSongs}
                 totalCount={songs.length}
@@ -224,6 +219,11 @@ export function App() {
                 siteCopy={siteCopy}
                 editMode={isAdminLoggedIn && editMode}
                 onEditSection={() => openCopyEditor('merch')}
+              />
+              <LiveScheduleSection
+                siteCopy={siteCopy}
+                editMode={isAdminLoggedIn && editMode}
+                onEditSection={() => openCopyEditor('schedule')}
               />
               <BrandStrip onNavigate={navigate} />
             </main>

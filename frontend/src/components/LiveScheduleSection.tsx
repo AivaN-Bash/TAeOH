@@ -27,7 +27,7 @@ export function LiveScheduleSection({
   const imageSrc = siteCopy.scheduleImageUrl || '/images/live-schedule.jpg'
 
   return (
-    <section id="schedule" className="border-t border-[#1d1d1f]/8 bg-[#f5f5f7] py-12 text-[#1d1d1f] sm:py-16">
+    <section id="schedule" className="border-t border-[#1d1d1f]/8 bg-[#ede7f6] py-14 text-[#1d1d1f] sm:py-18">
       <div className="mx-auto w-[min(100%-32px,920px)] sm:w-[min(100%-48px,920px)]">
         {/* Compact Editorial Header */}
         <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
