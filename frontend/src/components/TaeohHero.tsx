@@ -1258,17 +1258,24 @@ const FeaturedDiscShowcase = () => {
 
   const turnActive = finePointer && !reduceMotion
   const { delays } = MOTION
-  const disc = DISCS[index]
-  const CoverArt = COVER_ART[disc.art]
+  const safeIndex = DISCS.length > 0 ? index % DISCS.length : 0
+  const disc = DISCS[safeIndex]
+
+  // Keep index in bounds whenever Admin toggles songs on/off Home
+  useEffect(() => {
+    if (DISCS.length > 0 && index >= DISCS.length) {
+      setIndex(0)
+    }
+  }, [DISCS.length, index])
 
   const coverStyle = {
     rotateY,
     rotateX,
     x: shiftX,
     scale,
-    '--ea-cover': disc.colors.cover,
-    '--ea-cover-type': disc.colors.type,
-    '--ea-spine': disc.colors.spine,
+    '--ea-cover': disc?.colors.cover ?? '#1d1d1f',
+    '--ea-cover-type': disc?.colors.type ?? '#ffffff',
+    '--ea-spine': disc?.colors.spine ?? '#af52de',
   } as MotionStyle
 
   const closeBook = () => {
@@ -1292,6 +1299,7 @@ const FeaturedDiscShowcase = () => {
   }, [])
 
   const handleClick = () => {
+    if (DISCS.length === 0) return
     peek.set(0)
     if (!open) {
       setOpen(true)
@@ -1311,8 +1319,8 @@ const FeaturedDiscShowcase = () => {
   }
 
   useEffect(() => {
-    if (!started || hovered || open || reduceMotion || !onScreen) return
-    const shown = shownRef.current?.index === index ? shownRef.current.ms : 0
+    if (!started || hovered || open || reduceMotion || !onScreen || DISCS.length <= 1) return
+    const shown = shownRef.current?.index === safeIndex ? shownRef.current.ms : 0
     const begun = performance.now() - shown
     const timer = window.setTimeout(
       () => {
@@ -1322,14 +1330,18 @@ const FeaturedDiscShowcase = () => {
       Math.max(0, MOTION.bookCycle * 1000 - shown)
     )
     return () => {
-      shownRef.current = { index, ms: performance.now() - begun }
+      shownRef.current = { index: safeIndex, ms: performance.now() - begun }
       window.clearTimeout(timer)
     }
-  }, [started, hovered, open, reduceMotion, onScreen, index, DISCS.length, MOTION.bookCycle])
+  }, [started, hovered, open, reduceMotion, onScreen, safeIndex, DISCS.length, MOTION.bookCycle])
 
   useEffect(() => {
     shownRef.current = null
   }, [hovered, open])
+
+  if (!disc) return null
+
+  const CoverArt = COVER_ART[disc.art]
 
   const handlePointerEnter = () => {
     setHovered(true)
@@ -1612,8 +1624,6 @@ const HeroStage = () => {
       {!prefersReduced && <InkSplash onOpen={handleSplashOpen} />}
 
       <IntroContext.Provider value={started}>
-        <HeroNavbar />
-
         <div className="ea-wrap ea-stage">
           <m.div ref={canvasRef} className="ea-canvas" style={spotStyle}>
             <div className="ea-figure">
@@ -1720,10 +1730,10 @@ const HERO_CSS = `
 
 .ea-hero {
   --ea-gutter: 16px;
-  --ea-nav-h: 84px;
+  --ea-nav-h: 76px;
   --ea-w: min(100cqw - 2 * var(--ea-gutter), 1440px);
   container-type: inline-size;
-  min-height: 100svh;
+  min-height: calc(100svh - var(--ea-nav-h));
   overflow: clip;
 }
 @media (min-width: 640px) { .ea-hero { --ea-gutter: 24px; } }

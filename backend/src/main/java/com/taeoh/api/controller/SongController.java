@@ -27,7 +27,7 @@ public class SongController {
     ) {
         List<Song> results = (q != null && !q.isBlank())
                 ? songRepository.searchByKeyword(q.trim())
-                : songRepository.findAllByOrderByCreatedAtDesc();
+                : songRepository.findAllByOrderByIdAsc();
 
         if (category != null && !category.isBlank() && !category.equalsIgnoreCase("all")) {
             String target = category.trim().toLowerCase();

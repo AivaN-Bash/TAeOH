@@ -72,13 +72,13 @@ export function MerchSection({ items, mode = 'page', totalCount, onViewAll }: Me
               return (
                 <article
                   key={item.id}
-                  className="group flex flex-col overflow-hidden rounded-3xl border border-[#1d1d1f]/10 bg-white shadow-[0_24px_60px_-32px_rgba(29,29,31,0.22)] transition duration-500 hover:-translate-y-1 hover:border-[#af52de]/50"
+                  className="group flex flex-col overflow-hidden rounded-3xl border-2 border-[#1d1d1f] bg-white shadow-[6px_6px_0px_#1d1d1f] transition duration-300 hover:-translate-y-1.5 hover:shadow-[10px_10px_0px_#af52de]"
                 >
-                  <div className="flex items-center justify-between border-b border-[#1d1d1f]/8 px-6 py-4">
-                    <span className="font-mono-tech text-[11px] font-medium tracking-[0.18em] text-[#6e6e73] uppercase">
-                      {item.editionLabel}
+                  <div className="flex items-center justify-between border-b border-[#1d1d1f]/10 px-6 py-4">
+                    <span className="inline-flex -skew-x-6 rounded-md bg-[#1d1d1f] px-2.5 py-1 text-[11px] font-bold tracking-[0.12em] text-white tabular-nums uppercase">
+                      MERCH {num}
                     </span>
-                    <span className="rounded-full bg-[#ede6f5] px-3 py-1 text-[10px] font-bold tracking-[0.14em] text-[#7a29a8] uppercase">
+                    <span className="rounded-full bg-[#ede6f5] px-3 py-1 text-[11px] font-semibold text-[#7a29a8]">
                       {STATUS_BADGE[item.status]}
                     </span>
                   </div>
@@ -87,13 +87,12 @@ export function MerchSection({ items, mode = 'page', totalCount, onViewAll }: Me
                     <img
                       src={item.imageUrl}
                       alt={item.name}
-                      className="h-full w-full object-cover transition duration-700 group-hover:scale-105"
+                      loading="lazy"
+                      decoding="async"
+                      className="h-full w-full object-cover transition duration-500 group-hover:scale-105"
                     />
                     <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#1d1d1f]/65 via-transparent to-transparent" />
-                    <span className="font-impact pointer-events-none absolute bottom-3 left-5 text-[54px] leading-none text-white/90 uppercase drop-shadow">
-                      MERCH {num}*
-                    </span>
-                    <span className="font-mono-tech absolute right-5 bottom-4 rounded-full bg-white/95 px-3.5 py-1.5 text-xs font-semibold text-[#1d1d1f] shadow">
+                    <span className="absolute right-5 bottom-4 -skew-x-6 rounded-lg border border-[#1d1d1f] bg-white px-3.5 py-1.5 text-xs font-bold text-[#1d1d1f] shadow-[3px_3px_0px_#1d1d1f]">
                       {item.price}
                     </span>
                   </div>

@@ -6,14 +6,16 @@ import { SongsSection } from '@/components/SongsSection'
 import { MerchSection } from '@/components/MerchSection'
 import { BrandStrip } from '@/components/BrandStrip'
 import { AdminModal } from '@/components/AdminModal'
+import { StatusScreen } from '@/components/ErrorBoundary'
 import { SEED_MERCH, SEED_SONGS } from '@/data/seed'
 import { fetchMerch, fetchSongs, getStoredToken } from '@/lib/api'
 import type { MerchItem, Song } from '@/types'
 
 function routeFromPath(pathname: string): PageRoute {
-  if (pathname.startsWith('/songs')) return 'songs'
-  if (pathname.startsWith('/merch')) return 'merch'
-  return 'home'
+  if (pathname === '/' || pathname === '') return 'home'
+  if (pathname === '/songs' || pathname.startsWith('/songs/')) return 'songs'
+  if (pathname === '/merch' || pathname.startsWith('/merch/')) return 'merch'
+  return 'not-found'
 }
 
 export function App() {
@@ -26,7 +28,7 @@ export function App() {
   const [isAdminLoggedIn, setIsAdminLoggedIn] = useState(() => Boolean(getStoredToken()))
 
   const navigate = useCallback((next: PageRoute) => {
-    const targetPath = next === 'home' ? '/' : `/${next}`
+    const targetPath = next === 'home' ? '/' : next === 'not-found' ? '/404' : `/${next}`
     if (window.location.pathname !== targetPath) {
       window.history.pushState({}, '', targetPath)
     }
@@ -42,8 +44,9 @@ export function App() {
 
   const loadCatalog = useCallback(async () => {
     const [songRes, merchRes] = await Promise.all([fetchSongs(), fetchMerch()])
-    setSongs(songRes.songs)
-    setMerch(merchRes.merch)
+    // Always sort ascending by ID so numbering stays strictly 1, 2, 3, 4, 5, 6...
+    setSongs([...songRes.songs].sort((a, b) => a.id - b.id))
+    setMerch([...merchRes.merch].sort((a, b) => a.id - b.id))
     setDataSource(songRes.source === 'api' || merchRes.source === 'api' ? 'api' : 'local')
   }, [])
 
@@ -86,7 +89,15 @@ export function App() {
   return (
     <LazyMotion features={domAnimation}>
       <div className="min-h-screen bg-[#f5f5f7] text-[#1d1d1f]">
-        {page === 'home' ? (
+        {/* One unified, crystal-clear Apple navbar on EVERY page (Home, Songs, Merch) */}
+        <PageNavbar
+          currentPage={page}
+          onNavigate={navigate}
+          onOpenAdmin={() => setAdminOpen(true)}
+          isAdminLoggedIn={isAdminLoggedIn}
+        />
+
+        {page === 'home' && (
           <>
             <TaeohHero
               brand={{ name: 'TAeOH', href: '/' }}
@@ -156,28 +167,38 @@ export function App() {
               <BrandStrip />
             </main>
           </>
-        ) : (
-          <>
-            <PageNavbar
-              currentPage={page}
-              onNavigate={navigate}
-              onOpenAdmin={() => setAdminOpen(true)}
-              isAdminLoggedIn={isAdminLoggedIn}
+        )}
+
+        {page === 'songs' && (
+          <main>
+            <SongsSection
+              songs={songs}
+              activeFilter={songFilter}
+              onFilterChange={setSongFilter}
+              dataSource={dataSource}
+              mode="page"
             />
-            <main>
-              {page === 'songs' && (
-                <SongsSection
-                  songs={songs}
-                  activeFilter={songFilter}
-                  onFilterChange={setSongFilter}
-                  dataSource={dataSource}
-                  mode="page"
-                />
-              )}
-              {page === 'merch' && <MerchSection items={merch} mode="page" />}
-              <BrandStrip />
-            </main>
-          </>
+            <BrandStrip />
+          </main>
+        )}
+
+        {page === 'merch' && (
+          <main>
+            <MerchSection items={merch} mode="page" />
+            <BrandStrip />
+          </main>
+        )}
+
+        {page === 'not-found' && (
+          <main>
+            <StatusScreen
+              badge="404 · WORK IN PROGRESS"
+              title="PAGE UNDER CONSTRUCTION"
+              description="The page you're looking for is either still being crafted or moved. Jump back to Home, Songs, or Merchandise anytime."
+              onGoHome={() => navigate('home')}
+            />
+            <BrandStrip />
+          </main>
         )}
 
         <AdminModal
@@ -188,12 +209,12 @@ export function App() {
           isLoggedIn={isAdminLoggedIn}
           onAuthChange={setIsAdminLoggedIn}
           onCatalogUpdated={loadCatalog}
-          onLocalSongAdd={song => setSongs(prev => [song, ...prev])}
+          onLocalSongAdd={song => setSongs(prev => [...prev, song])}
           onLocalSongDelete={id => setSongs(prev => prev.filter(s => s.id !== id))}
           onLocalSongToggleHome={(id, featured) =>
             setSongs(prev => prev.map(s => (s.id === id ? { ...s, featured } : s)))
           }
-          onLocalMerchAdd={item => setMerch(prev => [item, ...prev])}
+          onLocalMerchAdd={item => setMerch(prev => [...prev, item])}
           onLocalMerchDelete={id => setMerch(prev => prev.filter(m => m.id !== id))}
           onLocalMerchToggleHome={(id, featured) =>
             setMerch(prev => prev.map(m => (m.id === id ? { ...m, featured } : m)))

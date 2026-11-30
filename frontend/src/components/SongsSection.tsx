@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { ArrowRightIcon, ArrowUpRightIcon, PlayIcon, SearchIcon, XIcon } from 'lucide-react'
+import { ArrowRightIcon, PlayIcon, SearchIcon, XIcon } from 'lucide-react'
 import type { Song } from '@/types'
 import { cn } from '@/lib/utils'
 
@@ -161,25 +161,25 @@ export function SongsSection({
             )}
           </div>
         ) : (
-          <div className="grid grid-cols-1 gap-x-6 gap-y-10 md:grid-cols-2 xl:grid-cols-3">
+          <div className="grid grid-cols-1 items-stretch gap-6 md:grid-cols-2 xl:grid-cols-3">
             {filtered.map((song, idx) => {
               const num = String(idx + 1).padStart(2, '0')
 
               return (
                 <article key={song.id} className="group flex flex-col">
-                  {/* Unified TRACK 04 editorial card style with locked 16:10 frame */}
+                  {/* Unified TRACK card with Persona 5 Royal-inspired crisp ink border + kinetic offset shadow */}
                   <button
                     type="button"
                     onClick={() => openYoutube(song.youtubeId)}
-                    className="relative block aspect-[16/10] w-full overflow-hidden rounded-2xl bg-white text-left text-[#1d1d1f] shadow-[0_24px_50px_-24px_rgba(29,29,31,0.55)] transition duration-500 group-hover:-translate-y-1.5"
+                    className="relative block aspect-[16/10] w-full overflow-hidden rounded-2xl border-2 border-[#1d1d1f] bg-white text-left text-[#1d1d1f] shadow-[6px_6px_0px_#1d1d1f] transition duration-300 group-hover:-translate-y-1.5 group-hover:shadow-[10px_10px_0px_#1d1d1f]"
                   >
                     <div className="absolute inset-0 flex flex-col">
-                      {/* Crisp white Apple-styled top bar */}
-                      <div className="flex h-[48px] shrink-0 items-center justify-between gap-3 bg-white px-4">
-                        <span className="font-display truncate text-[19px] leading-none font-extrabold tracking-tight text-[#1d1d1f] uppercase">
+                      {/* Crisp white Apple-styled top bar with angled P5R-style track badge */}
+                      <div className="flex h-[50px] shrink-0 items-center justify-between gap-3 border-b border-[#1d1d1f]/10 bg-white px-4">
+                        <span className="inline-flex -skew-x-6 items-center rounded-md bg-[#1d1d1f] px-2.5 py-1 text-[13px] leading-none font-extrabold tracking-[0.06em] text-white tabular-nums uppercase">
                           TRACK {num}
                         </span>
-                        <span className="shrink-0 text-[12px] font-medium tracking-[-0.01em] text-[#6e6e73]">
+                        <span className="truncate text-[12px] font-medium tracking-[-0.01em] text-[#6e6e73] tabular-nums">
                           {song.duration} · {song.artist}
                         </span>
                       </div>
@@ -189,35 +189,22 @@ export function SongsSection({
                         <img
                           src={song.coverUrl}
                           alt={song.title}
-                          className="h-full w-full object-cover transition duration-700 group-hover:scale-105"
+                          loading="lazy"
+                          decoding="async"
+                          className="h-full w-full object-cover transition duration-500 group-hover:scale-105"
                         />
-                        <div className="absolute inset-0 bg-gradient-to-t from-[#1d1d1f]/75 via-transparent to-transparent opacity-65 transition group-hover:opacity-85" />
+                        <div className="absolute inset-0 bg-gradient-to-t from-[#1d1d1f]/80 via-transparent to-transparent opacity-70 transition group-hover:opacity-90" />
                         <div className="absolute right-3.5 bottom-3 left-3.5 flex items-end justify-between gap-2 text-white">
-                          <p className="line-clamp-1 text-[13px] font-semibold tracking-[-0.01em]">
+                          <p className="line-clamp-1 text-[13.5px] font-semibold tracking-[-0.01em] drop-shadow">
                             {song.title}
                           </p>
-                          <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-[#af52de] text-white shadow-md transition group-hover:scale-110">
+                          <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full border border-white/25 bg-[#af52de] text-white shadow-md transition group-hover:scale-110">
                             <PlayIcon className="h-3.5 w-3.5 fill-current" />
                           </span>
                         </div>
                       </div>
                     </div>
                   </button>
-
-                  {/* Caption Bar beneath card */}
-                  <div className="mt-2.5 flex items-center justify-between text-[12px] font-medium tracking-[-0.01em]">
-                    <button
-                      type="button"
-                      onClick={() => openYoutube(song.youtubeId)}
-                      className="inline-flex min-w-0 items-center gap-1.5 text-white/95 hover:text-[#1d1d1f]"
-                    >
-                      <span className="truncate">{song.title}</span>
-                      <ArrowUpRightIcon className="h-3.5 w-3.5 shrink-0" />
-                    </button>
-                    <span className="ml-3 shrink-0 text-white/80">
-                      {idx + 1}/{filtered.length}
-                    </span>
-                  </div>
                 </article>
               )
             })}

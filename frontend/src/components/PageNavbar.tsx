@@ -4,7 +4,7 @@ import { ArrowUpRightIcon, LockIcon, MenuIcon, XIcon } from 'lucide-react'
 import { TaeohLogo } from '@/components/TaeohLogo'
 import { cn } from '@/lib/utils'
 
-export type PageRoute = 'home' | 'songs' | 'merch'
+export type PageRoute = 'home' | 'songs' | 'merch' | 'not-found'
 
 interface PageNavbarProps {
   currentPage: PageRoute
@@ -59,9 +59,9 @@ export function PageNavbar({
                 type="button"
                 onClick={() => go(item.id)}
                 className={cn(
-                  'h-9 rounded-full px-4 text-[12px] font-semibold tracking-[0.12em] uppercase transition',
+                  'h-9 rounded-full px-4 text-[12px] font-bold tracking-[0.1em] uppercase transition',
                   active
-                    ? 'bg-[#af52de] text-white shadow-sm'
+                    ? '-skew-x-6 bg-[#af52de] text-white shadow-[3px_3px_0px_#1d1d1f]'
                     : 'text-[#1d1d1f] hover:bg-[#ede6f5] hover:text-[#7a29a8]'
                 )}
               >

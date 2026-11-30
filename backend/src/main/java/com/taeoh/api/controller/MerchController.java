@@ -22,7 +22,7 @@ public class MerchController {
 
     @GetMapping("/api/merch")
     public List<MerchItem> listMerch() {
-        return merchItemRepository.findAllByOrderByCreatedAtDesc();
+        return merchItemRepository.findAllByOrderByIdAsc();
     }
 
     @PostMapping("/api/admin/merch")
