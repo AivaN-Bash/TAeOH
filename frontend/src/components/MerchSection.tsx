@@ -219,7 +219,7 @@ export function MerchSection({
                     ) : (
                       <span
                         className={cn(
-                          'font-impact pointer-events-none absolute top-3.5 left-4 inline-flex -skew-x-6 items-center rounded-lg border-[1.5px] px-3 py-1 text-[13px] leading-none tracking-[0.08em] uppercase backdrop-blur-md sm:text-[14px]',
+                          'font-impact pointer-events-none absolute top-3.5 left-4 inline-flex -skew-x-6 items-center rounded-xl border-2 px-4 py-1.5 text-[17px] leading-none tracking-[0.07em] uppercase backdrop-blur-md sm:top-4 sm:left-5 sm:px-4.5 sm:py-2 sm:text-[21px]',
                           visual.frameClass
                         )}
                       >
