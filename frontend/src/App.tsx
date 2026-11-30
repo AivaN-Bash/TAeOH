@@ -219,6 +219,11 @@ export function App() {
             />
 
             <main>
+              <UpcomingEventsSection
+                siteCopy={siteCopy}
+                isAdminLoggedIn={isAdminLoggedIn}
+                onSaveUpcomingEvents={handleSaveUpcomingEvents}
+              />
               <SongsSection
                 songs={homeSongs}
                 totalCount={songs.length}
@@ -246,11 +251,6 @@ export function App() {
                 onSaveScheduleEvents={handleSaveScheduleEvents}
                 editMode={isAdminLoggedIn && editMode}
                 onEditSection={() => openCopyEditor('schedule')}
-              />
-              <UpcomingEventsSection
-                siteCopy={siteCopy}
-                isAdminLoggedIn={isAdminLoggedIn}
-                onSaveUpcomingEvents={handleSaveUpcomingEvents}
               />
               <BrandStrip onNavigate={navigate} />
             </main>
