@@ -124,13 +124,21 @@ export function SongsSection({
                     </button>
                   )
                 })}
-                <span className="font-mono-tech ml-auto text-[11px] tracking-[0.14em] text-white/85 uppercase">
-                  {filtered.length}/{songs.length} TRACKS
-                </span>
               </div>
             </div>
           )}
         </div>
+
+        {/* Live Track Counter aligned flush above the top-right card */}
+        {mode === 'page' && (
+          <div className="mb-4 flex justify-end">
+            <span className="inline-flex -skew-x-6 items-center gap-1.5 rounded-md bg-[#1d1d1f] px-3.5 py-1.5 text-[11.5px] font-bold tracking-[0.1em] text-white tabular-nums uppercase shadow-[3px_3px_0px_rgba(255,255,255,0.8)]">
+              {filtered.length === songs.length
+                ? `${songs.length} ${songs.length === 1 ? 'TRACK' : 'TRACKS'}`
+                : `${filtered.length} / ${songs.length} TRACKS`}
+            </span>
+          </div>
+        )}
 
         {/* Uniform-Height Editorial 3-Column Grid */}
         {filtered.length === 0 ? (
