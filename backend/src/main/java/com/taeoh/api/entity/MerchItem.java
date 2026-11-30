@@ -32,7 +32,7 @@ public class MerchItem {
     @Column(name = "google_form_url", nullable = false)
     private String googleFormUrl;
 
-    @Column(nullable = false)
+    @Column(nullable = false, columnDefinition = "boolean not null default true")
     private boolean featured = true;
 
     @Column(name = "created_at", nullable = false, updatable = false)

@@ -612,18 +612,25 @@ const InkSplash = ({ onOpen }: { onOpen: () => void }) => {
 const HeroNavbar = () => {
   const { BRAND, MOTION, NAV_CTA, NAV_STATUS, onSelectSongFilter, onNavigate, onOpenAdmin, isAdminLoggedIn } = useHeroCtx()
   const [mobileOpen, setMobileOpen] = useState(false)
+  const [navMenuValue, setNavMenuValue] = useState('')
   const reduceMotion = useReduce()
   const started = useIntroStarted()
 
   const goToSongs = (filter: string) => {
     setMobileOpen(false)
+    setNavMenuValue('')
     onSelectSongFilter?.(filter)
     onNavigate?.('songs')
   }
 
   const goToPage = (page: 'home' | 'songs' | 'merch') => {
     setMobileOpen(false)
+    setNavMenuValue('')
     onNavigate?.(page)
+  }
+
+  const toggleMenu = (key: string) => {
+    setNavMenuValue(prev => (prev === key ? '' : key))
   }
 
   useEffect(() => {
@@ -681,22 +688,39 @@ const HeroNavbar = () => {
           animate={started ? { opacity: 1, transform: 'translateY(0px)' } : undefined}
           transition={reveal(reduceMotion, MOTION.delays.nav + 0.18, 0.8)}
         >
-          <NavigationMenu>
+          <NavigationMenu value={navMenuValue} onValueChange={setNavMenuValue}>
             <NavigationMenuList className="gap-1">
               <NavigationMenuItem>
-                <NavigationMenuLink href="#top" className={navigationMenuTriggerStyle()}>
+                <NavigationMenuLink
+                  href="/"
+                  onClick={e => {
+                    e.preventDefault()
+                    goToPage('home')
+                  }}
+                  className={navigationMenuTriggerStyle()}
+                >
                   Home
                 </NavigationMenuLink>
               </NavigationMenuItem>
 
-              <NavigationMenuItem>
-                <NavigationMenuTrigger>Music</NavigationMenuTrigger>
+              <NavigationMenuItem value="music">
+                <NavigationMenuTrigger
+                  onClick={e => {
+                    e.preventDefault()
+                    toggleMenu('music')
+                  }}
+                >
+                  Music
+                </NavigationMenuTrigger>
                 <NavigationMenuContent>
                   <ul className="grid w-[440px] grid-cols-2 gap-2 p-4">
                     <li className="row-span-3">
                       <a
-                        href="#songs"
-                        onClick={() => goToSongs('all')}
+                        href="/songs"
+                        onClick={e => {
+                          e.preventDefault()
+                          goToSongs('all')
+                        }}
                         className="flex h-full w-full flex-col justify-between rounded-xl bg-gradient-to-br from-[#1d1d1f] via-[#2c1942] to-[#af52de] p-4 text-white no-underline transition hover:scale-[1.01]"
                       >
                         <Disc3Icon className="h-6 w-6 text-[#e5c1f5]" />
@@ -756,8 +780,15 @@ const HeroNavbar = () => {
                 </NavigationMenuContent>
               </NavigationMenuItem>
 
-              <NavigationMenuItem>
-                <NavigationMenuTrigger>Merch</NavigationMenuTrigger>
+              <NavigationMenuItem value="merch">
+                <NavigationMenuTrigger
+                  onClick={e => {
+                    e.preventDefault()
+                    toggleMenu('merch')
+                  }}
+                >
+                  Merch
+                </NavigationMenuTrigger>
                 <NavigationMenuContent>
                   <ul className="grid w-[340px] gap-2 p-4">
                     <li>

@@ -34,7 +34,7 @@ public class Song {
     @Column(name = "release_year")
     private Integer releaseYear = 2024;
 
-    @Column(nullable = false)
+    @Column(nullable = false, columnDefinition = "boolean not null default false")
     private boolean featured = false;
 
     @Column(name = "created_at", nullable = false, updatable = false)

@@ -282,12 +282,16 @@ export function AdminModal({
 
   const handleToggleSongHome = async (song: Song) => {
     const next = !song.featured
+    setErrorMsg(null)
+    setStatusMsg(null)
     onLocalSongToggleHome(song.id, next)
     try {
       await toggleSongFeatured(song.id, next)
       await onCatalogUpdated()
+      setStatusMsg(next ? 'Pinned to Home — live for all visitors!' : 'Hidden from Home — live for all visitors!')
     } catch {
-      // Optimistic update already applied in local preview
+      onLocalSongToggleHome(song.id, !next)
+      setErrorMsg('Could not save to database. Please sign in again or wait a moment for the API to wake up.')
     }
   }
 
@@ -348,12 +352,16 @@ export function AdminModal({
 
   const handleToggleMerchHome = async (item: MerchItem) => {
     const next = !(item.featured ?? true)
+    setErrorMsg(null)
+    setStatusMsg(null)
     onLocalMerchToggleHome(item.id, next)
     try {
       await toggleMerchFeatured(item.id, next)
       await onCatalogUpdated()
+      setStatusMsg(next ? 'Merch pinned to Home — live for all visitors!' : 'Merch hidden from Home — live for all visitors!')
     } catch {
-      // Optimistic update already applied in local preview
+      onLocalMerchToggleHome(item.id, !next)
+      setErrorMsg('Could not save to database. Please sign in again or wait a moment for the API to wake up.')
     }
   }
 
