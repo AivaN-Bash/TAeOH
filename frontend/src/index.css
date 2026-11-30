@@ -68,3 +68,28 @@ body {
 .animate-prism {
   animation: prism-flow 3.6s linear infinite;
 }
+
+@keyframes wave-drift {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+.animate-wave-slow {
+  animation: wave-drift 16s linear infinite;
+}
+
+.animate-wave-fast {
+  animation: wave-drift 11s linear infinite reverse;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-wave-slow,
+  .animate-wave-fast,
+  .animate-prism {
+    animation: none;
+  }
+}

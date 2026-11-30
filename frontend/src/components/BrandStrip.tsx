@@ -51,8 +51,53 @@ const PLATFORMS = [
 
 export function BrandStrip() {
   return (
-    <div className="bg-[#0b0b0c] py-12 text-[#f5f5f7]">
-      <div className="mx-auto flex w-[min(100%-32px,1440px)] flex-wrap items-center justify-center gap-10 sm:gap-16">
+    <footer className="relative bg-[#0b0b0c] text-[#f5f5f7]">
+      {/* Smooth Persona 5 Royal-inspired purple shadow wave along the top edge */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none relative -mt-8 h-9 w-full overflow-hidden bg-transparent sm:-mt-10 sm:h-11"
+      >
+        {/* Back Apple-Purple shadow wave (2 identical cycles for seamless -50% loop) */}
+        <svg
+          viewBox="0 0 2880 60"
+          preserveAspectRatio="none"
+          className="animate-wave-slow absolute bottom-0 left-0 h-full w-[200%]"
+        >
+          <path
+            d="M0,26 C360,4 720,48 1080,26 C1260,15 1350,20 1440,26 C1800,4 2160,48 2520,26 C2700,15 2790,20 2880,26 L2880,60 L0,60 Z"
+            fill="#af52de"
+            fillOpacity="0.65"
+          />
+        </svg>
+
+        {/* Secondary Indigo-Violet accent wave */}
+        <svg
+          viewBox="0 0 2880 60"
+          preserveAspectRatio="none"
+          className="animate-wave-fast absolute bottom-0 left-0 h-full w-[200%]"
+        >
+          <path
+            d="M0,33 C360,50 720,12 1080,33 C1260,43 1350,38 1440,33 C1800,50 2160,12 2520,33 C2700,43 2790,38 2880,33 L2880,60 L0,60 Z"
+            fill="#5e5ce6"
+            fillOpacity="0.45"
+          />
+        </svg>
+
+        {/* Foreground dark ink wave crest */}
+        <svg
+          viewBox="0 0 2880 60"
+          preserveAspectRatio="none"
+          className="animate-wave-slow absolute bottom-0 left-0 h-full w-[200%]"
+          style={{ animationDuration: '13s' }}
+        >
+          <path
+            d="M0,39 C360,22 720,54 1080,39 C1260,31 1350,35 1440,39 C1800,22 2160,54 2520,39 C2700,31 2790,35 2880,39 L2880,60 L0,60 Z"
+            fill="#0b0b0c"
+          />
+        </svg>
+      </div>
+
+      <div className="mx-auto flex w-[min(100%-32px,1440px)] flex-wrap items-center justify-center gap-10 py-10 sm:gap-16 sm:py-12">
         {PLATFORMS.map(item => (
           <a
             key={item.name}
@@ -73,6 +118,6 @@ export function BrandStrip() {
           </a>
         ))}
       </div>
-    </div>
+    </footer>
   )
 }
