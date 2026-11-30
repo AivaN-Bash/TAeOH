@@ -29,7 +29,6 @@ interface LiveScheduleSectionProps {
   onEditSection?: () => void
 }
 
-const QUICK_TIMES = ['19:00', '20:00', '21:00', '22:00']
 const CATEGORIES: StreamCategory[] = ['Game', 'Singing', 'Collab', 'Chatting', 'Special']
 
 function toDateKey(date: Date): string {
@@ -390,29 +389,16 @@ export function LiveScheduleSection({
                     className="h-11 w-full rounded-xl border border-[#d2d2d7] bg-white px-3.5 text-[14px] text-[#1d1d1f] placeholder:text-[#6e6e73]/70 focus:border-[#a288c7] focus:outline-none"
                   />
 
-                  {/* Quick Time Chips + Custom Time */}
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    {QUICK_TIMES.map(t => (
-                      <button
-                        key={t}
-                        type="button"
-                        onClick={() => setNewTime(t)}
-                        className={`rounded-full px-3 py-1 text-[11.5px] font-semibold tabular-nums transition ${
-                          newTime === t
-                            ? 'bg-[#1d1d1f] text-white'
-                            : 'bg-white text-[#6e6e73] hover:text-[#1d1d1f]'
-                        }`}
-                      >
-                        {t}
-                      </button>
-                    ))}
+                  {/* Free-text Time Input */}
+                  <div className="relative">
+                    <ClockIcon className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-[#6e6e73]" />
                     <input
                       type="text"
                       value={newTime}
                       onChange={e => setNewTime(e.target.value)}
-                      aria-label="Custom stream time"
-                      placeholder="21:00"
-                      className="h-7 w-16 rounded-full border border-[#d2d2d7] bg-white px-2.5 text-center text-[11.5px] font-semibold text-[#1d1d1f] tabular-nums focus:border-[#a288c7] focus:outline-none"
+                      aria-label="Stream time"
+                      placeholder="Time (e.g. 20:30, Late Night, TBA)"
+                      className="h-10 w-full rounded-xl border border-[#d2d2d7] bg-white pr-3.5 pl-10 text-[13.5px] font-medium text-[#1d1d1f] placeholder:text-[#6e6e73]/70 focus:border-[#a288c7] focus:outline-none"
                     />
                   </div>
 
