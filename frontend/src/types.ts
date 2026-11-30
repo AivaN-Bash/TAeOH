@@ -11,6 +11,7 @@ export interface Song {
   releaseYear?: number
   featured?: boolean
   displayOrder?: number
+  createdAt?: string
 }
 
 export interface MerchItem {
@@ -42,6 +43,7 @@ export interface CreateSongPayload {
   releaseYear?: number
   featured?: boolean
   displayOrder?: number
+  createdAt?: string
 }
 
 export interface CreateMerchPayload {

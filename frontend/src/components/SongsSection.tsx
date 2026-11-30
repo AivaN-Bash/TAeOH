@@ -1,9 +1,60 @@
-import { useMemo, useState } from 'react'
-import { m, useReducedMotion } from 'motion/react'
-import { ArrowRightIcon, PencilIcon, PlayIcon, SearchIcon, XIcon } from 'lucide-react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { AnimatePresence, m, useReducedMotion } from 'motion/react'
+import {
+  ArrowDownUpIcon,
+  ArrowRightIcon,
+  CheckIcon,
+  ChevronDownIcon,
+  PencilIcon,
+  PlayIcon,
+  SearchIcon,
+  XIcon,
+} from 'lucide-react'
 import { DEFAULT_SITE_COPY, type SiteCopy } from '@/data/siteCopy'
 import type { Song } from '@/types'
 import { cn } from '@/lib/utils'
+
+type SortKey =
+  | 'newest'
+  | 'oldest'
+  | 'alpha-asc'
+  | 'alpha-desc'
+  | 'duration-asc'
+  | 'duration-desc'
+  | 'featured'
+
+const SORT_OPTIONS: { id: SortKey; label: string; shortLabel: string }[] = [
+  { id: 'newest', label: 'Newest Added', shortLabel: 'Newest' },
+  { id: 'oldest', label: 'Oldest Added', shortLabel: 'Oldest' },
+  { id: 'alpha-asc', label: 'Title A → Z', shortLabel: 'A → Z' },
+  { id: 'alpha-desc', label: 'Title Z → A', shortLabel: 'Z → A' },
+  { id: 'duration-asc', label: 'Shortest → Longest', shortLabel: 'Shortest' },
+  { id: 'duration-desc', label: 'Longest → Shortest', shortLabel: 'Longest' },
+  { id: 'featured', label: 'Featured Order', shortLabel: 'Featured' },
+]
+
+/** Strips 〖歌ってみた〗 prefix so alphabetical sorting compares actual song titles */
+function cleanSortTitle(title: string): string {
+  return title.replace(/〖歌ってみた〗/g, '').trim().toLowerCase()
+}
+
+/** Parses "M:SS" or "H:MM:SS" into total seconds for accurate duration sorting */
+function parseDurationSeconds(duration: string): number {
+  const parts = duration.split(':').map(n => parseInt(n, 10))
+  if (parts.some(Number.isNaN)) return 0
+  if (parts.length === 3) return parts[0] * 3600 + parts[1] * 60 + parts[2]
+  if (parts.length === 2) return parts[0] * 60 + parts[1]
+  return parts[0] || 0
+}
+
+/** Returns numeric timestamp for reliable date-added sorting, falling back to id */
+function addedTimestamp(song: Song): number {
+  if (song.createdAt) {
+    const ms = Date.parse(song.createdAt)
+    if (Number.isFinite(ms)) return ms
+  }
+  return song.id
+}
 
 interface SongsSectionProps {
   songs: Song[]
@@ -42,12 +93,33 @@ export function SongsSection({
   onEditSection,
 }: SongsSectionProps) {
   const [query, setQuery] = useState('')
+  const [sortBy, setSortBy] = useState<SortKey>('newest')
+  const [sortOpen, setSortOpen] = useState(false)
+  const sortRef = useRef<HTMLDivElement>(null)
   const prefersReduced = useReducedMotion()
+
+  useEffect(() => {
+    if (!sortOpen) return
+    const onDown = (e: MouseEvent) => {
+      if (sortRef.current && !sortRef.current.contains(e.target as Node)) {
+        setSortOpen(false)
+      }
+    }
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setSortOpen(false)
+    }
+    document.addEventListener('mousedown', onDown)
+    document.addEventListener('keydown', onKey)
+    return () => {
+      document.removeEventListener('mousedown', onDown)
+      document.removeEventListener('keydown', onKey)
+    }
+  }, [sortOpen])
 
   const filtered = useMemo(() => {
     if (mode === 'home') return songs
     const q = query.trim().toLowerCase()
-    return songs.filter(song => {
+    const matched = songs.filter(song => {
       const matchesFilter =
         activeFilter === 'all' ||
         song.categories.some(c => c.toLowerCase() === activeFilter.toLowerCase())
@@ -60,7 +132,39 @@ export function SongsSection({
 
       return matchesFilter && matchesQuery
     })
-  }, [songs, activeFilter, query, mode])
+
+    const sorted = [...matched]
+    switch (sortBy) {
+      case 'newest':
+        sorted.sort((a, b) => addedTimestamp(b) - addedTimestamp(a) || b.id - a.id)
+        break
+      case 'oldest':
+        sorted.sort((a, b) => addedTimestamp(a) - addedTimestamp(b) || a.id - b.id)
+        break
+      case 'alpha-asc':
+        sorted.sort((a, b) => cleanSortTitle(a.title).localeCompare(cleanSortTitle(b.title)))
+        break
+      case 'alpha-desc':
+        sorted.sort((a, b) => cleanSortTitle(b.title).localeCompare(cleanSortTitle(a.title)))
+        break
+      case 'duration-asc':
+        sorted.sort((a, b) => parseDurationSeconds(a.duration) - parseDurationSeconds(b.duration))
+        break
+      case 'duration-desc':
+        sorted.sort((a, b) => parseDurationSeconds(b.duration) - parseDurationSeconds(a.duration))
+        break
+      case 'featured':
+        sorted.sort((a, b) => {
+          const oa = a.displayOrder && a.displayOrder > 0 ? a.displayOrder : a.id
+          const ob = b.displayOrder && b.displayOrder > 0 ? b.displayOrder : b.id
+          return oa - ob || a.id - b.id
+        })
+        break
+    }
+    return sorted
+  }, [songs, activeFilter, query, mode, sortBy])
+
+  const activeSortOption = SORT_OPTIONS.find(o => o.id === sortBy) ?? SORT_OPTIONS[0]
 
   const openYoutube = (youtubeId: string) => {
     window.open(`https://www.youtube.com/watch?v=${youtubeId}`, '_blank', 'noopener,noreferrer')
@@ -184,9 +288,71 @@ export function SongsSection({
           )}
         </div>
 
-        {/* Live Track Counter aligned flush above the top-right card */}
+        {/* Sort Menu (Left, above TRACK 01) + Live Track Counter (Right) */}
         {mode === 'page' && (
-          <div className="mb-4 flex justify-end">
+          <div className="mb-4 flex items-center justify-between gap-3">
+            <div ref={sortRef} className="relative z-20">
+              <m.button
+                type="button"
+                aria-haspopup="listbox"
+                aria-expanded={sortOpen}
+                onClick={() => setSortOpen(v => !v)}
+                whileHover={prefersReduced ? undefined : { y: -1.5, scale: 1.02 }}
+                whileTap={prefersReduced ? undefined : { scale: 0.96 }}
+                transition={{ type: 'spring', stiffness: 440, damping: 26 }}
+                className="inline-flex h-9 cursor-pointer items-center gap-2 rounded-full bg-white/95 px-3.5 text-[11.5px] font-bold tracking-[0.06em] text-[#1d1d1f] uppercase shadow-[3px_3px_0px_#1d1d1f] transition hover:bg-white sm:px-4"
+              >
+                <ArrowDownUpIcon className="h-3.5 w-3.5 text-[#a288c7]" />
+                <span className="hidden sm:inline">Sort:</span>
+                <span className="text-[#6f5894]">{activeSortOption.shortLabel}</span>
+                <ChevronDownIcon
+                  className={cn(
+                    'h-3.5 w-3.5 text-[#6e6e73] transition-transform duration-200',
+                    sortOpen && 'rotate-180'
+                  )}
+                />
+              </m.button>
+
+              <AnimatePresence>
+                {sortOpen && (
+                  <m.div
+                    role="listbox"
+                    aria-label="Sort tracks"
+                    initial={prefersReduced ? { opacity: 1 } : { opacity: 0, y: -6, scale: 0.96 }}
+                    animate={{ opacity: 1, y: 0, scale: 1 }}
+                    exit={prefersReduced ? { opacity: 0 } : { opacity: 0, y: -6, scale: 0.96 }}
+                    transition={{ type: 'spring', stiffness: 460, damping: 30, mass: 0.7 }}
+                    className="absolute left-0 mt-2 w-52 origin-top-left overflow-hidden rounded-2xl border-2 border-[#1d1d1f] bg-white/98 p-1.5 text-[#1d1d1f] shadow-[5px_5px_0px_#1d1d1f,0_18px_36px_-12px_rgba(29,29,31,0.35)] backdrop-blur-xl"
+                  >
+                    {SORT_OPTIONS.map(option => {
+                      const selected = option.id === sortBy
+                      return (
+                        <button
+                          key={option.id}
+                          type="button"
+                          role="option"
+                          aria-selected={selected}
+                          onClick={() => {
+                            setSortBy(option.id)
+                            setSortOpen(false)
+                          }}
+                          className={cn(
+                            'flex w-full cursor-pointer items-center justify-between rounded-xl px-3 py-2 text-left text-[12.5px] font-semibold transition',
+                            selected
+                              ? 'bg-[#f2eef8] text-[#6f5894]'
+                              : 'text-[#1d1d1f] hover:bg-[#f5f5f7]'
+                          )}
+                        >
+                          <span>{option.label}</span>
+                          {selected && <CheckIcon className="h-3.5 w-3.5 text-[#a288c7]" />}
+                        </button>
+                      )
+                    })}
+                  </m.div>
+                )}
+              </AnimatePresence>
+            </div>
+
             <span className="inline-flex -skew-x-6 items-center gap-1.5 rounded-md bg-[#1d1d1f] px-3.5 py-1.5 text-[11.5px] font-bold tracking-[0.1em] text-white tabular-nums uppercase shadow-[3px_3px_0px_rgba(255,255,255,0.8)]">
               {filtered.length === songs.length
                 ? `${songs.length} ${songs.length === 1 ? 'TRACK' : 'TRACKS'}`
@@ -220,12 +386,25 @@ export function SongsSection({
             )}
           </div>
         ) : (
-          <div className="grid grid-cols-1 items-stretch gap-6 md:grid-cols-2 xl:grid-cols-3">
+          <div
+            key={mode === 'page' ? `${activeFilter}-${sortBy}` : 'home-songs'}
+            className="grid grid-cols-1 items-stretch gap-6 md:grid-cols-2 xl:grid-cols-3"
+          >
             {filtered.map((song, idx) => {
               const num = String(idx + 1).padStart(2, '0')
 
               return (
-                <article key={song.id} className="group flex flex-col">
+                <m.article
+                  key={song.id}
+                  initial={prefersReduced ? false : { opacity: 0, y: 12 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{
+                    duration: 0.28,
+                    delay: prefersReduced ? 0 : Math.min(idx * 0.03, 0.22),
+                    ease: [0.22, 1, 0.36, 1],
+                  }}
+                  className="group flex flex-col"
+                >
                   {/* Unified TRACK card with Persona 5 Royal-inspired crisp ink border + kinetic offset shadow */}
                   <button
                     type="button"
@@ -264,7 +443,7 @@ export function SongsSection({
                       </div>
                     </div>
                   </button>
-                </article>
+                </m.article>
               )
             })}
           </div>

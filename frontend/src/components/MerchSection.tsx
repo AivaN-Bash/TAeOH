@@ -63,8 +63,9 @@ const STATUS_VISUAL: Record<
     stamp: 'LIMITED',
     centered: false,
     imgClass: 'group-hover:scale-105',
-    scrimClass: 'bg-gradient-to-br from-[#1d1d1f]/28 via-transparent to-[#1d1d1f]/60',
-    frameClass: 'border-[#c4b1e1] bg-[#1d1d1f]/90 text-[#f5f5f7] shadow-[3px_3px_0px_#a288c7]',
+    scrimClass: 'bg-gradient-to-br from-[#a288c7]/24 via-transparent to-[#1d1d1f]/55',
+    frameClass:
+      'border-[#1d1d1f] bg-gradient-to-br from-[#e2d6f5] via-[#b89fd6] to-[#9b7ec4] text-[#1d1d1f] shadow-[3px_3px_0px_#1d1d1f,0_6px_16px_rgba(29,29,31,0.28)]',
     pillClass: 'bg-[#f2eef8] text-[#6f5894]',
   },
   AVAILABLE: {
