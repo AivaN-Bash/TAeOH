@@ -1,5 +1,6 @@
-# Render Blueprint: deploys the Java Spring Boot API (Docker) and React Frontend (Static Site)
-# Database: Supabase PostgreSQL (configure DB_URL, DB_USERNAME, DB_PASSWORD in Render Dashboard)
+# Render Blueprint: deploys the Java 21 Spring Boot API (Docker)
+# Frontend deploys on Vercel (rootDir: frontend)
+# Database: Neon PostgreSQL
 services:
   - type: web
     name: taeoh-spring-api
@@ -22,23 +23,4 @@ services:
       - key: ADMIN_PASSWORD
         sync: false
       - key: CORS_ALLOWED_ORIGINS
-        sync: false
-
-  - type: web
-    name: taeoh-vtuber-web
-    runtime: static
-    rootDir: frontend
-    buildCommand: npm ci && npm run build
-    staticPublishPath: ./dist
-    envVars:
-      - key: VITE_API_BASE_URL
-        fromService:
-          type: web
-          name: taeoh-spring-api
-          property: url
-      - key: VITE_MERCH_GOOGLE_FORM_URL
-        sync: false
-    routes:
-      - type: rewrite
-        source: /*
-        destination: /index.html
+        value: https://*.vercel.app,http://localhost:5173
