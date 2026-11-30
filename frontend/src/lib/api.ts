@@ -1,0 +1,103 @@
+import { SEED_MERCH, SEED_SONGS } from '@/data/seed'
+import type {
+  AuthResponse,
+  CreateMerchPayload,
+  CreateSongPayload,
+  MerchItem,
+  Song,
+} from '@/types'
+
+const API_BASE = (import.meta.env.VITE_API_BASE_URL || '').replace(/\/$/, '')
+const TOKEN_KEY = 'taeoh_admin_jwt'
+
+export function getStoredToken(): string | null {
+  return localStorage.getItem(TOKEN_KEY)
+}
+
+export function setStoredToken(token: string | null) {
+  if (token) {
+    localStorage.setItem(TOKEN_KEY, token)
+  } else {
+    localStorage.removeItem(TOKEN_KEY)
+  }
+}
+
+async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {
+  const token = getStoredToken()
+  const headers: Record<string, string> = {
+    'Content-Type': 'application/json',
+    ...(init?.headers as Record<string, string>),
+  }
+  if (token) {
+    headers.Authorization = `Bearer ${token}`
+  }
+
+  const res = await fetch(`${API_BASE}${path}`, {
+    ...init,
+    headers,
+  })
+
+  if (!res.ok) {
+    const text = await res.text().catch(() => res.statusText)
+    throw new Error(text || `HTTP ${res.status}`)
+  }
+
+  if (res.status === 204) {
+    return undefined as T
+  }
+
+  return res.json() as Promise<T>
+}
+
+export async function fetchSongs(): Promise<{ songs: Song[]; source: 'api' | 'local' }> {
+  try {
+    const songs = await apiFetch<Song[]>('/api/songs')
+    return { songs, source: 'api' }
+  } catch {
+    return { songs: SEED_SONGS, source: 'local' }
+  }
+}
+
+export async function fetchMerch(): Promise<{ merch: MerchItem[]; source: 'api' | 'local' }> {
+  try {
+    const merch = await apiFetch<MerchItem[]>('/api/merch')
+    return { merch, source: 'api' }
+  } catch {
+    return { merch: SEED_MERCH, source: 'local' }
+  }
+}
+
+export async function loginAdmin(username: string, password: string): Promise<AuthResponse> {
+  const data = await apiFetch<AuthResponse>('/api/auth/login', {
+    method: 'POST',
+    body: JSON.stringify({ username, password }),
+  })
+  setStoredToken(data.token)
+  return data
+}
+
+export async function createSong(payload: CreateSongPayload): Promise<Song> {
+  return apiFetch<Song>('/api/admin/songs', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  })
+}
+
+export async function deleteSong(id: number): Promise<void> {
+  return apiFetch<void>(`/api/admin/songs/${id}`, {
+    method: 'DELETE',
+  })
+}
+
+export async function createMerch(payload: CreateMerchPayload): Promise<MerchItem> {
+  return apiFetch<MerchItem>('/api/admin/merch', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  })
+}
+
+export async function deleteMerch(id: number): Promise<void> {
+  return apiFetch<void>(`/api/admin/merch/${id}`, {
+    method: 'DELETE',
+  })
+}

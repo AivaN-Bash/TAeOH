@@ -1,0 +1,49 @@
+package com.taeoh.api.controller;
+
+import com.taeoh.api.dto.CatalogDtos.MerchRequest;
+import com.taeoh.api.entity.MerchItem;
+import com.taeoh.api.repository.MerchItemRepository;
+import jakarta.validation.Valid;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.*;
+import org.springframework.web.server.ResponseStatusException;
+
+import java.util.List;
+
+@RestController
+public class MerchController {
+
+    private final MerchItemRepository merchItemRepository;
+
+    public MerchController(MerchItemRepository merchItemRepository) {
+        this.merchItemRepository = merchItemRepository;
+    }
+
+    @GetMapping("/api/merch")
+    public List<MerchItem> listMerch() {
+        return merchItemRepository.findAllByOrderByCreatedAtDesc();
+    }
+
+    @PostMapping("/api/admin/merch")
+    @ResponseStatus(HttpStatus.CREATED)
+    public MerchItem createMerch(@Valid @RequestBody MerchRequest request) {
+        MerchItem item = new MerchItem();
+        item.setName(request.name());
+        item.setEditionLabel(request.editionLabel());
+        item.setDescription(request.description());
+        item.setPrice(request.price());
+        item.setStatus(request.status());
+        item.setImageUrl(request.imageUrl());
+        item.setGoogleFormUrl(request.googleFormUrl());
+        return merchItemRepository.save(item);
+    }
+
+    @DeleteMapping("/api/admin/merch/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void deleteMerch(@PathVariable Long id) {
+        if (!merchItemRepository.existsById(id)) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Merch item not found");
+        }
+        merchItemRepository.deleteById(id);
+    }
+}

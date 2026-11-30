@@ -1,0 +1,51 @@
+export type SongCategory = 'taeoh' | 'cover' | 'collab' | 'original'
+
+export interface Song {
+  id: number
+  title: string
+  artist: string
+  duration: string
+  youtubeId: string
+  coverUrl: string
+  categories: SongCategory[]
+  releaseYear?: number
+  featured?: boolean
+}
+
+export interface MerchItem {
+  id: number
+  name: string
+  editionLabel: string
+  description: string
+  price: string
+  status: 'AVAILABLE' | 'PRE_ORDER' | 'LIMITED' | 'COMING_SOON'
+  imageUrl: string
+  googleFormUrl: string
+}
+
+export interface AuthResponse {
+  token: string
+  username: string
+  role: string
+}
+
+export interface CreateSongPayload {
+  title: string
+  artist: string
+  duration: string
+  youtubeId: string
+  coverUrl: string
+  categories: SongCategory[]
+  releaseYear?: number
+  featured?: boolean
+}
+
+export interface CreateMerchPayload {
+  name: string
+  editionLabel: string
+  description: string
+  price: string
+  status: MerchItem['status']
+  imageUrl: string
+  googleFormUrl: string
+}
