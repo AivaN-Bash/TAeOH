@@ -183,17 +183,11 @@ export function LiveScheduleSection({
               </button>
             )}
             <div className="flex items-center gap-2.5">
-              <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white text-[#6f5894] shadow-xs">
+              <span className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-white text-[#6f5894] shadow-xs">
                 <CalendarIcon className="h-4 w-4" />
               </span>
-              <h2 className="font-impact relative inline-block text-[clamp(32px,5vw,50px)] leading-none tracking-[0.015em] uppercase">
-                <span
-                  aria-hidden="true"
-                  className="pointer-events-none absolute inset-0 translate-x-[0.04em] translate-y-[0.04em] text-[#a288c7] select-none"
-                >
-                  {siteCopy.scheduleTitle}
-                </span>
-                <span className="p5-prism-text">{siteCopy.scheduleTitle}</span>
+              <h2 className="font-impact text-[clamp(32px,5vw,50px)] leading-none tracking-[0.015em] text-[#1d1d1f] uppercase [text-shadow:0.04em_0.04em_0_#a288c7]">
+                {siteCopy.scheduleTitle}
               </h2>
             </div>
             <p className="mt-2 text-[13px] leading-relaxed text-[#6e6e73] sm:text-[14px]">

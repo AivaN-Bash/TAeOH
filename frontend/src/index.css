@@ -153,47 +153,10 @@ a {
     0 18px 38px -8px rgba(141, 114, 181, 0.65);
 }
 
-@keyframes p5-text-sweep {
-  0% {
-    background-position: 125% 50%;
-  }
-  100% {
-    background-position: -125% 50%;
-  }
-}
-
-/* Sweeping prism light adapted for bold Impact headings */
-.p5-prism-text {
-  position: relative;
-  display: inline-block;
-  color: transparent;
-  background-image: linear-gradient(
-    112deg,
-    #1d1d1f 0%,
-    #1d1d1f 33%,
-    #6f5894 42%,
-    #c4b1e1 48.5%,
-    #f5eeff 51.5%,
-    #e5b8dc 55%,
-    #8d72b5 61%,
-    #1d1d1f 70%,
-    #1d1d1f 100%
-  );
-  background-size: 260% 100%;
-  -webkit-background-clip: text;
-  background-clip: text;
-  animation: p5-text-sweep 4.2s ease-in-out infinite;
-}
-
 @media (prefers-reduced-motion: reduce) {
   .p5-prism-frame,
   .p5-prism-card {
     animation: none;
-  }
-
-  .p5-prism-text {
-    animation: none;
-    background-position: 50% 50%;
   }
 }
 
