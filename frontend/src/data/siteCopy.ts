@@ -58,6 +58,67 @@ export function parseScheduleEvents(json?: string): ScheduleEvent[] {
   }
 }
 
+export interface UpcomingEvent {
+  id: string
+  title: string
+  eventDate: string // ISO local datetime "YYYY-MM-DDTHH:mm"
+  subtitle: string  // e.g. "YouTube Live · Free"
+  imageUrl: string
+  ctaLabel: string  // e.g. "Set Reminder"
+  ctaUrl: string    // e.g. "https://www.youtube.com/c/TAeOH"
+}
+
+function formatOffsetDateTime(daysFromToday: number, time = '20:00'): string {
+  return `${formatOffsetDate(daysFromToday)}T${time}`
+}
+
+export const DEFAULT_UPCOMING_EVENTS: UpcomingEvent[] = [
+  {
+    id: 'up-1',
+    title: 'Starlight Acoustic Night',
+    eventDate: formatOffsetDateTime(4, '20:00'),
+    subtitle: 'YouTube Live · Special Cover Set',
+    imageUrl: '/images/Song_2.jpg',
+    ctaLabel: 'Set Reminder',
+    ctaUrl: 'https://www.youtube.com/c/TAeOH',
+  },
+  {
+    id: 'up-2',
+    title: 'TAeOH × Friends Collab',
+    eventDate: formatOffsetDateTime(9, '21:00'),
+    subtitle: 'Special Guest Stream',
+    imageUrl: '/images/Song_5.jpg',
+    ctaLabel: 'Watch Channel',
+    ctaUrl: 'https://www.youtube.com/c/TAeOH',
+  },
+  {
+    id: 'up-3',
+    title: 'Next Merch Drop Reveal',
+    eventDate: formatOffsetDateTime(15, '19:00'),
+    subtitle: 'Limited Edition Preview',
+    imageUrl: '/images/Merch_2.jpg',
+    ctaLabel: 'Follow Updates',
+    ctaUrl: 'https://x.com/taeotsunaide',
+  },
+]
+
+export function parseUpcomingEvents(json?: string): UpcomingEvent[] {
+  if (!json) return DEFAULT_UPCOMING_EVENTS
+  try {
+    const parsed = JSON.parse(json)
+    if (!Array.isArray(parsed)) return DEFAULT_UPCOMING_EVENTS
+    return parsed.filter(
+      (item): item is UpcomingEvent =>
+        Boolean(item) &&
+        typeof item.id === 'string' &&
+        typeof item.title === 'string' &&
+        typeof item.eventDate === 'string'
+    )
+  } catch {
+    return DEFAULT_UPCOMING_EVENTS
+  }
+}
+
 export interface SiteCopy {
   // Hero Section
   heroFirstName: string
@@ -80,6 +141,11 @@ export interface SiteCopy {
   scheduleSubtitle: string
   scheduleImageUrl: string
   scheduleEventsJson: string
+
+  // Upcoming Events (Hanging Lanyard Cards)
+  upcomingTitle: string
+  upcomingSubtitle: string
+  upcomingEventsJson: string
 
   // Songs Section
   homeSongsTitle: string
@@ -117,6 +183,10 @@ export const DEFAULT_SITE_COPY: SiteCopy = {
   scheduleSubtitle: 'Tap any highlighted date to see what TAeOH is streaming. Follow @taeotsunaide on X for sudden streams.',
   scheduleImageUrl: '/images/live-schedule.jpg',
   scheduleEventsJson: JSON.stringify(DEFAULT_SCHEDULE_EVENTS),
+
+  upcomingTitle: 'UPCOMING EVENTS',
+  upcomingSubtitle: 'Pull or sway a hanging event pass — live countdowns to special streams & drops.',
+  upcomingEventsJson: JSON.stringify(DEFAULT_UPCOMING_EVENTS),
 
   homeSongsTitle: 'FEATURED SONGS',
   pageSongsTitle: 'SONGS & COVERS',

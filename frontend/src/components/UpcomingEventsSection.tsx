@@ -1,0 +1,625 @@
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { m, useMotionValue, useReducedMotion, useSpring, useTransform } from 'motion/react'
+import {
+  ArrowUpRightIcon,
+  CalendarIcon,
+  CheckIcon,
+  ClockIcon,
+  PencilIcon,
+  PlusIcon,
+  SparklesIcon,
+  Trash2Icon,
+} from 'lucide-react'
+import { PhotoUploader } from '@/components/PhotoUploader'
+import {
+  DEFAULT_SITE_COPY,
+  parseUpcomingEvents,
+  type SiteCopy,
+  type UpcomingEvent,
+} from '@/data/siteCopy'
+
+interface UpcomingEventsSectionProps {
+  siteCopy?: SiteCopy
+  isAdminLoggedIn?: boolean
+  onSaveUpcomingEvents?: (nextEvents: UpcomingEvent[]) => Promise<void>
+}
+
+const RIBBON_COLORS = ['#a288c7', '#9da8e8', '#b89fd6']
+const DROP_OFFSETS = [14, 34, 20, 30, 12]
+
+interface CountdownParts {
+  days: string
+  hours: string
+  minutes: string
+  seconds: string
+  isPast: boolean
+}
+
+function getCountdown(targetIso: string, nowMs: number): CountdownParts {
+  const targetMs = new Date(targetIso).getTime()
+  if (!Number.isFinite(targetMs) || targetMs <= nowMs) {
+    return { days: '00', hours: '00', minutes: '00', seconds: '00', isPast: true }
+  }
+  const diff = Math.floor((targetMs - nowMs) / 1000)
+  const days = Math.floor(diff / 86400)
+  const hours = Math.floor((diff % 86400) / 3600)
+  const minutes = Math.floor((diff % 3600) / 60)
+  const seconds = diff % 60
+  return {
+    days: String(days).padStart(2, '0'),
+    hours: String(hours).padStart(2, '0'),
+    minutes: String(minutes).padStart(2, '0'),
+    seconds: String(seconds).padStart(2, '0'),
+    isPast: false,
+  }
+}
+
+function formatEventDate(targetIso: string): string {
+  const d = new Date(targetIso)
+  if (Number.isNaN(d.getTime())) return targetIso
+  return d.toLocaleDateString('en-US', {
+    month: 'numeric',
+    day: 'numeric',
+    year: 'numeric',
+  })
+}
+
+function HangingEventCard({
+  event,
+  index,
+  nowMs,
+  editing,
+  onEdit,
+  onDelete,
+}: {
+  event: UpcomingEvent
+  index: number
+  nowMs: number
+  editing: boolean
+  onEdit: (ev: UpcomingEvent) => void
+  onDelete: (id: string) => void
+}) {
+  const prefersReduced = useReducedMotion()
+  const countdown = getCountdown(event.eventDate, nowMs)
+  const ribbonColor = RIBBON_COLORS[index % RIBBON_COLORS.length]
+  const extraDrop = DROP_OFFSETS[index % DROP_OFFSETS.length]
+  const restTilt = index % 2 === 0 ? -1.1 : 1.1
+
+  const rawPullY = useMotionValue(0)
+  const rawSwing = useMotionValue(restTilt)
+  const pullY = useSpring(rawPullY, { stiffness: 260, damping: 18, mass: 0.8 })
+  const swing = useSpring(rawSwing, { stiffness: 120, damping: 11, mass: 1.1 })
+  const cordScaleY = useTransform(pullY, y => Math.max(1, (18 + y) / 18))
+
+  const dragStartRef = useRef<{ x: number; y: number } | null>(null)
+
+  const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (prefersReduced) return
+    if ((e.target as HTMLElement).closest('a, button')) return
+    dragStartRef.current = { x: e.clientX, y: e.clientY }
+    e.currentTarget.setPointerCapture(e.pointerId)
+  }
+
+  const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (!dragStartRef.current || prefersReduced) return
+    const dx = e.clientX - dragStartRef.current.x
+    const dy = Math.max(0, e.clientY - dragStartRef.current.y)
+    // Soft rubber-band stretch on pull-down
+    const stretched = Math.min(46, dy * 0.45)
+    rawPullY.set(stretched)
+    rawSwing.set(Math.max(-9, Math.min(9, -dx * 0.06)))
+  }
+
+  const handlePointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (!dragStartRef.current) return
+    dragStartRef.current = null
+    if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+      e.currentTarget.releasePointerCapture(e.pointerId)
+    }
+    rawPullY.set(0)
+    rawSwing.set(restTilt)
+  }
+
+  return (
+    <div className="relative flex w-[292px] shrink-0 snap-center flex-col items-center sm:w-[310px]">
+      {/* Metallic Ring Hooked Around Top Rail */}
+      <span
+        aria-hidden="true"
+        className="relative z-10 -mt-[11px] h-[20px] w-[12px] rounded-full border-[2.5px] border-[#d4d4d8] bg-transparent shadow-sm"
+      />
+
+      {/* Swinging Pendulum Assembly */}
+      <m.div
+        style={{ rotate: prefersReduced ? 0 : swing, transformOrigin: '50% 0px' }}
+        onMouseEnter={() => {
+          if (!prefersReduced && !dragStartRef.current) {
+            rawSwing.set(index % 2 === 0 ? 2.4 : -2.4)
+          }
+        }}
+        onMouseLeave={() => {
+          if (!prefersReduced && !dragStartRef.current) {
+            rawSwing.set(restTilt)
+          }
+        }}
+        className="flex w-full flex-col items-center"
+      >
+        {/* Woven Pale-Lavender Lanyard Strap */}
+        <div
+          aria-hidden="true"
+          className="relative -mt-1 w-[15px] shadow-sm"
+          style={{
+            height: `${38 + extraDrop}px`,
+            background: `repeating-linear-gradient(135deg, rgba(255,255,255,0.2) 0 1px, transparent 1px 3px), linear-gradient(90deg, color-mix(in srgb, ${ribbonColor} 78%, #1d1d1f), ${ribbonColor} 45%, color-mix(in srgb, ${ribbonColor} 85%, white) 55%, ${ribbonColor})`,
+          }}
+        >
+          <span className="absolute inset-y-0 right-[2px] left-[2px] border-x border-dashed border-white/40" />
+        </div>
+
+        {/* Metal Crimp + Retractable Reel */}
+        <span
+          aria-hidden="true"
+          className="-mt-0.5 h-[6px] w-[19px] rounded-[2px] bg-gradient-to-r from-[#52525b] via-[#e4e4e7] to-[#52525b] shadow-xs"
+        />
+        <span
+          aria-hidden="true"
+          className="relative -mt-0.5 grid h-[22px] w-[22px] place-items-center rounded-full bg-gradient-to-br from-[#3f3f46] to-[#18181b] shadow-md"
+        >
+          <span className="h-[8px] w-[8px] rounded-full bg-gradient-to-br from-[#f4f4f5] to-[#71717a]" />
+        </span>
+
+        {/* Elastic Retractable Cord */}
+        <m.span
+          aria-hidden="true"
+          style={{ scaleY: prefersReduced ? 1 : cordScaleY, transformOrigin: '50% 0%' }}
+          className="h-[16px] w-[2px] bg-[#1d1d1f]/65"
+        />
+
+        {/* Plastic Badge Clip + Dark Editorial Event Card */}
+        <m.div
+          style={{ y: prefersReduced ? 0 : pullY }}
+          onPointerDown={handlePointerDown}
+          onPointerMove={handlePointerMove}
+          onPointerUp={handlePointerUp}
+          onPointerCancel={handlePointerUp}
+          className="relative -mt-1 flex w-full cursor-grab flex-col items-center touch-pan-x active:cursor-grabbing"
+        >
+          {/* Badge Clip */}
+          <span
+            aria-hidden="true"
+            className="z-20 -mb-2.5 h-[14px] w-[32px] rounded-t-md bg-gradient-to-b from-[#d4d4d8] to-[#71717a] shadow-sm"
+            style={{ clipPath: 'polygon(22% 0, 78% 0, 100% 75%, 94% 100%, 6% 100%, 0 75%)' }}
+          />
+
+          {/* Event Card (Adapted from Reference + TAeOH Pale Lavender Theme) */}
+          <article className="relative w-full overflow-hidden rounded-[26px] border border-white/12 bg-[#16151a] p-3.5 text-white shadow-[0_22px_44px_-16px_rgba(29,29,31,0.45)] transition duration-300 hover:border-[#a288c7]/60">
+            {/* Punched Lanyard Slot */}
+            <div className="mb-2.5 flex justify-center">
+              <span
+                aria-hidden="true"
+                className="h-[7px] w-[38px] rounded-full bg-[#f5f5f7] shadow-[inset_0_1.5px_3px_rgba(0,0,0,0.45)]"
+              />
+            </div>
+
+            {/* Cover Photo */}
+            <div className="relative aspect-[16/10] w-full overflow-hidden rounded-[18px] bg-[#24222b]">
+              <img
+                src={event.imageUrl || '/images/Song_1.jpg'}
+                alt={event.title}
+                draggable={false}
+                loading="lazy"
+                decoding="async"
+                className="h-full w-full object-cover select-none"
+              />
+              {editing && (
+                <div className="absolute top-2 right-2 flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => onEdit(event)}
+                    className="inline-flex h-8 items-center gap-1 rounded-full bg-white/95 px-2.5 text-[11px] font-semibold text-[#1d1d1f] shadow-md transition hover:bg-[#a288c7] hover:text-white"
+                  >
+                    <PencilIcon className="h-3 w-3" />
+                    Edit
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onDelete(event.id)}
+                    aria-label={`Remove ${event.title}`}
+                    className="grid h-8 w-8 place-items-center rounded-full bg-white/95 text-red-600 shadow-md transition hover:bg-red-600 hover:text-white"
+                  >
+                    <Trash2Icon className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              )}
+            </div>
+
+            {/* Event Info */}
+            <div className="px-1.5 pt-4 pb-1">
+              <h3 className="truncate text-[18px] leading-tight font-bold tracking-[-0.02em] text-white">
+                {event.title}
+              </h3>
+
+              <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px] text-white/60">
+                <span className="inline-flex items-center gap-1 tabular-nums">
+                  <CalendarIcon className="h-3.5 w-3.5 text-[#c4b1e1]" />
+                  {formatEventDate(event.eventDate)}
+                </span>
+                {event.subtitle && (
+                  <span className="inline-flex items-center gap-1 truncate">
+                    <SparklesIcon className="h-3.5 w-3.5 shrink-0 text-[#c4b1e1]" />
+                    <span className="truncate">{event.subtitle}</span>
+                  </span>
+                )}
+              </div>
+
+              {/* Live Ticking Countdown */}
+              <div className="mt-4">
+                <p className="mb-2 inline-flex items-center gap-1.5 text-[11.5px] font-medium text-white/65">
+                  <ClockIcon className="h-3.5 w-3.5 text-[#c4b1e1]" />
+                  {countdown.isPast ? 'Event started:' : 'Event starts in:'}
+                </p>
+
+                <div className="grid grid-cols-4 gap-2">
+                  {[
+                    { value: countdown.days, label: 'Days' },
+                    { value: countdown.hours, label: 'Hours' },
+                    { value: countdown.minutes, label: 'Min' },
+                    { value: countdown.seconds, label: 'Sec' },
+                  ].map((unit, idx) => (
+                    <div
+                      key={unit.label}
+                      className={`flex flex-col items-center justify-center rounded-2xl border py-2.5 ${
+                        idx === 3
+                          ? 'border-[#a288c7]/45 bg-[#231f2e]'
+                          : 'border-white/8 bg-white/[0.06]'
+                      }`}
+                    >
+                      <span className="text-[17px] leading-none font-bold text-white tabular-nums">
+                        {unit.value}
+                      </span>
+                      <span className="mt-1 text-[10px] font-medium text-white/55">
+                        {unit.label}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              {/* Action CTA Button */}
+              <a
+                href={event.ctaUrl || 'https://www.youtube.com/c/TAeOH'}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="mt-4 inline-flex h-11 w-full items-center justify-center gap-1.5 rounded-2xl bg-[#f5f5f7] text-[13px] font-semibold text-[#1d1d1f] shadow-sm transition hover:bg-[#a288c7] hover:text-white"
+              >
+                <span>{event.ctaLabel || 'Set Reminder'}</span>
+                <ArrowUpRightIcon className="h-4 w-4" />
+              </a>
+            </div>
+          </article>
+        </m.div>
+      </m.div>
+    </div>
+  )
+}
+
+export function UpcomingEventsSection({
+  siteCopy = DEFAULT_SITE_COPY,
+  isAdminLoggedIn = false,
+  onSaveUpcomingEvents,
+}: UpcomingEventsSectionProps) {
+  const events = useMemo(
+    () => parseUpcomingEvents(siteCopy.upcomingEventsJson),
+    [siteCopy.upcomingEventsJson]
+  )
+
+  const [nowMs, setNowMs] = useState(() => Date.now())
+  const [editing, setEditing] = useState(false)
+  const [editingId, setEditingId] = useState<string | null>(null)
+  const [title, setTitle] = useState('')
+  const [eventDate, setEventDate] = useState(() => {
+    const d = new Date()
+    d.setDate(d.getDate() + 3)
+    return `${d.toISOString().slice(0, 10)}T20:00`
+  })
+  const [subtitle, setSubtitle] = useState('YouTube Live')
+  const [imageUrl, setImageUrl] = useState('/images/Song_1.jpg')
+  const [ctaLabel, setCtaLabel] = useState('Set Reminder')
+  const [ctaUrl, setCtaUrl] = useState('https://www.youtube.com/c/TAeOH')
+  const [saving, setSaving] = useState(false)
+  const [notice, setNotice] = useState<string | null>(null)
+  const [errorMsg, setErrorMsg] = useState<string | null>(null)
+
+  useEffect(() => {
+    const id = window.setInterval(() => setNowMs(Date.now()), 1000)
+    return () => window.clearInterval(id)
+  }, [])
+
+  const resetForm = () => {
+    setEditingId(null)
+    setTitle('')
+    const d = new Date()
+    d.setDate(d.getDate() + 3)
+    setEventDate(`${d.toISOString().slice(0, 10)}T20:00`)
+    setSubtitle('YouTube Live')
+    setImageUrl('/images/Song_1.jpg')
+    setCtaLabel('Set Reminder')
+    setCtaUrl('https://www.youtube.com/c/TAeOH')
+  }
+
+  const startEdit = (ev: UpcomingEvent) => {
+    setEditingId(ev.id)
+    setTitle(ev.title)
+    setEventDate(ev.eventDate)
+    setSubtitle(ev.subtitle)
+    setImageUrl(ev.imageUrl)
+    setCtaLabel(ev.ctaLabel)
+    setCtaUrl(ev.ctaUrl)
+  }
+
+  const persist = async (next: UpcomingEvent[], msg: string) => {
+    if (!onSaveUpcomingEvents) return
+    setSaving(true)
+    setNotice(null)
+    setErrorMsg(null)
+    try {
+      await onSaveUpcomingEvents(next)
+      setNotice(msg)
+      window.setTimeout(() => setNotice(null), 2600)
+    } catch {
+      setErrorMsg('Could not save — please sign in again in Studio.')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!title.trim() || !eventDate || saving) return
+    const nextItem: UpcomingEvent = {
+      id: editingId ?? `up-${Date.now()}`,
+      title: title.trim(),
+      eventDate,
+      subtitle: subtitle.trim() || 'YouTube Live',
+      imageUrl: imageUrl || '/images/Song_1.jpg',
+      ctaLabel: ctaLabel.trim() || 'Set Reminder',
+      ctaUrl: ctaUrl.trim() || 'https://www.youtube.com/c/TAeOH',
+    }
+    const nextList = editingId
+      ? events.map(ev => (ev.id === editingId ? nextItem : ev))
+      : [...events, nextItem]
+    resetForm()
+    await persist(nextList, editingId ? 'Event updated!' : 'Event added!')
+  }
+
+  const handleDelete = async (id: string) => {
+    if (saving) return
+    const nextList = events.filter(ev => ev.id !== id)
+    if (editingId === id) resetForm()
+    await persist(nextList, 'Event removed!')
+  }
+
+  return (
+    <section
+      id="upcoming-events"
+      className="relative overflow-hidden border-t border-[#1d1d1f]/8 bg-[#f5f5f7] py-16 text-[#1d1d1f] sm:py-22"
+    >
+      {/* Subtle Apple Dot Grid Backdrop */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 opacity-45"
+        style={{
+          backgroundImage: 'radial-gradient(rgba(29,29,31,0.12) 1px, transparent 1.2px)',
+          backgroundSize: '20px 20px',
+          maskImage: 'radial-gradient(closest-side at 50% 50%, #000 50%, transparent)',
+          WebkitMaskImage: 'radial-gradient(closest-side at 50% 50%, #000 50%, transparent)',
+        }}
+      />
+
+      <div className="relative z-10 mx-auto w-[min(100%-32px,1180px)] sm:w-[min(100%-48px,1180px)]">
+        {/* Header Row */}
+        <div className="mb-8 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+          <div>
+            <h2 className="font-impact text-[clamp(34px,5.5vw,58px)] leading-[0.92] tracking-[0.015em] text-[#1d1d1f] uppercase [text-shadow:0.04em_0.04em_0_#a288c7]">
+              {siteCopy.upcomingTitle}
+            </h2>
+            <p className="mt-2 text-[13.5px] leading-relaxed text-[#6e6e73] sm:text-[14.5px]">
+              {editing
+                ? 'Add a new event below or click Edit on any hanging card — auto-saves immediately!'
+                : siteCopy.upcomingSubtitle}
+            </p>
+          </div>
+
+          {isAdminLoggedIn && onSaveUpcomingEvents && (
+            <button
+              type="button"
+              onClick={() => {
+                setEditing(v => !v)
+                setNotice(null)
+                setErrorMsg(null)
+              }}
+              className={`inline-flex h-9 items-center gap-1.5 self-start rounded-full px-4 text-[11.5px] font-semibold shadow-xs transition hover:-translate-y-0.5 sm:self-end ${
+                editing
+                  ? 'bg-[#a288c7] text-white'
+                  : 'border border-[#a288c7]/60 bg-white text-[#6f5894] hover:bg-[#a288c7] hover:text-white'
+              }`}
+            >
+              {editing ? (
+                <>
+                  <CheckIcon className="h-3.5 w-3.5" />
+                  <span>Done</span>
+                </>
+              ) : (
+                <>
+                  <PencilIcon className="h-3.5 w-3.5" />
+                  <span>Edit Events</span>
+                </>
+              )}
+            </button>
+          )}
+        </div>
+
+        {/* Effortless Inline Event Editor (Admin Only) */}
+        {editing && (
+          <form
+            onSubmit={handleSubmit}
+            className="mb-10 rounded-3xl border-2 border-[#1d1d1f] bg-white p-5 shadow-[5px_5px_0px_#a288c7] sm:p-6"
+          >
+            <div className="mb-4 flex items-center justify-between">
+              <p className="text-[14px] font-bold text-[#1d1d1f]">
+                {editingId ? 'Edit Upcoming Event' : 'Add New Upcoming Event'}
+              </p>
+              {editingId && (
+                <button
+                  type="button"
+                  onClick={resetForm}
+                  className="text-[12px] font-semibold text-[#6f5894] hover:underline"
+                >
+                  Cancel Edit
+                </button>
+              )}
+            </div>
+
+            {notice && (
+              <div className="mb-4 flex items-center gap-1.5 rounded-xl bg-[#f2eef8] px-3.5 py-2 text-[12px] font-semibold text-[#6f5894]">
+                <CheckIcon className="h-3.5 w-3.5" />
+                {notice}
+              </div>
+            )}
+            {errorMsg && (
+              <div className="mb-4 rounded-xl bg-red-50 px-3.5 py-2 text-[12px] font-semibold text-red-600">
+                {errorMsg}
+              </div>
+            )}
+
+            <div className="grid grid-cols-1 gap-5 lg:grid-cols-[280px_1fr]">
+              <PhotoUploader label="Event Cover Photo" value={imageUrl} onChange={setImageUrl} />
+
+              <div className="space-y-3.5">
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <div>
+                    <label className="mb-1 block text-[12px] font-semibold text-[#6e6e73]">
+                      Event Title
+                    </label>
+                    <input
+                      required
+                      value={title}
+                      onChange={e => setTitle(e.target.value)}
+                      placeholder="e.g. Starlight Acoustic Night"
+                      className="h-10 w-full rounded-xl border border-[#d2d2d7] bg-[#fbfbfd] px-3.5 text-[13.5px] focus:border-[#a288c7] focus:bg-white focus:outline-none"
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-[12px] font-semibold text-[#6e6e73]">
+                      Event Date &amp; Time (for Countdown)
+                    </label>
+                    <input
+                      required
+                      type="datetime-local"
+                      value={eventDate}
+                      onChange={e => setEventDate(e.target.value)}
+                      className="h-10 w-full rounded-xl border border-[#d2d2d7] bg-[#fbfbfd] px-3.5 text-[13.5px] focus:border-[#a288c7] focus:bg-white focus:outline-none"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="mb-1 block text-[12px] font-semibold text-[#6e6e73]">
+                    Subtitle / Info
+                  </label>
+                  <input
+                    value={subtitle}
+                    onChange={e => setSubtitle(e.target.value)}
+                    placeholder="e.g. YouTube Live · Special Cover Set"
+                    className="h-10 w-full rounded-xl border border-[#d2d2d7] bg-[#fbfbfd] px-3.5 text-[13.5px] focus:border-[#a288c7] focus:bg-white focus:outline-none"
+                  />
+                </div>
+
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <div>
+                    <label className="mb-1 block text-[12px] font-semibold text-[#6e6e73]">
+                      Button Text
+                    </label>
+                    <input
+                      value={ctaLabel}
+                      onChange={e => setCtaLabel(e.target.value)}
+                      placeholder="Set Reminder"
+                      className="h-10 w-full rounded-xl border border-[#d2d2d7] bg-[#fbfbfd] px-3.5 text-[13.5px] focus:border-[#a288c7] focus:bg-white focus:outline-none"
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-[12px] font-semibold text-[#6e6e73]">
+                      Button Link
+                    </label>
+                    <input
+                      type="url"
+                      value={ctaUrl}
+                      onChange={e => setCtaUrl(e.target.value)}
+                      placeholder="https://www.youtube.com/c/TAeOH"
+                      className="h-10 w-full rounded-xl border border-[#d2d2d7] bg-[#fbfbfd] px-3.5 text-[13.5px] focus:border-[#a288c7] focus:bg-white focus:outline-none"
+                    />
+                  </div>
+                </div>
+
+                <button
+                  type="submit"
+                  disabled={saving || !title.trim()}
+                  className="inline-flex h-11 w-full items-center justify-center gap-1.5 rounded-full bg-[#a288c7] text-[13.5px] font-semibold text-white shadow-sm transition hover:bg-[#8d72b5] disabled:opacity-45 sm:w-auto sm:px-7"
+                >
+                  <PlusIcon className="h-4 w-4" />
+                  {saving ? 'Saving...' : editingId ? 'Save Event Changes' : 'Add Hanging Event'}
+                </button>
+              </div>
+            </div>
+          </form>
+        )}
+      </div>
+
+      {/* Metallic Hanging Rail + Swinging Event Passes */}
+      <div className="relative z-10 mt-2 w-full">
+        {/* Continuous Brushed Metallic Rail */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none relative mx-auto h-[10px] w-[min(100%-24px,1240px)] rounded-full shadow-[0_6px_14px_rgba(29,29,31,0.16)]"
+          style={{
+            background:
+              'linear-gradient(to bottom, #e4e4e7 0%, #ffffff 22%, #a1a1aa 58%, #52525b 100%)',
+          }}
+        >
+          {/* Left & Right Wall Brackets */}
+          <span className="absolute top-1/2 left-1 hidden h-7 w-3.5 -translate-y-1/2 rounded-[3px] bg-gradient-to-r from-[#d4d4d8] via-[#71717a] to-[#3f3f46] shadow-md sm:block" />
+          <span className="absolute top-1/2 right-1 hidden h-7 w-3.5 -translate-y-1/2 rounded-[3px] bg-gradient-to-r from-[#d4d4d8] via-[#71717a] to-[#3f3f46] shadow-md sm:block" />
+        </div>
+
+        {/* Cards Row — Smooth Swipe Carousel on Mobile, Centered Hanging Rail on Desktop */}
+        {events.length === 0 ? (
+          <div className="mx-auto mt-10 max-w-md rounded-3xl border border-[#1d1d1f]/10 bg-white px-6 py-12 text-center">
+            <p className="text-[15px] font-bold text-[#1d1d1f]">No upcoming events yet</p>
+            <p className="mt-1 text-[13px] text-[#6e6e73]">
+              Check back soon or follow @taeotsunaide on X for new announcements!
+            </p>
+          </div>
+        ) : (
+          <div className="flex snap-x snap-mandatory gap-6 overflow-x-auto px-6 pt-0 pb-10 [scrollbar-width:none] sm:gap-8 sm:px-10 lg:justify-center [&::-webkit-scrollbar]:hidden">
+            {events.map((ev, idx) => (
+              <HangingEventCard
+                key={ev.id}
+                event={ev}
+                index={idx}
+                nowMs={nowMs}
+                editing={editing}
+                onEdit={startEdit}
+                onDelete={id => void handleDelete(id)}
+              />
+            ))}
+          </div>
+        )}
+
+        {events.length > 1 && (
+          <p className="mt-1 text-center text-[11.5px] font-medium text-[#6e6e73] lg:hidden">
+            Swipe sideways to browse events · Pull a card to tug the lanyard
+          </p>
+        )}
+      </div>
+    </section>
+  )
+}

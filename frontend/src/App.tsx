@@ -3,6 +3,7 @@ import { domAnimation, LazyMotion } from 'motion/react'
 import { PencilIcon } from 'lucide-react'
 import { TaeohHero, type TaeohShowcaseDisc } from '@/components/TaeohHero'
 import { LiveScheduleSection } from '@/components/LiveScheduleSection'
+import { UpcomingEventsSection } from '@/components/UpcomingEventsSection'
 import { PageNavbar, type PageRoute } from '@/components/PageNavbar'
 import { SongsSection } from '@/components/SongsSection'
 import { MerchSection } from '@/components/MerchSection'
@@ -11,7 +12,14 @@ import { AdminModal } from '@/components/AdminModal'
 import { BackToTop } from '@/components/BackToTop'
 import { StatusScreen } from '@/components/ErrorBoundary'
 import { SEED_MERCH, SEED_SONGS } from '@/data/seed'
-import { DEFAULT_SITE_COPY, mergeSiteCopy, type ScheduleEvent, type SiteCopy, type SiteCopySection } from '@/data/siteCopy'
+import {
+  DEFAULT_SITE_COPY,
+  mergeSiteCopy,
+  type ScheduleEvent,
+  type SiteCopy,
+  type SiteCopySection,
+  type UpcomingEvent,
+} from '@/data/siteCopy'
 import { fetchMerch, fetchSiteCopy, fetchSongs, getStoredToken, saveSiteCopy } from '@/lib/api'
 import type { MerchItem, Song } from '@/types'
 
@@ -77,6 +85,12 @@ export function App() {
     const json = JSON.stringify(nextEvents)
     await saveSiteCopy({ scheduleEventsJson: json })
     setSiteCopy(prev => ({ ...prev, scheduleEventsJson: json }))
+  }, [])
+
+  const handleSaveUpcomingEvents = useCallback(async (nextEvents: UpcomingEvent[]) => {
+    const json = JSON.stringify(nextEvents)
+    await saveSiteCopy({ upcomingEventsJson: json })
+    setSiteCopy(prev => ({ ...prev, upcomingEventsJson: json }))
   }, [])
 
   const navigate = useCallback((next: PageRoute) => {
@@ -232,6 +246,11 @@ export function App() {
                 onSaveScheduleEvents={handleSaveScheduleEvents}
                 editMode={isAdminLoggedIn && editMode}
                 onEditSection={() => openCopyEditor('schedule')}
+              />
+              <UpcomingEventsSection
+                siteCopy={siteCopy}
+                isAdminLoggedIn={isAdminLoggedIn}
+                onSaveUpcomingEvents={handleSaveUpcomingEvents}
               />
               <BrandStrip onNavigate={navigate} />
             </main>
