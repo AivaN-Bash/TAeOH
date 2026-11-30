@@ -60,6 +60,13 @@ public class DataSeeder implements CommandLineRunner {
         jdbcTemplate.execute(
                 "ALTER TABLE IF EXISTS public.songs ALTER COLUMN cover_url TYPE TEXT"
         );
+        jdbcTemplate.execute(
+                "CREATE TABLE IF NOT EXISTS public.site_settings (" +
+                "setting_key VARCHAR(120) PRIMARY KEY, " +
+                "setting_value TEXT NOT NULL, " +
+                "updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()" +
+                ")"
+        );
 
         if (adminUserRepository.findByUsername(defaultAdminUsername).isEmpty()) {
             AdminUser admin = new AdminUser();

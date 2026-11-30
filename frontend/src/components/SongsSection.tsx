@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { m, useReducedMotion } from 'motion/react'
-import { ArrowRightIcon, PlayIcon, SearchIcon, XIcon } from 'lucide-react'
+import { ArrowRightIcon, PencilIcon, PlayIcon, SearchIcon, XIcon } from 'lucide-react'
+import { DEFAULT_SITE_COPY, type SiteCopy } from '@/data/siteCopy'
 import type { Song } from '@/types'
 import { cn } from '@/lib/utils'
 
@@ -12,6 +13,9 @@ interface SongsSectionProps {
   mode?: 'home' | 'page'
   totalCount?: number
   onViewAll?: () => void
+  siteCopy?: SiteCopy
+  editMode?: boolean
+  onEditSection?: () => void
 }
 
 const FILTERS = [
@@ -29,6 +33,9 @@ export function SongsSection({
   mode = 'page',
   totalCount,
   onViewAll,
+  siteCopy = DEFAULT_SITE_COPY,
+  editMode,
+  onEditSection,
 }: SongsSectionProps) {
   const [query, setQuery] = useState('')
   const prefersReduced = useReducedMotion()
@@ -67,8 +74,18 @@ export function SongsSection({
         {/* Editorial Header Row */}
         <div className="mb-10 flex flex-col gap-6 border-b border-white/25 pb-8 lg:flex-row lg:items-end lg:justify-between">
           <div>
+            {editMode && onEditSection && (
+              <button
+                type="button"
+                onClick={onEditSection}
+                className="mb-3 inline-flex items-center gap-1.5 rounded-full bg-white/95 px-3 py-1 text-[11px] font-semibold text-[#6f5894] shadow-sm transition hover:bg-[#1d1d1f] hover:text-white"
+              >
+                <PencilIcon className="h-3 w-3" />
+                Edit Songs Heading
+              </button>
+            )}
             <h2 className="font-impact text-[clamp(44px,7vw,92px)] leading-[0.9] tracking-[0.01em] uppercase [text-shadow:0.045em_0.045em_0_#1d1d1f]">
-              {mode === 'home' ? 'FEATURED SONGS' : 'SONGS & COVERS'}
+              {mode === 'home' ? siteCopy.homeSongsTitle : siteCopy.pageSongsTitle}
             </h2>
           </div>
 

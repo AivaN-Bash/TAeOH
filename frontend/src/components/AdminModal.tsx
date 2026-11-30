@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import {
   CheckCircle2Icon,
   HomeIcon,
@@ -6,18 +6,22 @@ import {
   LogOutIcon,
   PencilIcon,
   PlusIcon,
+  RotateCcwIcon,
   SaveIcon,
   Trash2Icon,
+  TypeIcon,
   XIcon,
 } from 'lucide-react'
 import { TaeohLogo } from '@/components/TaeohLogo'
 import { PhotoUploader } from '@/components/PhotoUploader'
+import { DEFAULT_SITE_COPY, type SiteCopy, type SiteCopySection } from '@/data/siteCopy'
 import {
   createMerch,
   createSong,
   deleteMerch,
   deleteSong,
   loginAdmin,
+  saveSiteCopy,
   setStoredToken,
   toggleMerchFeatured,
   toggleSongFeatured,
@@ -33,6 +37,12 @@ interface AdminModalProps {
   onClose: () => void
   songs: Song[]
   merch: MerchItem[]
+  siteCopy: SiteCopy
+  onSiteCopyChange: (next: SiteCopy) => void
+  editMode: boolean
+  onToggleEditMode: () => void
+  initialCopySection: SiteCopySection | null
+  onClearInitialCopySection: () => void
   isLoggedIn: boolean
   onAuthChange: (loggedIn: boolean) => void
   onCatalogUpdated: () => Promise<void>
@@ -123,6 +133,12 @@ export function AdminModal({
   onClose,
   songs,
   merch,
+  siteCopy,
+  onSiteCopyChange,
+  editMode,
+  onToggleEditMode,
+  initialCopySection,
+  onClearInitialCopySection,
   isLoggedIn,
   onAuthChange,
   onCatalogUpdated,
@@ -138,10 +154,23 @@ export function AdminModal({
   onLocalMerchOrderChange,
   dataSource,
 }: AdminModalProps) {
-  const [tab, setTab] = useState<'songs' | 'merch'>('songs')
+  const [tab, setTab] = useState<'songs' | 'merch' | 'copy'>('songs')
+  const [copySection, setCopySection] = useState<SiteCopySection>('hero')
+  const [copyDraft, setCopyDraft] = useState<SiteCopy>(siteCopy)
   const [view, setView] = useState<'form' | 'list'>('list')
   const [editingSongId, setEditingSongId] = useState<number | null>(null)
   const [editingMerchId, setEditingMerchId] = useState<number | null>(null)
+
+  useEffect(() => {
+    if (open) {
+      setCopyDraft(siteCopy)
+      if (initialCopySection) {
+        setTab('copy')
+        setCopySection(initialCopySection)
+        onClearInitialCopySection()
+      }
+    }
+  }, [open, siteCopy, initialCopySection, onClearInitialCopySection])
 
   const [username, setUsername] = useState('admin')
   const [password, setPassword] = useState('')
@@ -411,6 +440,45 @@ export function AdminModal({
     }
   }
 
+  const handleSaveSiteCopy = async (e: React.FormEvent) => {
+    e.preventDefault()
+    setErrorMsg(null)
+    setStatusMsg(null)
+    setLoading(true)
+    try {
+      const payload: Record<string, string> = {}
+      for (const [k, v] of Object.entries(copyDraft)) {
+        payload[k] = v
+      }
+      await saveSiteCopy(payload)
+      onSiteCopyChange({ ...copyDraft })
+      await onCatalogUpdated()
+      setStatusMsg('Site text updated — live for all visitors!')
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Unknown error'
+      if (msg.includes('401') || msg.includes('403')) onAuthChange(false)
+      setErrorMsg(`Could not save site text (${msg})`)
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  const handleResetCopySection = () => {
+    const keysBySection: Record<SiteCopySection, (keyof SiteCopy)[]> = {
+      hero: ['heroFirstName', 'heroLastName', 'heroRoles', 'heroHeadlineLine1', 'heroHeadlineLine2', 'heroDescription'],
+      letter: ['letterEyebrow', 'letterGreeting', 'letterStamp', 'letterMessage1', 'letterMessage2', 'letterMessage3'],
+      songs: ['homeSongsTitle', 'pageSongsTitle'],
+      merch: ['homeMerchTitle', 'pageMerchTitle', 'merchPageSubtitle', 'dropAlertTitle', 'dropAlertSubtitle', 'dropAlertButton'],
+    }
+    setCopyDraft(prev => {
+      const next = { ...prev }
+      for (const k of keysBySection[copySection]) {
+        next[k] = DEFAULT_SITE_COPY[k]
+      }
+      return next
+    })
+  }
+
   const handleDeleteMerch = async (id: number) => {
     setErrorMsg(null)
     setStatusMsg(null)
@@ -465,14 +533,32 @@ export function AdminModal({
 
           <div className="flex items-center gap-2">
             {isLoggedIn && (
-              <button
-                type="button"
-                onClick={handleLogout}
-                className="inline-flex h-9 items-center gap-1.5 rounded-full bg-[#f5f5f7] px-3.5 text-xs font-medium text-[#6e6e73] transition hover:bg-red-50 hover:text-red-600"
-              >
-                <LogOutIcon className="h-3.5 w-3.5" />
-                Sign Out
-              </button>
+              <>
+                <button
+                  type="button"
+                  onClick={() => {
+                    onToggleEditMode()
+                    if (!editMode) onClose()
+                  }}
+                  title="Visual Edit Mode — click any section on the page to edit its text"
+                  className={`inline-flex h-9 items-center gap-1.5 rounded-full px-3 text-xs font-semibold transition ${
+                    editMode
+                      ? 'bg-[#a288c7] text-white shadow-sm'
+                      : 'bg-[#f2eef8] text-[#6f5894] hover:bg-[#a288c7] hover:text-white'
+                  }`}
+                >
+                  <PencilIcon className="h-3.5 w-3.5" />
+                  <span className="hidden sm:inline">{editMode ? 'Edit Mode On' : 'Edit Mode'}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={handleLogout}
+                  className="inline-flex h-9 items-center gap-1.5 rounded-full bg-[#f5f5f7] px-3.5 text-xs font-medium text-[#6e6e73] transition hover:bg-red-50 hover:text-red-600"
+                >
+                  <LogOutIcon className="h-3.5 w-3.5" />
+                  Sign Out
+                </button>
+              </>
             )}
             <button
               type="button"
@@ -560,14 +646,29 @@ export function AdminModal({
                     setTab('merch')
                     setEditingSongId(null)
                   }}
-                  className={`rounded-full px-5 py-1.5 text-[13px] font-semibold transition ${
+                  className={`rounded-full px-4 py-1.5 text-[13px] font-semibold transition ${
                     tab === 'merch' ? 'bg-white text-[#1d1d1f] shadow-sm' : 'text-[#6e6e73]'
                   }`}
                 >
                   Merch ({merch.length})
                 </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setTab('copy')
+                    setEditingSongId(null)
+                    setEditingMerchId(null)
+                  }}
+                  className={`inline-flex items-center gap-1.5 rounded-full px-4 py-1.5 text-[13px] font-semibold transition ${
+                    tab === 'copy' ? 'bg-white text-[#1d1d1f] shadow-sm' : 'text-[#6e6e73]'
+                  }`}
+                >
+                  <TypeIcon className="h-3.5 w-3.5" />
+                  Site Text
+                </button>
               </div>
 
+              {tab !== 'copy' && (
               <div className="inline-flex rounded-full bg-[#f5f5f7] p-1">
                 <button
                   type="button"
@@ -596,6 +697,7 @@ export function AdminModal({
                   Manage
                 </button>
               </div>
+              )}
             </div>
 
             {/* Editing Banner */}
@@ -1042,6 +1144,263 @@ export function AdminModal({
                 </div>
               )
             })()}
+
+            {/* SITE TEXT EDITOR */}
+            {tab === 'copy' && (
+              <form onSubmit={handleSaveSiteCopy} className="mt-5 space-y-5">
+                {/* Clean Section Picker */}
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex flex-wrap gap-1.5">
+                    {(
+                      [
+                        { id: 'hero', label: 'Hero' },
+                        { id: 'letter', label: 'Note Letter' },
+                        { id: 'songs', label: 'Songs' },
+                        { id: 'merch', label: 'Merch' },
+                      ] as const
+                    ).map(sec => (
+                      <button
+                        key={sec.id}
+                        type="button"
+                        onClick={() => setCopySection(sec.id)}
+                        className={`rounded-full px-3.5 py-1.5 text-[12px] font-semibold transition ${
+                          copySection === sec.id
+                            ? 'bg-[#a288c7] text-white'
+                            : 'bg-[#f5f5f7] text-[#6e6e73] hover:text-[#1d1d1f]'
+                        }`}
+                      >
+                        {sec.label}
+                      </button>
+                    ))}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={handleResetCopySection}
+                    className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11.5px] font-medium text-[#6e6e73] transition hover:bg-[#f5f5f7] hover:text-[#1d1d1f]"
+                  >
+                    <RotateCcwIcon className="h-3 w-3" />
+                    Reset Section
+                  </button>
+                </div>
+
+                {copySection === 'hero' && (
+                  <div className="space-y-4">
+                    <div className="grid grid-cols-2 gap-3">
+                      <div>
+                        <label className="mb-1.5 block text-[13px] font-medium text-[#1d1d1f]">Display Name (Top)</label>
+                        <input
+                          required
+                          value={copyDraft.heroFirstName}
+                          onChange={e => setCopyDraft(p => ({ ...p, heroFirstName: e.target.value }))}
+                          className="h-11 w-full rounded-2xl border border-[#d2d2d7] bg-[#fbfbfd] px-4 text-[14px] focus:border-[#a288c7] focus:bg-white focus:outline-none"
+                        />
+                      </div>
+                      <div>
+                        <label className="mb-1.5 block text-[13px] font-medium text-[#1d1d1f]">Display Subtitle</label>
+                        <input
+                          required
+                          value={copyDraft.heroLastName}
+                          onChange={e => setCopyDraft(p => ({ ...p, heroLastName: e.target.value }))}
+                          className="h-11 w-full rounded-2xl border border-[#d2d2d7] bg-[#fbfbfd] px-4 text-[14px] focus:border-[#a288c7] focus:bg-white focus:outline-none"
+                        />
+                      </div>
+                    </div>
+                    <div>
+                      <label className="mb-1.5 block text-[13px] font-medium text-[#1d1d1f]">
+                        Roles <span className="font-normal text-[#6e6e73]">(separated by /)</span>
+                      </label>
+                      <input
+                        required
+                        value={copyDraft.heroRoles}
+                        onChange={e => setCopyDraft(p => ({ ...p, heroRoles: e.target.value }))}
+                        className="h-11 w-full rounded-2xl border border-[#d2d2d7] bg-[#fbfbfd] px-4 text-[14px] focus:border-[#a288c7] focus:bg-white focus:outline-none"
+                      />
+                    </div>
+                    <div className="grid grid-cols-2 gap-3">
+                      <div>
+                        <label className="mb-1.5 block text-[13px] font-medium text-[#1d1d1f]">Headline Line 1</label>
+                        <input
+                          required
+                          value={copyDraft.heroHeadlineLine1}
+                          onChange={e => setCopyDraft(p => ({ ...p, heroHeadlineLine1: e.target.value }))}
+                          className="h-11 w-full rounded-2xl border border-[#d2d2d7] bg-[#fbfbfd] px-4 text-[14px] focus:border-[#a288c7] focus:bg-white focus:outline-none"
+                        />
+                      </div>
+                      <div>
+                        <label className="mb-1.5 block text-[13px] font-medium text-[#1d1d1f]">Headline Line 2</label>
+                        <input
+                          required
+                          value={copyDraft.heroHeadlineLine2}
+                          onChange={e => setCopyDraft(p => ({ ...p, heroHeadlineLine2: e.target.value }))}
+                          className="h-11 w-full rounded-2xl border border-[#d2d2d7] bg-[#fbfbfd] px-4 text-[14px] focus:border-[#a288c7] focus:bg-white focus:outline-none"
+                        />
+                      </div>
+                    </div>
+                    <div>
+                      <label className="mb-1.5 block text-[13px] font-medium text-[#1d1d1f]">Bio / Intro Description</label>
+                      <textarea
+                        required
+                        rows={3}
+                        value={copyDraft.heroDescription}
+                        onChange={e => setCopyDraft(p => ({ ...p, heroDescription: e.target.value }))}
+                        className="w-full rounded-2xl border border-[#d2d2d7] bg-[#fbfbfd] p-4 text-[14px] focus:border-[#a288c7] focus:bg-white focus:outline-none"
+                      />
+                    </div>
+                  </div>
+                )}
+
+                {copySection === 'letter' && (
+                  <div className="space-y-4">
+                    <div className="grid grid-cols-2 gap-3">
+                      <div>
+                        <label className="mb-1.5 block text-[13px] font-medium text-[#1d1d1f]">Note Header</label>
+                        <input
+                          required
+                          value={copyDraft.letterEyebrow}
+                          onChange={e => setCopyDraft(p => ({ ...p, letterEyebrow: e.target.value }))}
+                          className="h-11 w-full rounded-2xl border border-[#d2d2d7] bg-[#fbfbfd] px-4 text-[14px] focus:border-[#a288c7] focus:bg-white focus:outline-none"
+                        />
+                      </div>
+                      <div>
+                        <label className="mb-1.5 block text-[13px] font-medium text-[#1d1d1f]">Greeting</label>
+                        <input
+                          required
+                          value={copyDraft.letterGreeting}
+                          onChange={e => setCopyDraft(p => ({ ...p, letterGreeting: e.target.value }))}
+                          className="h-11 w-full rounded-2xl border border-[#d2d2d7] bg-[#fbfbfd] px-4 text-[14px] focus:border-[#a288c7] focus:bg-white focus:outline-none"
+                        />
+                      </div>
+                    </div>
+                    <div>
+                      <label className="mb-1.5 block text-[13px] font-medium text-[#1d1d1f]">Note 01</label>
+                      <textarea
+                        required
+                        rows={2}
+                        value={copyDraft.letterMessage1}
+                        onChange={e => setCopyDraft(p => ({ ...p, letterMessage1: e.target.value }))}
+                        className="w-full rounded-2xl border border-[#d2d2d7] bg-[#fbfbfd] p-3.5 text-[14px] focus:border-[#a288c7] focus:bg-white focus:outline-none"
+                      />
+                    </div>
+                    <div>
+                      <label className="mb-1.5 block text-[13px] font-medium text-[#1d1d1f]">Note 02</label>
+                      <textarea
+                        required
+                        rows={2}
+                        value={copyDraft.letterMessage2}
+                        onChange={e => setCopyDraft(p => ({ ...p, letterMessage2: e.target.value }))}
+                        className="w-full rounded-2xl border border-[#d2d2d7] bg-[#fbfbfd] p-3.5 text-[14px] focus:border-[#a288c7] focus:bg-white focus:outline-none"
+                      />
+                    </div>
+                    <div>
+                      <label className="mb-1.5 block text-[13px] font-medium text-[#1d1d1f]">Note 03</label>
+                      <textarea
+                        required
+                        rows={2}
+                        value={copyDraft.letterMessage3}
+                        onChange={e => setCopyDraft(p => ({ ...p, letterMessage3: e.target.value }))}
+                        className="w-full rounded-2xl border border-[#d2d2d7] bg-[#fbfbfd] p-3.5 text-[14px] focus:border-[#a288c7] focus:bg-white focus:outline-none"
+                      />
+                    </div>
+                  </div>
+                )}
+
+                {copySection === 'songs' && (
+                  <div className="space-y-4">
+                    <div>
+                      <label className="mb-1.5 block text-[13px] font-medium text-[#1d1d1f]">Home Songs Heading</label>
+                      <input
+                        required
+                        value={copyDraft.homeSongsTitle}
+                        onChange={e => setCopyDraft(p => ({ ...p, homeSongsTitle: e.target.value }))}
+                        className="h-11 w-full rounded-2xl border border-[#d2d2d7] bg-[#fbfbfd] px-4 text-[14px] focus:border-[#a288c7] focus:bg-white focus:outline-none"
+                      />
+                    </div>
+                    <div>
+                      <label className="mb-1.5 block text-[13px] font-medium text-[#1d1d1f]">Songs Page Heading</label>
+                      <input
+                        required
+                        value={copyDraft.pageSongsTitle}
+                        onChange={e => setCopyDraft(p => ({ ...p, pageSongsTitle: e.target.value }))}
+                        className="h-11 w-full rounded-2xl border border-[#d2d2d7] bg-[#fbfbfd] px-4 text-[14px] focus:border-[#a288c7] focus:bg-white focus:outline-none"
+                      />
+                    </div>
+                  </div>
+                )}
+
+                {copySection === 'merch' && (
+                  <div className="space-y-4">
+                    <div className="grid grid-cols-2 gap-3">
+                      <div>
+                        <label className="mb-1.5 block text-[13px] font-medium text-[#1d1d1f]">Home Merch Heading</label>
+                        <input
+                          required
+                          value={copyDraft.homeMerchTitle}
+                          onChange={e => setCopyDraft(p => ({ ...p, homeMerchTitle: e.target.value }))}
+                          className="h-11 w-full rounded-2xl border border-[#d2d2d7] bg-[#fbfbfd] px-4 text-[14px] focus:border-[#a288c7] focus:bg-white focus:outline-none"
+                        />
+                      </div>
+                      <div>
+                        <label className="mb-1.5 block text-[13px] font-medium text-[#1d1d1f]">Merch Page Heading</label>
+                        <input
+                          required
+                          value={copyDraft.pageMerchTitle}
+                          onChange={e => setCopyDraft(p => ({ ...p, pageMerchTitle: e.target.value }))}
+                          className="h-11 w-full rounded-2xl border border-[#d2d2d7] bg-[#fbfbfd] px-4 text-[14px] focus:border-[#a288c7] focus:bg-white focus:outline-none"
+                        />
+                      </div>
+                    </div>
+                    <div>
+                      <label className="mb-1.5 block text-[13px] font-medium text-[#1d1d1f]">Merch Page Subtitle</label>
+                      <textarea
+                        required
+                        rows={2}
+                        value={copyDraft.merchPageSubtitle}
+                        onChange={e => setCopyDraft(p => ({ ...p, merchPageSubtitle: e.target.value }))}
+                        className="w-full rounded-2xl border border-[#d2d2d7] bg-[#fbfbfd] p-3.5 text-[14px] focus:border-[#a288c7] focus:bg-white focus:outline-none"
+                      />
+                    </div>
+                    <div>
+                      <label className="mb-1.5 block text-[13px] font-medium text-[#1d1d1f]">Drop Alert Title</label>
+                      <input
+                        required
+                        value={copyDraft.dropAlertTitle}
+                        onChange={e => setCopyDraft(p => ({ ...p, dropAlertTitle: e.target.value }))}
+                        className="h-11 w-full rounded-2xl border border-[#d2d2d7] bg-[#fbfbfd] px-4 text-[14px] focus:border-[#a288c7] focus:bg-white focus:outline-none"
+                      />
+                    </div>
+                    <div className="grid grid-cols-2 gap-3">
+                      <div>
+                        <label className="mb-1.5 block text-[13px] font-medium text-[#1d1d1f]">Drop Alert Subtitle</label>
+                        <input
+                          required
+                          value={copyDraft.dropAlertSubtitle}
+                          onChange={e => setCopyDraft(p => ({ ...p, dropAlertSubtitle: e.target.value }))}
+                          className="h-11 w-full rounded-2xl border border-[#d2d2d7] bg-[#fbfbfd] px-4 text-[14px] focus:border-[#a288c7] focus:bg-white focus:outline-none"
+                        />
+                      </div>
+                      <div>
+                        <label className="mb-1.5 block text-[13px] font-medium text-[#1d1d1f]">Drop Button Label</label>
+                        <input
+                          required
+                          value={copyDraft.dropAlertButton}
+                          onChange={e => setCopyDraft(p => ({ ...p, dropAlertButton: e.target.value }))}
+                          className="h-11 w-full rounded-2xl border border-[#d2d2d7] bg-[#fbfbfd] px-4 text-[14px] focus:border-[#a288c7] focus:bg-white focus:outline-none"
+                        />
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                <button
+                  type="submit"
+                  disabled={loading}
+                  className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-full bg-[#1d1d1f] text-[14px] font-semibold text-white transition hover:bg-[#a288c7] disabled:opacity-50"
+                >
+                  <SaveIcon className="h-4 w-4" />
+                  {loading ? 'Saving...' : 'Save Site Text'}
+                </button>
+              </form>
+            )}
           </div>
         )}
       </div>

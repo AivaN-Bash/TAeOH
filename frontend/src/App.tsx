@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { domAnimation, LazyMotion } from 'motion/react'
+import { PencilIcon } from 'lucide-react'
 import { TaeohHero, type TaeohShowcaseDisc } from '@/components/TaeohHero'
 import { PageNavbar, type PageRoute } from '@/components/PageNavbar'
 import { SongsSection } from '@/components/SongsSection'
@@ -9,7 +10,8 @@ import { AdminModal } from '@/components/AdminModal'
 import { BackToTop } from '@/components/BackToTop'
 import { StatusScreen } from '@/components/ErrorBoundary'
 import { SEED_MERCH, SEED_SONGS } from '@/data/seed'
-import { fetchMerch, fetchSongs, getStoredToken } from '@/lib/api'
+import { DEFAULT_SITE_COPY, mergeSiteCopy, type SiteCopy, type SiteCopySection } from '@/data/siteCopy'
+import { fetchMerch, fetchSiteCopy, fetchSongs, getStoredToken } from '@/lib/api'
 import type { MerchItem, Song } from '@/types'
 
 function routeFromPath(pathname: string): PageRoute {
@@ -57,10 +59,18 @@ export function App() {
   const [page, setPage] = useState<PageRoute>(() => routeFromPath(window.location.pathname))
   const [songs, setSongs] = useState<Song[]>(SEED_SONGS)
   const [merch, setMerch] = useState<MerchItem[]>(SEED_MERCH)
+  const [siteCopy, setSiteCopy] = useState<SiteCopy>(DEFAULT_SITE_COPY)
   const [dataSource, setDataSource] = useState<'api' | 'local'>('local')
   const [songFilter, setSongFilter] = useState('all')
   const [adminOpen, setAdminOpen] = useState(false)
   const [isAdminLoggedIn, setIsAdminLoggedIn] = useState(() => Boolean(getStoredToken()))
+  const [editMode, setEditMode] = useState(false)
+  const [initialCopySection, setInitialCopySection] = useState<SiteCopySection | null>(null)
+
+  const openCopyEditor = useCallback((section: SiteCopySection) => {
+    setInitialCopySection(section)
+    setAdminOpen(true)
+  }, [])
 
   const navigate = useCallback((next: PageRoute) => {
     const targetPath = next === 'home' ? '/' : next === 'not-found' ? '/404' : `/${next}`
@@ -78,9 +88,14 @@ export function App() {
   }, [])
 
   const loadCatalog = useCallback(async () => {
-    const [songRes, merchRes] = await Promise.all([fetchSongs(), fetchMerch()])
+    const [songRes, merchRes, copyOverrides] = await Promise.all([
+      fetchSongs(),
+      fetchMerch(),
+      fetchSiteCopy(),
+    ])
     setSongs(sortByDisplayOrder(songRes.songs))
     setMerch(sortByDisplayOrder(merchRes.merch))
+    setSiteCopy(mergeSiteCopy(copyOverrides))
     setDataSource(songRes.source === 'api' || merchRes.source === 'api' ? 'api' : 'local')
   }, [])
 
@@ -134,15 +149,17 @@ export function App() {
         {page === 'home' && (
           <>
             <TaeohHero
-              brand={{ name: 'TAeOH', href: '/' }}
+              brand={{ name: siteCopy.heroFirstName, href: '/' }}
               navStatus={{ label: 'ON AIR', detail: 'STARLIGHT ARCHIVE' }}
               navCta={{ label: 'YouTube', href: 'https://www.youtube.com/c/TAeOH' }}
-              name={{ first: 'TAeOH', last: 'VTUBER' }}
+              name={{ first: siteCopy.heroFirstName, last: siteCopy.heroLastName }}
               intro={{
-                roles: ['VTUBER', 'VOCALIST', 'STORYTELLER'],
-                headline: ['Songs sung under', 'lavender skies.'],
-                description:
-                  'คุณพร้อมเป็นส่วนหนึ่งในเรื่องราวของผมหรือยังครับ? Explore covers, Thai adaptations, collaborations & limited drops.',
+                roles: siteCopy.heroRoles
+                  .split('/')
+                  .map(r => r.trim())
+                  .filter(Boolean),
+                headline: [siteCopy.heroHeadlineLine1, siteCopy.heroHeadlineLine2],
+                description: siteCopy.heroDescription,
               }}
               portrait={{
                 src: '/images/vtuber-about.png',
@@ -158,18 +175,14 @@ export function App() {
                 folio: 'TAeOH',
               }}
               letter={{
-                eyebrow: 'Note from TAeOH',
-                greeting: 'Dear Starlight,',
-                stamp: 'LIVE\nTONIGHT',
+                eyebrow: siteCopy.letterEyebrow,
+                greeting: siteCopy.letterGreeting,
+                stamp: siteCopy.letterStamp,
                 postmark: 'TAEOH',
                 seal: 'T',
                 sealing: 'Sealing for next stream',
                 counter: 'Note',
-                messages: [
-                  'คุณพร้อมเป็นส่วนหนึ่งในเรื่องราวของผมหรือยังครับ? Thank you for listening to every cover and late-night stream.',
-                  'Every song in this archive carries a memory we sang together — search your favorite track in the Songs page.',
-                  'Limited Badge Collection & Collector Cards are ready for pre-order via our official Google Form.',
-                ],
+                messages: [siteCopy.letterMessage1, siteCopy.letterMessage2, siteCopy.letterMessage3],
               }}
               socialLinks={[
                 { label: 'YouTube', href: 'https://www.youtube.com/c/TAeOH' },
@@ -180,6 +193,8 @@ export function App() {
               onNavigate={navigate}
               onOpenAdmin={() => setAdminOpen(true)}
               isAdminLoggedIn={isAdminLoggedIn}
+              editMode={isAdminLoggedIn && editMode}
+              onEditSection={openCopyEditor}
             />
 
             <main>
@@ -191,12 +206,18 @@ export function App() {
                 dataSource={dataSource}
                 mode="home"
                 onViewAll={() => navigate('songs')}
+                siteCopy={siteCopy}
+                editMode={isAdminLoggedIn && editMode}
+                onEditSection={() => openCopyEditor('songs')}
               />
               <MerchSection
                 items={homeMerch}
                 totalCount={merch.length}
                 mode="home"
                 onViewAll={() => navigate('merch')}
+                siteCopy={siteCopy}
+                editMode={isAdminLoggedIn && editMode}
+                onEditSection={() => openCopyEditor('merch')}
               />
               <BrandStrip onNavigate={navigate} />
             </main>
@@ -211,6 +232,9 @@ export function App() {
               onFilterChange={setSongFilter}
               dataSource={dataSource}
               mode="page"
+              siteCopy={siteCopy}
+              editMode={isAdminLoggedIn && editMode}
+              onEditSection={() => openCopyEditor('songs')}
             />
             <BrandStrip onNavigate={navigate} />
           </main>
@@ -218,7 +242,13 @@ export function App() {
 
         {page === 'merch' && (
           <main>
-            <MerchSection items={merch} mode="page" />
+            <MerchSection
+              items={merch}
+              mode="page"
+              siteCopy={siteCopy}
+              editMode={isAdminLoggedIn && editMode}
+              onEditSection={() => openCopyEditor('merch')}
+            />
             <BrandStrip onNavigate={navigate} />
           </main>
         )}
@@ -237,13 +267,43 @@ export function App() {
 
         <BackToTop />
 
+        {isAdminLoggedIn && editMode && (
+          <div className="fixed bottom-5 left-4 z-40 flex items-center gap-2 rounded-full border border-white/15 bg-[#1d1d1f]/90 px-3.5 py-2 text-xs font-semibold text-white shadow-xl backdrop-blur-xl sm:bottom-7 sm:left-7">
+            <PencilIcon className="h-3.5 w-3.5 text-[#c4b1e1]" />
+            <span>Edit Mode</span>
+            <button
+              type="button"
+              onClick={() => openCopyEditor('hero')}
+              className="rounded-full bg-white/12 px-2.5 py-1 text-[11px] transition hover:bg-[#a288c7]"
+            >
+              All Text
+            </button>
+            <button
+              type="button"
+              onClick={() => setEditMode(false)}
+              className="rounded-full bg-white px-2.5 py-1 text-[11px] text-[#1d1d1f] transition hover:bg-[#f2eef8]"
+            >
+              Done
+            </button>
+          </div>
+        )}
+
         <AdminModal
           open={adminOpen}
           onClose={() => setAdminOpen(false)}
           songs={songs}
           merch={merch}
+          siteCopy={siteCopy}
+          onSiteCopyChange={setSiteCopy}
+          editMode={editMode}
+          onToggleEditMode={() => setEditMode(v => !v)}
+          initialCopySection={initialCopySection}
+          onClearInitialCopySection={() => setInitialCopySection(null)}
           isLoggedIn={isAdminLoggedIn}
-          onAuthChange={setIsAdminLoggedIn}
+          onAuthChange={loggedIn => {
+            setIsAdminLoggedIn(loggedIn)
+            if (!loggedIn) setEditMode(false)
+          }}
           onCatalogUpdated={loadCatalog}
           onLocalSongAdd={song => setSongs(prev => sortByDisplayOrder([...prev, song]))}
           onLocalSongUpdate={song =>

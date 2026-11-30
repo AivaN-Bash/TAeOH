@@ -13,7 +13,7 @@ import {
   useTransform,
 } from 'motion/react'
 import type { MotionStyle, Transition } from 'motion/react'
-import { ArrowUpRightIcon } from 'lucide-react'
+import { ArrowUpRightIcon, PencilIcon } from 'lucide-react'
 import { cn } from '@/lib/utils'
 
 /* ------------------------------ Props ------------------------------ */
@@ -100,6 +100,8 @@ export interface TaeohHeroProps {
   onNavigate?: (page: 'home' | 'songs' | 'merch') => void
   onOpenAdmin?: () => void
   isAdminLoggedIn?: boolean
+  editMode?: boolean
+  onEditSection?: (section: 'hero' | 'letter') => void
   reducedMotion?: boolean
   className?: string
 }
@@ -154,6 +156,8 @@ interface HeroContextValue {
   onNavigate?: (page: 'home' | 'songs' | 'merch') => void
   onOpenAdmin?: () => void
   isAdminLoggedIn?: boolean
+  editMode?: boolean
+  onEditSection?: (section: 'hero' | 'letter') => void
 }
 
 const EMPTY_LETTER: TaeohLetter = {
@@ -527,13 +531,23 @@ const WRITTEN = {
 }
 
 const VtuberIntro = () => {
-  const { INTRO, MOTION } = useHeroCtx()
+  const { INTRO, MOTION, editMode, onEditSection } = useHeroCtx()
   const reduceMotion = useReduce()
   const started = useIntroStarted()
   const start = MOTION.delays.intro
 
   return (
     <div className="ea-intro">
+      {editMode && onEditSection && (
+        <button
+          type="button"
+          onClick={() => onEditSection('hero')}
+          className="mb-2.5 inline-flex items-center gap-1.5 rounded-full border border-[#a288c7] bg-white/95 px-2.5 py-1 text-[10.5px] font-semibold text-[#6f5894] shadow-sm transition hover:bg-[#a288c7] hover:text-white"
+        >
+          <PencilIcon className="h-3 w-3" />
+          Edit Hero Text
+        </button>
+      )}
       <m.p
         className="ea-intro-roles text-ea-ink font-semibold uppercase"
         initial={WRITTEN.hidden}
@@ -700,7 +714,7 @@ const Envelope = ({ date }: { date: string }) => {
 }
 
 const StarlightLetter = () => {
-  const { LETTER, MOTION } = useHeroCtx()
+  const { LETTER, MOTION, editMode, onEditSection } = useHeroCtx()
   const [index, setIndex] = useState(0)
   const [typed, setTyped] = useState(0)
   const [stage, setStage] = useState<Stage>('typing')
@@ -760,6 +774,16 @@ const StarlightLetter = () => {
       transition={reveal(reduceMotion, MOTION.delays.pad, 1.15)}
     >
       <p className="sr-only">{`${LETTER.greeting} ${LETTER.messages[0]}`}</p>
+      {editMode && onEditSection && (
+        <button
+          type="button"
+          onClick={() => onEditSection('letter')}
+          className="absolute top-2 right-3 z-20 inline-flex items-center gap-1.5 rounded-full border border-[#a288c7] bg-white/95 px-2.5 py-1 text-[10.5px] font-semibold text-[#6f5894] shadow-sm transition hover:bg-[#a288c7] hover:text-white"
+        >
+          <PencilIcon className="h-3 w-3" />
+          Edit Note
+        </button>
+      )}
       <div aria-hidden className="ea-pad-inner">
         <AnimatePresence mode="wait" initial={false}>
           {stage !== 'sealing' ? (
@@ -1639,6 +1663,8 @@ export function TaeohHero({
   onNavigate,
   onOpenAdmin,
   isAdminLoggedIn,
+  editMode,
+  onEditSection,
   reducedMotion,
   className,
 }: TaeohHeroProps) {
@@ -1660,6 +1686,8 @@ export function TaeohHero({
     onNavigate,
     onOpenAdmin,
     isAdminLoggedIn,
+    editMode,
+    onEditSection,
   }
 
   return (

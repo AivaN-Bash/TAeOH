@@ -147,3 +147,18 @@ export async function deleteMerch(id: number): Promise<void> {
     method: 'DELETE',
   })
 }
+
+export async function fetchSiteCopy(): Promise<Record<string, string>> {
+  try {
+    return await apiFetch<Record<string, string>>('/api/site-copy')
+  } catch {
+    return {}
+  }
+}
+
+export async function saveSiteCopy(updates: Record<string, string>): Promise<Record<string, string>> {
+  return apiFetch<Record<string, string>>('/api/admin/site-copy', {
+    method: 'PUT',
+    body: JSON.stringify(updates),
+  })
+}
