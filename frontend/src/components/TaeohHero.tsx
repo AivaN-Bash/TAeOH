@@ -1932,7 +1932,7 @@ const HERO_CSS = `
   .ea-name { --ea-mask-top: 0.115em; --ea-mask-bottom: 0.115em; position: static; display: block; line-height: 1; }
   .ea-name-first, .ea-name-last { position: absolute; white-space: nowrap; }
   .ea-name-first { top: calc(var(--ea-top) - 0.06em); left: -0.02em; margin: 0; font-size: calc(178 * var(--ea-u)); letter-spacing: -0.035em; }
-  .ea-name-last { top: calc(var(--ea-last-top) - 0.06em); right: -0.02em; margin: 0; font-size: calc(140 * var(--ea-u)); letter-spacing: -0.03em; }
+  .ea-name-last { top: calc(var(--ea-last-top) - 0.06em); right: calc(18 * var(--ea-u)); margin: 0; font-size: calc(150 * var(--ea-u)); letter-spacing: -0.03em; }
   .ea-figure::after { display: none; }
 
   .ea-pad {

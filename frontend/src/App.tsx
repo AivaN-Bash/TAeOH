@@ -6,6 +6,7 @@ import { SongsSection } from '@/components/SongsSection'
 import { MerchSection } from '@/components/MerchSection'
 import { BrandStrip } from '@/components/BrandStrip'
 import { AdminModal } from '@/components/AdminModal'
+import { BackToTop } from '@/components/BackToTop'
 import { StatusScreen } from '@/components/ErrorBoundary'
 import { SEED_MERCH, SEED_SONGS } from '@/data/seed'
 import { fetchMerch, fetchSongs, getStoredToken } from '@/lib/api'
@@ -200,6 +201,8 @@ export function App() {
             <BrandStrip />
           </main>
         )}
+
+        <BackToTop />
 
         <AdminModal
           open={adminOpen}
