@@ -123,7 +123,7 @@ function ShippingPostBoxButton() {
         >
           <PackageIcon className="h-4 w-4" />
         </m.span>
-        <span className="whitespace-nowrap">Shipping Extra</span>
+        <span className="whitespace-nowrap">Not Incl. Shipping</span>
       </m.button>
 
       <AnimatePresence>
