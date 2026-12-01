@@ -34,6 +34,9 @@ public class Song {
     @Column(name = "release_year")
     private Integer releaseYear = 2024;
 
+    @Column(name = "release_date", length = 20)
+    private String releaseDate;
+
     @Column(nullable = false, columnDefinition = "boolean not null default false")
     private boolean featured = false;
 
@@ -74,6 +77,9 @@ public class Song {
 
     public Integer getReleaseYear() { return releaseYear; }
     public void setReleaseYear(Integer releaseYear) { this.releaseYear = releaseYear; }
+
+    public String getReleaseDate() { return releaseDate; }
+    public void setReleaseDate(String releaseDate) { this.releaseDate = releaseDate; }
 
     public boolean isFeatured() { return featured; }
     public void setFeatured(boolean featured) { this.featured = featured; }

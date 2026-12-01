@@ -60,7 +60,10 @@ public class SongController {
         song.setYoutubeId(request.youtubeId().trim());
         song.setCoverUrl(request.coverUrl().trim());
         song.setCategories(request.categories().stream().map(String::trim).filter(s -> !s.isEmpty()).toList());
-        song.setReleaseYear(request.releaseYear() != null ? request.releaseYear() : 2026);
+        String normDate = normalizeReleaseDate(request.releaseDate());
+        song.setReleaseDate(normDate);
+        Integer derivedYear = yearFromReleaseDate(normDate);
+        song.setReleaseYear(derivedYear != null ? derivedYear : (request.releaseYear() != null ? request.releaseYear() : 2026));
         song.setFeatured(isFeatured);
 
         if (!isFeatured) {
@@ -94,7 +97,16 @@ public class SongController {
         song.setYoutubeId(request.youtubeId().trim());
         song.setCoverUrl(request.coverUrl().trim());
         song.setCategories(request.categories().stream().map(String::trim).filter(s -> !s.isEmpty()).toList());
-        if (request.releaseYear() != null) {
+        if (request.releaseDate() != null) {
+            String normDate = normalizeReleaseDate(request.releaseDate());
+            song.setReleaseDate(normDate);
+            Integer derivedYear = yearFromReleaseDate(normDate);
+            if (derivedYear != null) {
+                song.setReleaseYear(derivedYear);
+            } else if (request.releaseYear() != null) {
+                song.setReleaseYear(request.releaseYear());
+            }
+        } else if (request.releaseYear() != null) {
             song.setReleaseYear(request.releaseYear());
         }
         song.setFeatured(nextFeatured);
@@ -269,6 +281,25 @@ public class SongController {
         }
         if (!dirty.isEmpty()) {
             songRepository.saveAll(dirty);
+        }
+    }
+
+    private static String normalizeReleaseDate(String raw) {
+        if (raw == null) return null;
+        String trimmed = raw.trim();
+        if (trimmed.length() == 10 && trimmed.matches("^\\d{4}-\\d{2}-\\d{2}$")) {
+            return trimmed;
+        }
+        return null;
+    }
+
+    private static Integer yearFromReleaseDate(String normDate) {
+        if (normDate == null || normDate.length() < 4) return null;
+        try {
+            int y = Integer.parseInt(normDate.substring(0, 4));
+            return (y >= 2000 && y <= 2100) ? y : null;
+        } catch (NumberFormatException ignored) {
+            return null;
         }
     }
 

@@ -9,6 +9,7 @@ export interface Song {
   coverUrl: string
   categories: SongCategory[]
   releaseYear?: number
+  releaseDate?: string
   featured?: boolean
   displayOrder?: number
   createdAt?: string
@@ -53,6 +54,7 @@ export interface CreateSongPayload {
   coverUrl: string
   categories: SongCategory[]
   releaseYear?: number
+  releaseDate?: string
   featured?: boolean
   displayOrder?: number
   createdAt?: string

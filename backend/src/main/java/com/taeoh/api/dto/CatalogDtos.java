@@ -53,6 +53,8 @@ public class CatalogDtos {
             @NotBlank @Size(max = 850_000) String coverUrl,
             @NotEmpty @Size(max = 10) List<@NotBlank @Size(max = 40) String> categories,
             @Min(2000) @Max(2100) Integer releaseYear,
+            @Pattern(regexp = "^(?:\\d{4}-\\d{2}-\\d{2})?$", message = "releaseDate must be YYYY-MM-DD")
+            String releaseDate,
             Boolean featured,
             @Min(1) @Max(9999) Integer displayOrder
     ) {

@@ -38,6 +38,8 @@ public class YouTubeMetaController {
 
     private static final Pattern VIDEO_ID_PATTERN = Pattern.compile("^[a-zA-Z0-9_-]{6,32}$");
     private static final Pattern LENGTH_SECONDS_PATTERN = Pattern.compile("\"lengthSeconds\"\\s*:\\s*\"(\\d+)\"");
+    private static final Pattern PUBLISH_DATE_PATTERN = Pattern.compile("\"(?:publishDate|uploadDate)\"\\s*:\\s*\"(\\d{4}-\\d{2}-\\d{2})");
+    private static final Pattern ISO_DATE_PREFIX_PATTERN = Pattern.compile("^(\\d{4}-\\d{2}-\\d{2})");
 
     private static final int MAX_API_JSON_BYTES = 64 * 1024;      // 64 KB max for Data API v3 / oEmbed JSON
     private static final int MAX_WATCH_SCAN_BYTES = 256 * 1024;   // 256 KB max stream scan for fallback
@@ -50,9 +52,12 @@ public class YouTubeMetaController {
             String channelTitle,
             String duration,
             Integer releaseYear,
+            String releaseDate,
             String thumbnailUrl,
             String source
     ) {}
+
+    private record WatchScanMeta(String duration, String releaseDate) {}
 
     private record CachedMeta(YouTubeMetaResponse response, long expiresAtMs) {}
 
@@ -154,12 +159,14 @@ public class YouTubeMetaController {
                 if (formattedDuration.isEmpty() && "live".equalsIgnoreCase(liveState)) {
                     formattedDuration = "LIVE";
                 }
-                Integer year = parseYear(snippet.path("publishedAt").asText(""));
+                String publishedAt = snippet.path("publishedAt").asText("");
+                Integer year = parseYear(publishedAt);
+                String releaseDate = parseIsoDate(publishedAt);
                 String thumb = pickBestThumbnail(snippet.path("thumbnails"), videoId);
 
                 return new ApiResult(
                         ApiStatus.FOUND,
-                        new YouTubeMetaResponse(videoId, title, channel, formattedDuration, year, thumb, "youtube-api-v3")
+                        new YouTubeMetaResponse(videoId, title, channel, formattedDuration, year, releaseDate, thumb, "youtube-api-v3")
                 );
             }
         } catch (Exception ignored) {
@@ -172,6 +179,7 @@ public class YouTubeMetaController {
         String channel = "";
         String thumb = "https://i.ytimg.com/vi/" + videoId + "/hqdefault.jpg";
         String duration = "";
+        String releaseDate = "";
 
         try {
             String oembedUrl = "https://www.youtube.com/oembed?url="
@@ -210,17 +218,20 @@ public class YouTubeMetaController {
             HttpResponse<InputStream> pageRes = httpClient.send(pageReq, HttpResponse.BodyHandlers.ofInputStream());
             try (InputStream in = pageRes.body()) {
                 if (pageRes.statusCode() == 200) {
-                    duration = scanStreamForDuration(in, MAX_WATCH_SCAN_BYTES);
+                    WatchScanMeta meta = scanStreamForWatchMeta(in, MAX_WATCH_SCAN_BYTES);
+                    duration = meta.duration();
+                    releaseDate = meta.releaseDate();
                 }
             }
         } catch (Exception ignored) {
-            // Duration stays empty if watch page is rate-limited
+            // Duration & publishDate stay empty if watch page is rate-limited
         }
 
         if (title.isEmpty() && duration.isEmpty()) {
             return null;
         }
-        return new YouTubeMetaResponse(videoId, title, channel, duration, null, thumb, "public-fallback");
+        Integer year = parseYear(releaseDate);
+        return new YouTubeMetaResponse(videoId, title, channel, duration, year, releaseDate, thumb, "public-fallback");
     }
 
     private static String readUpToBytes(InputStream in, int maxBytes) throws IOException {
@@ -236,22 +247,35 @@ public class YouTubeMetaController {
     }
 
     /**
-     * Streams up to maxBytes in 8 KB chunks and aborts the download immediately once lengthSeconds is found,
-     * avoiding buffering multi-megabyte HTML pages in heap memory.
+     * Streams up to maxBytes in 8 KB chunks and aborts early once both lengthSeconds and publishDate/uploadDate
+     * are found, avoiding buffering multi-megabyte HTML pages in heap memory.
      */
-    private static String scanStreamForDuration(InputStream in, int maxBytes) throws IOException {
+    private static WatchScanMeta scanStreamForWatchMeta(InputStream in, int maxBytes) throws IOException {
         ByteArrayOutputStream window = new ByteArrayOutputStream(16384);
         byte[] buf = new byte[8192];
         int totalRead = 0;
         int n;
+        String foundDuration = "";
+        String foundDate = "";
         while (totalRead < maxBytes && (n = in.read(buf, 0, Math.min(buf.length, maxBytes - totalRead))) != -1) {
             window.write(buf, 0, n);
             totalRead += n;
             String chunkText = window.toString(StandardCharsets.UTF_8);
-            Matcher m = LENGTH_SECONDS_PATTERN.matcher(chunkText);
-            if (m.find()) {
-                long secs = Long.parseLong(m.group(1));
-                return secs > 0 ? formatSeconds(secs) : "";
+            if (foundDuration.isEmpty()) {
+                Matcher m = LENGTH_SECONDS_PATTERN.matcher(chunkText);
+                if (m.find()) {
+                    long secs = Long.parseLong(m.group(1));
+                    if (secs > 0) foundDuration = formatSeconds(secs);
+                }
+            }
+            if (foundDate.isEmpty()) {
+                Matcher dm = PUBLISH_DATE_PATTERN.matcher(chunkText);
+                if (dm.find()) {
+                    foundDate = dm.group(1);
+                }
+            }
+            if (!foundDuration.isEmpty() && !foundDate.isEmpty()) {
+                return new WatchScanMeta(foundDuration, foundDate);
             }
             // Keep only the trailing 128 bytes across chunk boundaries so memory stays <= ~8.2 KB!
             byte[] current = window.toByteArray();
@@ -260,7 +284,13 @@ public class YouTubeMetaController {
                 window.write(current, current.length - 128, 128);
             }
         }
-        return "";
+        return new WatchScanMeta(foundDuration, foundDate);
+    }
+
+    private static String parseIsoDate(String publishedAt) {
+        if (publishedAt == null || publishedAt.length() < 10) return "";
+        Matcher m = ISO_DATE_PREFIX_PATTERN.matcher(publishedAt.trim());
+        return m.find() ? m.group(1) : "";
     }
 
     private static String formatIsoDuration(String iso) {

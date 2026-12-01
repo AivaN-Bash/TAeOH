@@ -221,8 +221,10 @@ export function AdminModal({
           setSongShowOnHome(Boolean(target.featured))
           setSongOrder(target.displayOrder && target.displayOrder > 0 ? String(target.displayOrder) : '')
           setSongReleaseYear(target.releaseYear ?? null)
+          setSongReleaseDate(target.releaseDate ?? '')
           setYtHint(null)
-          lastFetchedYtIdRef.current = target.youtubeId
+          // Auto-fetch releaseDate from YouTube if this existing song doesn't have one saved yet
+          lastFetchedYtIdRef.current = target.releaseDate ? target.youtubeId : ''
           autoFilledRef.current = { title: '', coverUrl: '' }
           setView('form')
         } else {
@@ -299,6 +301,7 @@ export function AdminModal({
   const [songShowOnHome, setSongShowOnHome] = useState(true)
   const [songOrder, setSongOrder] = useState('')
   const [songReleaseYear, setSongReleaseYear] = useState<number | null>(null)
+  const [songReleaseDate, setSongReleaseDate] = useState('')
   const [ytFetching, setYtFetching] = useState(false)
   const [ytHint, setYtHint] = useState<string | null>(null)
   const lastFetchedYtIdRef = useRef<string>('')
@@ -307,11 +310,18 @@ export function AdminModal({
   const applyYouTubeMeta = (meta: {
     duration: string
     releaseYear: number | null
+    releaseDate?: string
     title: string
     thumbnailUrl: string
   }) => {
     if (meta.duration) setDuration(meta.duration)
     if (meta.releaseYear) setSongReleaseYear(meta.releaseYear)
+    const cleanDate = meta.releaseDate && /^\d{4}-\d{2}-\d{2}$/.test(meta.releaseDate.trim())
+      ? meta.releaseDate.trim()
+      : ''
+    if (cleanDate) {
+      setSongReleaseDate(cleanDate)
+    }
     if (meta.title) {
       setTitle(prev => {
         if (!prev.trim() || prev === autoFilledRef.current.title) {
@@ -330,13 +340,17 @@ export function AdminModal({
         return prev
       })
     }
-    setYtHint(
-      meta.duration
-        ? `Auto-filled length ${meta.duration}`
-        : meta.title
-          ? 'Auto-filled title & cover (enter length manually)'
-          : null
-    )
+    if (meta.duration && cleanDate) {
+      setYtHint(`Auto-filled ${meta.duration} · ${cleanDate}`)
+    } else if (meta.duration) {
+      setYtHint(`Auto-filled length ${meta.duration}`)
+    } else if (cleanDate) {
+      setYtHint(`Auto-filled publish date ${cleanDate}`)
+    } else if (meta.title) {
+      setYtHint('Auto-filled title & cover (enter length & date manually)')
+    } else {
+      setYtHint(null)
+    }
   }
 
   // Auto-fetch YouTube duration & metadata whenever a new YouTube URL / 11-char ID is pasted
@@ -395,6 +409,7 @@ export function AdminModal({
     setSongShowOnHome(true)
     setSongOrder('')
     setSongReleaseYear(null)
+    setSongReleaseDate('')
     setYtHint(null)
     lastFetchedYtIdRef.current = ''
     autoFilledRef.current = { title: '', coverUrl: '' }
@@ -428,8 +443,10 @@ export function AdminModal({
     setSongShowOnHome(Boolean(song.featured))
     setSongOrder(song.displayOrder && song.displayOrder > 0 ? String(song.displayOrder) : '')
     setSongReleaseYear(song.releaseYear ?? null)
+    setSongReleaseDate(song.releaseDate ?? '')
     setYtHint(null)
-    lastFetchedYtIdRef.current = song.youtubeId
+    // Auto-fetch releaseDate from YouTube if this existing song doesn't have one saved yet
+    lastFetchedYtIdRef.current = song.releaseDate ? song.youtubeId : ''
     autoFilledRef.current = { title: '', coverUrl: '' }
     setView('form')
   }
@@ -500,6 +517,8 @@ export function AdminModal({
 
     const existingSong = editingSongId !== null ? songs.find(s => s.id === editingSongId) : undefined
     const parsedOrder = songOrder.trim() ? parseInt(songOrder.trim(), 10) : undefined
+    const cleanDate = /^\d{4}-\d{2}-\d{2}$/.test(songReleaseDate.trim()) ? songReleaseDate.trim() : ''
+    const yearFromDate = cleanDate ? parseInt(cleanDate.slice(0, 4), 10) : null
     const payload = {
       title,
       artist,
@@ -507,7 +526,8 @@ export function AdminModal({
       youtubeId: cleanYoutubeId,
       coverUrl: finalCover,
       categories: cats,
-      releaseYear: songReleaseYear ?? existingSong?.releaseYear ?? new Date().getFullYear(),
+      releaseYear: yearFromDate ?? songReleaseYear ?? existingSong?.releaseYear ?? new Date().getFullYear(),
+      releaseDate: cleanDate,
       featured: songShowOnHome,
       ...(parsedOrder && parsedOrder >= 1 && parsedOrder <= 9999 ? { displayOrder: parsedOrder } : {}),
     }
@@ -1009,7 +1029,7 @@ export function AdminModal({
                     </label>
                     {ytFetching ? (
                       <span className="text-[11px] font-semibold text-[#6f5894]">
-                        Detecting video length...
+                        Detecting video length &amp; date...
                       </span>
                     ) : ytHint ? (
                       <span className="inline-flex items-center gap-1 rounded-full bg-[#f2eef8] px-2.5 py-0.5 text-[11px] font-semibold text-[#6f5894]">
@@ -1023,7 +1043,7 @@ export function AdminModal({
                       required
                       value={youtubeInput}
                       onChange={e => setYoutubeInput(e.target.value)}
-                      placeholder="Paste YouTube URL or Video ID (auto-fills length)"
+                      placeholder="Paste YouTube URL or Video ID (auto-fills length & date)"
                       className="h-11 min-w-0 flex-1 rounded-2xl border border-[#d2d2d7] bg-[#fbfbfd] px-4 text-[14px] focus:border-[#a288c7] focus:bg-white focus:outline-none"
                     />
                     <button
@@ -1039,7 +1059,7 @@ export function AdminModal({
                           const meta = await fetchYouTubeMeta(cleanId)
                           applyYouTubeMeta(meta)
                         } catch {
-                          setYtHint('Could not detect length — enter manually')
+                          setYtHint('Could not detect YouTube info — enter manually')
                         } finally {
                           setYtFetching(false)
                         }
@@ -1074,19 +1094,50 @@ export function AdminModal({
                   </div>
                 </div>
 
-                <div>
-                  <label className="mb-1.5 block text-[13px] font-medium text-[#1d1d1f]">
-                    Display Order <span className="font-normal text-[#6e6e73]">(1 = First, optional)</span>
-                  </label>
-                  <input
-                    type="number"
-                    min={1}
-                    max={9999}
-                    value={songOrder}
-                    onChange={e => setSongOrder(e.target.value)}
-                    placeholder={`e.g. ${songs.length + 1}`}
-                    className="h-11 w-full rounded-2xl border border-[#d2d2d7] bg-[#fbfbfd] px-4 text-[14px] tabular-nums focus:border-[#a288c7] focus:bg-white focus:outline-none"
-                  />
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <div>
+                    <div className="mb-1.5 flex items-center justify-between gap-2">
+                      <label className="block text-[13px] font-medium text-[#1d1d1f]">
+                        Publish Date <span className="font-normal text-[#6e6e73]">(orders Newest)</span>
+                      </label>
+                      {songReleaseDate && (
+                        <button
+                          type="button"
+                          onClick={() => setSongReleaseDate('')}
+                          className="text-[11px] font-semibold text-[#6e6e73] hover:text-[#1d1d1f]"
+                        >
+                          Clear
+                        </button>
+                      )}
+                    </div>
+                    <input
+                      type="date"
+                      value={songReleaseDate}
+                      onChange={e => {
+                        const val = e.target.value
+                        setSongReleaseDate(val)
+                        if (/^\d{4}/.test(val)) {
+                          setSongReleaseYear(parseInt(val.slice(0, 4), 10))
+                        }
+                      }}
+                      className="h-11 w-full rounded-2xl border border-[#d2d2d7] bg-[#fbfbfd] px-3.5 text-[14px] tabular-nums focus:border-[#a288c7] focus:bg-white focus:outline-none"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="mb-1.5 block text-[13px] font-medium text-[#1d1d1f]">
+                      Display Order <span className="font-normal text-[#6e6e73]">(1 = First, optional)</span>
+                    </label>
+                    <input
+                      type="number"
+                      min={1}
+                      max={9999}
+                      value={songOrder}
+                      onChange={e => setSongOrder(e.target.value)}
+                      placeholder={`e.g. ${songs.length + 1}`}
+                      className="h-11 w-full rounded-2xl border border-[#d2d2d7] bg-[#fbfbfd] px-4 text-[14px] tabular-nums focus:border-[#a288c7] focus:bg-white focus:outline-none"
+                    />
+                  </div>
                 </div>
 
                 <button
@@ -1167,6 +1218,7 @@ export function AdminModal({
                               </p>
                               <p className="text-[12px] text-[#6e6e73]">
                                 {s.artist} · {s.duration}
+                                {s.releaseDate ? ` · ${s.releaseDate}` : ''}
                               </p>
                             </div>
                           </div>

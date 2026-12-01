@@ -542,6 +542,7 @@ export interface YouTubeMeta {
   channelTitle: string
   duration: string
   releaseYear: number | null
+  releaseDate: string
   thumbnailUrl: string
   source: 'youtube-api-v3' | 'public-fallback'
 }
@@ -549,11 +550,15 @@ export interface YouTubeMeta {
 export async function fetchYouTubeMeta(videoId: string): Promise<YouTubeMeta> {
   // Plan A: Backend YouTube Data API v3 (+ server fallback)
   try {
-    return await apiFetch<YouTubeMeta>(
+    const meta = await apiFetch<YouTubeMeta>(
       `/api/admin/youtube-meta?id=${encodeURIComponent(videoId)}`,
       undefined,
       { timeoutMs: 14000, retriesOnWake: 1 }
     )
+    return {
+      ...meta,
+      releaseDate: meta.releaseDate ?? '',
+    }
   } catch (primaryErr) {
     // Plan B: Client-side CORS oEmbed + deterministic ytimg thumbnail if backend is still cold-booting
     try {
@@ -568,6 +573,7 @@ export async function fetchYouTubeMeta(videoId: string): Promise<YouTubeMeta> {
             channelTitle: (data.author_name || '').trim(),
             duration: '',
             releaseYear: null,
+            releaseDate: '',
             thumbnailUrl: data.thumbnail_url || `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`,
             source: 'public-fallback',
           }

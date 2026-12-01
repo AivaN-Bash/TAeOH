@@ -24,8 +24,8 @@ type SortKey =
   | 'featured'
 
 const SORT_OPTIONS: { id: SortKey; label: string; shortLabel: string }[] = [
-  { id: 'newest', label: 'Newest Added', shortLabel: 'Newest' },
-  { id: 'oldest', label: 'Oldest Added', shortLabel: 'Oldest' },
+  { id: 'newest', label: 'Newest Published', shortLabel: 'Newest' },
+  { id: 'oldest', label: 'Oldest Published', shortLabel: 'Oldest' },
   { id: 'alpha-asc', label: 'Title A → Z', shortLabel: 'A → Z' },
   { id: 'alpha-desc', label: 'Title Z → A', shortLabel: 'Z → A' },
   { id: 'duration-asc', label: 'Shortest → Longest', shortLabel: 'Shortest' },
@@ -47,11 +47,23 @@ function parseDurationSeconds(duration: string): number {
   return parts[0] || 0
 }
 
-/** Returns numeric timestamp for reliable date-added sorting, falling back to id */
-function addedTimestamp(song: Song): number {
+/** Returns numeric timestamp prioritizing publish releaseDate (YYYY-MM-DD), falling back to createdAt -> releaseYear -> id */
+function publishTimestamp(song: Song): number {
+  if (song.releaseDate) {
+    const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(song.releaseDate.trim())
+    if (m) {
+      const utc = Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]))
+      if (Number.isFinite(utc)) return utc
+    }
+    const parsed = Date.parse(song.releaseDate)
+    if (Number.isFinite(parsed)) return parsed
+  }
   if (song.createdAt) {
     const ms = Date.parse(song.createdAt)
     if (Number.isFinite(ms)) return ms
+  }
+  if (song.releaseYear && song.releaseYear >= 2000) {
+    return Date.UTC(song.releaseYear, 0, 1)
   }
   return song.id
 }
@@ -138,10 +150,10 @@ export function SongsSection({
     const sorted = [...matched]
     switch (sortBy) {
       case 'newest':
-        sorted.sort((a, b) => addedTimestamp(b) - addedTimestamp(a) || b.id - a.id)
+        sorted.sort((a, b) => publishTimestamp(b) - publishTimestamp(a) || b.id - a.id)
         break
       case 'oldest':
-        sorted.sort((a, b) => addedTimestamp(a) - addedTimestamp(b) || a.id - b.id)
+        sorted.sort((a, b) => publishTimestamp(a) - publishTimestamp(b) || a.id - b.id)
         break
       case 'alpha-asc':
         sorted.sort((a, b) => cleanSortTitle(a.title).localeCompare(cleanSortTitle(b.title)))
