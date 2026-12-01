@@ -197,6 +197,7 @@ export function AdminModal({
   const [view, setView] = useState<'form' | 'list'>('list')
   const [editingSongId, setEditingSongId] = useState<number | null>(null)
   const [editingMerchId, setEditingMerchId] = useState<number | null>(null)
+  const [confirmDelete, setConfirmDelete] = useState(false)
 
   // Live Schedule event draft state
   const [editingEventId, setEditingEventId] = useState<string | null>(null)
@@ -411,6 +412,7 @@ export function AdminModal({
 
   const resetSongForm = () => {
     setEditingSongId(null)
+    setConfirmDelete(false)
     setTitle('')
     setArtist('TAeOH')
     setDuration('3:45')
@@ -428,6 +430,7 @@ export function AdminModal({
 
   const resetMerchForm = () => {
     setEditingMerchId(null)
+    setConfirmDelete(false)
     setMerchName('')
     setEditionLabel('LIMITED EDITION')
     setMerchCategory('Collectibles')
@@ -1186,6 +1189,45 @@ export function AdminModal({
                   {editingSongId !== null ? <SaveIcon className="h-4 w-4" /> : <PlusIcon className="h-4 w-4" />}
                   {loading ? 'Saving...' : editingSongId !== null ? 'Save Changes' : 'Publish Song'}
                 </button>
+
+                {editingSongId !== null && (
+                  confirmDelete ? (
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        disabled={loading}
+                        onClick={async () => {
+                          const idToDelete = editingSongId
+                          setConfirmDelete(false)
+                          resetSongForm()
+                          setView('list')
+                          await handleDeleteSong(idToDelete)
+                        }}
+                        className="inline-flex h-11 flex-1 items-center justify-center gap-1.5 rounded-full bg-red-600 text-[13px] font-semibold text-white transition hover:bg-red-700 disabled:opacity-50"
+                      >
+                        <Trash2Icon className="h-4 w-4" />
+                        Confirm Delete Song
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setConfirmDelete(false)}
+                        className="inline-flex h-11 items-center justify-center rounded-full bg-[#f5f5f7] px-5 text-[13px] font-semibold text-[#1d1d1f] transition hover:bg-[#e8e8ed]"
+                      >
+                        Cancel
+                      </button>
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      disabled={loading}
+                      onClick={() => setConfirmDelete(true)}
+                      className="inline-flex h-11 w-full items-center justify-center gap-1.5 rounded-full border border-red-200 bg-red-50/70 text-[13px] font-semibold text-red-600 transition hover:border-red-300 hover:bg-red-100 disabled:opacity-50"
+                    >
+                      <Trash2Icon className="h-4 w-4" />
+                      Delete Song
+                    </button>
+                  )
+                )}
               </form>
             )}
 
@@ -1533,6 +1575,45 @@ export function AdminModal({
                   {editingMerchId !== null ? <SaveIcon className="h-4 w-4" /> : <PlusIcon className="h-4 w-4" />}
                   {loading ? 'Saving...' : editingMerchId !== null ? 'Save Changes' : 'Publish Merch'}
                 </button>
+
+                {editingMerchId !== null && (
+                  confirmDelete ? (
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        disabled={loading}
+                        onClick={async () => {
+                          const idToDelete = editingMerchId
+                          setConfirmDelete(false)
+                          resetMerchForm()
+                          setView('list')
+                          await handleDeleteMerch(idToDelete)
+                        }}
+                        className="inline-flex h-11 flex-1 items-center justify-center gap-1.5 rounded-full bg-red-600 text-[13px] font-semibold text-white transition hover:bg-red-700 disabled:opacity-50"
+                      >
+                        <Trash2Icon className="h-4 w-4" />
+                        Confirm Delete Merch
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setConfirmDelete(false)}
+                        className="inline-flex h-11 items-center justify-center rounded-full bg-[#f5f5f7] px-5 text-[13px] font-semibold text-[#1d1d1f] transition hover:bg-[#e8e8ed]"
+                      >
+                        Cancel
+                      </button>
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      disabled={loading}
+                      onClick={() => setConfirmDelete(true)}
+                      className="inline-flex h-11 w-full items-center justify-center gap-1.5 rounded-full border border-red-200 bg-red-50/70 text-[13px] font-semibold text-red-600 transition hover:border-red-300 hover:bg-red-100 disabled:opacity-50"
+                    >
+                      <Trash2Icon className="h-4 w-4" />
+                      Delete Merch
+                    </button>
+                  )
+                )}
               </form>
             )}
 
