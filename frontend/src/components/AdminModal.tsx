@@ -933,7 +933,7 @@ export function AdminModal({
               return (
                 <div className="mt-5">
                   <p className="mb-3 text-[12px] text-[#6e6e73]">
-                    Change a <span className="font-semibold text-[#1d1d1f]">#</span> number and press Enter to swap positions (e.g. 2 → 5 swaps #2 and #5). Hidden songs stay unnumbered until shown on Home.
+                    Change a <span className="font-semibold text-[#1d1d1f]">#</span> number and press Enter to swap positions (e.g. 2 → 5 swaps #2 and #5). Hidden songs stay unnumbered until set to On Display.
                   </p>
                   <ul className="space-y-2.5">
                     {orderedSongs.map(s => {
@@ -954,7 +954,7 @@ export function AdminModal({
                               />
                             ) : (
                               <span
-                                title="Hidden from Home — toggle On Home to assign a position"
+                                title="Hidden — toggle On Display to assign a position"
                                 className="grid h-[30px] w-[52px] shrink-0 place-items-center rounded-xl border border-dashed border-[#1d1d1f]/12 text-[11px] font-medium text-[#6e6e73]/60 select-none"
                               >
                                 —
@@ -974,15 +974,15 @@ export function AdminModal({
                             <button
                               type="button"
                               onClick={() => void handleToggleSongHome(s)}
-                              className={`inline-flex h-9 items-center gap-1.5 rounded-full px-3 text-[11px] font-semibold transition ${
+                              className={`inline-flex h-9 w-9 shrink-0 items-center justify-center gap-1.5 rounded-full text-[11px] font-semibold not-italic whitespace-nowrap transition sm:w-[108px] ${
                                 s.featured
                                   ? 'bg-[#a288c7] text-white'
                                   : 'bg-white text-[#6e6e73] hover:text-[#1d1d1f]'
                               }`}
-                              title="Toggle visibility on Home page"
+                              title="Toggle On Display visibility"
                             >
-                              <HomeIcon className="h-3.5 w-3.5" />
-                              <span className="hidden sm:inline">{s.featured ? 'On Home' : 'Hidden'}</span>
+                              <HomeIcon className="h-3.5 w-3.5 shrink-0" />
+                              <span className="hidden sm:inline">{s.featured ? 'On Display' : 'Hidden'}</span>
                             </button>
                             <button
                               type="button"
@@ -1146,7 +1146,7 @@ export function AdminModal({
               return (
                 <div className="mt-5">
                   <p className="mb-3 text-[12px] text-[#6e6e73]">
-                    Change a <span className="font-semibold text-[#1d1d1f]">#</span> number and press Enter to swap positions (e.g. 1 → 2 swaps #1 and #2). Hidden items stay unnumbered until shown on Home.
+                    Change a <span className="font-semibold text-[#1d1d1f]">#</span> number and press Enter to swap positions (e.g. 1 → 2 swaps #1 and #2). Hidden items stay unnumbered until set to On Display.
                   </p>
                   <ul className="space-y-2.5">
                     {orderedMerch.map(m => {
@@ -1168,7 +1168,7 @@ export function AdminModal({
                               />
                             ) : (
                               <span
-                                title="Hidden from Home — toggle On Home to assign a position"
+                                title="Hidden — toggle On Display to assign a position"
                                 className="grid h-[30px] w-[52px] shrink-0 place-items-center rounded-xl border border-dashed border-[#1d1d1f]/12 text-[11px] font-medium text-[#6e6e73]/60 select-none"
                               >
                                 —
@@ -1186,15 +1186,15 @@ export function AdminModal({
                             <button
                               type="button"
                               onClick={() => void handleToggleMerchHome(m)}
-                              className={`inline-flex h-9 items-center gap-1.5 rounded-full px-3 text-[11px] font-semibold transition ${
+                              className={`inline-flex h-9 w-9 shrink-0 items-center justify-center gap-1.5 rounded-full text-[11px] font-semibold not-italic whitespace-nowrap transition sm:w-[108px] ${
                                 isFeatured
                                   ? 'bg-[#a288c7] text-white'
                                   : 'bg-white text-[#6e6e73] hover:text-[#1d1d1f]'
                               }`}
-                              title="Toggle visibility on Home page"
+                              title="Toggle On Display visibility"
                             >
-                              <HomeIcon className="h-3.5 w-3.5" />
-                              <span className="hidden sm:inline">{isFeatured ? 'On Home' : 'Hidden'}</span>
+                              <HomeIcon className="h-3.5 w-3.5 shrink-0" />
+                              <span className="hidden sm:inline">{isFeatured ? 'On Display' : 'Hidden'}</span>
                             </button>
                             <button
                               type="button"
