@@ -69,7 +69,7 @@ export function resolveMerchCategory(
 }
 
 /** Smooth, theme-matched Post Box button beside Buy · Google Form explaining shipping exclusion */
-function ShippingPostBoxButton() {
+function ShippingPostBoxButton({ className }: { className?: string }) {
   const [open, setOpen] = useState(false)
   const wrapRef = useRef<HTMLDivElement>(null)
   const prefersReduced = useReducedMotion()
@@ -93,7 +93,7 @@ function ShippingPostBoxButton() {
   }, [open])
 
   return (
-    <div ref={wrapRef} className="relative">
+    <div ref={wrapRef} className={cn('relative', className)}>
       <m.button
         type="button"
         aria-expanded={open}
@@ -103,7 +103,7 @@ function ShippingPostBoxButton() {
         whileTap={prefersReduced ? undefined : { scale: 0.97 }}
         transition={{ type: 'spring', stiffness: 460, damping: 24 }}
         className={cn(
-          'group/post inline-flex h-[42px] cursor-pointer items-center gap-2 rounded-full border-2 border-[#1d1d1f] px-4.5 text-xs font-bold tracking-[0.1em] uppercase not-italic transition-colors',
+          'group/post inline-flex h-[42px] w-full cursor-pointer items-center justify-center gap-2 rounded-full border-2 border-[#1d1d1f] px-4 text-xs font-bold tracking-[0.09em] uppercase not-italic transition-colors sm:w-auto sm:px-4.5',
           open
             ? 'bg-[#a288c7] text-white shadow-[2px_2px_0px_#1d1d1f]'
             : 'bg-white text-[#1d1d1f] shadow-[3px_3px_0px_#a288c7] hover:bg-[#f2eef8]'
@@ -135,7 +135,7 @@ function ShippingPostBoxButton() {
             animate={prefersReduced ? { opacity: 1 } : { opacity: 1, y: 0, scale: 1 }}
             exit={prefersReduced ? { opacity: 0 } : { opacity: 0, y: 6, scale: 0.95 }}
             transition={{ type: 'spring', stiffness: 440, damping: 28 }}
-            className="absolute right-0 bottom-full z-30 mb-3 w-[248px] origin-bottom-right rounded-2xl border-2 border-[#1d1d1f] bg-white p-3.5 text-left not-italic shadow-[4px_4px_0px_#a288c7,0_16px_32px_-12px_rgba(29,29,31,0.28)] sm:w-[264px]"
+            className="absolute right-0 bottom-full z-30 mb-3 w-[min(264px,calc(100vw-72px))] origin-bottom-right rounded-2xl border-2 border-[#1d1d1f] bg-white p-3.5 text-left not-italic shadow-[4px_4px_0px_#a288c7,0_16px_32px_-12px_rgba(29,29,31,0.28)]"
           >
             <div className="flex items-start gap-2.5">
               <m.div
@@ -985,27 +985,34 @@ export function MerchSection({
                         </p>
                       </div>
 
-                      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#1d1d1f]/8 pt-5">
-                        {isAdminLoggedIn && onEditMerchItem ? (
-                          <button
-                            type="button"
-                            onClick={() => onEditMerchItem(item.id)}
-                            className="inline-flex h-10 cursor-pointer items-center gap-1.5 rounded-full border border-[#a288c7]/70 bg-[#f2eef8] px-4 text-xs font-bold tracking-[0.1em] text-[#6f5894] uppercase not-italic transition hover:bg-[#a288c7] hover:text-white"
-                          >
-                            <PencilIcon className="h-3.5 w-3.5" />
-                            <span>Edit</span>
-                          </button>
-                        ) : (
-                          <span />
-                        )}
+                      <div className="flex flex-col gap-2.5 border-t border-[#1d1d1f]/8 pt-5 sm:flex-row sm:items-center sm:justify-between">
+                        {/* Mobile: symmetric row pairing Edit + Shipping pill; Desktop: Edit on left, Shipping + Buy on right */}
+                        <div className="flex items-center gap-2.5 sm:contents">
+                          {isAdminLoggedIn && onEditMerchItem ? (
+                            <button
+                              type="button"
+                              onClick={() => onEditMerchItem(item.id)}
+                              className="inline-flex h-[42px] shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-full border border-[#a288c7]/70 bg-[#f2eef8] px-4 text-xs font-bold tracking-[0.1em] text-[#6f5894] uppercase not-italic transition hover:bg-[#a288c7] hover:text-white"
+                            >
+                              <PencilIcon className="h-3.5 w-3.5" />
+                              <span>Edit</span>
+                            </button>
+                          ) : (
+                            <span className="hidden sm:inline" />
+                          )}
 
-                        <div className="flex flex-wrap items-center justify-end gap-2">
-                          {!isSoldOut && <ShippingPostBoxButton />}
+                          {!isSoldOut && (
+                            <ShippingPostBoxButton className="flex-1 sm:hidden" />
+                          )}
+                        </div>
+
+                        <div className="flex items-center gap-2.5 sm:justify-end">
+                          {!isSoldOut && <ShippingPostBoxButton className="hidden sm:block" />}
 
                           {isSoldOut ? (
                             <span
                               aria-disabled="true"
-                              className="inline-flex cursor-not-allowed items-center gap-2 rounded-full bg-[#e8e8ed] px-6 py-3 text-xs font-bold tracking-[0.14em] text-[#6e6e73] uppercase select-none"
+                              className="inline-flex h-[44px] w-full cursor-not-allowed items-center justify-center gap-2 rounded-full bg-[#e8e8ed] px-6 text-xs font-bold tracking-[0.14em] text-[#6e6e73] uppercase select-none sm:h-[42px] sm:w-auto"
                             >
                               <ShoppingBagIcon className="h-4 w-4 opacity-60" />
                               <span>Sold Out</span>
@@ -1015,7 +1022,7 @@ export function MerchSection({
                               href={item.googleFormUrl}
                               target="_blank"
                               rel="noreferrer"
-                              className="inline-flex h-[42px] items-center gap-2.5 rounded-full bg-[#1d1d1f] px-5.5 text-xs font-bold tracking-[0.14em] text-white uppercase transition hover:bg-[#a288c7]"
+                              className="inline-flex h-[44px] w-full items-center justify-center gap-2.5 rounded-full bg-[#1d1d1f] px-5.5 text-xs font-bold tracking-[0.14em] text-white uppercase transition hover:bg-[#a288c7] sm:h-[42px] sm:w-auto"
                             >
                               <ShoppingBagIcon className="h-4 w-4" />
                               <span>{isComingSoon ? 'Notify · Google Form' : 'Buy · Google Form'}</span>
