@@ -128,6 +128,44 @@ export function parseUpcomingEvents(json?: string): UpcomingEvent[] {
   }
 }
 
+export const OUT_OF_DATE_MERCH_CATEGORY = 'Out of Date'
+
+export const DEFAULT_MERCH_CATEGORIES: string[] = [
+  'Collectibles',
+  'Badges',
+  'Cards & Prints',
+  'Acrylic',
+  'Apparel',
+  'Stickers',
+  'Keychains',
+  'Digital',
+  'Bundles',
+]
+
+export function parseMerchCategories(json?: string): string[] {
+  if (!json) return [...DEFAULT_MERCH_CATEGORIES]
+  try {
+    const parsed = JSON.parse(json)
+    if (!Array.isArray(parsed)) return [...DEFAULT_MERCH_CATEGORIES]
+    const seen = new Set<string>()
+    const clean: string[] = []
+    for (const raw of parsed) {
+      if (typeof raw !== 'string') continue
+      const trimmed = raw.trim()
+      if (!trimmed || trimmed.length > 60) continue
+      if (trimmed.toLowerCase() === OUT_OF_DATE_MERCH_CATEGORY.toLowerCase()) continue
+      const key = trimmed.toLowerCase()
+      if (!seen.has(key)) {
+        seen.add(key)
+        clean.push(trimmed)
+      }
+    }
+    return clean.length > 0 ? clean : [...DEFAULT_MERCH_CATEGORIES]
+  } catch {
+    return [...DEFAULT_MERCH_CATEGORIES]
+  }
+}
+
 export interface SiteCopy {
   // Hero Section
   heroFirstName: string
@@ -176,6 +214,7 @@ export interface SiteCopy {
   homeMerchTitle: string
   pageMerchTitle: string
   merchPageSubtitle: string
+  merchCategoriesJson: string
   dropAlertTitle: string
   dropAlertSubtitle: string
   dropAlertButton: string
@@ -228,6 +267,7 @@ export const DEFAULT_SITE_COPY: SiteCopy = {
   pageMerchTitle: 'MERCHANDISE',
   merchPageSubtitle:
     'Official TAeOH collectibles crafted for Starlight Dreamers. Click Buy · Google Form on any item to reserve your drop directly.',
+  merchCategoriesJson: JSON.stringify(DEFAULT_MERCH_CATEGORIES),
   dropAlertTitle: 'Want early access to the next TAeOH drop?',
   dropAlertSubtitle: 'Pre-register via Google Form to reserve limited acrylic stands & vinyls.',
   dropAlertButton: 'Open Order Form',

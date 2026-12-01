@@ -50,6 +50,8 @@ interface AdminModalProps {
   onClose: () => void
   songs: Song[]
   merch: MerchItem[]
+  merchCategories?: string[]
+  onSaveMerchCategories?: (nextCategories: string[], deletedCategory?: string) => Promise<number>
   siteCopy: SiteCopy
   onSiteCopyChange: (next: SiteCopy) => void
   editMode: boolean
@@ -152,6 +154,8 @@ export function AdminModal({
   onClose,
   songs,
   merch,
+  merchCategories: propMerchCategories,
+  onSaveMerchCategories,
   siteCopy,
   onSiteCopyChange,
   editMode,
@@ -396,6 +400,12 @@ export function AdminModal({
   const [googleFormUrl, setGoogleFormUrl] = useState('')
   const [merchShowOnHome, setMerchShowOnHome] = useState(true)
   const [merchOrder, setMerchOrder] = useState('')
+  const [newMerchTypeInput, setNewMerchTypeInput] = useState('')
+  const [savingTypes, setSavingTypes] = useState(false)
+
+  const activeMerchCategories = propMerchCategories && propMerchCategories.length > 0
+    ? propMerchCategories
+    : [...MERCH_CATEGORIES]
 
   if (!open) return null
 
@@ -1317,24 +1327,135 @@ export function AdminModal({
 
                 <div>
                   <label className="mb-2 block text-[13px] font-medium text-[#1d1d1f]">
-                    Category <span className="font-normal text-[#6e6e73]">(used for Merch page filter chips)</span>
+                    Merch Type <span className="font-normal text-[#6e6e73]">(select, add, or remove types)</span>
                   </label>
                   <div className="flex flex-wrap gap-1.5">
-                    {MERCH_CATEGORIES.map(cat => (
-                      <button
-                        key={cat}
-                        type="button"
-                        onClick={() => setMerchCategory(cat)}
-                        className={`rounded-full px-3.5 py-1.5 text-[12px] font-semibold not-italic transition ${
-                          merchCategory === cat
-                            ? 'bg-[#a288c7] text-white shadow-xs'
-                            : 'bg-[#f5f5f7] text-[#6e6e73] hover:bg-[#e8e8ed] hover:text-[#1d1d1f]'
-                        }`}
-                      >
-                        {cat}
-                      </button>
-                    ))}
+                    {(merchCategory === 'Out of Date'
+                      ? [...activeMerchCategories, 'Out of Date']
+                      : activeMerchCategories
+                    ).map(cat => {
+                      const isOutOfDate = cat === 'Out of Date'
+                      return (
+                        <span
+                          key={cat}
+                          className={`inline-flex items-center gap-1 rounded-full pl-3.5 pr-1.5 py-1 text-[12px] font-semibold not-italic transition ${
+                            merchCategory === cat
+                              ? isOutOfDate
+                                ? 'bg-amber-500 text-white shadow-xs'
+                                : 'bg-[#a288c7] text-white shadow-xs'
+                              : isOutOfDate
+                                ? 'bg-amber-50 text-amber-700 border border-amber-200'
+                                : 'bg-[#f5f5f7] text-[#6e6e73] hover:bg-[#e8e8ed] hover:text-[#1d1d1f]'
+                          }`}
+                        >
+                          <button
+                            type="button"
+                            onClick={() => setMerchCategory(cat)}
+                            className="pr-1.5 leading-none"
+                          >
+                            {cat}
+                          </button>
+                          {onSaveMerchCategories && !isOutOfDate && activeMerchCategories.length > 1 && (
+                            <button
+                              type="button"
+                              disabled={savingTypes}
+                              title={`Delete "${cat}" (moves existing items to Out of Date)`}
+                              aria-label={`Delete merch type ${cat}`}
+                              onClick={async () => {
+                                const next = activeMerchCategories.filter(c => c !== cat)
+                                setSavingTypes(true)
+                                setErrorMsg(null)
+                                try {
+                                  const moved = await onSaveMerchCategories(next, cat)
+                                  if (merchCategory === cat) setMerchCategory('Out of Date')
+                                  setStatusMsg(
+                                    moved > 0
+                                      ? `Removed "${cat}" — ${moved} item(s) moved to Out of Date.`
+                                      : `Removed merch type "${cat}".`
+                                  )
+                                } catch (err) {
+                                  const msg = err instanceof Error ? err.message : 'Unknown error'
+                                  setErrorMsg(`Could not remove type (${msg})`)
+                                } finally {
+                                  setSavingTypes(false)
+                                }
+                              }}
+                              className={`grid h-5 w-5 place-items-center rounded-full transition ${
+                                merchCategory === cat
+                                  ? 'hover:bg-white/25 text-white/90'
+                                  : 'hover:bg-red-100 hover:text-red-600 text-[#6e6e73]'
+                              }`}
+                            >
+                              <XIcon className="h-3 w-3" />
+                            </button>
+                          )}
+                        </span>
+                      )
+                    })}
                   </div>
+                  {onSaveMerchCategories && (
+                    <div className="mt-2.5 flex gap-2">
+                      <input
+                        type="text"
+                        value={newMerchTypeInput}
+                        onChange={e => setNewMerchTypeInput(e.target.value)}
+                        onKeyDown={e => {
+                          if (e.key === 'Enter') {
+                            e.preventDefault()
+                            const trimmed = newMerchTypeInput.trim()
+                            if (!trimmed || savingTypes) return
+                            if (activeMerchCategories.some(c => c.toLowerCase() === trimmed.toLowerCase())) {
+                              setMerchCategory(trimmed)
+                              setNewMerchTypeInput('')
+                              return
+                            }
+                            setSavingTypes(true)
+                            void onSaveMerchCategories([...activeMerchCategories, trimmed])
+                              .then(() => {
+                                setMerchCategory(trimmed)
+                                setNewMerchTypeInput('')
+                                setStatusMsg(`Added merch type "${trimmed}".`)
+                              })
+                              .catch(err => {
+                                setErrorMsg(`Could not add type (${err instanceof Error ? err.message : 'error'})`)
+                              })
+                              .finally(() => setSavingTypes(false))
+                          }
+                        }}
+                        placeholder="Add new merch type (e.g. Plushies, Posters)..."
+                        className="h-9 min-w-0 flex-1 rounded-xl border border-[#d2d2d7] bg-[#fbfbfd] px-3 text-[12.5px] focus:border-[#a288c7] focus:bg-white focus:outline-none"
+                      />
+                      <button
+                        type="button"
+                        disabled={savingTypes || !newMerchTypeInput.trim()}
+                        onClick={async () => {
+                          const trimmed = newMerchTypeInput.trim()
+                          if (!trimmed || savingTypes) return
+                          if (activeMerchCategories.some(c => c.toLowerCase() === trimmed.toLowerCase())) {
+                            setMerchCategory(trimmed)
+                            setNewMerchTypeInput('')
+                            return
+                          }
+                          setSavingTypes(true)
+                          setErrorMsg(null)
+                          try {
+                            await onSaveMerchCategories([...activeMerchCategories, trimmed])
+                            setMerchCategory(trimmed)
+                            setNewMerchTypeInput('')
+                            setStatusMsg(`Added merch type "${trimmed}".`)
+                          } catch (err) {
+                            setErrorMsg(`Could not add type (${err instanceof Error ? err.message : 'error'})`)
+                          } finally {
+                            setSavingTypes(false)
+                          }
+                        }}
+                        className="inline-flex h-9 shrink-0 items-center gap-1 rounded-xl bg-[#1d1d1f] px-3 text-[11.5px] font-semibold text-white transition hover:bg-[#a288c7] disabled:opacity-40"
+                      >
+                        <PlusIcon className="h-3.5 w-3.5" />
+                        <span>Add Type</span>
+                      </button>
+                    </div>
+                  )}
                 </div>
 
                 <div>

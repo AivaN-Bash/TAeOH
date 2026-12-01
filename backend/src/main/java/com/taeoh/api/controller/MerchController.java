@@ -3,6 +3,7 @@ package com.taeoh.api.controller;
 import com.taeoh.api.dto.CatalogDtos.FeaturedToggleRequest;
 import com.taeoh.api.dto.CatalogDtos.MerchRequest;
 import com.taeoh.api.dto.CatalogDtos.OrderRequest;
+import com.taeoh.api.dto.CatalogDtos.ReassignCategoryRequest;
 import com.taeoh.api.entity.MerchItem;
 import com.taeoh.api.repository.MerchItemRepository;
 import com.taeoh.api.service.CatalogCacheService;
@@ -224,6 +225,33 @@ public class MerchController {
         }
         catalogCacheService.invalidateMerch();
         return target;
+    }
+
+    @PostMapping("/api/admin/merch/reassign-category")
+    @Transactional
+    public List<MerchItem> reassignCategory(@Valid @RequestBody ReassignCategoryRequest request) {
+        String fromCat = request.fromCategory().trim();
+        String toCat = request.toCategory().trim();
+        java.util.Set<Long> explicitIds = request.itemIds() != null
+                ? new java.util.HashSet<>(request.itemIds())
+                : java.util.Set.of();
+
+        List<MerchItem> all = merchItemRepository.findAllByOrderByDisplayOrderAscIdAsc();
+        List<MerchItem> dirty = new ArrayList<>();
+        for (MerchItem item : all) {
+            boolean matchesCategory = item.getCategory() != null
+                    && item.getCategory().trim().equalsIgnoreCase(fromCat);
+            boolean matchesId = item.getId() != null && explicitIds.contains(item.getId());
+            if (matchesCategory || matchesId) {
+                item.setCategory(toCat);
+                dirty.add(item);
+            }
+        }
+        if (!dirty.isEmpty()) {
+            merchItemRepository.saveAll(dirty);
+            catalogCacheService.invalidateMerch();
+        }
+        return all;
     }
 
     @DeleteMapping("/api/admin/merch/{id}")

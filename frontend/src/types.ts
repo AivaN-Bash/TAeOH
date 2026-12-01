@@ -15,16 +15,7 @@ export interface Song {
   createdAt?: string
 }
 
-export type MerchCategory =
-  | 'Collectibles'
-  | 'Badges'
-  | 'Cards & Prints'
-  | 'Acrylic'
-  | 'Apparel'
-  | 'Stickers'
-  | 'Keychains'
-  | 'Digital'
-  | 'Bundles'
+export type MerchCategory = string
 
 export interface MerchItem {
   id: number

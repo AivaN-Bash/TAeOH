@@ -5,7 +5,7 @@ import { TaeohHero, type TaeohShowcaseDisc } from '@/components/TaeohHero'
 import { UpcomingEventsSection } from '@/components/UpcomingEventsSection'
 import { PageNavbar, type PageRoute } from '@/components/PageNavbar'
 import { SongsSection } from '@/components/SongsSection'
-import { MerchSection } from '@/components/MerchSection'
+import { MerchSection, resolveMerchCategory } from '@/components/MerchSection'
 import { BrandStrip } from '@/components/BrandStrip'
 import { BackToTop } from '@/components/BackToTop'
 import { StatusScreen } from '@/components/ErrorBoundary'
@@ -20,6 +20,8 @@ import { SEED_MERCH, SEED_SONGS } from '@/data/seed'
 import {
   DEFAULT_SITE_COPY,
   mergeSiteCopy,
+  OUT_OF_DATE_MERCH_CATEGORY,
+  parseMerchCategories,
   parseUpcomingEvents,
   type ScheduleEvent,
   type SiteCopy,
@@ -32,7 +34,9 @@ import {
   fetchBootstrap,
   getStoredToken,
   readCachedSnapshot,
+  reassignMerchCategory,
   saveSiteCopy,
+  updateMerch,
   updateUpcomingEvent,
   writeCachedSnapshot,
   type UpcomingEventPayload,
@@ -237,6 +241,80 @@ export function App() {
       }
     },
     [markAdminMutation, upcomingEvents]
+  )
+
+  const merchCategories = useMemo(
+    () => parseMerchCategories(siteCopy.merchCategoriesJson),
+    [siteCopy.merchCategoriesJson]
+  )
+
+  const handleSaveMerchCategories = useCallback(
+    async (nextCategories: string[], deletedCategory?: string): Promise<number> => {
+      markAdminMutation()
+      const json = JSON.stringify(nextCategories)
+      let prevJson = ''
+      setSiteCopy(prev => {
+        prevJson = prev.merchCategoriesJson
+        return { ...prev, merchCategoriesJson: json }
+      })
+
+      let movedCount = 0
+      const prevMerch = merch
+      try {
+        await saveSiteCopy({ merchCategoriesJson: json })
+
+        if (deletedCategory) {
+          const targetLower = deletedCategory.trim().toLowerCase()
+          const affected = prevMerch.filter(
+            m => resolveMerchCategory(m, merchCategories).toLowerCase() === targetLower
+          )
+          movedCount = affected.length
+          if (affected.length > 0) {
+            const affectedIds = affected.map(a => a.id)
+            const affectedSet = new Set(affectedIds)
+            setMerch(prev =>
+              prev.map(m => (affectedSet.has(m.id) ? { ...m, category: OUT_OF_DATE_MERCH_CATEGORY } : m))
+            )
+            try {
+              const updatedList = await reassignMerchCategory(
+                deletedCategory,
+                OUT_OF_DATE_MERCH_CATEGORY,
+                affectedIds
+              )
+              if (Array.isArray(updatedList) && updatedList.length > 0) {
+                setMerch(sortByDisplayOrder(updatedList))
+              }
+            } catch (err) {
+              // Plan B: if Render is still rolling out /reassign-category, update each affected item individually
+              if (err instanceof Error && err.message.startsWith('HTTP 404')) {
+                for (const item of affected) {
+                  await updateMerch(item.id, {
+                    name: item.name,
+                    editionLabel: item.editionLabel,
+                    category: OUT_OF_DATE_MERCH_CATEGORY,
+                    description: item.description,
+                    price: item.price,
+                    status: item.status,
+                    imageUrl: item.imageUrl,
+                    googleFormUrl: item.googleFormUrl,
+                    featured: item.featured,
+                    displayOrder: item.displayOrder,
+                  })
+                }
+              } else {
+                setMerch(prevMerch)
+                throw err
+              }
+            }
+          }
+        }
+        return movedCount
+      } catch (err) {
+        setSiteCopy(prev => ({ ...prev, merchCategoriesJson: prevJson }))
+        throw err
+      }
+    },
+    [markAdminMutation, merch, merchCategories]
   )
 
   const handleSaveHeroModel = useCallback(
@@ -522,6 +600,8 @@ export function App() {
                 mode="home"
                 onViewAll={() => navigate('merch')}
                 siteCopy={siteCopy}
+                merchCategories={merchCategories}
+                onSaveMerchCategories={handleSaveMerchCategories}
                 isAdminLoggedIn={isAdminLoggedIn}
                 onManageMerch={() => openCatalogManager('merch')}
                 onEditMerchItem={openMerchItemEditor}
@@ -567,6 +647,8 @@ export function App() {
               items={merch}
               mode="page"
               siteCopy={siteCopy}
+              merchCategories={merchCategories}
+              onSaveMerchCategories={handleSaveMerchCategories}
               isAdminLoggedIn={isAdminLoggedIn}
               onManageMerch={() => openCatalogManager('merch')}
               onEditMerchItem={openMerchItemEditor}
@@ -619,6 +701,8 @@ export function App() {
               onClose={() => setAdminOpen(false)}
               songs={songs}
               merch={merch}
+              merchCategories={merchCategories}
+              onSaveMerchCategories={handleSaveMerchCategories}
               siteCopy={siteCopy}
               onSiteCopyChange={next => {
                 markAdminMutation()

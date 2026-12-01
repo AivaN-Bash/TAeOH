@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { AnimatePresence, m } from 'motion/react'
+import { AnimatePresence, m, useReducedMotion } from 'motion/react'
 import {
   ArchiveIcon,
   ArrowDownUpIcon,
@@ -12,52 +12,150 @@ import {
   ExternalLinkIcon,
   LayoutGridIcon,
   PackageCheckIcon,
+  PackageIcon,
   PencilIcon,
+  PlusIcon,
   RotateCcwIcon,
   ShoppingBagIcon,
   SparklesIcon,
+  TagIcon,
+  XIcon,
 } from 'lucide-react'
 import { StarlightButton } from '@/components/ui/starlight-button'
-import { DEFAULT_SITE_COPY, type SiteCopy } from '@/data/siteCopy'
+import {
+  DEFAULT_MERCH_CATEGORIES,
+  DEFAULT_SITE_COPY,
+  OUT_OF_DATE_MERCH_CATEGORY,
+  type SiteCopy,
+} from '@/data/siteCopy'
 import type { MerchCategory, MerchItem } from '@/types'
 import { cn } from '@/lib/utils'
 
-export const MERCH_CATEGORIES: readonly MerchCategory[] = [
-  'Collectibles',
-  'Badges',
-  'Cards & Prints',
-  'Acrylic',
-  'Apparel',
-  'Stickers',
-  'Keychains',
-  'Digital',
-  'Bundles',
-] as const
+export const MERCH_CATEGORIES: readonly string[] = DEFAULT_MERCH_CATEGORIES
 
 /**
- * Resolves an item's category using its saved category first, with smart keyword inference
- * as a Plan-B fallback for legacy rows that defaulted to generic 'Collectibles'.
+ * Resolves an item's category using its saved category first (preserving custom types and "Out of Date"),
+ * with smart keyword inference only for legacy rows that defaulted to generic 'Collectibles'.
  */
-export function resolveMerchCategory(item: Pick<MerchItem, 'name' | 'editionLabel' | 'description' | 'category'>): MerchCategory {
+export function resolveMerchCategory(
+  item: Pick<MerchItem, 'name' | 'editionLabel' | 'description' | 'category'>,
+  activeCategories: readonly string[] = DEFAULT_MERCH_CATEGORIES
+): MerchCategory {
   const explicit = item.category?.trim()
-  if (
-    explicit &&
-    explicit !== 'Collectibles' &&
-    (MERCH_CATEGORIES as readonly string[]).includes(explicit)
-  ) {
-    return explicit as MerchCategory
+  if (explicit) {
+    if (explicit.toLowerCase() === OUT_OF_DATE_MERCH_CATEGORY.toLowerCase()) {
+      return OUT_OF_DATE_MERCH_CATEGORY
+    }
+    if (explicit !== 'Collectibles') {
+      return explicit
+    }
   }
 
   const hay = `${item.name} ${item.editionLabel} ${item.description}`.toLowerCase()
-  if (/\bbadge|\bpin\b|เข็มกลัด/.test(hay)) return 'Badges'
-  if (/\bcard|\bprint|\bposter|\bpostcard|\bphotocard|การ์ด|โปสการ์ด/.test(hay)) return 'Cards & Prints'
-  if (/\bacrylic|\bstandee|\bstand\b|อะคริลิค|สแตนดี้/.test(hay)) return 'Acrylic'
-  if (/\bshirt|\bhoodie|\btee\b|\bapparel|\bjacket|\bcap\b|เสื้อ|ฮู้ด/.test(hay)) return 'Apparel'
-  if (/\bsticker|สติกเกอร์/.test(hay)) return 'Stickers'
-  if (/\bkeychain|\bcharm|\bstrap|พวงกุญแจ/.test(hay)) return 'Keychains'
-  if (/\bdigital|\bvoice|\bwallpaper|ดิจิทัล/.test(hay)) return 'Digital'
-  if (/\bbundle|\bset\s*box|\bfull\s*set|ชุดเซ็ต/.test(hay)) return 'Bundles'
-  return 'Collectibles'
+  const hasActive = (candidate: string) =>
+    activeCategories.some(c => c.toLowerCase() === candidate.toLowerCase())
+
+  if (/\bbadge|\bpin\b|เข็มกลัด/.test(hay) && hasActive('Badges')) return 'Badges'
+  if (/\bcard|\bprint|\bposter|\bpostcard|\bphotocard|การ์ด|โปสการ์ด/.test(hay) && hasActive('Cards & Prints'))
+    return 'Cards & Prints'
+  if (/\bacrylic|\bstandee|\bstand\b|อะคริลิค|สแตนดี้/.test(hay) && hasActive('Acrylic')) return 'Acrylic'
+  if (/\bshirt|\bhoodie|\btee\b|\bapparel|\bjacket|\bcap\b|เสื้อ|ฮู้ด/.test(hay) && hasActive('Apparel'))
+    return 'Apparel'
+  if (/\bsticker|สติกเกอร์/.test(hay) && hasActive('Stickers')) return 'Stickers'
+  if (/\bkeychain|\bcharm|\bstrap|พวงกุญแจ/.test(hay) && hasActive('Keychains')) return 'Keychains'
+  if (/\bdigital|\bvoice|\bwallpaper|ดิจิทัล/.test(hay) && hasActive('Digital')) return 'Digital'
+  if (/\bbundle|\bset\s*box|\bfull\s*set|ชุดเซ็ต/.test(hay) && hasActive('Bundles')) return 'Bundles'
+  return hasActive('Collectibles') ? 'Collectibles' : (activeCategories[0] ?? OUT_OF_DATE_MERCH_CATEGORY)
+}
+
+/** Smooth, theme-matched Post Box button beside Buy · Google Form explaining shipping exclusion */
+function ShippingPostBoxButton() {
+  const [open, setOpen] = useState(false)
+  const wrapRef = useRef<HTMLDivElement>(null)
+  const prefersReduced = useReducedMotion()
+
+  useEffect(() => {
+    if (!open) return
+    const onDown = (e: PointerEvent) => {
+      if (wrapRef.current && !wrapRef.current.contains(e.target as Node)) {
+        setOpen(false)
+      }
+    }
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setOpen(false)
+    }
+    document.addEventListener('pointerdown', onDown)
+    document.addEventListener('keydown', onKey)
+    return () => {
+      document.removeEventListener('pointerdown', onDown)
+      document.removeEventListener('keydown', onKey)
+    }
+  }, [open])
+
+  return (
+    <div ref={wrapRef} className="relative">
+      <m.button
+        type="button"
+        aria-expanded={open}
+        aria-label="Shipping fee notice — price excludes shipping"
+        onClick={() => setOpen(v => !v)}
+        whileHover={prefersReduced ? undefined : { y: -1.5 }}
+        whileTap={prefersReduced ? undefined : { scale: 0.96 }}
+        transition={{ type: 'spring', stiffness: 460, damping: 24 }}
+        className={cn(
+          'group/post inline-flex h-[42px] cursor-pointer items-center gap-1.5 rounded-full border-2 px-3.5 text-[11px] font-bold tracking-[0.04em] not-italic transition-colors',
+          open
+            ? 'border-[#1d1d1f] bg-[#f2eef8] text-[#6f5894] shadow-[2.5px_2.5px_0px_#a288c7]'
+            : 'border-[#1d1d1f]/18 bg-[#f5f5f7] text-[#1d1d1f]/80 hover:border-[#a288c7] hover:bg-[#f2eef8] hover:text-[#6f5894]'
+        )}
+      >
+        <m.span
+          animate={
+            open && !prefersReduced
+              ? { rotate: [0, -12, 10, -4, 0], y: [0, -2, 0] }
+              : { rotate: 0, y: 0 }
+          }
+          transition={{ duration: 0.45 }}
+          className="grid h-5 w-5 place-items-center rounded-md bg-[#a288c7]/20 text-[#6f5894] transition-transform duration-200 group-hover/post:-rotate-6 group-hover/post:scale-110"
+        >
+          <PackageIcon className="h-3.5 w-3.5" />
+        </m.span>
+        <span className="whitespace-nowrap">Excl. Shipping</span>
+      </m.button>
+
+      <AnimatePresence>
+        {open && (
+          <m.div
+            role="dialog"
+            aria-label="Shipping fee information"
+            initial={prefersReduced ? { opacity: 0 } : { opacity: 0, y: 8, scale: 0.94 }}
+            animate={prefersReduced ? { opacity: 1 } : { opacity: 1, y: 0, scale: 1 }}
+            exit={prefersReduced ? { opacity: 0 } : { opacity: 0, y: 6, scale: 0.95 }}
+            transition={{ type: 'spring', stiffness: 440, damping: 28 }}
+            className="absolute right-0 bottom-full z-30 mb-2.5 w-[256px] origin-bottom-right rounded-2xl border-2 border-[#1d1d1f] bg-white p-3.5 text-left not-italic shadow-[4px_4px_0px_#a288c7,0_16px_32px_-12px_rgba(29,29,31,0.28)] sm:w-[276px]"
+          >
+            <div className="flex items-start gap-2.5">
+              <m.div
+                animate={prefersReduced ? undefined : { y: [0, -2.5, 0] }}
+                transition={{ duration: 1.8, repeat: Infinity, ease: 'easeInOut' }}
+                className="grid h-9 w-9 shrink-0 place-items-center rounded-xl border border-[#a288c7]/40 bg-[#f2eef8] text-[#6f5894]"
+              >
+                <PackageIcon className="h-4.5 w-4.5" />
+              </m.div>
+              <div className="min-w-0 flex-1">
+                <p className="text-[12px] font-extrabold tracking-[0.02em] text-[#1d1d1f]">
+                  Price Excludes Shipping
+                </p>
+                <p className="mt-0.5 text-[11.5px] leading-relaxed text-[#6e6e73]">
+                  Shipping fee is not included in the listed price and will be calculated in the Google Form based on your region.
+                </p>
+              </div>
+            </div>
+          </m.div>
+        )}
+      </AnimatePresence>
+    </div>
+  )
 }
 
 function parsePriceNumber(price: string): number {
@@ -96,6 +194,8 @@ interface MerchSectionProps {
   totalCount?: number
   onViewAll?: () => void
   siteCopy?: SiteCopy
+  merchCategories?: string[]
+  onSaveMerchCategories?: (nextCategories: string[], deletedCategory?: string) => Promise<number>
   isAdminLoggedIn?: boolean
   onManageMerch?: () => void
   onEditMerchItem?: (itemId: number) => void
@@ -172,17 +272,31 @@ export function MerchSection({
   totalCount,
   onViewAll,
   siteCopy = DEFAULT_SITE_COPY,
+  merchCategories: propMerchCategories,
+  onSaveMerchCategories,
   isAdminLoggedIn = false,
   onManageMerch,
   onEditMerchItem,
   editMode,
   onEditSection,
 }: MerchSectionProps) {
+  const activeMerchCategories = useMemo(
+    () =>
+      propMerchCategories && propMerchCategories.length > 0
+        ? propMerchCategories
+        : [...DEFAULT_MERCH_CATEGORIES],
+    [propMerchCategories]
+  )
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('ALL')
   const [categoryFilter, setCategoryFilter] = useState<'ALL' | MerchCategory>('ALL')
   const [sortBy, setSortBy] = useState<MerchSortId>('featured')
   const [sortOpen, setSortOpen] = useState(false)
   const sortRef = useRef<HTMLDivElement>(null)
+  const [editingTypes, setEditingTypes] = useState(false)
+  const [newTypeName, setNewTypeName] = useState('')
+  const [savingTypes, setSavingTypes] = useState(false)
+  const [typeNotice, setTypeNotice] = useState<string | null>(null)
+  const [typeError, setTypeError] = useState<string | null>(null)
 
   useEffect(() => {
     if (!sortOpen) return
@@ -208,22 +322,39 @@ export function MerchSection({
     return items.filter(item => item.status === statusFilter)
   }, [items, mode, statusFilter])
 
-  const categoryCounts = useMemo(() => {
+  const allCategoryCounts = useMemo(() => {
     const counts = new Map<MerchCategory, number>()
-    for (const item of statusScopedItems) {
-      const cat = resolveMerchCategory(item)
+    for (const item of items) {
+      const cat = resolveMerchCategory(item, activeMerchCategories)
       counts.set(cat, (counts.get(cat) ?? 0) + 1)
     }
     return counts
-  }, [statusScopedItems])
+  }, [items, activeMerchCategories])
+
+  const categoryCounts = useMemo(() => {
+    const counts = new Map<MerchCategory, number>()
+    for (const item of statusScopedItems) {
+      const cat = resolveMerchCategory(item, activeMerchCategories)
+      counts.set(cat, (counts.get(cat) ?? 0) + 1)
+    }
+    return counts
+  }, [statusScopedItems, activeMerchCategories])
 
   const visibleCategories = useMemo(() => {
-    const allItemCats = new Set<MerchCategory>()
-    for (const item of items) {
-      allItemCats.add(resolveMerchCategory(item))
+    const ordered: string[] = []
+    for (const cat of activeMerchCategories) {
+      if ((allCategoryCounts.get(cat) ?? 0) > 0) {
+        ordered.push(cat)
+      }
     }
-    return MERCH_CATEGORIES.filter(cat => allItemCats.has(cat))
-  }, [items])
+    // Include any item category not in activeMerchCategories (such as "Out of Date")
+    for (const cat of allCategoryCounts.keys()) {
+      if (!ordered.some(o => o.toLowerCase() === cat.toLowerCase())) {
+        ordered.push(cat)
+      }
+    }
+    return ordered
+  }, [activeMerchCategories, allCategoryCounts])
 
   // Auto-reset categoryFilter if items change and that category no longer exists at all
   useEffect(() => {
@@ -235,7 +366,9 @@ export function MerchSection({
   const displayedItems = useMemo(() => {
     if (mode !== 'page') return items
     const filtered = statusScopedItems.filter(item =>
-      categoryFilter === 'ALL' ? true : resolveMerchCategory(item) === categoryFilter
+      categoryFilter === 'ALL'
+        ? true
+        : resolveMerchCategory(item, activeMerchCategories) === categoryFilter
     )
     const copy = [...filtered]
     switch (sortBy) {
@@ -251,7 +384,59 @@ export function MerchSection({
       default:
         return copy
     }
-  }, [categoryFilter, items, mode, sortBy, statusScopedItems])
+  }, [activeMerchCategories, categoryFilter, items, mode, sortBy, statusScopedItems])
+
+  const handleAddMerchType = async (e?: React.FormEvent) => {
+    e?.preventDefault()
+    if (!onSaveMerchCategories || savingTypes) return
+    const trimmed = newTypeName.trim()
+    if (!trimmed) return
+    if (trimmed.toLowerCase() === OUT_OF_DATE_MERCH_CATEGORY.toLowerCase()) {
+      setTypeError('"Out of Date" is reserved for items from deleted merch types.')
+      return
+    }
+    if (activeMerchCategories.some(c => c.toLowerCase() === trimmed.toLowerCase())) {
+      setTypeError(`"${trimmed}" already exists.`)
+      return
+    }
+    setSavingTypes(true)
+    setTypeError(null)
+    setTypeNotice(null)
+    try {
+      await onSaveMerchCategories([...activeMerchCategories, trimmed])
+      setNewTypeName('')
+      setTypeNotice(`Added merch type "${trimmed}".`)
+      window.setTimeout(() => setTypeNotice(null), 2600)
+    } catch (err) {
+      setTypeError(`Could not add type (${err instanceof Error ? err.message : 'error'})`)
+    } finally {
+      setSavingTypes(false)
+    }
+  }
+
+  const handleDeleteMerchType = async (cat: string) => {
+    if (!onSaveMerchCategories || savingTypes || activeMerchCategories.length <= 1) return
+    const next = activeMerchCategories.filter(c => c !== cat)
+    setSavingTypes(true)
+    setTypeError(null)
+    setTypeNotice(null)
+    try {
+      const moved = await onSaveMerchCategories(next, cat)
+      if (categoryFilter === cat) {
+        setCategoryFilter(moved > 0 ? OUT_OF_DATE_MERCH_CATEGORY : 'ALL')
+      }
+      setTypeNotice(
+        moved > 0
+          ? `Deleted "${cat}" — ${moved} existing item(s) moved to "${OUT_OF_DATE_MERCH_CATEGORY}".`
+          : `Deleted merch type "${cat}".`
+      )
+      window.setTimeout(() => setTypeNotice(null), 3500)
+    } catch (err) {
+      setTypeError(`Could not delete type (${err instanceof Error ? err.message : 'error'})`)
+    } finally {
+      setSavingTypes(false)
+    }
+  }
 
   const activeSort = SORT_OPTIONS.find(o => o.id === sortBy) ?? SORT_OPTIONS[0]
   const hasActiveFilters = statusFilter !== 'ALL' || categoryFilter !== 'ALL'
@@ -462,6 +647,7 @@ export function MerchSection({
               {visibleCategories.map(cat => {
                 const count = categoryCounts.get(cat) ?? 0
                 const active = categoryFilter === cat
+                const isOutOfDate = cat === OUT_OF_DATE_MERCH_CATEGORY
                 return (
                   <button
                     key={cat}
@@ -470,10 +656,14 @@ export function MerchSection({
                     className={cn(
                       'inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full px-3.5 text-[11.5px] font-bold not-italic transition-colors duration-150',
                       active
-                        ? 'border border-[#1d1d1f] bg-[#a288c7] text-white shadow-[2px_2px_0px_#1d1d1f]'
-                        : count === 0
-                          ? 'border border-[#1d1d1f]/10 bg-white/70 text-[#6e6e73]/65 hover:border-[#a288c7]'
-                          : 'border border-[#1d1d1f]/15 bg-white text-[#1d1d1f] hover:border-[#a288c7] hover:text-[#6f5894]'
+                        ? isOutOfDate
+                          ? 'border border-[#1d1d1f] bg-amber-500 text-white shadow-[2px_2px_0px_#1d1d1f]'
+                          : 'border border-[#1d1d1f] bg-[#a288c7] text-white shadow-[2px_2px_0px_#1d1d1f]'
+                        : isOutOfDate
+                          ? 'border border-amber-300 bg-amber-50 text-amber-800 hover:border-amber-500'
+                          : count === 0
+                            ? 'border border-[#1d1d1f]/10 bg-white/70 text-[#6e6e73]/65 hover:border-[#a288c7]'
+                            : 'border border-[#1d1d1f]/15 bg-white text-[#1d1d1f] hover:border-[#a288c7] hover:text-[#6f5894]'
                     )}
                   >
                     <span>{cat}</span>
@@ -482,7 +672,9 @@ export function MerchSection({
                         'rounded-full px-1.5 py-0.5 text-[10px] leading-none font-extrabold tabular-nums',
                         active
                           ? 'bg-[#1d1d1f]/25 text-white'
-                          : 'bg-[#f2eef8] text-[#6f5894]'
+                          : isOutOfDate
+                            ? 'bg-amber-200/70 text-amber-900'
+                            : 'bg-[#f2eef8] text-[#6f5894]'
                       )}
                     >
                       {count}
@@ -504,7 +696,116 @@ export function MerchSection({
                   <span>Reset</span>
                 </button>
               )}
+
+              {isAdminLoggedIn && onSaveMerchCategories && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setEditingTypes(v => !v)
+                    setTypeError(null)
+                    setTypeNotice(null)
+                  }}
+                  className={cn(
+                    'inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full px-3.5 text-[11px] font-bold tracking-[0.04em] uppercase not-italic transition-colors',
+                    editingTypes
+                      ? 'border border-[#1d1d1f] bg-[#1d1d1f] text-white'
+                      : 'border border-[#a288c7]/70 bg-[#f2eef8] text-[#6f5894] hover:bg-[#a288c7] hover:text-white'
+                  )}
+                >
+                  <TagIcon className="h-3 w-3" />
+                  <span>{editingTypes ? 'Done Types' : 'Edit Types'}</span>
+                </button>
+              )}
             </div>
+
+            {/* Inline Admin Merch Types Manager (Add / Delete Types -> Reassigns Items to "Out of Date") */}
+            <AnimatePresence>
+              {editingTypes && isAdminLoggedIn && onSaveMerchCategories && (
+                <m.div
+                  initial={{ opacity: 0, y: -6, scale: 0.99 }}
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  exit={{ opacity: 0, y: -6, scale: 0.99 }}
+                  transition={{ duration: 0.18 }}
+                  className="rounded-2xl border-2 border-[#1d1d1f] bg-white p-4 shadow-[4px_4px_0px_#a288c7] sm:p-5"
+                >
+                  <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <p className="text-[13px] font-bold text-[#1d1d1f] not-italic">
+                        Manage Merch Types
+                      </p>
+                      <p className="text-[11.5px] text-[#6e6e73] not-italic">
+                        Add new types or click × to remove a type — existing items in a deleted type automatically become{' '}
+                        <span className="font-semibold text-amber-700">Out of Date</span>.
+                      </p>
+                    </div>
+                  </div>
+
+                  {typeNotice && (
+                    <div className="mb-3 flex items-center gap-1.5 rounded-xl bg-[#f2eef8] px-3 py-2 text-[12px] font-semibold text-[#6f5894] not-italic">
+                      <CheckIcon className="h-3.5 w-3.5 shrink-0" />
+                      <span>{typeNotice}</span>
+                    </div>
+                  )}
+                  {typeError && (
+                    <div className="mb-3 rounded-xl bg-red-50 px-3 py-2 text-[12px] font-semibold text-red-600 not-italic">
+                      {typeError}
+                    </div>
+                  )}
+
+                  <div className="flex flex-wrap gap-2">
+                    {activeMerchCategories.map(cat => {
+                      const count = allCategoryCounts.get(cat) ?? 0
+                      return (
+                        <span
+                          key={cat}
+                          className="inline-flex items-center gap-1.5 rounded-full border border-[#1d1d1f]/15 bg-[#f5f5f7] py-1 pr-1.5 pl-3 text-[12px] font-semibold text-[#1d1d1f] not-italic"
+                        >
+                          <span>{cat}</span>
+                          <span className="rounded-full bg-white px-1.5 py-0.5 text-[10px] font-bold text-[#6f5894] tabular-nums">
+                            {count}
+                          </span>
+                          {activeMerchCategories.length > 1 && (
+                            <button
+                              type="button"
+                              disabled={savingTypes}
+                              onClick={() => void handleDeleteMerchType(cat)}
+                              aria-label={`Delete merch type ${cat}`}
+                              title={
+                                count > 0
+                                  ? `Delete "${cat}" (${count} item(s) will move to Out of Date)`
+                                  : `Delete "${cat}"`
+                              }
+                              className="grid h-5 w-5 cursor-pointer place-items-center rounded-full text-[#6e6e73] transition hover:bg-red-100 hover:text-red-600 disabled:opacity-40"
+                            >
+                              <XIcon className="h-3 w-3" />
+                            </button>
+                          )}
+                        </span>
+                      )
+                    })}
+                  </div>
+
+                  <form onSubmit={e => void handleAddMerchType(e)} className="mt-3.5 flex flex-wrap gap-2 sm:flex-nowrap">
+                    <input
+                      type="text"
+                      maxLength={60}
+                      value={newTypeName}
+                      onChange={e => setNewTypeName(e.target.value)}
+                      placeholder="New merch type (e.g. Plushies, Artbooks, Tote Bags)..."
+                      className="h-10 min-w-0 flex-1 rounded-xl border border-[#d2d2d7] bg-[#fbfbfd] px-3.5 text-[13px] not-italic focus:border-[#a288c7] focus:bg-white focus:outline-none"
+                    />
+                    <button
+                      type="submit"
+                      disabled={savingTypes || !newTypeName.trim()}
+                      className="inline-flex h-10 shrink-0 cursor-pointer items-center gap-1.5 rounded-xl bg-[#1d1d1f] px-4 text-[12px] font-bold text-white not-italic transition hover:bg-[#a288c7] disabled:opacity-40"
+                    >
+                      <PlusIcon className="h-3.5 w-3.5" />
+                      <span>{savingTypes ? 'Saving...' : 'Add Type'}</span>
+                    </button>
+                  </form>
+                </m.div>
+              )}
+            </AnimatePresence>
           </div>
         )}
 
@@ -546,7 +847,8 @@ export function MerchSection({
               const isComingSoon = item.status === 'COMING_SOON'
               const isLimited = item.status === 'LIMITED'
               const visual = STATUS_VISUAL[item.status] ?? STATUS_VISUAL.PRE_ORDER
-              const itemCategory = resolveMerchCategory(item)
+              const itemCategory = resolveMerchCategory(item, activeMerchCategories)
+              const isOutOfDateCat = itemCategory === OUT_OF_DATE_MERCH_CATEGORY
               return (
                 <article
                   key={item.id}
@@ -573,7 +875,14 @@ export function MerchSection({
                         <span className="inline-flex shrink-0 -skew-x-6 whitespace-nowrap rounded-md bg-[#1d1d1f] px-2.5 py-1 text-[11px] font-bold tracking-[0.12em] text-white tabular-nums uppercase">
                           MERCH {num}
                         </span>
-                        <span className="rounded-full bg-[#f5f5f7] px-2.5 py-1 text-[10.5px] font-semibold text-[#6e6e73] not-italic">
+                        <span
+                          className={cn(
+                            'rounded-full px-2.5 py-1 text-[10.5px] font-semibold not-italic',
+                            isOutOfDateCat
+                              ? 'border border-amber-300 bg-amber-50 text-amber-800'
+                              : 'bg-[#f5f5f7] text-[#6e6e73]'
+                          )}
+                        >
                           {itemCategory}
                         </span>
                       </div>
@@ -639,7 +948,7 @@ export function MerchSection({
 
                       <span
                         className={cn(
-                          'absolute right-5 bottom-4 -skew-x-6 rounded-lg border border-[#1d1d1f] bg-white px-3.5 py-1.5 text-xs font-bold text-[#1d1d1f] shadow-[3px_3px_0px_#1d1d1f]',
+                          'absolute right-4 bottom-4 -skew-x-6 rounded-xl border-2 border-[#1d1d1f] bg-white px-4.5 py-2 text-[15px] leading-none font-black tracking-[-0.015em] text-[#1d1d1f] tabular-nums shadow-[4px_4px_0px_#1d1d1f] sm:right-5 sm:px-5 sm:py-2.5 sm:text-[17px]',
                           isSoldOut && 'line-through opacity-70'
                         )}
                       >
@@ -662,7 +971,7 @@ export function MerchSection({
                         </p>
                       </div>
 
-                      <div className="flex flex-wrap items-center justify-between gap-4 border-t border-[#1d1d1f]/8 pt-5">
+                      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#1d1d1f]/8 pt-5">
                         {isAdminLoggedIn && onEditMerchItem ? (
                           <button
                             type="button"
@@ -676,26 +985,30 @@ export function MerchSection({
                           <span />
                         )}
 
-                        {isSoldOut ? (
-                          <span
-                            aria-disabled="true"
-                            className="inline-flex cursor-not-allowed items-center gap-2 rounded-full bg-[#e8e8ed] px-6 py-3 text-xs font-bold tracking-[0.14em] text-[#6e6e73] uppercase select-none"
-                          >
-                            <ShoppingBagIcon className="h-4 w-4 opacity-60" />
-                            <span>Sold Out</span>
-                          </span>
-                        ) : (
-                          <a
-                            href={item.googleFormUrl}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="inline-flex items-center gap-2.5 rounded-full bg-[#1d1d1f] px-6 py-3 text-xs font-bold tracking-[0.14em] text-white uppercase transition hover:bg-[#a288c7]"
-                          >
-                            <ShoppingBagIcon className="h-4 w-4" />
-                            <span>{isComingSoon ? 'Notify · Google Form' : 'Buy · Google Form'}</span>
-                            <ExternalLinkIcon className="h-3.5 w-3.5" />
-                          </a>
-                        )}
+                        <div className="flex flex-wrap items-center justify-end gap-2">
+                          {!isSoldOut && <ShippingPostBoxButton />}
+
+                          {isSoldOut ? (
+                            <span
+                              aria-disabled="true"
+                              className="inline-flex cursor-not-allowed items-center gap-2 rounded-full bg-[#e8e8ed] px-6 py-3 text-xs font-bold tracking-[0.14em] text-[#6e6e73] uppercase select-none"
+                            >
+                              <ShoppingBagIcon className="h-4 w-4 opacity-60" />
+                              <span>Sold Out</span>
+                            </span>
+                          ) : (
+                            <a
+                              href={item.googleFormUrl}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="inline-flex h-[42px] items-center gap-2.5 rounded-full bg-[#1d1d1f] px-5.5 text-xs font-bold tracking-[0.14em] text-white uppercase transition hover:bg-[#a288c7]"
+                            >
+                              <ShoppingBagIcon className="h-4 w-4" />
+                              <span>{isComingSoon ? 'Notify · Google Form' : 'Buy · Google Form'}</span>
+                              <ExternalLinkIcon className="h-3.5 w-3.5" />
+                            </a>
+                          )}
+                        </div>
                       </div>
                     </div>
                   </div>

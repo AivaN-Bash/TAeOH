@@ -94,6 +94,12 @@ public class CatalogDtos {
 
     public record OrderRequest(@NotNull @Min(1) @Max(9999) Integer displayOrder) {}
 
+    public record ReassignCategoryRequest(
+            @NotBlank @Size(max = 60) String fromCategory,
+            @NotBlank @Size(max = 60) String toCategory,
+            List<Long> itemIds
+    ) {}
+
     public record UpcomingEventRequest(
             @NotBlank @Size(max = 200) String title,
             @NotBlank

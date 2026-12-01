@@ -533,6 +533,23 @@ export async function deleteMerch(id: number): Promise<void> {
   scheduleEdgeCacheRefresh()
 }
 
+export async function reassignMerchCategory(
+  fromCategory: string,
+  toCategory: string,
+  itemIds: number[]
+): Promise<MerchItem[]> {
+  const updated = await apiFetch<MerchItem[]>(
+    '/api/admin/merch/reassign-category',
+    {
+      method: 'POST',
+      body: JSON.stringify({ fromCategory, toCategory, itemIds }),
+    },
+    { timeoutMs: 45000, retriesOnWake: 1 }
+  )
+  scheduleEdgeCacheRefresh()
+  return updated
+}
+
 export async function fetchSiteCopy(): Promise<Record<string, string>> {
   try {
     const copy = await apiFetch<Record<string, string>>('/api/site-copy')

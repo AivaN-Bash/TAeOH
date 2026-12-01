@@ -193,28 +193,67 @@ public class CatalogCacheService {
 
     @Transactional(readOnly = true)
     public List<UpcomingEventItem> getUpcomingEvents() {
+        List<UpcomingEventItem> cachedOrFresh;
         if (isHeapUnderPressure()) {
             evictAll();
-            return upcomingEventRepository.findAllByOrderByEventDateAscIdAsc();
-        }
-        long now = System.currentTimeMillis();
-        TimedSnapshot<List<UpcomingEventItem>> snap = upcomingRef.get();
-        if (snap != null && snap.isFresh(now)) {
-            return snap.value();
-        }
-        synchronized (this) {
-            snap = upcomingRef.get();
+            cachedOrFresh = upcomingEventRepository.findAllByOrderByEventDateAscIdAsc();
+        } else {
+            long now = System.currentTimeMillis();
+            TimedSnapshot<List<UpcomingEventItem>> snap = upcomingRef.get();
             if (snap != null && snap.isFresh(now)) {
-                return snap.value();
-            }
-            List<UpcomingEventItem> fresh = List.copyOf(upcomingEventRepository.findAllByOrderByEventDateAscIdAsc());
-            if (!isHeapUnderPressure() && estimateUpcomingBytes(fresh) <= MAX_SECTION_CACHE_BYTES) {
-                upcomingRef = new SoftReference<>(new TimedSnapshot<>(fresh, now + CACHE_TTL_MS));
+                cachedOrFresh = snap.value();
             } else {
-                upcomingRef = new SoftReference<>(null);
+                synchronized (this) {
+                    snap = upcomingRef.get();
+                    if (snap != null && snap.isFresh(now)) {
+                        cachedOrFresh = snap.value();
+                    } else {
+                        List<UpcomingEventItem> fresh = List.copyOf(upcomingEventRepository.findAllByOrderByEventDateAscIdAsc());
+                        if (!isHeapUnderPressure() && estimateUpcomingBytes(fresh) <= MAX_SECTION_CACHE_BYTES) {
+                            upcomingRef = new SoftReference<>(new TimedSnapshot<>(fresh, now + CACHE_TTL_MS));
+                        } else {
+                            upcomingRef = new SoftReference<>(null);
+                        }
+                        cachedOrFresh = fresh;
+                    }
+                }
             }
-            return fresh;
         }
+        return filterAndPurgeExpiredUpcomingEvents(cachedOrFresh);
+    }
+
+    /**
+     * Guarantees ended events are never served to visitors and asynchronously purges
+     * expired rows from PostgreSQL so past events are automatically taken down and gone.
+     */
+    private List<UpcomingEventItem> filterAndPurgeExpiredUpcomingEvents(List<UpcomingEventItem> items) {
+        if (items == null || items.isEmpty()) return List.of();
+        Instant now = Instant.now();
+        List<UpcomingEventItem> active = new java.util.ArrayList<>(items.size());
+        List<Long> expiredIds = new java.util.ArrayList<>();
+        for (UpcomingEventItem item : items) {
+            Instant inst = item.getEventDate() != null ? parseEventInstant(item.getEventDate().trim()) : null;
+            if (inst != null && !inst.isAfter(now)) {
+                if (item.getId() != null) {
+                    expiredIds.add(item.getId());
+                }
+            } else {
+                active.add(item);
+            }
+        }
+        if (!expiredIds.isEmpty()) {
+            upcomingRef = new SoftReference<>(null);
+            revision.incrementAndGet();
+            List<Long> toDelete = List.copyOf(expiredIds);
+            Thread.ofVirtual().name("purge-expired-events").start(() -> {
+                try {
+                    upcomingEventRepository.deleteAllByIdInBatch(toDelete);
+                } catch (Exception ignored) {
+                    // Safe fallback if already deleted by another request
+                }
+            });
+        }
+        return List.copyOf(active);
     }
 
     /**
