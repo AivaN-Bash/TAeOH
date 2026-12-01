@@ -123,7 +123,7 @@ function ShippingPostBoxButton() {
         >
           <PackageIcon className="h-4 w-4" />
         </m.span>
-        <span className="whitespace-nowrap">+ Shipping</span>
+        <span className="whitespace-nowrap">Shipping Extra</span>
       </m.button>
 
       <AnimatePresence>
@@ -320,8 +320,12 @@ export function MerchSection({
   }, [sortOpen])
 
   // Compute live counts per category (scoped to current statusFilter so counts never lie!)
+  // LIMITED items are in-stock drops, so they also appear under the "In Stock" (AVAILABLE) filter.
   const statusScopedItems = useMemo(() => {
     if (mode !== 'page' || statusFilter === 'ALL') return items
+    if (statusFilter === 'AVAILABLE') {
+      return items.filter(item => item.status === 'AVAILABLE' || item.status === 'LIMITED')
+    }
     return items.filter(item => item.status === statusFilter)
   }, [items, mode, statusFilter])
 
@@ -532,7 +536,9 @@ export function MerchSection({
                   const statusCount =
                     tab.id === 'ALL'
                       ? items.length
-                      : items.filter(m => m.status === tab.id).length
+                      : tab.id === 'AVAILABLE'
+                        ? items.filter(m => m.status === 'AVAILABLE' || m.status === 'LIMITED').length
+                        : items.filter(m => m.status === tab.id).length
                   return (
                     <button
                       key={tab.id}
@@ -890,11 +896,16 @@ export function MerchSection({
                         </span>
                       </div>
                       {isLimited ? (
-                        <span className="p5-prism-pill inline-flex shrink-0">
-                          <span className="rounded-full bg-gradient-to-r from-[#FDF1F6] via-[#F3EAF9] to-[#EDF4FC] px-3 py-1 text-[11px] leading-none font-semibold text-[#2A1E35]">
-                            {STATUS_BADGE[item.status]}
+                        <div className="flex shrink-0 items-center gap-1.5">
+                          <span className={cn('rounded-full px-3 py-1 text-[11px] font-semibold', STATUS_VISUAL.AVAILABLE.pillClass)}>
+                            {STATUS_BADGE.AVAILABLE}
                           </span>
-                        </span>
+                          <span className="p5-prism-pill inline-flex shrink-0">
+                            <span className="rounded-full bg-gradient-to-r from-[#FDF1F6] via-[#F3EAF9] to-[#EDF4FC] px-3 py-1 text-[11px] leading-none font-semibold text-[#2A1E35]">
+                              {STATUS_BADGE[item.status]}
+                            </span>
+                          </span>
+                        </div>
                       ) : (
                         <span className={cn('shrink-0 rounded-full px-3 py-1 text-[11px] font-semibold', visual.pillClass)}>
                           {STATUS_BADGE[item.status]}
