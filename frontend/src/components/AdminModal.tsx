@@ -228,6 +228,42 @@ export function AdminModal({
   const [ytFetching, setYtFetching] = useState(false)
   const [ytHint, setYtHint] = useState<string | null>(null)
   const lastFetchedYtIdRef = useRef<string>('')
+  const autoFilledRef = useRef<{ title: string; coverUrl: string }>({ title: '', coverUrl: '' })
+
+  const applyYouTubeMeta = (meta: {
+    duration: string
+    releaseYear: number | null
+    title: string
+    thumbnailUrl: string
+  }) => {
+    if (meta.duration) setDuration(meta.duration)
+    if (meta.releaseYear) setSongReleaseYear(meta.releaseYear)
+    if (meta.title) {
+      setTitle(prev => {
+        if (!prev.trim() || prev === autoFilledRef.current.title) {
+          autoFilledRef.current.title = meta.title
+          return meta.title
+        }
+        return prev
+      })
+    }
+    if (meta.thumbnailUrl) {
+      setCoverUrl(prev => {
+        if (!prev.trim() || prev === autoFilledRef.current.coverUrl) {
+          autoFilledRef.current.coverUrl = meta.thumbnailUrl
+          return meta.thumbnailUrl
+        }
+        return prev
+      })
+    }
+    setYtHint(
+      meta.duration
+        ? `Auto-filled length ${meta.duration}`
+        : meta.title
+          ? 'Auto-filled title & cover (enter length manually)'
+          : null
+    )
+  }
 
   // Auto-fetch YouTube duration & metadata whenever a new YouTube URL / 11-char ID is pasted
   useEffect(() => {
@@ -244,17 +280,7 @@ export function AdminModal({
       try {
         const meta = await fetchYouTubeMeta(cleanId)
         if (cancelled) return
-        if (meta.duration) setDuration(meta.duration)
-        if (meta.releaseYear) setSongReleaseYear(meta.releaseYear)
-        setTitle(prev => (prev.trim() ? prev : meta.title || prev))
-        setCoverUrl(prev => (prev.trim() ? prev : meta.thumbnailUrl || prev))
-        setYtHint(
-          meta.duration
-            ? `Auto-filled length ${meta.duration}`
-            : meta.title
-              ? 'Auto-filled title & cover (enter length manually)'
-              : null
-        )
+        applyYouTubeMeta(meta)
       } catch {
         if (!cancelled) {
           setYtHint('Could not auto-detect length — you can enter it manually.')
@@ -296,6 +322,7 @@ export function AdminModal({
     setSongReleaseYear(null)
     setYtHint(null)
     lastFetchedYtIdRef.current = ''
+    autoFilledRef.current = { title: '', coverUrl: '' }
   }
 
   const resetMerchForm = () => {
@@ -327,6 +354,7 @@ export function AdminModal({
     setSongReleaseYear(song.releaseYear ?? null)
     setYtHint(null)
     lastFetchedYtIdRef.current = song.youtubeId
+    autoFilledRef.current = { title: '', coverUrl: '' }
     setView('form')
   }
 
@@ -927,15 +955,7 @@ export function AdminModal({
                         setYtHint(null)
                         try {
                           const meta = await fetchYouTubeMeta(cleanId)
-                          if (meta.duration) setDuration(meta.duration)
-                          if (meta.releaseYear) setSongReleaseYear(meta.releaseYear)
-                          if (meta.title && !title.trim()) setTitle(meta.title)
-                          if (meta.thumbnailUrl && !coverUrl.trim()) setCoverUrl(meta.thumbnailUrl)
-                          setYtHint(
-                            meta.duration
-                              ? `Auto-filled length ${meta.duration}`
-                              : 'Fetched info (enter length manually)'
-                          )
+                          applyYouTubeMeta(meta)
                         } catch {
                           setYtHint('Could not detect length — enter manually')
                         } finally {

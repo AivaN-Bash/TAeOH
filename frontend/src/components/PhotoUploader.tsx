@@ -57,6 +57,11 @@ export function PhotoUploader({ value, onChange, label, aspect = '16/10' }: Phot
       imgRef.current = img
       setNaturalSize({ w: img.naturalWidth || img.width, h: img.naturalHeight || img.height })
     }
+    img.onerror = () => {
+      // External thumbnail blocked CORS canvas read — close crop studio and open file picker cleanly
+      setEditingSrc(null)
+      inputRef.current?.click()
+    }
     img.src = editingSrc
   }, [editingSrc])
 
