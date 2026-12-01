@@ -65,9 +65,9 @@ const STATUS_VISUAL: Record<
     imgClass: 'group-hover:scale-105',
     scrimClass: 'bg-gradient-to-br from-[#F4A7C8]/22 via-[#B983C7]/12 to-[#1d1d1f]/55',
     frameClass:
-      'border-[#E6B84C] bg-gradient-to-br from-[#F8CBE0] via-[#D8B4E8] to-[#B8D4EE] text-[#2A1E35] ring-1 ring-inset ring-white/70 shadow-[3px_3px_0px_#2A1E35,0_8px_18px_-4px_rgba(230,184,76,0.45)]',
+      'bg-gradient-to-br from-[#F8CBE0] via-[#D8B4E8] to-[#B8D4EE] text-[#2A1E35]',
     pillClass:
-      'border border-[#E6B84C]/65 bg-gradient-to-r from-[#FDF1F6] via-[#F3EAF9] to-[#EDF4FC] text-[#2A1E35]',
+      'border border-[#c4b1e1] bg-gradient-to-r from-[#FDF1F6] via-[#F3EAF9] to-[#EDF4FC] text-[#2A1E35]',
   },
   AVAILABLE: {
     stamp: 'IN STOCK',
@@ -230,6 +230,17 @@ export function MerchSection({
                             {visual.stamp}
                           </span>
                         </div>
+                      ) : isLimited ? (
+                        <span className="p5-prism-badge pointer-events-none absolute top-3.5 left-4 inline-flex -skew-x-6 sm:top-4 sm:left-5">
+                          <span
+                            className={cn(
+                              'font-impact inline-flex items-center rounded-[9.5px] px-4 py-1.5 text-[17px] leading-none tracking-[0.07em] uppercase sm:px-4.5 sm:py-2 sm:text-[21px]',
+                              visual.frameClass
+                            )}
+                          >
+                            {visual.stamp}
+                          </span>
+                        </span>
                       ) : (
                         <span
                           className={cn(
