@@ -258,10 +258,11 @@ export default async function handler(req, res) {
         const inserted = await sql`
           INSERT INTO public.songs (
             title, artist, duration, youtube_id, cover_url, categories,
-            release_year, release_date, featured, display_order
+            release_year, release_date, featured, display_order, created_at, updated_at
           ) VALUES (
             ${b.title.trim()}, ${b.artist.trim()}, ${b.duration.trim()}, ${b.youtubeId.trim()},
-            ${b.coverUrl.trim()}, ${cats}, ${resolvedYear}, ${normDate}, ${isFeatured}, ${displayOrder}
+            ${b.coverUrl.trim()}, ${cats}, ${resolvedYear}, ${normDate}, ${isFeatured}, ${displayOrder},
+            NOW(), NOW()
           )
           RETURNING *
         `
@@ -436,11 +437,12 @@ export default async function handler(req, res) {
         const inserted = await sql`
           INSERT INTO public.merch_items (
             name, edition_label, category, description, price, status,
-            image_url, google_form_url, featured, display_order
+            image_url, google_form_url, featured, display_order, created_at, updated_at
           ) VALUES (
             ${b.name.trim()}, ${editionLabel}, ${category}, ${b.description.trim()},
             ${b.price.trim()}, ${b.status.trim()}, ${b.imageUrl.trim()},
-            ${b.googleFormUrl.trim()}, ${isFeatured}, ${displayOrder}
+            ${b.googleFormUrl.trim()}, ${isFeatured}, ${displayOrder},
+            NOW(), NOW()
           )
           RETURNING *
         `
@@ -572,14 +574,18 @@ export default async function handler(req, res) {
 
         const inserted = await sql`
           INSERT INTO public.upcoming_events (
-            title, event_date, subtitle, image_url, cta_label, cta_url
+            title, event_date, subtitle, image_url, cta_label, cta_url,
+            display_order, created_at, updated_at
           ) VALUES (
             ${b.title.trim()},
             ${b.eventDate.trim().replace(' ', 'T')},
             ${String(b.subtitle || '').trim() || 'YouTube Live'},
             ${b.imageUrl.trim()},
             ${String(b.ctaLabel || '').trim() || 'Set Reminder'},
-            ${b.ctaUrl.trim()}
+            ${b.ctaUrl.trim()},
+            ${(countRows[0]?.cnt ?? 0) + 1},
+            NOW(),
+            NOW()
           )
           RETURNING *
         `

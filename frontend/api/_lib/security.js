@@ -144,8 +144,8 @@ export async function verifyAdminCredentials(sql, username, password) {
   if (!admin && username === defaultUsername && envPassword && envPassword !== 'change-me-in-env') {
     const newHash = await bcrypt.hash(envPassword, 10)
     const inserted = await sql`
-      INSERT INTO public.admin_users (username, password_hash, role)
-      VALUES (${defaultUsername}, ${newHash}, 'ROLE_ADMIN')
+      INSERT INTO public.admin_users (username, password_hash, role, created_at)
+      VALUES (${defaultUsername}, ${newHash}, 'ROLE_ADMIN', NOW())
       ON CONFLICT (username) DO UPDATE SET password_hash = EXCLUDED.password_hash
       RETURNING id, username, password_hash, role
     `

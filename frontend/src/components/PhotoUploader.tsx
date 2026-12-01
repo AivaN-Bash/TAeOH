@@ -64,9 +64,19 @@ export function PhotoUploader({
   const [offset, setOffset] = useState({ x: 0, y: 0 })
   const [panning, setPanning] = useState(false)
   const panStartRef = useRef({ px: 0, py: 0, ox: 0, oy: 0 })
+  const prevValueBeforeEditRef = useRef<string>(value)
+  const lastExternalValueRef = useRef<string>(value)
   const [saving, setSaving] = useState(false)
 
+  useEffect(() => {
+    if (lastExternalValueRef.current !== '' && value === '' && editingSrc) {
+      setEditingSrc(null)
+    }
+    lastExternalValueRef.current = value
+  }, [value, editingSrc])
+
   const openEditorWithSrc = (src: string) => {
+    prevValueBeforeEditRef.current = value
     setZoom(1)
     setRotation(0)
     setOffset({ x: 0, y: 0 })
@@ -128,55 +138,70 @@ export function PhotoUploader({
       : Math.max(stageW / effW, stageH / effH)
   }
 
-  const applyCrop = () => {
+  const renderCroppedDataUrl = () => {
     const img = imgRef.current
     const stage = stageRef.current
-    if (!img || !stage || !naturalSize) return
+    if (!img || !stage || !naturalSize) return null
 
+    const stageRect = stage.getBoundingClientRect()
+    const stageW = stageRect.width || 480
+    const stageH = stageRect.height || 300
+
+    const canvas = document.createElement('canvas')
+    canvas.width = outputWidth
+    canvas.height = outputHeight
+    const ctx = canvas.getContext('2d')
+    if (!ctx) return null
+
+    ctx.imageSmoothingEnabled = true
+    ctx.imageSmoothingQuality = 'high'
+
+    if (preserveTransparency) {
+      ctx.clearRect(0, 0, outputWidth, outputHeight)
+    } else {
+      ctx.fillStyle = '#1d1d1f'
+      ctx.fillRect(0, 0, outputWidth, outputHeight)
+    }
+
+    const isRotated90 = Math.abs(rotation) % 180 === 90
+    const effW = isRotated90 ? naturalSize.h : naturalSize.w
+    const effH = isRotated90 ? naturalSize.w : naturalSize.h
+    const baseScale = computeBaseScale(stageW, stageH, effW, effH)
+
+    const ratioX = outputWidth / stageW
+    const ratioY = outputHeight / stageH
+
+    ctx.save()
+    ctx.translate(outputWidth / 2 + offset.x * ratioX, outputHeight / 2 + offset.y * ratioY)
+    ctx.rotate((rotation * Math.PI) / 180)
+    const drawW = naturalSize.w * baseScale * zoom * ratioX
+    const drawH = naturalSize.h * baseScale * zoom * ratioY
+    ctx.drawImage(img, -drawW / 2, -drawH / 2, drawW, drawH)
+    ctx.restore()
+
+    return preserveTransparency
+      ? encodeTransparentCanvasSafe(canvas)
+      : encodeOpaqueCanvasSafe(canvas)
+  }
+
+  // Auto-sync live cropped photo so submitting the parent form works even if user didn't click "Use Photo" yet
+  useEffect(() => {
+    if (!editingSrc || !naturalSize) return
+    const timer = window.setTimeout(() => {
+      const dataUrl = renderCroppedDataUrl()
+      if (dataUrl) onChange(dataUrl)
+    }, 180)
+    return () => window.clearTimeout(timer)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [editingSrc, naturalSize, zoom, rotation, offset.x, offset.y])
+
+  const applyCrop = () => {
     setSaving(true)
     try {
-      const stageRect = stage.getBoundingClientRect()
-      const stageW = stageRect.width || 480
-      const stageH = stageRect.height || 300
-
-      const canvas = document.createElement('canvas')
-      canvas.width = outputWidth
-      canvas.height = outputHeight
-      const ctx = canvas.getContext('2d')
-      if (!ctx) return
-
-      ctx.imageSmoothingEnabled = true
-      ctx.imageSmoothingQuality = 'high'
-
-      if (preserveTransparency) {
-        // Keep 100% alpha transparency — NEVER draw a solid background behind PNG cut-outs
-        ctx.clearRect(0, 0, outputWidth, outputHeight)
-      } else {
-        ctx.fillStyle = '#1d1d1f'
-        ctx.fillRect(0, 0, outputWidth, outputHeight)
+      const dataUrl = renderCroppedDataUrl()
+      if (dataUrl) {
+        onChange(dataUrl)
       }
-
-      const isRotated90 = Math.abs(rotation) % 180 === 90
-      const effW = isRotated90 ? naturalSize.h : naturalSize.w
-      const effH = isRotated90 ? naturalSize.w : naturalSize.h
-      const baseScale = computeBaseScale(stageW, stageH, effW, effH)
-
-      const ratioX = outputWidth / stageW
-      const ratioY = outputHeight / stageH
-
-      ctx.save()
-      ctx.translate(outputWidth / 2 + offset.x * ratioX, outputHeight / 2 + offset.y * ratioY)
-      ctx.rotate((rotation * Math.PI) / 180)
-      const drawW = naturalSize.w * baseScale * zoom * ratioX
-      const drawH = naturalSize.h * baseScale * zoom * ratioY
-      ctx.drawImage(img, -drawW / 2, -drawH / 2, drawW, drawH)
-      ctx.restore()
-
-      const dataUrl = preserveTransparency
-        ? encodeTransparentCanvasSafe(canvas)
-        : encodeOpaqueCanvasSafe(canvas)
-
-      onChange(dataUrl)
       setEditingSrc(null)
     } finally {
       setSaving(false)
@@ -358,7 +383,10 @@ export function PhotoUploader({
           <div className="flex items-center justify-end gap-2 pt-1">
             <button
               type="button"
-              onClick={() => setEditingSrc(null)}
+              onClick={() => {
+                onChange(prevValueBeforeEditRef.current)
+                setEditingSrc(null)
+              }}
               className="h-9 rounded-full bg-white px-4 text-xs font-semibold text-[#6e6e73] hover:text-[#1d1d1f]"
             >
               Cancel

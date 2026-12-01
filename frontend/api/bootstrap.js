@@ -50,7 +50,9 @@ async function queryBootstrapFromNeon(sql) {
           for (const ev of arr) {
             if (!ev?.title || !ev?.eventDate) continue
             await sql`
-              INSERT INTO public.upcoming_events (title, event_date, subtitle, image_url, cta_label, cta_url, display_order)
+              INSERT INTO public.upcoming_events (
+                title, event_date, subtitle, image_url, cta_label, cta_url, display_order, created_at, updated_at
+              )
               VALUES (
                 ${String(ev.title).trim()},
                 ${String(ev.eventDate).trim()},
@@ -58,7 +60,9 @@ async function queryBootstrapFromNeon(sql) {
                 ${String(ev.imageUrl || '/images/Song_1.jpg').trim()},
                 ${String(ev.ctaLabel || 'Set Reminder').trim()},
                 ${String(ev.ctaUrl || 'https://www.youtube.com/c/TAeOH').trim()},
-                ${order++}
+                ${order++},
+                NOW(),
+                NOW()
               )
             `
           }

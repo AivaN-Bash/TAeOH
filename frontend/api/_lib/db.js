@@ -172,6 +172,12 @@ export async function ensureSchema(sql) {
       await sql`CREATE INDEX IF NOT EXISTS idx_songs_release_date ON public.songs (release_date DESC, id DESC)`
       await sql`CREATE INDEX IF NOT EXISTS idx_merch_display_order ON public.merch_items (display_order, id)`
       await sql`CREATE INDEX IF NOT EXISTS idx_upcoming_events_date ON public.upcoming_events (event_date ASC, id ASC)`
+
+      // Ensure Hibernate-created columns also have SQL-level defaults
+      await sql`ALTER TABLE public.songs ALTER COLUMN created_at SET DEFAULT NOW(), ALTER COLUMN updated_at SET DEFAULT NOW(), ALTER COLUMN display_order SET DEFAULT 0`
+      await sql`ALTER TABLE public.merch_items ALTER COLUMN created_at SET DEFAULT NOW(), ALTER COLUMN updated_at SET DEFAULT NOW(), ALTER COLUMN display_order SET DEFAULT 0`
+      await sql`ALTER TABLE public.upcoming_events ALTER COLUMN created_at SET DEFAULT NOW(), ALTER COLUMN updated_at SET DEFAULT NOW(), ALTER COLUMN display_order SET DEFAULT 0`
+      await sql`ALTER TABLE public.admin_users ALTER COLUMN created_at SET DEFAULT NOW()`
     } catch (err) {
       schemaReadyPromise = null
       throw err
