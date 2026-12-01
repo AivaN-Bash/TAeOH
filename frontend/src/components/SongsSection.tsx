@@ -414,10 +414,10 @@ export function SongsSection({
                     <div className="absolute inset-0 flex flex-col">
                       {/* Crisp white Apple-styled top bar with angled P5R-style track badge */}
                       <div className="flex h-[50px] shrink-0 items-center justify-between gap-3 border-b border-[#1d1d1f]/10 bg-white px-4">
-                        <span className="inline-flex -skew-x-6 items-center rounded-md bg-[#1d1d1f] px-2.5 py-1 text-[13px] leading-none font-extrabold tracking-[0.06em] text-white tabular-nums uppercase">
+                        <span className="inline-flex shrink-0 -skew-x-6 items-center whitespace-nowrap rounded-md bg-[#1d1d1f] px-2.5 py-1 text-[13px] leading-none font-extrabold tracking-[0.06em] text-white tabular-nums uppercase">
                           TRACK {num}
                         </span>
-                        <span className="truncate text-[12px] font-medium tracking-[-0.01em] text-[#6e6e73] tabular-nums">
+                        <span className="min-w-0 truncate text-[12px] font-medium tracking-[-0.01em] text-[#6e6e73] tabular-nums">
                           {song.duration} · {song.artist}
                         </span>
                       </div>
