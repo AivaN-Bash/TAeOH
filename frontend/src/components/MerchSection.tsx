@@ -231,7 +231,7 @@ export function MerchSection({
                           </span>
                         </div>
                       ) : isLimited ? (
-                        <span className="p5-prism-badge pointer-events-none absolute top-3.5 left-4 inline-flex -skew-x-6 sm:top-4 sm:left-5">
+                        <span className="p5-prism-badge pointer-events-none absolute top-3.5 left-4 z-10 inline-flex -skew-x-6 sm:top-4 sm:left-5">
                           <span
                             className={cn(
                               'font-impact inline-flex items-center rounded-[9.5px] px-4 py-1.5 text-[17px] leading-none tracking-[0.07em] uppercase sm:px-4.5 sm:py-2 sm:text-[21px]',

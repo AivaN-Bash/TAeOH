@@ -178,7 +178,6 @@ a {
 
 /* Orbiting prism light border for the LIMITED merch corner stamp */
 .p5-prism-badge {
-  position: relative;
   padding: 2.5px;
   border-radius: 0.75rem;
   background: conic-gradient(
