@@ -460,11 +460,11 @@ export function SongsSection({
                           className="h-full w-full object-cover transition duration-500 group-hover:scale-105"
                         />
                         <div className="absolute inset-0 bg-gradient-to-t from-[#1d1d1f]/80 via-transparent to-transparent opacity-70 transition group-hover:opacity-90" />
-                        <div className="absolute right-3.5 bottom-3 left-3.5 flex items-end justify-between gap-2 text-white">
-                          <p className="line-clamp-1 text-[13.5px] font-semibold tracking-[-0.01em] drop-shadow">
+                        <div className="absolute right-3.5 bottom-3 left-3.5 flex items-end justify-between gap-2.5 text-white">
+                          <p className="line-clamp-1 text-[15.5px] leading-snug font-bold tracking-[-0.015em] drop-shadow-[0_2px_6px_rgba(0,0,0,0.65)] sm:text-[16.5px] lg:text-[17px]">
                             {song.title}
                           </p>
-                          <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full border border-white/25 bg-[#a288c7] text-white shadow-md transition group-hover:scale-110">
+                          <span className="grid h-8.5 w-8.5 shrink-0 place-items-center rounded-full border border-white/25 bg-[#a288c7] text-white shadow-md transition group-hover:scale-110">
                             <PlayIcon className="h-3.5 w-3.5 fill-current" />
                           </span>
                         </div>

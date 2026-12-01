@@ -1290,6 +1290,19 @@ export function AdminModal({
                   <p className="mb-3 text-[12px] text-[#6e6e73]">
                     Change a <span className="font-semibold text-[#1d1d1f]">#</span> number and press Enter to swap positions (e.g. 2 → 5 swaps #2 and #5). Hidden songs stay unnumbered until set to On Display.
                   </p>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      resetSongForm()
+                      setView('form')
+                    }}
+                    className="group/add mb-3 flex w-full cursor-pointer items-center justify-center gap-2.5 rounded-2xl border-2 border-dashed border-[#a288c7]/75 bg-[#f2eef8]/75 px-4 py-3.5 text-[14px] font-bold text-[#6f5894] transition hover:border-[#a288c7] hover:bg-[#a288c7] hover:text-white"
+                  >
+                    <span className="grid h-6 w-6 place-items-center rounded-full bg-[#a288c7] text-white transition group-hover/add:bg-white group-hover/add:text-[#a288c7]">
+                      <PlusIcon className="h-4 w-4" />
+                    </span>
+                    <span>Add New Song</span>
+                  </button>
                   <ul className="space-y-2.5">
                     {orderedSongs.map(s => {
                       const featuredIdx = s.featured ? featuredSongs.findIndex(f => f.id === s.id) : -1
@@ -1721,6 +1734,19 @@ export function AdminModal({
                   <p className="mb-3 text-[12px] text-[#6e6e73]">
                     Change a <span className="font-semibold text-[#1d1d1f]">#</span> number and press Enter to swap positions (e.g. 1 → 2 swaps #1 and #2). Hidden items stay unnumbered until set to On Display.
                   </p>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      resetMerchForm()
+                      setView('form')
+                    }}
+                    className="group/add mb-3 flex w-full cursor-pointer items-center justify-center gap-2.5 rounded-2xl border-2 border-dashed border-[#a288c7]/75 bg-[#f2eef8]/75 px-4 py-3.5 text-[14px] font-bold text-[#6f5894] transition hover:border-[#a288c7] hover:bg-[#a288c7] hover:text-white"
+                  >
+                    <span className="grid h-6 w-6 place-items-center rounded-full bg-[#a288c7] text-white transition group-hover/add:bg-white group-hover/add:text-[#a288c7]">
+                      <PlusIcon className="h-4 w-4" />
+                    </span>
+                    <span>Add New Merch</span>
+                  </button>
                   <ul className="space-y-2.5">
                     {orderedMerch.map(m => {
                       const isFeatured = m.featured ?? true
