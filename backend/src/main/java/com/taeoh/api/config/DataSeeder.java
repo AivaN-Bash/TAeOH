@@ -81,11 +81,19 @@ public class DataSeeder implements CommandLineRunner {
                 "CHECK (status IN ('AVAILABLE', 'PRE_ORDER', 'LIMITED', 'COMING_SOON', 'SOLD_OUT'))"
         );
 
-        if (adminUserRepository.findByUsername(defaultAdminUsername).isEmpty()) {
+        var existingAdmin = adminUserRepository.findByUsername(defaultAdminUsername);
+        if (existingAdmin.isEmpty()) {
             AdminUser admin = new AdminUser();
             admin.setUsername(defaultAdminUsername);
             admin.setPasswordHash(passwordEncoder.encode(defaultAdminPassword));
             admin.setRole("ROLE_ADMIN");
+            adminUserRepository.save(admin);
+        } else if (defaultAdminPassword != null
+                && !defaultAdminPassword.isBlank()
+                && !"change-me-in-env".equals(defaultAdminPassword)
+                && !passwordEncoder.matches(defaultAdminPassword, existingAdmin.get().getPasswordHash())) {
+            AdminUser admin = existingAdmin.get();
+            admin.setPasswordHash(passwordEncoder.encode(defaultAdminPassword));
             adminUserRepository.save(admin);
         }
     }

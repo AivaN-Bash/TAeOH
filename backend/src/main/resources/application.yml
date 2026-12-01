@@ -3,21 +3,23 @@ server:
   compression:
     enabled: true
     mime-types: application/json,text/plain,text/html,text/css,application/javascript
-    min-response-size: 1024
+    min-response-size: 512
 
 spring:
   application:
     name: taeoh-api
   datasource:
-    # Supabase Transaction/Session Pooler JDBC URL:
-    # jdbc:postgresql://aws-0-<region>.pooler.supabase.com:6543/postgres?sslmode=require&prepareThreshold=0
     url: ${DB_URL:jdbc:postgresql://localhost:5432/postgres}
     username: ${DB_USERNAME:postgres}
     password: ${DB_PASSWORD:postgres}
     hikari:
-      maximum-pool-size: 10
-      minimum-idle: 2
-      connection-timeout: 20000
+      maximum-pool-size: 5
+      minimum-idle: 1
+      connection-timeout: 10000
+      validation-timeout: 3000
+      idle-timeout: 180000
+      max-lifetime: 300000
+      keepalive-time: 120000
   jpa:
     hibernate:
       ddl-auto: update
@@ -25,6 +27,10 @@ spring:
     properties:
       hibernate:
         dialect: org.hibernate.dialect.PostgreSQLDialect
+        jdbc:
+          batch_size: 25
+        order_inserts: true
+        order_updates: true
 
 app:
   jwt:

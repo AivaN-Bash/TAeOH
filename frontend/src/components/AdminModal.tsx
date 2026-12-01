@@ -29,6 +29,7 @@ import {
   deleteMerch,
   deleteSong,
   loginAdmin,
+  prewarmBackend,
   saveSiteCopy,
   setStoredToken,
   toggleMerchFeatured,
@@ -191,6 +192,7 @@ export function AdminModal({
 
   useEffect(() => {
     if (open) {
+      prewarmBackend()
       setCopyDraft(siteCopy)
       if (initialTab) {
         setTab(initialTab)
@@ -308,8 +310,15 @@ export function AdminModal({
       onAuthChange(true)
       setStatusMsg('Signed in successfully.')
       setPassword('')
-    } catch {
-      setErrorMsg('Wrong username or password. Please try again.')
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : ''
+      if (msg.includes('429')) {
+        setErrorMsg('Too many login attempts — please wait a few minutes and try again.')
+      } else if (msg.includes('401') || msg.includes('403')) {
+        setErrorMsg('Wrong username or password. Please try again.')
+      } else {
+        setErrorMsg('Server is waking up — please wait a moment and try again.')
+      }
     } finally {
       setLoading(false)
     }
@@ -331,6 +340,7 @@ export function AdminModal({
     const cleanYoutubeId = extractYoutubeId(youtubeInput)
     const cats: SongCategory[] = selectedCategories.length > 0 ? selectedCategories : ['cover']
 
+    const existingSong = editingSongId !== null ? songs.find(s => s.id === editingSongId) : undefined
     const parsedOrder = songOrder.trim() ? parseInt(songOrder.trim(), 10) : undefined
     const payload = {
       title,
@@ -339,7 +349,7 @@ export function AdminModal({
       youtubeId: cleanYoutubeId,
       coverUrl: finalCover,
       categories: cats,
-      releaseYear: new Date().getFullYear(),
+      releaseYear: existingSong?.releaseYear ?? new Date().getFullYear(),
       featured: songShowOnHome,
       ...(parsedOrder && parsedOrder >= 1 && parsedOrder <= 9999 ? { displayOrder: parsedOrder } : {}),
     }

@@ -44,12 +44,23 @@ public class JwtService {
                 .getPayload();
     }
 
-    public boolean isValid(String token) {
+    /**
+     * Verifies signature and expiration in a single pass, returning null on any invalid/expired token.
+     */
+    public Claims parseValidClaims(String token) {
         try {
             Claims claims = parseClaims(token);
-            return claims.getExpiration().after(new Date());
+            Date exp = claims.getExpiration();
+            if (exp == null || !exp.after(new Date())) {
+                return null;
+            }
+            return claims;
         } catch (Exception ex) {
-            return false;
+            return null;
         }
+    }
+
+    public boolean isValid(String token) {
+        return parseValidClaims(token) != null;
     }
 }

@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { domAnimation, LazyMotion } from 'motion/react'
 import { PencilIcon } from 'lucide-react'
 import { TaeohHero, type TaeohShowcaseDisc } from '@/components/TaeohHero'
@@ -25,7 +25,13 @@ import {
   type SiteCopySection,
   type UpcomingEvent,
 } from '@/data/siteCopy'
-import { fetchMerch, fetchSiteCopy, fetchSongs, getStoredToken, saveSiteCopy } from '@/lib/api'
+import {
+  fetchBootstrap,
+  getStoredToken,
+  readCachedSnapshot,
+  saveSiteCopy,
+  writeCachedSnapshot,
+} from '@/lib/api'
 import type { MerchItem, Song } from '@/types'
 
 function routeFromPath(pathname: string): PageRoute {
@@ -70,11 +76,26 @@ function swapFeaturedOrder<T extends { id: number; featured?: boolean; displayOr
 }
 
 export function App() {
+  const initialSnapshot = useMemo(() => readCachedSnapshot(), [])
   const [page, setPage] = useState<PageRoute>(() => routeFromPath(window.location.pathname))
-  const [songs, setSongs] = useState<Song[]>(SEED_SONGS)
-  const [merch, setMerch] = useState<MerchItem[]>(SEED_MERCH)
-  const [siteCopy, setSiteCopy] = useState<SiteCopy>(DEFAULT_SITE_COPY)
-  const [dataSource, setDataSource] = useState<'api' | 'local'>('local')
+  const [songs, setSongs] = useState<Song[]>(() =>
+    initialSnapshot ? sortByDisplayOrder(initialSnapshot.songs) : SEED_SONGS
+  )
+  const [merch, setMerch] = useState<MerchItem[]>(() =>
+    initialSnapshot ? sortByDisplayOrder(initialSnapshot.merch) : SEED_MERCH
+  )
+  const [siteCopy, setSiteCopy] = useState<SiteCopy>(() =>
+    initialSnapshot ? mergeSiteCopy(initialSnapshot.siteCopy) : DEFAULT_SITE_COPY
+  )
+  const [dataSource, setDataSource] = useState<'api' | 'local'>(() =>
+    initialSnapshot ? 'api' : 'local'
+  )
+  const [hasRealSnapshot, setHasRealSnapshot] = useState(() => Boolean(initialSnapshot))
+  const mutationVersionRef = useRef(0)
+  const markAdminMutation = useCallback(() => {
+    mutationVersionRef.current += 1
+    setHasRealSnapshot(true)
+  }, [])
   const [songFilter, setSongFilter] = useState('all')
   const [adminOpen, setAdminOpen] = useState(false)
   const [isAdminLoggedIn, setIsAdminLoggedIn] = useState(() => Boolean(getStoredToken()))
@@ -94,38 +115,46 @@ export function App() {
     setAdminOpen(true)
   }, [])
 
-  const handleSaveScheduleEvents = useCallback(async (nextEvents: ScheduleEvent[]) => {
-    const json = JSON.stringify(nextEvents)
-    let previousJson = ''
-    setSiteCopy(prev => {
-      previousJson = prev.scheduleEventsJson
-      return { ...prev, scheduleEventsJson: json }
-    })
-    try {
-      await saveSiteCopy({ scheduleEventsJson: json })
-    } catch (err) {
-      setSiteCopy(prev => ({ ...prev, scheduleEventsJson: previousJson }))
-      throw err
-    }
-  }, [])
-
-  const handleSaveUpcomingEvents = useCallback(async (nextEvents: UpcomingEvent[]) => {
-    const json = JSON.stringify(nextEvents)
-    let previousJson = ''
-    setSiteCopy(prev => {
-      previousJson = prev.upcomingEventsJson
-      return { ...prev, upcomingEventsJson: json }
-    })
-    try {
-      const saved = await saveSiteCopy({ upcomingEventsJson: json })
-      if (saved && typeof saved.nearestUpcomingEventId === 'string') {
-        setSiteCopy(prev => ({ ...prev, nearestUpcomingEventId: saved.nearestUpcomingEventId }))
+  const handleSaveScheduleEvents = useCallback(
+    async (nextEvents: ScheduleEvent[]) => {
+      markAdminMutation()
+      const json = JSON.stringify(nextEvents)
+      let previousJson = ''
+      setSiteCopy(prev => {
+        previousJson = prev.scheduleEventsJson
+        return { ...prev, scheduleEventsJson: json }
+      })
+      try {
+        await saveSiteCopy({ scheduleEventsJson: json })
+      } catch (err) {
+        setSiteCopy(prev => ({ ...prev, scheduleEventsJson: previousJson }))
+        throw err
       }
-    } catch (err) {
-      setSiteCopy(prev => ({ ...prev, upcomingEventsJson: previousJson }))
-      throw err
-    }
-  }, [])
+    },
+    [markAdminMutation]
+  )
+
+  const handleSaveUpcomingEvents = useCallback(
+    async (nextEvents: UpcomingEvent[]) => {
+      markAdminMutation()
+      const json = JSON.stringify(nextEvents)
+      let previousJson = ''
+      setSiteCopy(prev => {
+        previousJson = prev.upcomingEventsJson
+        return { ...prev, upcomingEventsJson: json }
+      })
+      try {
+        const saved = await saveSiteCopy({ upcomingEventsJson: json })
+        if (saved && typeof saved.nearestUpcomingEventId === 'string') {
+          setSiteCopy(prev => ({ ...prev, nearestUpcomingEventId: saved.nearestUpcomingEventId }))
+        }
+      } catch (err) {
+        setSiteCopy(prev => ({ ...prev, upcomingEventsJson: previousJson }))
+        throw err
+      }
+    },
+    [markAdminMutation]
+  )
 
   const navigate = useCallback((next: PageRoute) => {
     const targetPath = next === 'home' ? '/' : next === 'not-found' ? '/404' : `/${next}`
@@ -142,21 +171,56 @@ export function App() {
     return () => window.removeEventListener('popstate', onPop)
   }, [])
 
-  const loadCatalog = useCallback(async () => {
-    const [songRes, merchRes, copyOverrides] = await Promise.all([
-      fetchSongs(),
-      fetchMerch(),
-      fetchSiteCopy(),
-    ])
-    setSongs(sortByDisplayOrder(songRes.songs))
-    setMerch(sortByDisplayOrder(merchRes.merch))
-    setSiteCopy(mergeSiteCopy(copyOverrides))
-    setDataSource(songRes.source === 'api' || merchRes.source === 'api' ? 'api' : 'local')
+  const loadCatalog = useCallback(async (state?: { cancelled: boolean }) => {
+    const startVersion = mutationVersionRef.current
+    const res = await fetchBootstrap()
+    if (state?.cancelled || mutationVersionRef.current !== startVersion) return
+
+    if (res.source === 'api' || res.source === 'edge' || res.source === 'cache') {
+      setSongs(sortByDisplayOrder(res.data.songs))
+      setMerch(sortByDisplayOrder(res.data.merch))
+      setSiteCopy(mergeSiteCopy(res.data.siteCopy))
+      setDataSource('api')
+      setHasRealSnapshot(true)
+    }
+
+    // If we served from Edge or local cache while Render may be waking up, confirm quietly with direct backend
+    if (res.source !== 'api') {
+      const delays = res.source === 'edge' ? [1500, 14000] : [3500, 8000, 14000, 22000]
+      for (const waitMs of delays) {
+        await new Promise(resolve => window.setTimeout(resolve, waitMs))
+        if (state?.cancelled || mutationVersionRef.current !== startVersion) return
+        const direct = await fetchBootstrap({ directOnly: true, timeoutMs: 20000 })
+        if (state?.cancelled || mutationVersionRef.current !== startVersion) return
+        if (direct.source === 'api') {
+          setSongs(sortByDisplayOrder(direct.data.songs))
+          setMerch(sortByDisplayOrder(direct.data.merch))
+          setSiteCopy(mergeSiteCopy(direct.data.siteCopy))
+          setDataSource('api')
+          setHasRealSnapshot(true)
+          break
+        }
+      }
+    }
   }, [])
 
   useEffect(() => {
-    void loadCatalog()
+    const state = { cancelled: false }
+    void loadCatalog(state)
+    return () => {
+      state.cancelled = true
+    }
   }, [loadCatalog])
+
+  // Persist every admin edit (song, merch, schedule, events, text) into localStorage immediately
+  useEffect(() => {
+    if (!hasRealSnapshot) return
+    writeCachedSnapshot({
+      songs,
+      merch,
+      siteCopy: siteCopy as unknown as Record<string, string>,
+    })
+  }, [hasRealSnapshot, songs, merch, siteCopy])
 
   const homeSongs = useMemo(() => songs.filter(s => Boolean(s.featured)), [songs])
   const homeMerch = useMemo(() => merch.filter(m => m.featured ?? true), [merch])
@@ -373,7 +437,10 @@ export function App() {
               songs={songs}
               merch={merch}
               siteCopy={siteCopy}
-              onSiteCopyChange={setSiteCopy}
+              onSiteCopyChange={next => {
+                markAdminMutation()
+                setSiteCopy(next)
+              }}
               editMode={editMode}
               onToggleEditMode={() => setEditMode(v => !v)}
               initialTab={initialAdminTab}
@@ -385,29 +452,47 @@ export function App() {
                 setIsAdminLoggedIn(loggedIn)
                 if (!loggedIn) setEditMode(false)
               }}
-              onCatalogUpdated={loadCatalog}
-              onLocalSongAdd={song => setSongs(prev => sortByDisplayOrder([...prev, song]))}
-              onLocalSongUpdate={song =>
+              onCatalogUpdated={() => loadCatalog()}
+              onLocalSongAdd={song => {
+                markAdminMutation()
+                setSongs(prev => sortByDisplayOrder([...prev, song]))
+              }}
+              onLocalSongUpdate={song => {
+                markAdminMutation()
                 setSongs(prev => sortByDisplayOrder(prev.map(s => (s.id === song.id ? song : s))))
-              }
-              onLocalSongDelete={id => setSongs(prev => prev.filter(s => s.id !== id))}
-              onLocalSongToggleHome={(id, featured) =>
+              }}
+              onLocalSongDelete={id => {
+                markAdminMutation()
+                setSongs(prev => prev.filter(s => s.id !== id))
+              }}
+              onLocalSongToggleHome={(id, featured) => {
+                markAdminMutation()
                 setSongs(prev => prev.map(s => (s.id === id ? { ...s, featured } : s)))
-              }
-              onLocalSongOrderChange={(id, displayOrder) =>
+              }}
+              onLocalSongOrderChange={(id, displayOrder) => {
+                markAdminMutation()
                 setSongs(prev => swapFeaturedOrder(prev, id, displayOrder, false))
-              }
-              onLocalMerchAdd={item => setMerch(prev => sortByDisplayOrder([...prev, item]))}
-              onLocalMerchUpdate={item =>
+              }}
+              onLocalMerchAdd={item => {
+                markAdminMutation()
+                setMerch(prev => sortByDisplayOrder([...prev, item]))
+              }}
+              onLocalMerchUpdate={item => {
+                markAdminMutation()
                 setMerch(prev => sortByDisplayOrder(prev.map(m => (m.id === item.id ? item : m))))
-              }
-              onLocalMerchDelete={id => setMerch(prev => prev.filter(m => m.id !== id))}
-              onLocalMerchToggleHome={(id, featured) =>
+              }}
+              onLocalMerchDelete={id => {
+                markAdminMutation()
+                setMerch(prev => prev.filter(m => m.id !== id))
+              }}
+              onLocalMerchToggleHome={(id, featured) => {
+                markAdminMutation()
                 setMerch(prev => prev.map(m => (m.id === id ? { ...m, featured } : m)))
-              }
-              onLocalMerchOrderChange={(id, displayOrder) =>
+              }}
+              onLocalMerchOrderChange={(id, displayOrder) => {
+                markAdminMutation()
                 setMerch(prev => swapFeaturedOrder(prev, id, displayOrder, true))
-              }
+              }}
               dataSource={dataSource}
             />
           </Suspense>

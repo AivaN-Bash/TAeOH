@@ -6,4 +6,5 @@ import java.util.List;
 
 public interface MerchItemRepository extends JpaRepository<MerchItem, Long> {
     List<MerchItem> findAllByOrderByDisplayOrderAscIdAsc();
+    long countByFeaturedTrue();
 }

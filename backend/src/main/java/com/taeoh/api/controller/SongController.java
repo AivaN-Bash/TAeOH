@@ -5,6 +5,7 @@ import com.taeoh.api.dto.CatalogDtos.OrderRequest;
 import com.taeoh.api.dto.CatalogDtos.SongRequest;
 import com.taeoh.api.entity.Song;
 import com.taeoh.api.repository.SongRepository;
+import com.taeoh.api.service.CatalogCacheService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.transaction.annotation.Transactional;
@@ -13,14 +14,19 @@ import org.springframework.web.server.ResponseStatusException;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 
 @RestController
 public class SongController {
 
-    private final SongRepository songRepository;
+    private static final int HIDDEN_ORDER = 9999;
 
-    public SongController(SongRepository songRepository) {
+    private final SongRepository songRepository;
+    private final CatalogCacheService catalogCacheService;
+
+    public SongController(SongRepository songRepository, CatalogCacheService catalogCacheService) {
         this.songRepository = songRepository;
+        this.catalogCacheService = catalogCacheService;
     }
 
     @GetMapping("/api/songs")
@@ -29,8 +35,8 @@ public class SongController {
             @RequestParam(required = false) String category
     ) {
         List<Song> results = (q != null && !q.isBlank())
-                ? songRepository.searchByKeyword(q.trim())
-                : songRepository.findAllByOrderByDisplayOrderAscIdAsc();
+                ? songRepository.searchByKeyword(escapeLike(q.trim()))
+                : catalogCacheService.getSongs();
 
         if (category != null && !category.isBlank() && !category.equalsIgnoreCase("all")) {
             String target = category.trim().toLowerCase();
@@ -44,65 +50,130 @@ public class SongController {
 
     @PostMapping("/api/admin/songs")
     @ResponseStatus(HttpStatus.CREATED)
+    @Transactional
     public Song createSong(@Valid @RequestBody SongRequest request) {
+        boolean isFeatured = Boolean.TRUE.equals(request.featured());
         Song song = new Song();
-        song.setTitle(request.title());
-        song.setArtist(request.artist());
-        song.setDuration(request.duration());
-        song.setYoutubeId(request.youtubeId());
-        song.setCoverUrl(request.coverUrl());
-        song.setCategories(request.categories());
-        song.setReleaseYear(request.releaseYear() != null ? request.releaseYear() : 2024);
-        song.setFeatured(Boolean.TRUE.equals(request.featured()));
-        song.setDisplayOrder(request.displayOrder() != null ? request.displayOrder() : (int) songRepository.count() + 1);
-        return songRepository.save(song);
+        song.setTitle(request.title().trim());
+        song.setArtist(request.artist().trim());
+        song.setDuration(request.duration().trim());
+        song.setYoutubeId(request.youtubeId().trim());
+        song.setCoverUrl(request.coverUrl().trim());
+        song.setCategories(request.categories().stream().map(String::trim).filter(s -> !s.isEmpty()).toList());
+        song.setReleaseYear(request.releaseYear() != null ? request.releaseYear() : 2026);
+        song.setFeatured(isFeatured);
+
+        if (!isFeatured) {
+            song.setDisplayOrder(HIDDEN_ORDER);
+        } else if (request.displayOrder() != null && request.displayOrder() < HIDDEN_ORDER) {
+            song.setDisplayOrder(request.displayOrder());
+        } else {
+            song.setDisplayOrder((int) songRepository.countByFeaturedTrue() + 1);
+        }
+
+        Song saved = songRepository.save(song);
+        if (isFeatured && request.displayOrder() != null) {
+            repackFeaturedSongs(saved.getId(), request.displayOrder());
+        }
+        catalogCacheService.invalidateSongs();
+        return saved;
     }
 
     @PutMapping("/api/admin/songs/{id}")
+    @Transactional
     public Song updateSong(@PathVariable Long id, @Valid @RequestBody SongRequest request) {
         Song song = songRepository.findById(id)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Song not found"));
-        song.setTitle(request.title());
-        song.setArtist(request.artist());
-        song.setDuration(request.duration());
-        song.setYoutubeId(request.youtubeId());
-        song.setCoverUrl(request.coverUrl());
-        song.setCategories(request.categories());
-        if (request.releaseYear() != null) song.setReleaseYear(request.releaseYear());
-        if (request.featured() != null) song.setFeatured(request.featured());
-        if (request.displayOrder() != null) song.setDisplayOrder(request.displayOrder());
-        return songRepository.save(song);
+
+        boolean wasFeatured = song.isFeatured();
+        boolean nextFeatured = request.featured() != null ? request.featured() : wasFeatured;
+
+        song.setTitle(request.title().trim());
+        song.setArtist(request.artist().trim());
+        song.setDuration(request.duration().trim());
+        song.setYoutubeId(request.youtubeId().trim());
+        song.setCoverUrl(request.coverUrl().trim());
+        song.setCategories(request.categories().stream().map(String::trim).filter(s -> !s.isEmpty()).toList());
+        if (request.releaseYear() != null) {
+            song.setReleaseYear(request.releaseYear());
+        }
+        song.setFeatured(nextFeatured);
+
+        if (!nextFeatured) {
+            song.setDisplayOrder(HIDDEN_ORDER);
+            Song saved = songRepository.save(song);
+            if (wasFeatured) {
+                repackFeaturedSongs(null, null);
+            }
+            catalogCacheService.invalidateSongs();
+            return saved;
+        }
+
+        if (!wasFeatured && (request.displayOrder() == null || request.displayOrder() >= HIDDEN_ORDER)) {
+            song.setDisplayOrder((int) songRepository.countByFeaturedTrue() + 1);
+        } else if (request.displayOrder() != null && request.displayOrder() < HIDDEN_ORDER) {
+            song.setDisplayOrder(request.displayOrder());
+        }
+
+        Song saved = songRepository.save(song);
+        repackFeaturedSongs(
+                request.displayOrder() != null && request.displayOrder() < HIDDEN_ORDER ? saved.getId() : null,
+                request.displayOrder()
+        );
+        catalogCacheService.invalidateSongs();
+        return saved;
     }
 
     @PatchMapping("/api/admin/songs/{id}/featured")
     @Transactional
     public Song toggleFeatured(@PathVariable Long id, @RequestBody FeaturedToggleRequest request) {
-        Song target = songRepository.findById(id)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Song not found"));
-        boolean nextFeatured = request.featured();
-        target.setFeatured(nextFeatured);
-
         List<Song> all = songRepository.findAllByOrderByDisplayOrderAscIdAsc();
+        Song target = null;
         List<Song> featured = new ArrayList<>();
+
         for (Song s : all) {
             if (s.getId().equals(id)) {
-                s.setFeatured(nextFeatured);
-            }
-            if (s.isFeatured() && !s.getId().equals(id)) {
+                target = s;
+            } else if (s.isFeatured()) {
                 featured.add(s);
             }
         }
+        if (target == null) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Song not found");
+        }
+
+        boolean nextFeatured = request.featured();
+        List<Song> dirty = new ArrayList<>();
+
+        if (target.isFeatured() != nextFeatured) {
+            target.setFeatured(nextFeatured);
+            dirty.add(target);
+        }
+
         if (nextFeatured) {
             featured.add(target);
-        } else {
-            target.setDisplayOrder(9999);
-            songRepository.save(target);
+        } else if (!Objects.equals(target.getDisplayOrder(), HIDDEN_ORDER)) {
+            target.setDisplayOrder(HIDDEN_ORDER);
+            if (!dirty.contains(target)) {
+                dirty.add(target);
+            }
         }
 
         for (int i = 0; i < featured.size(); i++) {
-            featured.get(i).setDisplayOrder(i + 1);
+            Song s = featured.get(i);
+            int expectedOrder = i + 1;
+            if (!Objects.equals(s.getDisplayOrder(), expectedOrder)) {
+                s.setDisplayOrder(expectedOrder);
+                if (!dirty.contains(s)) {
+                    dirty.add(s);
+                }
+            }
         }
-        songRepository.saveAll(featured);
+
+        if (!dirty.isEmpty()) {
+            songRepository.saveAll(dirty);
+        }
+        catalogCacheService.invalidateSongs();
         return target;
     }
 
@@ -127,10 +198,10 @@ public class SongController {
             return target;
         }
 
-        // Normalize featured items to clean 1..N first
         int oldIdx = -1;
+        int[] nextOrders = new int[featured.size()];
         for (int i = 0; i < featured.size(); i++) {
-            featured.get(i).setDisplayOrder(i + 1);
+            nextOrders[i] = i + 1;
             if (featured.get(i).getId().equals(id)) {
                 oldIdx = i;
             }
@@ -138,22 +209,72 @@ public class SongController {
 
         int newIdx = Math.max(0, Math.min(featured.size() - 1, request.displayOrder() - 1));
         if (oldIdx >= 0 && newIdx != oldIdx) {
-            // Direct swap: e.g. #2 <-> #5
-            Song other = featured.get(newIdx);
-            target.setDisplayOrder(newIdx + 1);
-            other.setDisplayOrder(oldIdx + 1);
+            nextOrders[oldIdx] = newIdx + 1;
+            nextOrders[newIdx] = oldIdx + 1;
         }
 
-        songRepository.saveAll(featured);
+        List<Song> dirty = new ArrayList<>();
+        for (int i = 0; i < featured.size(); i++) {
+            Song s = featured.get(i);
+            if (!Objects.equals(s.getDisplayOrder(), nextOrders[i])) {
+                s.setDisplayOrder(nextOrders[i]);
+                dirty.add(s);
+            }
+        }
+        if (!dirty.isEmpty()) {
+            songRepository.saveAll(dirty);
+        }
+        catalogCacheService.invalidateSongs();
         return target;
     }
 
     @DeleteMapping("/api/admin/songs/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
+    @Transactional
     public void deleteSong(@PathVariable Long id) {
-        if (!songRepository.existsById(id)) {
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Song not found");
+        Song existing = songRepository.findById(id)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Song not found"));
+        boolean wasFeatured = existing.isFeatured();
+        songRepository.delete(existing);
+        if (wasFeatured) {
+            repackFeaturedSongs(null, null);
         }
-        songRepository.deleteById(id);
+        catalogCacheService.invalidateSongs();
+    }
+
+    private void repackFeaturedSongs(Long pinnedId, Integer requestedPos) {
+        List<Song> all = songRepository.findAllByOrderByDisplayOrderAscIdAsc();
+        List<Song> featured = new ArrayList<>();
+        Song pinned = null;
+        for (Song s : all) {
+            if (!s.isFeatured()) continue;
+            if (pinnedId != null && s.getId().equals(pinnedId)) {
+                pinned = s;
+            } else {
+                featured.add(s);
+            }
+        }
+        if (pinned != null && requestedPos != null) {
+            int idx = Math.max(0, Math.min(featured.size(), requestedPos - 1));
+            featured.add(idx, pinned);
+        }
+        List<Song> dirty = new ArrayList<>();
+        for (int i = 0; i < featured.size(); i++) {
+            Song s = featured.get(i);
+            int expected = i + 1;
+            if (!Objects.equals(s.getDisplayOrder(), expected)) {
+                s.setDisplayOrder(expected);
+                dirty.add(s);
+            }
+        }
+        if (!dirty.isEmpty()) {
+            songRepository.saveAll(dirty);
+        }
+    }
+
+    private static String escapeLike(String raw) {
+        return raw.replace("\\", "\\\\")
+                .replace("%", "\\%")
+                .replace("_", "\\_");
     }
 }

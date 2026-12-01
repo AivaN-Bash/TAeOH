@@ -31,17 +31,21 @@ public class JwtAuthFilter extends OncePerRequestFilter {
     ) throws ServletException, IOException {
         String header = request.getHeader("Authorization");
         if (header != null && header.startsWith("Bearer ")) {
-            String token = header.substring(7);
-            if (jwtService.isValid(token)) {
-                Claims claims = jwtService.parseClaims(token);
-                String username = claims.getSubject();
-                String role = claims.get("role", String.class);
-                var auth = new UsernamePasswordAuthenticationToken(
-                        username,
-                        null,
-                        List.of(new SimpleGrantedAuthority(role != null ? role : "ROLE_ADMIN"))
-                );
-                SecurityContextHolder.getContext().setAuthentication(auth);
+            String token = header.substring(7).trim();
+            if (!token.isEmpty()) {
+                Claims claims = jwtService.parseValidClaims(token);
+                if (claims != null) {
+                    String username = claims.getSubject();
+                    String role = claims.get("role", String.class);
+                    if (username != null && !username.isBlank() && "ROLE_ADMIN".equals(role)) {
+                        var auth = new UsernamePasswordAuthenticationToken(
+                                username,
+                                null,
+                                List.of(new SimpleGrantedAuthority(role))
+                        );
+                        SecurityContextHolder.getContext().setAuthentication(auth);
+                    }
+                }
             }
         }
         filterChain.doFilter(request, response);

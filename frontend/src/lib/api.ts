@@ -9,156 +9,499 @@ import type {
 
 const API_BASE = (import.meta.env.VITE_API_BASE_URL || '').replace(/\/$/, '')
 const TOKEN_KEY = 'taeoh_admin_jwt'
+const SNAPSHOT_KEY = 'taeoh_catalog_snapshot_v1'
+
+export interface CatalogSnapshot {
+  songs: Song[]
+  merch: MerchItem[]
+  siteCopy: Record<string, string>
+  savedAt: number
+}
+
+export interface BootstrapPayload {
+  songs: Song[]
+  merch: MerchItem[]
+  siteCopy: Record<string, string>
+  generatedAt?: number
+}
 
 export function getStoredToken(): string | null {
-  return localStorage.getItem(TOKEN_KEY)
+  try {
+    return localStorage.getItem(TOKEN_KEY)
+  } catch {
+    return null
+  }
 }
 
 export function setStoredToken(token: string | null) {
-  if (token) {
-    localStorage.setItem(TOKEN_KEY, token)
-  } else {
-    localStorage.removeItem(TOKEN_KEY)
+  try {
+    if (token) {
+      localStorage.setItem(TOKEN_KEY, token)
+    } else {
+      localStorage.removeItem(TOKEN_KEY)
+    }
+  } catch {
+    // Ignore storage restriction errors
   }
 }
 
-async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {
+/**
+ * Synchronously reads the last real catalog & settings snapshot from localStorage
+ * so the site renders the exact latest admin state in 0ms even when the backend is asleep.
+ */
+export function readCachedSnapshot(): CatalogSnapshot | null {
+  try {
+    const raw = localStorage.getItem(SNAPSHOT_KEY)
+    if (!raw) return null
+    const parsed = JSON.parse(raw) as Partial<CatalogSnapshot>
+    if (!Array.isArray(parsed.songs) || !Array.isArray(parsed.merch)) {
+      return null
+    }
+    return {
+      songs: parsed.songs,
+      merch: parsed.merch,
+      siteCopy: parsed.siteCopy && typeof parsed.siteCopy === 'object' ? parsed.siteCopy : {},
+      savedAt: typeof parsed.savedAt === 'number' ? parsed.savedAt : 0,
+    }
+  } catch {
+    return null
+  }
+}
+
+export function writeCachedSnapshot(partial: {
+  songs?: Song[]
+  merch?: MerchItem[]
+  siteCopy?: Record<string, string>
+}) {
+  const prev = readCachedSnapshot()
+  const next: CatalogSnapshot = {
+    songs: partial.songs ?? prev?.songs ?? SEED_SONGS,
+    merch: partial.merch ?? prev?.merch ?? SEED_MERCH,
+    siteCopy: partial.siteCopy ?? prev?.siteCopy ?? {},
+    savedAt: Date.now(),
+  }
+  try {
+    localStorage.setItem(SNAPSHOT_KEY, JSON.stringify(next))
+  } catch {
+    // If large base64 data URIs exceed localStorage quota, store a compact fallback stripping data URIs
+    try {
+      const compact: CatalogSnapshot = {
+        songs: next.songs.map(s => ({
+          ...s,
+          coverUrl: s.coverUrl?.startsWith('data:') ? '/images/Song_1.jpg' : s.coverUrl,
+        })),
+        merch: next.merch.map(m => ({
+          ...m,
+          imageUrl: m.imageUrl?.startsWith('data:') ? '/images/Merch_1.jpg' : m.imageUrl,
+        })),
+        siteCopy: Object.fromEntries(
+          Object.entries(next.siteCopy).filter(([, v]) => typeof v === 'string' && !v.startsWith('data:'))
+        ),
+        savedAt: next.savedAt,
+      }
+      localStorage.setItem(SNAPSHOT_KEY, JSON.stringify(compact))
+    } catch {
+      // Ignore if storage is completely unavailable
+    }
+  }
+}
+
+let edgeRefreshTimer: number | null = null
+
+/**
+ * Warms Vercel's Edge CDN /api/bootstrap cache right after an admin write (and again after
+ * the 15s s-maxage window expires while Render is awake) so future visitors see the latest
+ * admin state immediately even after Render goes back to sleep.
+ */
+export function scheduleEdgeCacheRefresh() {
+  if (typeof window === 'undefined') return
+  const ping = () => {
+    fetch('/api/bootstrap', { headers: { Accept: 'application/json' } }).catch(() => {})
+  }
+  window.setTimeout(ping, 200)
+  if (edgeRefreshTimer !== null) {
+    window.clearTimeout(edgeRefreshTimer)
+  }
+  edgeRefreshTimer = window.setTimeout(() => {
+    edgeRefreshTimer = null
+    ping()
+  }, 16000)
+}
+
+/**
+ * Proactively wakes up the Render backend when the Admin opens Studio so Sign In / Save
+ * responds immediately with zero cold-start wait.
+ */
+export function prewarmBackend() {
+  const url = API_BASE ? `${API_BASE}/api/health` : '/api/health'
+  fetch(url, { mode: 'cors' }).catch(() => {})
+}
+
+function isTransientGatewayStatus(status: number): boolean {
+  return status === 502 || status === 503 || status === 504
+}
+
+async function sleep(ms: number) {
+  return new Promise<void>(resolve => setTimeout(resolve, ms))
+}
+
+async function apiFetch<T>(
+  path: string,
+  init?: RequestInit,
+  options?: { baseOverride?: string; timeoutMs?: number; retriesOnWake?: number }
+): Promise<T> {
+  const base = options?.baseOverride !== undefined ? options.baseOverride : API_BASE
+  const timeoutMs = options?.timeoutMs ?? 35000
+  const maxRetries = options?.retriesOnWake ?? 1
   const token = getStoredToken()
+
   const headers: Record<string, string> = {
-    'Content-Type': 'application/json',
+    Accept: 'application/json',
+    ...(init?.body ? { 'Content-Type': 'application/json' } : {}),
     ...(init?.headers as Record<string, string>),
   }
-  if (token) {
+  if (token && base === API_BASE) {
     headers.Authorization = `Bearer ${token}`
   }
 
-  const res = await fetch(`${API_BASE}${path}`, {
-    ...init,
-    headers,
-  })
+  let lastErr: unknown
+  for (let attempt = 0; attempt <= maxRetries; attempt++) {
+    try {
+      const res = await fetch(`${base}${path}`, {
+        ...init,
+        headers,
+        signal: init?.signal ?? AbortSignal.timeout(timeoutMs),
+      })
 
-  if (!res.ok) {
-    const text = await res.text().catch(() => res.statusText)
-    if (res.status === 401 || res.status === 403) {
-      setStoredToken(null)
-      throw new Error(`HTTP ${res.status}: Session expired — please Sign Out and Sign In again.`)
+      if (!res.ok) {
+        if (attempt < maxRetries && isTransientGatewayStatus(res.status)) {
+          await sleep(3200 * (attempt + 1))
+          continue
+        }
+        const text = await res.text().catch(() => res.statusText)
+        if (res.status === 401 || res.status === 403) {
+          setStoredToken(null)
+          throw new Error(`HTTP ${res.status}: Session expired — please Sign Out and Sign In again.`)
+        }
+        let cleanMsg = text
+        try {
+          const parsed = JSON.parse(text) as { error?: string }
+          if (parsed?.error) cleanMsg = parsed.error
+        } catch {
+          // Plain text body
+        }
+        throw new Error(`HTTP ${res.status}${cleanMsg ? `: ${cleanMsg.slice(0, 140)}` : ''}`)
+      }
+
+      if (res.status === 204) {
+        return undefined as T
+      }
+
+      return (await res.json()) as T
+    } catch (err) {
+      lastErr = err
+      const isHttpAuthOrClientErr =
+        err instanceof Error && /^HTTP (4\d\d):/.test(err.message)
+      if (isHttpAuthOrClientErr || attempt >= maxRetries) {
+        throw err
+      }
+      await sleep(3200 * (attempt + 1))
     }
-    throw new Error(`HTTP ${res.status}${text ? `: ${text.slice(0, 140)}` : ''}`)
+  }
+  throw lastErr instanceof Error ? lastErr : new Error('Network error')
+}
+
+async function fetchDirectLegacyBundle(): Promise<BootstrapPayload> {
+  const [songs, merch, siteCopy] = await Promise.all([
+    apiFetch<Song[]>('/api/songs', undefined, { timeoutMs: 25000, retriesOnWake: 0 }),
+    apiFetch<MerchItem[]>('/api/merch', undefined, { timeoutMs: 25000, retriesOnWake: 0 }),
+    apiFetch<Record<string, string>>('/api/site-copy', undefined, {
+      timeoutMs: 25000,
+      retriesOnWake: 0,
+    }).catch(() => ({})),
+  ])
+  return { songs, merch, siteCopy, generatedAt: Date.now() }
+}
+
+/**
+ * Fetches songs, merch, and siteCopy in a single round-trip:
+ * 1. Hits same-origin /api/bootstrap first (served in ~20ms from Vercel Edge CDN even when Render is asleep!).
+ * 2. If API_BASE is configured and Edge isn't primed yet, falls back to direct API_BASE/api/bootstrap
+ *    (or legacy 3-endpoint bundle during rollout).
+ */
+export async function fetchBootstrap(options?: {
+  directOnly?: boolean
+  timeoutMs?: number
+}): Promise<{
+  data: BootstrapPayload
+  source: 'api' | 'edge' | 'cache' | 'local'
+  needsDirectConfirm?: boolean
+}> {
+  const timeoutMs = options?.timeoutMs ?? 12000
+
+  if (!options?.directOnly) {
+    try {
+      const edgeData = await apiFetch<BootstrapPayload>('/api/bootstrap', undefined, {
+        baseOverride: '',
+        timeoutMs: API_BASE ? 6500 : timeoutMs,
+        retriesOnWake: 0,
+      })
+      if (Array.isArray(edgeData?.songs) && Array.isArray(edgeData?.merch)) {
+        writeCachedSnapshot({
+          songs: edgeData.songs,
+          merch: edgeData.merch,
+          siteCopy: edgeData.siteCopy ?? {},
+        })
+        return {
+          data: {
+            songs: edgeData.songs,
+            merch: edgeData.merch,
+            siteCopy: edgeData.siteCopy ?? {},
+            generatedAt: edgeData.generatedAt,
+          },
+          source: API_BASE ? 'edge' : 'api',
+          needsDirectConfirm: Boolean(API_BASE),
+        }
+      }
+    } catch {
+      // Edge cache cold or local Vite dev with external API_BASE — fall through to direct backend
+    }
   }
 
-  if (res.status === 204) {
-    return undefined as T
+  if (API_BASE || options?.directOnly) {
+    try {
+      const directData = await apiFetch<BootstrapPayload>('/api/bootstrap', undefined, {
+        timeoutMs,
+        retriesOnWake: 0,
+      })
+      if (Array.isArray(directData?.songs) && Array.isArray(directData?.merch)) {
+        writeCachedSnapshot({
+          songs: directData.songs,
+          merch: directData.merch,
+          siteCopy: directData.siteCopy ?? {},
+        })
+        return {
+          data: {
+            songs: directData.songs,
+            merch: directData.merch,
+            siteCopy: directData.siteCopy ?? {},
+            generatedAt: directData.generatedAt,
+          },
+          source: 'api',
+        }
+      }
+    } catch (err) {
+      if (err instanceof Error && err.message.startsWith('HTTP 404')) {
+        try {
+          const legacy = await fetchDirectLegacyBundle()
+          writeCachedSnapshot(legacy)
+          return { data: legacy, source: 'api' }
+        } catch {
+          // Fall through to cached snapshot
+        }
+      }
+    }
   }
 
-  return res.json() as Promise<T>
+  const cached = readCachedSnapshot()
+  if (cached) {
+    return {
+      data: {
+        songs: cached.songs,
+        merch: cached.merch,
+        siteCopy: cached.siteCopy,
+        generatedAt: cached.savedAt,
+      },
+      source: 'cache',
+    }
+  }
+
+  return {
+    data: { songs: SEED_SONGS, merch: SEED_MERCH, siteCopy: {} },
+    source: 'local',
+  }
 }
 
 export async function fetchSongs(): Promise<{ songs: Song[]; source: 'api' | 'local' }> {
   try {
     const songs = await apiFetch<Song[]>('/api/songs')
+    writeCachedSnapshot({ songs })
     return { songs, source: 'api' }
   } catch {
-    return { songs: SEED_SONGS, source: 'local' }
+    const cached = readCachedSnapshot()
+    return { songs: cached?.songs ?? SEED_SONGS, source: cached ? 'api' : 'local' }
   }
 }
 
 export async function fetchMerch(): Promise<{ merch: MerchItem[]; source: 'api' | 'local' }> {
   try {
     const merch = await apiFetch<MerchItem[]>('/api/merch')
+    writeCachedSnapshot({ merch })
     return { merch, source: 'api' }
   } catch {
-    return { merch: SEED_MERCH, source: 'local' }
+    const cached = readCachedSnapshot()
+    return { merch: cached?.merch ?? SEED_MERCH, source: cached ? 'api' : 'local' }
   }
 }
 
 export async function loginAdmin(username: string, password: string): Promise<AuthResponse> {
-  const data = await apiFetch<AuthResponse>('/api/auth/login', {
-    method: 'POST',
-    body: JSON.stringify({ username, password }),
-  })
+  const data = await apiFetch<AuthResponse>(
+    '/api/auth/login',
+    {
+      method: 'POST',
+      body: JSON.stringify({ username, password }),
+    },
+    { timeoutMs: 45000, retriesOnWake: 2 }
+  )
   setStoredToken(data.token)
   return data
 }
 
 export async function createSong(payload: CreateSongPayload): Promise<Song> {
-  return apiFetch<Song>('/api/admin/songs', {
-    method: 'POST',
-    body: JSON.stringify(payload),
-  })
+  const created = await apiFetch<Song>(
+    '/api/admin/songs',
+    {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    },
+    { timeoutMs: 45000, retriesOnWake: 1 }
+  )
+  scheduleEdgeCacheRefresh()
+  return created
 }
 
 export async function updateSong(id: number, payload: CreateSongPayload): Promise<Song> {
-  return apiFetch<Song>(`/api/admin/songs/${id}`, {
-    method: 'PUT',
-    body: JSON.stringify(payload),
-  })
+  const updated = await apiFetch<Song>(
+    `/api/admin/songs/${id}`,
+    {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    },
+    { timeoutMs: 45000, retriesOnWake: 1 }
+  )
+  scheduleEdgeCacheRefresh()
+  return updated
 }
 
 export async function deleteSong(id: number): Promise<void> {
-  return apiFetch<void>(`/api/admin/songs/${id}`, {
-    method: 'DELETE',
-  })
+  await apiFetch<void>(
+    `/api/admin/songs/${id}`,
+    {
+      method: 'DELETE',
+    },
+    { timeoutMs: 40000, retriesOnWake: 1 }
+  )
+  scheduleEdgeCacheRefresh()
 }
 
 export async function toggleSongFeatured(id: number, featured: boolean): Promise<Song> {
-  return apiFetch<Song>(`/api/admin/songs/${id}/featured`, {
-    method: 'PATCH',
-    body: JSON.stringify({ featured }),
-  })
+  const updated = await apiFetch<Song>(
+    `/api/admin/songs/${id}/featured`,
+    {
+      method: 'PATCH',
+      body: JSON.stringify({ featured }),
+    },
+    { timeoutMs: 40000, retriesOnWake: 1 }
+  )
+  scheduleEdgeCacheRefresh()
+  return updated
 }
 
 export async function updateSongOrder(id: number, displayOrder: number): Promise<Song> {
-  return apiFetch<Song>(`/api/admin/songs/${id}/order`, {
-    method: 'PATCH',
-    body: JSON.stringify({ displayOrder }),
-  })
+  const updated = await apiFetch<Song>(
+    `/api/admin/songs/${id}/order`,
+    {
+      method: 'PATCH',
+      body: JSON.stringify({ displayOrder }),
+    },
+    { timeoutMs: 40000, retriesOnWake: 1 }
+  )
+  scheduleEdgeCacheRefresh()
+  return updated
 }
 
 export async function createMerch(payload: CreateMerchPayload): Promise<MerchItem> {
-  return apiFetch<MerchItem>('/api/admin/merch', {
-    method: 'POST',
-    body: JSON.stringify(payload),
-  })
+  const created = await apiFetch<MerchItem>(
+    '/api/admin/merch',
+    {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    },
+    { timeoutMs: 45000, retriesOnWake: 1 }
+  )
+  scheduleEdgeCacheRefresh()
+  return created
 }
 
 export async function updateMerch(id: number, payload: CreateMerchPayload): Promise<MerchItem> {
-  return apiFetch<MerchItem>(`/api/admin/merch/${id}`, {
-    method: 'PUT',
-    body: JSON.stringify(payload),
-  })
+  const updated = await apiFetch<MerchItem>(
+    `/api/admin/merch/${id}`,
+    {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    },
+    { timeoutMs: 45000, retriesOnWake: 1 }
+  )
+  scheduleEdgeCacheRefresh()
+  return updated
 }
 
 export async function toggleMerchFeatured(id: number, featured: boolean): Promise<MerchItem> {
-  return apiFetch<MerchItem>(`/api/admin/merch/${id}/featured`, {
-    method: 'PATCH',
-    body: JSON.stringify({ featured }),
-  })
+  const updated = await apiFetch<MerchItem>(
+    `/api/admin/merch/${id}/featured`,
+    {
+      method: 'PATCH',
+      body: JSON.stringify({ featured }),
+    },
+    { timeoutMs: 40000, retriesOnWake: 1 }
+  )
+  scheduleEdgeCacheRefresh()
+  return updated
 }
 
 export async function updateMerchOrder(id: number, displayOrder: number): Promise<MerchItem> {
-  return apiFetch<MerchItem>(`/api/admin/merch/${id}/order`, {
-    method: 'PATCH',
-    body: JSON.stringify({ displayOrder }),
-  })
+  const updated = await apiFetch<MerchItem>(
+    `/api/admin/merch/${id}/order`,
+    {
+      method: 'PATCH',
+      body: JSON.stringify({ displayOrder }),
+    },
+    { timeoutMs: 40000, retriesOnWake: 1 }
+  )
+  scheduleEdgeCacheRefresh()
+  return updated
 }
 
 export async function deleteMerch(id: number): Promise<void> {
-  return apiFetch<void>(`/api/admin/merch/${id}`, {
-    method: 'DELETE',
-  })
+  await apiFetch<void>(
+    `/api/admin/merch/${id}`,
+    {
+      method: 'DELETE',
+    },
+    { timeoutMs: 40000, retriesOnWake: 1 }
+  )
+  scheduleEdgeCacheRefresh()
 }
 
 export async function fetchSiteCopy(): Promise<Record<string, string>> {
   try {
-    return await apiFetch<Record<string, string>>('/api/site-copy')
+    const copy = await apiFetch<Record<string, string>>('/api/site-copy')
+    writeCachedSnapshot({ siteCopy: copy })
+    return copy
   } catch {
-    return {}
+    return readCachedSnapshot()?.siteCopy ?? {}
   }
 }
 
 export async function saveSiteCopy(updates: Record<string, string>): Promise<Record<string, string>> {
-  return apiFetch<Record<string, string>>('/api/admin/site-copy', {
-    method: 'PUT',
-    body: JSON.stringify(updates),
-  })
+  const saved = await apiFetch<Record<string, string>>(
+    '/api/admin/site-copy',
+    {
+      method: 'PUT',
+      body: JSON.stringify(updates),
+    },
+    { timeoutMs: 45000, retriesOnWake: 1 }
+  )
+  scheduleEdgeCacheRefresh()
+  return saved
 }
