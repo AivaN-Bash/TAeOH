@@ -144,6 +144,8 @@ export async function ensureSchema(sql) {
         )
       `
       await sql`ALTER TABLE IF EXISTS public.merch_items ADD COLUMN IF NOT EXISTS category VARCHAR(60) NOT NULL DEFAULT 'Collectibles'`
+      await sql`ALTER TABLE IF EXISTS public.merch_items ADD COLUMN IF NOT EXISTS categories TEXT[]`
+      await sql`ALTER TABLE IF EXISTS public.merch_items ADD COLUMN IF NOT EXISTS statuses TEXT[]`
       await sql`ALTER TABLE IF EXISTS public.merch_items ADD COLUMN IF NOT EXISTS featured BOOLEAN NOT NULL DEFAULT TRUE`
       await sql`ALTER TABLE IF EXISTS public.merch_items ADD COLUMN IF NOT EXISTS display_order INTEGER NOT NULL DEFAULT 0`
 
@@ -206,14 +208,24 @@ export function mapSong(row) {
 }
 
 export function mapMerch(row) {
+  const fallbackCat = row.category || 'Collectibles'
+  const rawCats = Array.isArray(row.categories) ? row.categories.filter(Boolean) : []
+  const categories = rawCats.length > 0 ? rawCats.slice(0, 3) : [fallbackCat]
+
+  const fallbackStatus = row.status || 'PRE_ORDER'
+  const rawStatuses = Array.isArray(row.statuses) ? row.statuses.filter(Boolean) : []
+  const statuses = rawStatuses.length > 0 ? rawStatuses.slice(0, 3) : [fallbackStatus]
+
   return {
     id: Number(row.id),
     name: row.name,
     editionLabel: row.edition_label,
-    category: row.category || 'Collectibles',
+    category: categories[0] || fallbackCat,
+    categories,
     description: row.description,
     price: row.price,
-    status: row.status,
+    status: statuses[0] || fallbackStatus,
+    statuses,
     imageUrl: row.image_url,
     googleFormUrl: row.google_form_url,
     featured: Boolean(row.featured),

@@ -42,8 +42,20 @@ import {
   updateSong,
   updateSongOrder,
 } from '@/lib/api'
-import { MERCH_CATEGORIES, resolveMerchCategory } from '@/components/MerchSection'
-import type { MerchCategory, MerchItem, Song, SongCategory } from '@/types'
+import {
+  MERCH_CATEGORIES,
+  resolveMerchCategories,
+  resolveMerchStatuses,
+} from '@/components/MerchSection'
+import type { MerchCategory, MerchItem, MerchStatus, Song, SongCategory } from '@/types'
+
+const MERCH_STATUS_OPTIONS: readonly { id: MerchStatus; label: string }[] = [
+  { id: 'AVAILABLE', label: 'In Stock' },
+  { id: 'PRE_ORDER', label: 'Pre-Order Open' },
+  { id: 'LIMITED', label: 'Limited Edition' },
+  { id: 'COMING_SOON', label: 'Coming Soon' },
+  { id: 'SOLD_OUT', label: 'Sold Out' },
+]
 
 interface AdminModalProps {
   open: boolean
@@ -247,12 +259,13 @@ export function AdminModal({
           setStatusMsg(null)
           setTab('merch')
           setEditingMerchId(target.id)
+          setConfirmDelete(false)
           setMerchName(target.name)
           setEditionLabel(target.editionLabel)
-          setMerchCategory(resolveMerchCategory(target))
+          setMerchSelectedCategories(resolveMerchCategories(target, activeMerchCategories))
           setMerchDesc(target.description)
           setPrice(target.price)
-          setMerchStatus(target.status)
+          setMerchSelectedStatuses(resolveMerchStatuses(target))
           setMerchImageUrl(target.imageUrl)
           setGoogleFormUrl(target.googleFormUrl)
           setMerchShowOnHome(target.featured ?? true)
@@ -393,10 +406,10 @@ export function AdminModal({
   // Merch form state
   const [merchName, setMerchName] = useState('')
   const [editionLabel, setEditionLabel] = useState('LIMITED EDITION')
-  const [merchCategory, setMerchCategory] = useState<MerchCategory>('Collectibles')
+  const [merchSelectedCategories, setMerchSelectedCategories] = useState<MerchCategory[]>(['Collectibles'])
   const [merchDesc, setMerchDesc] = useState('')
   const [price, setPrice] = useState('฿290 THB')
-  const [merchStatus, setMerchStatus] = useState<MerchItem['status']>('PRE_ORDER')
+  const [merchSelectedStatuses, setMerchSelectedStatuses] = useState<MerchStatus[]>(['PRE_ORDER'])
   const [merchImageUrl, setMerchImageUrl] = useState('')
   const [googleFormUrl, setGoogleFormUrl] = useState('')
   const [merchShowOnHome, setMerchShowOnHome] = useState(true)
@@ -407,6 +420,27 @@ export function AdminModal({
   const activeMerchCategories = propMerchCategories && propMerchCategories.length > 0
     ? propMerchCategories
     : [...MERCH_CATEGORIES]
+
+  const toggleMerchStatusPill = (st: MerchStatus) => {
+    setMerchSelectedStatuses(prev => {
+      if (prev.includes(st)) {
+        return prev.length > 1 ? prev.filter(x => x !== st) : prev
+      }
+      if (prev.length >= 3) return prev
+      return [...prev, st]
+    })
+  }
+
+  const toggleMerchCategoryPill = (cat: MerchCategory) => {
+    setMerchSelectedCategories(prev => {
+      const exists = prev.some(c => c.toLowerCase() === cat.toLowerCase())
+      if (exists) {
+        return prev.length > 1 ? prev.filter(c => c.toLowerCase() !== cat.toLowerCase()) : prev
+      }
+      if (prev.length >= 3) return prev
+      return [...prev, cat]
+    })
+  }
 
   if (!open) return null
 
@@ -433,10 +467,10 @@ export function AdminModal({
     setConfirmDelete(false)
     setMerchName('')
     setEditionLabel('LIMITED EDITION')
-    setMerchCategory('Collectibles')
+    setMerchSelectedCategories([activeMerchCategories[0] || 'Collectibles'])
     setMerchDesc('')
     setPrice('฿290 THB')
-    setMerchStatus('PRE_ORDER')
+    setMerchSelectedStatuses(['PRE_ORDER'])
     setMerchImageUrl('')
     setGoogleFormUrl('')
     setMerchShowOnHome(true)
@@ -446,6 +480,7 @@ export function AdminModal({
   const startEditSong = (song: Song) => {
     setErrorMsg(null)
     setStatusMsg(null)
+    setConfirmDelete(false)
     setTab('songs')
     setEditingSongId(song.id)
     setTitle(song.title)
@@ -468,14 +503,15 @@ export function AdminModal({
   const startEditMerch = (item: MerchItem) => {
     setErrorMsg(null)
     setStatusMsg(null)
+    setConfirmDelete(false)
     setTab('merch')
     setEditingMerchId(item.id)
     setMerchName(item.name)
     setEditionLabel(item.editionLabel)
-    setMerchCategory(resolveMerchCategory(item))
+    setMerchSelectedCategories(resolveMerchCategories(item, activeMerchCategories))
     setMerchDesc(item.description)
     setPrice(item.price)
-    setMerchStatus(item.status)
+    setMerchSelectedStatuses(resolveMerchStatuses(item))
     setMerchImageUrl(item.imageUrl)
     setGoogleFormUrl(item.googleFormUrl)
     setMerchShowOnHome(item.featured ?? true)
@@ -619,13 +655,25 @@ export function AdminModal({
 
     const finalImg = merchImageUrl || '/images/Merch_1.jpg'
     const parsedOrder = merchOrder.trim() ? parseInt(merchOrder.trim(), 10) : undefined
+    const cleanCats = merchSelectedCategories.length > 0 ? merchSelectedCategories.slice(0, 3) : ['Collectibles']
+    const cleanStatuses: MerchStatus[] =
+      merchSelectedStatuses.length > 0 ? merchSelectedStatuses.slice(0, 3) : ['PRE_ORDER']
+    const primaryStatus: MerchStatus = cleanStatuses.includes('SOLD_OUT')
+      ? 'SOLD_OUT'
+      : cleanStatuses.includes('COMING_SOON')
+        ? 'COMING_SOON'
+        : cleanStatuses.includes('LIMITED')
+          ? 'LIMITED'
+          : cleanStatuses[0]
     const payload = {
       name: merchName,
       editionLabel,
-      category: merchCategory,
+      category: cleanCats[0],
+      categories: cleanCats,
       description: merchDesc,
       price,
-      status: merchStatus,
+      status: primaryStatus,
+      statuses: cleanStatuses,
       imageUrl: finalImg,
       googleFormUrl,
       featured: merchShowOnHome,
@@ -1203,15 +1251,15 @@ export function AdminModal({
                           setView('list')
                           await handleDeleteSong(idToDelete)
                         }}
-                        className="inline-flex h-11 flex-1 items-center justify-center gap-1.5 rounded-full bg-red-600 text-[13px] font-semibold text-white transition hover:bg-red-700 disabled:opacity-50"
+                        className="inline-flex h-12 flex-1 items-center justify-center gap-2 rounded-full border-2 border-[#7f1d1d] bg-[#b91c1c] text-[13.5px] font-bold text-white shadow-sm ring-2 ring-red-200 transition hover:bg-[#991b1b] disabled:opacity-50"
                       >
                         <Trash2Icon className="h-4 w-4" />
-                        Confirm Delete Song
+                        Yes, Permanently Delete Song
                       </button>
                       <button
                         type="button"
                         onClick={() => setConfirmDelete(false)}
-                        className="inline-flex h-11 items-center justify-center rounded-full bg-[#f5f5f7] px-5 text-[13px] font-semibold text-[#1d1d1f] transition hover:bg-[#e8e8ed]"
+                        className="inline-flex h-12 items-center justify-center rounded-full border border-[#d2d2d7] bg-[#f5f5f7] px-5 text-[13px] font-semibold text-[#1d1d1f] transition hover:bg-[#e8e8ed]"
                       >
                         Cancel
                       </button>
@@ -1221,7 +1269,7 @@ export function AdminModal({
                       type="button"
                       disabled={loading}
                       onClick={() => setConfirmDelete(true)}
-                      className="inline-flex h-11 w-full items-center justify-center gap-1.5 rounded-full border border-red-200 bg-red-50/70 text-[13px] font-semibold text-red-600 transition hover:border-red-300 hover:bg-red-100 disabled:opacity-50"
+                      className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-full bg-[#dc2626] text-[13.5px] font-bold text-white shadow-sm transition hover:bg-[#b91c1c] disabled:opacity-50"
                     >
                       <Trash2Icon className="h-4 w-4" />
                       Delete Song
@@ -1337,63 +1385,99 @@ export function AdminModal({
                   />
                 </div>
 
-                <div className="grid grid-cols-2 gap-3">
-                  <div>
-                    <label className="mb-1.5 block text-[13px] font-medium text-[#1d1d1f]">
-                      Price
-                    </label>
-                    <input
-                      required
-                      value={price}
-                      onChange={e => setPrice(e.target.value)}
-                      className="h-11 w-full rounded-2xl border border-[#d2d2d7] bg-[#fbfbfd] px-4 text-[14px] focus:border-[#a288c7] focus:bg-white focus:outline-none"
-                    />
-                  </div>
-                  <div>
-                    <label className="mb-1.5 block text-[13px] font-medium text-[#1d1d1f]">
-                      Status
-                    </label>
-                    <select
-                      value={merchStatus}
-                      onChange={e => setMerchStatus(e.target.value as MerchItem['status'])}
-                      className="h-11 w-full rounded-2xl border border-[#d2d2d7] bg-[#fbfbfd] px-3.5 text-[14px] focus:border-[#a288c7] focus:bg-white focus:outline-none"
-                    >
-                      <option value="PRE_ORDER">Pre-Order Open</option>
-                      <option value="AVAILABLE">In Stock</option>
-                      <option value="LIMITED">Limited Edition</option>
-                      <option value="COMING_SOON">Coming Soon</option>
-                      <option value="SOLD_OUT">Sold Out</option>
-                    </select>
-                  </div>
+                <div>
+                  <label className="mb-1.5 block text-[13px] font-medium text-[#1d1d1f]">
+                    Price
+                  </label>
+                  <input
+                    required
+                    value={price}
+                    onChange={e => setPrice(e.target.value)}
+                    className="h-11 w-full rounded-2xl border border-[#d2d2d7] bg-[#fbfbfd] px-4 text-[14px] focus:border-[#a288c7] focus:bg-white focus:outline-none"
+                  />
                 </div>
 
                 <div>
-                  <label className="mb-2 block text-[13px] font-medium text-[#1d1d1f]">
-                    Merch Type <span className="font-normal text-[#6e6e73]">(select, add, or remove types)</span>
-                  </label>
+                  <div className="mb-2 flex items-center justify-between gap-2">
+                    <label className="block text-[13px] font-medium text-[#1d1d1f]">
+                      Status <span className="font-normal text-[#6e6e73]">(pick 1 to 3 — 1 is fine too)</span>
+                    </label>
+                    <span className="rounded-full bg-[#f2eef8] px-2.5 py-0.5 text-[11px] font-semibold text-[#6f5894] tabular-nums">
+                      {merchSelectedStatuses.length} / 3 selected
+                    </span>
+                  </div>
                   <div className="flex flex-wrap gap-1.5">
-                    {(merchCategory === 'Out of Date'
+                    {MERCH_STATUS_OPTIONS.map(opt => {
+                      const selected = merchSelectedStatuses.includes(opt.id)
+                      const atMax = !selected && merchSelectedStatuses.length >= 3
+                      return (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          disabled={atMax}
+                          onClick={() => toggleMerchStatusPill(opt.id)}
+                          className={`rounded-full px-3.5 py-1.5 text-[12px] font-semibold not-italic transition ${
+                            selected
+                              ? opt.id === 'LIMITED'
+                                ? 'border border-[#a288c7] bg-gradient-to-r from-[#F8CBE0] via-[#D8B4E8] to-[#B8D4EE] text-[#2A1E35] shadow-xs'
+                                : opt.id === 'SOLD_OUT'
+                                  ? 'bg-[#1d1d1f] text-white shadow-xs'
+                                  : 'bg-[#a288c7] text-white shadow-xs'
+                              : atMax
+                                ? 'cursor-not-allowed bg-[#f5f5f7] text-[#6e6e73]/40'
+                                : 'bg-[#f5f5f7] text-[#6e6e73] hover:bg-[#e8e8ed] hover:text-[#1d1d1f]'
+                          }`}
+                        >
+                          {opt.label}
+                        </button>
+                      )
+                    })}
+                  </div>
+                  <p className="mt-1.5 text-[11px] text-[#6e6e73]">
+                    Combine freely — e.g. <span className="font-semibold">Limited Edition + In Stock</span>,{' '}
+                    <span className="font-semibold">Limited Edition + Sold Out</span>, or a single status.
+                  </p>
+                </div>
+
+                <div>
+                  <div className="mb-2 flex items-center justify-between gap-2">
+                    <label className="block text-[13px] font-medium text-[#1d1d1f]">
+                      Merch Type <span className="font-normal text-[#6e6e73]">(pick 1 to 3, add, or remove)</span>
+                    </label>
+                    <span className="rounded-full bg-[#f2eef8] px-2.5 py-0.5 text-[11px] font-semibold text-[#6f5894] tabular-nums">
+                      {merchSelectedCategories.length} / 3 selected
+                    </span>
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {(merchSelectedCategories.some(c => c === 'Out of Date')
                       ? [...activeMerchCategories, 'Out of Date']
                       : activeMerchCategories
                     ).map(cat => {
                       const isOutOfDate = cat === 'Out of Date'
+                      const selected = merchSelectedCategories.some(
+                        c => c.toLowerCase() === cat.toLowerCase()
+                      )
+                      const atMax = !selected && merchSelectedCategories.length >= 3
                       return (
                         <span
                           key={cat}
-                          className={`inline-flex items-center gap-1 rounded-full pl-3.5 pr-1.5 py-1 text-[12px] font-semibold not-italic transition ${
-                            merchCategory === cat
+                          className={`inline-flex items-center gap-1 rounded-full py-1 pr-1.5 pl-3.5 text-[12px] font-semibold not-italic transition ${
+                            selected
                               ? isOutOfDate
                                 ? 'bg-amber-500 text-white shadow-xs'
                                 : 'bg-[#a288c7] text-white shadow-xs'
                               : isOutOfDate
-                                ? 'bg-amber-50 text-amber-700 border border-amber-200'
-                                : 'bg-[#f5f5f7] text-[#6e6e73] hover:bg-[#e8e8ed] hover:text-[#1d1d1f]'
+                                ? 'border border-amber-200 bg-amber-50 text-amber-700'
+                                : atMax
+                                  ? 'bg-[#f5f5f7] text-[#6e6e73]/40'
+                                  : 'bg-[#f5f5f7] text-[#6e6e73] hover:bg-[#e8e8ed] hover:text-[#1d1d1f]'
                           }`}
                         >
                           <button
                             type="button"
-                            onClick={() => setMerchCategory(cat)}
-                            className="pr-1.5 leading-none"
+                            disabled={atMax}
+                            onClick={() => toggleMerchCategoryPill(cat)}
+                            className={`pr-1.5 leading-none ${atMax ? 'cursor-not-allowed' : ''}`}
                           >
                             {cat}
                           </button>
@@ -1409,7 +1493,12 @@ export function AdminModal({
                                 setErrorMsg(null)
                                 try {
                                   const moved = await onSaveMerchCategories(next, cat)
-                                  if (merchCategory === cat) setMerchCategory('Out of Date')
+                                  setMerchSelectedCategories(prev => {
+                                    const filtered = prev.filter(
+                                      c => c.toLowerCase() !== cat.toLowerCase()
+                                    )
+                                    return filtered.length > 0 ? filtered : ['Out of Date']
+                                  })
                                   setStatusMsg(
                                     moved > 0
                                       ? `Removed "${cat}" — ${moved} item(s) moved to Out of Date.`
@@ -1423,9 +1512,9 @@ export function AdminModal({
                                 }
                               }}
                               className={`grid h-5 w-5 place-items-center rounded-full transition ${
-                                merchCategory === cat
-                                  ? 'hover:bg-white/25 text-white/90'
-                                  : 'hover:bg-red-100 hover:text-red-600 text-[#6e6e73]'
+                                selected
+                                  ? 'text-white/90 hover:bg-white/25'
+                                  : 'text-[#6e6e73] hover:bg-red-100 hover:text-red-600'
                               }`}
                             >
                               <XIcon className="h-3 w-3" />
@@ -1447,14 +1536,16 @@ export function AdminModal({
                             const trimmed = newMerchTypeInput.trim()
                             if (!trimmed || savingTypes) return
                             if (activeMerchCategories.some(c => c.toLowerCase() === trimmed.toLowerCase())) {
-                              setMerchCategory(trimmed)
+                              toggleMerchCategoryPill(trimmed)
                               setNewMerchTypeInput('')
                               return
                             }
                             setSavingTypes(true)
                             void onSaveMerchCategories([...activeMerchCategories, trimmed])
                               .then(() => {
-                                setMerchCategory(trimmed)
+                                setMerchSelectedCategories(prev =>
+                                  prev.length < 3 ? [...prev, trimmed] : [prev[0], prev[1], trimmed]
+                                )
                                 setNewMerchTypeInput('')
                                 setStatusMsg(`Added merch type "${trimmed}".`)
                               })
@@ -1474,7 +1565,7 @@ export function AdminModal({
                           const trimmed = newMerchTypeInput.trim()
                           if (!trimmed || savingTypes) return
                           if (activeMerchCategories.some(c => c.toLowerCase() === trimmed.toLowerCase())) {
-                            setMerchCategory(trimmed)
+                            toggleMerchCategoryPill(trimmed)
                             setNewMerchTypeInput('')
                             return
                           }
@@ -1482,7 +1573,9 @@ export function AdminModal({
                           setErrorMsg(null)
                           try {
                             await onSaveMerchCategories([...activeMerchCategories, trimmed])
-                            setMerchCategory(trimmed)
+                            setMerchSelectedCategories(prev =>
+                              prev.length < 3 ? [...prev, trimmed] : [prev[0], prev[1], trimmed]
+                            )
                             setNewMerchTypeInput('')
                             setStatusMsg(`Added merch type "${trimmed}".`)
                           } catch (err) {
@@ -1589,15 +1682,15 @@ export function AdminModal({
                           setView('list')
                           await handleDeleteMerch(idToDelete)
                         }}
-                        className="inline-flex h-11 flex-1 items-center justify-center gap-1.5 rounded-full bg-red-600 text-[13px] font-semibold text-white transition hover:bg-red-700 disabled:opacity-50"
+                        className="inline-flex h-12 flex-1 items-center justify-center gap-2 rounded-full border-2 border-[#7f1d1d] bg-[#b91c1c] text-[13.5px] font-bold text-white shadow-sm ring-2 ring-red-200 transition hover:bg-[#991b1b] disabled:opacity-50"
                       >
                         <Trash2Icon className="h-4 w-4" />
-                        Confirm Delete Merch
+                        Yes, Permanently Delete Merch
                       </button>
                       <button
                         type="button"
                         onClick={() => setConfirmDelete(false)}
-                        className="inline-flex h-11 items-center justify-center rounded-full bg-[#f5f5f7] px-5 text-[13px] font-semibold text-[#1d1d1f] transition hover:bg-[#e8e8ed]"
+                        className="inline-flex h-12 items-center justify-center rounded-full border border-[#d2d2d7] bg-[#f5f5f7] px-5 text-[13px] font-semibold text-[#1d1d1f] transition hover:bg-[#e8e8ed]"
                       >
                         Cancel
                       </button>
@@ -1607,7 +1700,7 @@ export function AdminModal({
                       type="button"
                       disabled={loading}
                       onClick={() => setConfirmDelete(true)}
-                      className="inline-flex h-11 w-full items-center justify-center gap-1.5 rounded-full border border-red-200 bg-red-50/70 text-[13px] font-semibold text-red-600 transition hover:border-red-300 hover:bg-red-100 disabled:opacity-50"
+                      className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-full bg-[#dc2626] text-[13.5px] font-bold text-white shadow-sm transition hover:bg-[#b91c1c] disabled:opacity-50"
                     >
                       <Trash2Icon className="h-4 w-4" />
                       Delete Merch

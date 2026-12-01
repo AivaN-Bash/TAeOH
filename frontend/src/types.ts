@@ -17,14 +17,18 @@ export interface Song {
 
 export type MerchCategory = string
 
+export type MerchStatus = 'AVAILABLE' | 'PRE_ORDER' | 'LIMITED' | 'COMING_SOON' | 'SOLD_OUT'
+
 export interface MerchItem {
   id: number
   name: string
   editionLabel: string
   category?: string
+  categories?: MerchCategory[]
   description: string
   price: string
-  status: 'AVAILABLE' | 'PRE_ORDER' | 'LIMITED' | 'COMING_SOON' | 'SOLD_OUT'
+  status: MerchStatus
+  statuses?: MerchStatus[]
   imageUrl: string
   googleFormUrl: string
   featured?: boolean
@@ -55,9 +59,11 @@ export interface CreateMerchPayload {
   name: string
   editionLabel: string
   category?: string
+  categories?: MerchCategory[]
   description: string
   price: string
-  status: MerchItem['status']
+  status: MerchStatus
+  statuses?: MerchStatus[]
   imageUrl: string
   googleFormUrl: string
   featured?: boolean

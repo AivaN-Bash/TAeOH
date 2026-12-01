@@ -28,10 +28,72 @@ import {
   OUT_OF_DATE_MERCH_CATEGORY,
   type SiteCopy,
 } from '@/data/siteCopy'
-import type { MerchCategory, MerchItem } from '@/types'
+import type { MerchCategory, MerchItem, MerchStatus } from '@/types'
 import { cn } from '@/lib/utils'
 
 export const MERCH_CATEGORIES: readonly string[] = DEFAULT_MERCH_CATEGORIES
+
+const VALID_STATUS_SET = new Set<MerchStatus>([
+  'AVAILABLE',
+  'PRE_ORDER',
+  'LIMITED',
+  'COMING_SOON',
+  'SOLD_OUT',
+])
+
+const DISPLAY_STATUS_ORDER: readonly MerchStatus[] = [
+  'AVAILABLE',
+  'PRE_ORDER',
+  'COMING_SOON',
+  'SOLD_OUT',
+  'LIMITED',
+]
+
+/**
+ * Resolves 1..3 statuses for a merch item without forcing LIMITED to be AVAILABLE.
+ */
+export function resolveMerchStatuses(
+  item: Pick<MerchItem, 'status' | 'statuses'>
+): MerchStatus[] {
+  const raw = Array.isArray(item.statuses) && item.statuses.length > 0 ? item.statuses : [item.status]
+  const unique: MerchStatus[] = []
+  for (const s of raw) {
+    if (VALID_STATUS_SET.has(s) && !unique.includes(s)) {
+      unique.push(s)
+    }
+    if (unique.length >= 3) break
+  }
+  const fallback = unique.length > 0 ? unique : (['PRE_ORDER'] as MerchStatus[])
+  return [...fallback].sort(
+    (a, b) => DISPLAY_STATUS_ORDER.indexOf(a) - DISPLAY_STATUS_ORDER.indexOf(b)
+  )
+}
+
+/**
+ * Resolves 1..3 merch categories/types for an item, falling back to single resolveMerchCategory.
+ */
+export function resolveMerchCategories(
+  item: Pick<MerchItem, 'name' | 'editionLabel' | 'description' | 'category' | 'categories'>,
+  activeCategories: readonly string[] = DEFAULT_MERCH_CATEGORIES
+): MerchCategory[] {
+  if (Array.isArray(item.categories) && item.categories.length > 0) {
+    const clean: string[] = []
+    for (const raw of item.categories) {
+      const s = typeof raw === 'string' ? raw.trim() : ''
+      if (!s) continue
+      const normalized =
+        s.toLowerCase() === OUT_OF_DATE_MERCH_CATEGORY.toLowerCase()
+          ? OUT_OF_DATE_MERCH_CATEGORY
+          : s
+      if (!clean.some(c => c.toLowerCase() === normalized.toLowerCase())) {
+        clean.push(normalized)
+      }
+      if (clean.length >= 3) break
+    }
+    if (clean.length > 0) return clean
+  }
+  return [resolveMerchCategory(item, activeCategories)]
+}
 
 /**
  * Resolves an item's category using its saved category first (preserving custom types and "Out of Date"),
@@ -320,20 +382,18 @@ export function MerchSection({
   }, [sortOpen])
 
   // Compute live counts per category (scoped to current statusFilter so counts never lie!)
-  // LIMITED items are in-stock drops, so they also appear under the "In Stock" (AVAILABLE) filter.
+  // Matches any item whose 1..3 selected statuses include statusFilter (LIMITED is NOT forced into AVAILABLE).
   const statusScopedItems = useMemo(() => {
     if (mode !== 'page' || statusFilter === 'ALL') return items
-    if (statusFilter === 'AVAILABLE') {
-      return items.filter(item => item.status === 'AVAILABLE' || item.status === 'LIMITED')
-    }
-    return items.filter(item => item.status === statusFilter)
+    return items.filter(item => resolveMerchStatuses(item).includes(statusFilter))
   }, [items, mode, statusFilter])
 
   const allCategoryCounts = useMemo(() => {
     const counts = new Map<MerchCategory, number>()
     for (const item of items) {
-      const cat = resolveMerchCategory(item, activeMerchCategories)
-      counts.set(cat, (counts.get(cat) ?? 0) + 1)
+      for (const cat of resolveMerchCategories(item, activeMerchCategories)) {
+        counts.set(cat, (counts.get(cat) ?? 0) + 1)
+      }
     }
     return counts
   }, [items, activeMerchCategories])
@@ -341,8 +401,9 @@ export function MerchSection({
   const categoryCounts = useMemo(() => {
     const counts = new Map<MerchCategory, number>()
     for (const item of statusScopedItems) {
-      const cat = resolveMerchCategory(item, activeMerchCategories)
-      counts.set(cat, (counts.get(cat) ?? 0) + 1)
+      for (const cat of resolveMerchCategories(item, activeMerchCategories)) {
+        counts.set(cat, (counts.get(cat) ?? 0) + 1)
+      }
     }
     return counts
   }, [statusScopedItems, activeMerchCategories])
@@ -375,7 +436,9 @@ export function MerchSection({
     const filtered = statusScopedItems.filter(item =>
       categoryFilter === 'ALL'
         ? true
-        : resolveMerchCategory(item, activeMerchCategories) === categoryFilter
+        : resolveMerchCategories(item, activeMerchCategories).some(
+            c => c.toLowerCase() === categoryFilter.toLowerCase()
+          )
     )
     const copy = [...filtered]
     switch (sortBy) {
@@ -533,12 +596,11 @@ export function MerchSection({
                 {STATUS_TABS.map(tab => {
                   const Icon = tab.icon
                   const active = statusFilter === tab.id
+                  const tid = tab.id
                   const statusCount =
-                    tab.id === 'ALL'
+                    tid === 'ALL'
                       ? items.length
-                      : tab.id === 'AVAILABLE'
-                        ? items.filter(m => m.status === 'AVAILABLE' || m.status === 'LIMITED').length
-                        : items.filter(m => m.status === tab.id).length
+                      : items.filter(m => resolveMerchStatuses(m).includes(tid)).length
                   return (
                     <button
                       key={tab.id}
@@ -852,12 +914,21 @@ export function MerchSection({
           <div className="grid grid-cols-1 gap-8 lg:grid-cols-2">
             {displayedItems.map((item, idx) => {
               const num = String(idx + 1).padStart(2, '0')
-              const isSoldOut = item.status === 'SOLD_OUT'
-              const isComingSoon = item.status === 'COMING_SOON'
-              const isLimited = item.status === 'LIMITED'
-              const visual = STATUS_VISUAL[item.status] ?? STATUS_VISUAL.PRE_ORDER
-              const itemCategory = resolveMerchCategory(item, activeMerchCategories)
-              const isOutOfDateCat = itemCategory === OUT_OF_DATE_MERCH_CATEGORY
+              const itemStatuses = resolveMerchStatuses(item)
+              const isSoldOut = itemStatuses.includes('SOLD_OUT')
+              const isComingSoon = !isSoldOut && itemStatuses.includes('COMING_SOON')
+              const isLimited = itemStatuses.includes('LIMITED')
+              const primaryVisualKey: MerchStatus = isSoldOut
+                ? 'SOLD_OUT'
+                : isComingSoon
+                  ? 'COMING_SOON'
+                  : isLimited
+                    ? 'LIMITED'
+                    : itemStatuses.includes('PRE_ORDER')
+                      ? 'PRE_ORDER'
+                      : 'AVAILABLE'
+              const visual = STATUS_VISUAL[primaryVisualKey] ?? STATUS_VISUAL.PRE_ORDER
+              const itemCategories = resolveMerchCategories(item, activeMerchCategories)
               return (
                 <article
                   key={item.id}
@@ -879,38 +950,49 @@ export function MerchSection({
                       isLimited && 'overflow-hidden rounded-[20px] bg-white'
                     )}
                   >
-                    <div className="flex items-center justify-between gap-2 border-b border-[#1d1d1f]/10 px-6 py-4">
-                      <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#1d1d1f]/10 px-5 py-3.5 sm:px-6 sm:py-4">
+                      <div className="flex flex-wrap items-center gap-1.5">
                         <span className="inline-flex shrink-0 -skew-x-6 whitespace-nowrap rounded-md bg-[#1d1d1f] px-2.5 py-1 text-[11px] font-bold tracking-[0.12em] text-white tabular-nums uppercase">
                           MERCH {num}
                         </span>
-                        <span
-                          className={cn(
-                            'rounded-full px-2.5 py-1 text-[10.5px] font-semibold not-italic',
-                            isOutOfDateCat
-                              ? 'border border-amber-300 bg-amber-50 text-amber-800'
-                              : 'bg-[#f5f5f7] text-[#6e6e73]'
-                          )}
-                        >
-                          {itemCategory}
-                        </span>
-                      </div>
-                      {isLimited ? (
-                        <div className="flex shrink-0 items-center gap-1.5">
-                          <span className={cn('rounded-full px-3 py-1 text-[11px] font-semibold', STATUS_VISUAL.AVAILABLE.pillClass)}>
-                            {STATUS_BADGE.AVAILABLE}
-                          </span>
-                          <span className="p5-prism-pill inline-flex shrink-0">
-                            <span className="rounded-full bg-gradient-to-r from-[#FDF1F6] via-[#F3EAF9] to-[#EDF4FC] px-3 py-1 text-[11px] leading-none font-semibold text-[#2A1E35]">
-                              {STATUS_BADGE[item.status]}
+                        {itemCategories.map(cat => {
+                          const isOutOfDateCat = cat === OUT_OF_DATE_MERCH_CATEGORY
+                          return (
+                            <span
+                              key={cat}
+                              className={cn(
+                                'rounded-full px-2.5 py-1 text-[10.5px] font-semibold not-italic',
+                                isOutOfDateCat
+                                  ? 'border border-amber-300 bg-amber-50 text-amber-800'
+                                  : 'bg-[#f5f5f7] text-[#6e6e73]'
+                              )}
+                            >
+                              {cat}
                             </span>
-                          </span>
-                        </div>
-                      ) : (
-                        <span className={cn('shrink-0 rounded-full px-3 py-1 text-[11px] font-semibold', visual.pillClass)}>
-                          {STATUS_BADGE[item.status]}
-                        </span>
-                      )}
+                          )
+                        })}
+                      </div>
+                      <div className="flex flex-wrap items-center justify-end gap-1.5">
+                        {itemStatuses.map(st =>
+                          st === 'LIMITED' ? (
+                            <span key={st} className="p5-prism-pill inline-flex shrink-0">
+                              <span className="rounded-full bg-gradient-to-r from-[#FDF1F6] via-[#F3EAF9] to-[#EDF4FC] px-3 py-1 text-[11px] leading-none font-semibold text-[#2A1E35]">
+                                {STATUS_BADGE[st]}
+                              </span>
+                            </span>
+                          ) : (
+                            <span
+                              key={st}
+                              className={cn(
+                                'shrink-0 rounded-full px-3 py-1 text-[11px] font-semibold',
+                                STATUS_VISUAL[st].pillClass
+                              )}
+                            >
+                              {STATUS_BADGE[st]}
+                            </span>
+                          )
+                        )}
+                      </div>
                     </div>
 
                     <div className="relative aspect-[16/10] w-full overflow-hidden bg-[#1d1d1f]">
@@ -923,10 +1005,24 @@ export function MerchSection({
                       />
                       <div className={cn('pointer-events-none absolute inset-0', visual.scrimClass)} />
 
+                      {/* If item is LIMITED + (SOLD_OUT or COMING_SOON), keep LIMITED corner badge while showing centered overlay */}
+                      {isLimited && visual.centered && (
+                        <span className="p5-prism-badge pointer-events-none absolute top-3.5 left-4 z-10 inline-flex -skew-x-6 sm:top-4 sm:left-5">
+                          <span
+                            className={cn(
+                              'font-impact inline-flex items-center rounded-[9.5px] px-4 py-1.5 text-[16px] leading-none tracking-[0.07em] uppercase sm:px-4 sm:py-1.5 sm:text-[19px]',
+                              STATUS_VISUAL.LIMITED.frameClass
+                            )}
+                          >
+                            {STATUS_VISUAL.LIMITED.stamp}
+                          </span>
+                        </span>
+                      )}
+
                       {/* Status-Matched Impact-Font Frame Stamp */}
                       {visual.centered ? (
                         <div
-                          aria-label={STATUS_BADGE[item.status]}
+                          aria-label={STATUS_BADGE[primaryVisualKey]}
                           className="pointer-events-none absolute inset-0 flex items-center justify-center"
                         >
                           <span

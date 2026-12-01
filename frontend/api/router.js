@@ -398,18 +398,35 @@ export default async function handler(req, res) {
         if (!fromCat || !toCat) {
           return res.status(400).json({ error: 'fromCategory and toCategory are required' })
         }
-        if (itemIds.length > 0) {
-          await sql`
-            UPDATE public.merch_items
-            SET category = ${toCat}, updated_at = NOW()
-            WHERE LOWER(TRIM(category)) = LOWER(${fromCat}) OR id = ANY(${itemIds})
-          `
-        } else {
-          await sql`
-            UPDATE public.merch_items
-            SET category = ${toCat}, updated_at = NOW()
-            WHERE LOWER(TRIM(category)) = LOWER(${fromCat})
-          `
+        const idSet = new Set(itemIds)
+        const allRows = await sql`SELECT * FROM public.merch_items ORDER BY display_order ASC, id ASC`
+        for (const r of allRows) {
+          const curCats =
+            Array.isArray(r.categories) && r.categories.length > 0
+              ? r.categories.map(c => String(c).trim()).filter(Boolean)
+              : [String(r.category || 'Collectibles').trim()]
+          const hasMatch =
+            idSet.has(Number(r.id)) ||
+            curCats.some(c => c.toLowerCase() === fromCat.toLowerCase()) ||
+            String(r.category || '').trim().toLowerCase() === fromCat.toLowerCase()
+
+          if (hasMatch) {
+            const replaced = []
+            for (const c of curCats) {
+              const nextC = c.toLowerCase() === fromCat.toLowerCase() ? toCat : c
+              if (!replaced.some(x => x.toLowerCase() === nextC.toLowerCase())) {
+                replaced.push(nextC)
+              }
+            }
+            const finalCats = replaced.length > 0 ? replaced.slice(0, 3) : [toCat]
+            await sql`
+              UPDATE public.merch_items
+              SET category = ${finalCats[0]},
+                  categories = ${finalCats},
+                  updated_at = NOW()
+              WHERE id = ${r.id}
+            `
+          }
         }
         const all = await sql`SELECT * FROM public.merch_items ORDER BY display_order ASC, id ASC`
         return res.status(200).json(all.map(mapMerch))
@@ -422,7 +439,10 @@ export default async function handler(req, res) {
 
         const isFeatured = b.featured === undefined || b.featured === null ? true : Boolean(b.featured)
         const editionLabel = String(b.editionLabel || '').trim() || 'LIMITED EDITION'
-        const category = String(b.category || '').trim() || 'Collectibles'
+        const categories = normalizeMerchCategories(b.categories, b.category)
+        const statuses = normalizeMerchStatuses(b.statuses, b.status)
+        const primaryCategory = categories[0]
+        const primaryStatus = pickPrimaryMerchStatus(statuses)
 
         let displayOrder = HIDDEN_ORDER
         if (isFeatured) {
@@ -436,12 +456,12 @@ export default async function handler(req, res) {
 
         const inserted = await sql`
           INSERT INTO public.merch_items (
-            name, edition_label, category, description, price, status,
-            image_url, google_form_url, featured, display_order, created_at, updated_at
+            name, edition_label, category, categories, description, price,
+            status, statuses, image_url, google_form_url, featured, display_order, created_at, updated_at
           ) VALUES (
-            ${b.name.trim()}, ${editionLabel}, ${category}, ${b.description.trim()},
-            ${b.price.trim()}, ${b.status.trim()}, ${b.imageUrl.trim()},
-            ${b.googleFormUrl.trim()}, ${isFeatured}, ${displayOrder},
+            ${b.name.trim()}, ${editionLabel}, ${primaryCategory}, ${categories},
+            ${b.description.trim()}, ${b.price.trim()}, ${primaryStatus}, ${statuses},
+            ${b.imageUrl.trim()}, ${b.googleFormUrl.trim()}, ${isFeatured}, ${displayOrder},
             NOW(), NOW()
           )
           RETURNING *
@@ -472,7 +492,10 @@ export default async function handler(req, res) {
           const wasFeatured = Boolean(existing.featured)
           const nextFeatured = b.featured !== undefined && b.featured !== null ? Boolean(b.featured) : wasFeatured
           const editionLabel = String(b.editionLabel || '').trim() || 'LIMITED EDITION'
-          const category = String(b.category || '').trim() || existing.category || 'Collectibles'
+          const categories = normalizeMerchCategories(b.categories, b.category || existing.category)
+          const statuses = normalizeMerchStatuses(b.statuses, b.status || existing.status)
+          const primaryCategory = categories[0]
+          const primaryStatus = pickPrimaryMerchStatus(statuses)
 
           let nextOrder = Number(existing.display_order) || HIDDEN_ORDER
           if (!nextFeatured) {
@@ -488,10 +511,12 @@ export default async function handler(req, res) {
             UPDATE public.merch_items
             SET name = ${b.name.trim()},
                 edition_label = ${editionLabel},
-                category = ${category},
+                category = ${primaryCategory},
+                categories = ${categories},
                 description = ${b.description.trim()},
                 price = ${b.price.trim()},
-                status = ${b.status.trim()},
+                status = ${primaryStatus},
+                statuses = ${statuses},
                 image_url = ${b.imageUrl.trim()},
                 google_form_url = ${b.googleFormUrl.trim()},
                 featured = ${nextFeatured},
@@ -712,6 +737,42 @@ function validateSongBody(b) {
   return null
 }
 
+function normalizeMerchCategories(rawArr, fallbackSingle) {
+  const list = Array.isArray(rawArr) ? rawArr : fallbackSingle ? [fallbackSingle] : ['Collectibles']
+  const clean = []
+  for (const item of list) {
+    const s = String(item || '').trim().slice(0, 60)
+    if (!s) continue
+    if (!clean.some(x => x.toLowerCase() === s.toLowerCase())) {
+      clean.push(s)
+    }
+    if (clean.length >= 3) break
+  }
+  return clean.length > 0 ? clean : ['Collectibles']
+}
+
+function normalizeMerchStatuses(rawArr, fallbackSingle) {
+  const list = Array.isArray(rawArr) ? rawArr : fallbackSingle ? [fallbackSingle] : ['PRE_ORDER']
+  const clean = []
+  for (const item of list) {
+    const s = String(item || '').trim()
+    if (!VALID_MERCH_STATUS.has(s)) continue
+    if (!clean.includes(s)) {
+      clean.push(s)
+    }
+    if (clean.length >= 3) break
+  }
+  return clean.length > 0 ? clean : ['PRE_ORDER']
+}
+
+function pickPrimaryMerchStatus(statuses) {
+  // Priority for legacy single-status column (satisfies PostgreSQL merch_items_status_check)
+  for (const p of ['SOLD_OUT', 'COMING_SOON', 'LIMITED', 'PRE_ORDER', 'AVAILABLE']) {
+    if (statuses.includes(p)) return p
+  }
+  return statuses[0] || 'PRE_ORDER'
+}
+
 function validateMerchBody(b) {
   if (!b || typeof b !== 'object') return 'Invalid merch payload'
   if (!b.name || typeof b.name !== 'string' || !b.name.trim() || b.name.length > 200) {
@@ -723,8 +784,15 @@ function validateMerchBody(b) {
   if (!b.price || typeof b.price !== 'string' || !b.price.trim() || b.price.length > 60) {
     return 'Price is required'
   }
-  if (!b.status || !VALID_MERCH_STATUS.has(String(b.status).trim())) {
-    return 'Invalid merch status'
+  const statuses = normalizeMerchStatuses(b.statuses, b.status)
+  if (statuses.length === 0) {
+    return 'At least 1 valid merch status is required'
+  }
+  if (Array.isArray(b.statuses) && b.statuses.length > 3) {
+    return 'Maximum of 3 statuses allowed per item'
+  }
+  if (Array.isArray(b.categories) && b.categories.length > 3) {
+    return 'Maximum of 3 merch types allowed per item'
   }
   if (!isSafeImageUri(b.imageUrl)) {
     return 'imageUrl must be a safe /path, http(s) URL, or data:image base64 URI'

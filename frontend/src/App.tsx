@@ -5,7 +5,7 @@ import { TaeohHero, type TaeohShowcaseDisc } from '@/components/TaeohHero'
 import { UpcomingEventsSection } from '@/components/UpcomingEventsSection'
 import { PageNavbar, type PageRoute } from '@/components/PageNavbar'
 import { SongsSection } from '@/components/SongsSection'
-import { MerchSection, resolveMerchCategory } from '@/components/MerchSection'
+import { MerchSection, resolveMerchCategories } from '@/components/MerchSection'
 import { BrandStrip } from '@/components/BrandStrip'
 import { BackToTop } from '@/components/BackToTop'
 import { StatusScreen } from '@/components/ErrorBoundary'
@@ -265,15 +265,27 @@ export function App() {
 
         if (deletedCategory) {
           const targetLower = deletedCategory.trim().toLowerCase()
-          const affected = prevMerch.filter(
-            m => resolveMerchCategory(m, merchCategories).toLowerCase() === targetLower
+          const affected = prevMerch.filter(m =>
+            resolveMerchCategories(m, merchCategories).some(c => c.toLowerCase() === targetLower)
           )
           movedCount = affected.length
           if (affected.length > 0) {
             const affectedIds = affected.map(a => a.id)
             const affectedSet = new Set(affectedIds)
             setMerch(prev =>
-              prev.map(m => (affectedSet.has(m.id) ? { ...m, category: OUT_OF_DATE_MERCH_CATEGORY } : m))
+              prev.map(m => {
+                if (!affectedSet.has(m.id)) return m
+                const cur = resolveMerchCategories(m, merchCategories)
+                const nextCats: string[] = []
+                for (const c of cur) {
+                  const mapped = c.toLowerCase() === targetLower ? OUT_OF_DATE_MERCH_CATEGORY : c
+                  if (!nextCats.some(x => x.toLowerCase() === mapped.toLowerCase())) {
+                    nextCats.push(mapped)
+                  }
+                }
+                const finalCats = nextCats.length > 0 ? nextCats.slice(0, 3) : [OUT_OF_DATE_MERCH_CATEGORY]
+                return { ...m, category: finalCats[0], categories: finalCats }
+              })
             )
             try {
               const updatedList = await reassignMerchCategory(
