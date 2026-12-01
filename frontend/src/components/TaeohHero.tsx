@@ -26,6 +26,7 @@ import {
   XIcon,
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import { encodeTransparentCanvasSafe } from '@/lib/imageUtils'
 
 /* ------------------------------ Props ------------------------------ */
 
@@ -1252,10 +1253,7 @@ const HeroStage = () => {
         ctx.imageSmoothingQuality = 'high'
         ctx.clearRect(0, 0, outW, outH)
         ctx.drawImage(img, 0, 0, outW, outH)
-        const webp = canvas.toDataURL('image/webp', 0.9)
-        const transparentDataUrl = webp.startsWith('data:image/webp')
-          ? webp
-          : canvas.toDataURL('image/png')
+        const transparentDataUrl = encodeTransparentCanvasSafe(canvas)
         setDraftSrc(transparentDataUrl)
         // If user uploaded a tall full-body PNG, start zoomed nicely on upper body so they can drag freely
         if (nh > nw * 2.1) {

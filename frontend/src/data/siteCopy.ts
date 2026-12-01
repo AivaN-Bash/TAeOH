@@ -226,6 +226,10 @@ export function mergeSiteCopy(overrides?: Record<string, string> | null): SiteCo
   const merged = { ...DEFAULT_SITE_COPY }
   for (const key of Object.keys(DEFAULT_SITE_COPY) as (keyof SiteCopy)[]) {
     const val = overrides[key]
+    if (key === 'nearestUpcomingEventId' && typeof val === 'string') {
+      merged[key] = val.trim()
+      continue
+    }
     if (typeof val === 'string' && val.trim().length > 0) {
       merged[key] = val
     }

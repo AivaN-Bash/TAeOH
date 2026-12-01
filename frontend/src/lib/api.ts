@@ -517,9 +517,35 @@ export interface YouTubeMeta {
 }
 
 export async function fetchYouTubeMeta(videoId: string): Promise<YouTubeMeta> {
-  return apiFetch<YouTubeMeta>(
-    `/api/admin/youtube-meta?id=${encodeURIComponent(videoId)}`,
-    undefined,
-    { timeoutMs: 12000, retriesOnWake: 1 }
-  )
+  // Plan A: Backend YouTube Data API v3 (+ server fallback)
+  try {
+    return await apiFetch<YouTubeMeta>(
+      `/api/admin/youtube-meta?id=${encodeURIComponent(videoId)}`,
+      undefined,
+      { timeoutMs: 14000, retriesOnWake: 1 }
+    )
+  } catch (primaryErr) {
+    // Plan B: Client-side CORS oEmbed + deterministic ytimg thumbnail if backend is still cold-booting
+    try {
+      const url = `https://noembed.com/embed?url=${encodeURIComponent(`https://www.youtube.com/watch?v=${videoId}`)}`
+      const res = await fetch(url, { signal: AbortSignal.timeout(5000) })
+      if (res.ok) {
+        const data = (await res.json()) as { title?: string; author_name?: string; thumbnail_url?: string }
+        if (data?.title) {
+          return {
+            youtubeId: videoId,
+            title: data.title.trim(),
+            channelTitle: (data.author_name || '').trim(),
+            duration: '',
+            releaseYear: null,
+            thumbnailUrl: data.thumbnail_url || `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`,
+            source: 'public-fallback',
+          }
+        }
+      }
+    } catch {
+      // Ignore client oEmbed error and rethrow primary error
+    }
+    throw primaryErr
+  }
 }

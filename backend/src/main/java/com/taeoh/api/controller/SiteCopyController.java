@@ -1,5 +1,6 @@
 package com.taeoh.api.controller;
 
+import com.taeoh.api.dto.CatalogDtos;
 import com.taeoh.api.entity.SiteSetting;
 import com.taeoh.api.repository.SiteSettingRepository;
 import com.taeoh.api.service.CatalogCacheService;
@@ -53,6 +54,9 @@ public class SiteCopyController {
             int maxLen = key.endsWith("ImageUrl") ? 850_000 : key.endsWith("Json") ? 1_000_000 : 2000;
             if (val == null || val.length() > maxLen) {
                 throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Setting value too long");
+            }
+            if (key.endsWith("ImageUrl") && !val.isBlank() && !CatalogDtos.isSafeImageUri(val)) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid or unsafe image URL");
             }
             persistable.put(key, val);
         }

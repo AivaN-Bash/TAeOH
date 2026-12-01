@@ -9,6 +9,7 @@ import {
   RotateCwIcon,
   ZoomInIcon,
 } from 'lucide-react'
+import { encodeOpaqueCanvasSafe, encodeTransparentCanvasSafe } from '@/lib/imageUtils'
 
 interface PhotoUploaderProps {
   value: string
@@ -171,25 +172,9 @@ export function PhotoUploader({
       ctx.drawImage(img, -drawW / 2, -drawH / 2, drawW, drawH)
       ctx.restore()
 
-      let dataUrl: string
-      if (preserveTransparency) {
-        // WebP supports full 8-bit alpha channel in compact size; fall back to lossless PNG (never JPEG!)
-        const webpAlpha = canvas.toDataURL('image/webp', 0.9)
-        dataUrl = webpAlpha.startsWith('data:image/webp')
-          ? webpAlpha
-          : canvas.toDataURL('image/png')
-      } else {
-        dataUrl = canvas.toDataURL('image/webp', 0.82)
-        if (!dataUrl.startsWith('data:image/webp')) {
-          dataUrl = canvas.toDataURL('image/jpeg', 0.82)
-        }
-        if (dataUrl.length > 220_000) {
-          const smaller = canvas.toDataURL('image/webp', 0.7)
-          dataUrl = smaller.startsWith('data:image/webp')
-            ? smaller
-            : canvas.toDataURL('image/jpeg', 0.72)
-        }
-      }
+      const dataUrl = preserveTransparency
+        ? encodeTransparentCanvasSafe(canvas)
+        : encodeOpaqueCanvasSafe(canvas)
 
       onChange(dataUrl)
       setEditingSrc(null)

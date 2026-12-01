@@ -41,9 +41,10 @@ public class BootstrapController {
     ) {
         Map<String, String> siteCopy = catalogCacheService.getSiteCopyWithComputed();
         String nearestId = siteCopy.getOrDefault(CatalogCacheService.NEAREST_UPCOMING_EVENT_ID_KEY, "none");
-        String etag = "W/\"r" + catalogCacheService.getRevision() + "-" + nearestId + "\"";
+        String token = "r" + catalogCacheService.getRevision() + "-" + nearestId;
+        String etag = "W/\"" + token + "\"";
 
-        if (ifNoneMatch != null && ifNoneMatch.equals(etag)) {
+        if (ifNoneMatch != null && ifNoneMatch.contains("\"" + token + "\"")) {
             return ResponseEntity.status(HttpStatus.NOT_MODIFIED)
                     .header("Cache-Control", EDGE_CACHE_HEADER)
                     .header("ETag", etag)

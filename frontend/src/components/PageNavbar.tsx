@@ -144,12 +144,12 @@ export function PageNavbar({
                   animate={{ opacity: 1, y: 0, scale: 1 }}
                   exit={{ opacity: 0, y: -6, scale: 0.96 }}
                   transition={{ duration: 0.18, ease: EASE }}
-                  className="absolute right-0 z-50 mt-2.5 w-[248px] origin-top-right overflow-hidden rounded-2xl border-2 border-[#1d1d1f] bg-white/98 p-2 text-[#1d1d1f] shadow-[5px_5px_0px_#a288c7,0_18px_36px_-12px_rgba(29,29,31,0.3)] backdrop-blur-xl sm:w-[264px]"
+                  className="absolute right-0 z-50 mt-2.5 w-[262px] origin-top-right overflow-hidden rounded-2xl border-2 border-[#1d1d1f] bg-white p-2.5 text-[#1d1d1f] shadow-[6px_6px_0px_#1d1d1f,0_20px_42px_-12px_rgba(29,29,31,0.35)] sm:w-[278px]"
                 >
-                  <p className="px-2.5 pt-1 pb-1.5 text-[10.5px] font-bold tracking-[0.12em] text-[#6e6e73] uppercase not-italic">
+                  <p className="px-2 pt-0.5 pb-2 text-[11px] font-extrabold tracking-[0.12em] text-[#1d1d1f] uppercase not-italic">
                     Support TAeOH
                   </p>
-                  <div className="flex flex-col gap-1.5">
+                  <div className="flex flex-col gap-2">
                     {DONATE_LINKS.map(link => (
                       <a
                         key={link.name}
@@ -159,33 +159,47 @@ export function PageNavbar({
                         role="menuitem"
                         onClick={() => setDonateOpen(false)}
                         className={cn(
-                          'group flex items-center justify-between gap-2.5 rounded-xl px-3 py-2.5 transition',
+                          'group flex items-center justify-between gap-2.5 rounded-xl px-3.5 py-3 transition duration-150',
                           link.primary
-                            ? 'bg-gradient-to-r from-[#FDF1F6] via-[#F3EAF9] to-[#EDF4FC] ring-1 ring-[#c4b1e1]/70 hover:brightness-[0.98]'
-                            : 'bg-[#f5f5f7] hover:bg-[#f2eef8]'
+                            ? 'border-2 border-[#1d1d1f] bg-gradient-to-r from-[#F9CCE2] via-[#E4C9F5] to-[#CBE2FA] shadow-[3px_3px_0px_#1d1d1f] hover:-translate-y-0.5'
+                            : 'border border-[#1d1d1f]/22 bg-[#f5f5f7] hover:border-[#a288c7] hover:bg-[#f2eef8]'
                         )}
                       >
                         <div className="min-w-0">
-                          <div className="flex items-center gap-1.5">
-                            <span className="text-[13px] font-bold text-[#2A1E35] not-italic">
+                          <div className="flex items-center gap-2">
+                            <span className="text-[14px] font-extrabold tracking-[-0.01em] text-[#1d1d1f] not-italic">
                               {link.name}
                             </span>
                             <span
                               className={cn(
-                                'rounded-full px-2 py-0.5 text-[9.5px] font-bold tracking-[0.06em] uppercase not-italic',
+                                'rounded-full px-2 py-0.5 text-[10px] font-extrabold tracking-[0.07em] uppercase not-italic',
                                 link.primary
-                                  ? 'bg-[#a288c7] text-white'
-                                  : 'bg-[#1d1d1f]/8 text-[#6e6e73]'
+                                  ? 'bg-[#1d1d1f] text-white'
+                                  : 'border border-[#1d1d1f]/20 bg-white text-[#1d1d1f]'
                               )}
                             >
                               {link.tag}
                             </span>
                           </div>
-                          <p className="mt-0.5 truncate text-[11px] text-[#6e6e73] not-italic">
+                          <p
+                            className={cn(
+                              'mt-0.5 truncate text-[11.5px] font-semibold not-italic',
+                              link.primary ? 'text-[#2A1E35]/85' : 'text-[#3f3f46]'
+                            )}
+                          >
                             {link.subtitle}
                           </p>
                         </div>
-                        <ArrowUpRightIcon className="h-4 w-4 shrink-0 text-[#6f5894] transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
+                        <span
+                          className={cn(
+                            'grid h-7 w-7 shrink-0 place-items-center rounded-full transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5',
+                            link.primary
+                              ? 'bg-[#1d1d1f] text-white'
+                              : 'bg-white text-[#1d1d1f] ring-1 ring-[#1d1d1f]/15'
+                          )}
+                        >
+                          <ArrowUpRightIcon className="h-3.5 w-3.5" />
+                        </span>
                       </a>
                     ))}
                   </div>
