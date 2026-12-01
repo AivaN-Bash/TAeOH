@@ -43,14 +43,31 @@ export function resolveDatabaseUrl() {
 }
 
 function normalizePostgresUrl(raw) {
-  let clean = raw.replace(/^jdbc:/i, '')
-  // Strip channel_binding=require if present, as HTTP fetch driver uses HTTPS TLS directly
+  const clean = raw.trim().replace(/^jdbc:/i, '')
   try {
-    const u = new URL(clean)
+    const protoMatch = /^(postgres(?:ql)?):\/\//i.exec(clean)
+    if (!protoMatch) return clean
+    const httpEquivalent = 'http://' + clean.slice(protoMatch[0].length)
+    const u = new URL(httpEquivalent)
+
+    // Support JDBC-style query credentials (?user=...&password=...&channelBinding=require)
+    const qUser = u.searchParams.get('user') || u.searchParams.get('username')
+    const qPass = u.searchParams.get('password')
+    if (!u.username && qUser) u.username = qUser
+    if (!u.password && qPass) u.password = qPass
+    if (!u.username && process.env.DB_USERNAME) u.username = process.env.DB_USERNAME.trim()
+    if (!u.password && process.env.DB_PASSWORD) u.password = process.env.DB_PASSWORD.trim()
+
+    u.searchParams.delete('user')
+    u.searchParams.delete('username')
+    u.searchParams.delete('password')
+    u.searchParams.delete('channelBinding')
+    u.searchParams.delete('channel_binding')
+
     if (!u.searchParams.has('sslmode') && !u.hostname.includes('localhost')) {
       u.searchParams.set('sslmode', 'require')
     }
-    return u.toString()
+    return 'postgresql://' + u.href.slice('http://'.length)
   } catch {
     return clean
   }
