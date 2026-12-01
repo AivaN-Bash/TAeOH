@@ -1076,7 +1076,7 @@ export function MerchSection({
                         >
                           {item.name}
                         </h3>
-                        <p className="mt-3 text-sm leading-relaxed text-[#6e6e73]">
+                        <p className="mt-3 text-[15.5px] leading-relaxed font-medium text-[#6e6e73] sm:text-[16.5px]">
                           {item.description}
                         </p>
                       </div>
