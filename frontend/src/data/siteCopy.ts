@@ -182,7 +182,7 @@ export const DEFAULT_SITE_COPY: SiteCopy = {
   heroHeadlineLine2: 'lavender skies.',
   heroDescription:
     'คุณพร้อมเป็นส่วนหนึ่งในเรื่องราวของผมหรือยังครับ? Explore covers, Thai adaptations, collaborations & limited drops.',
-  heroImageUrl: '/images/vtuber-model-v2.png',
+  heroImageUrl: '/images/vtuber-model-hd.png',
   heroImageScale: '1',
   heroImageOffsetX: '0',
   heroImageOffsetY: '0',
@@ -227,6 +227,12 @@ export function mergeSiteCopy(overrides?: Record<string, string> | null): SiteCo
     if (typeof val === 'string' && val.trim().length > 0) {
       merged[key] = val
     }
+  }
+  if (
+    merged.heroImageUrl === '/images/vtuber-model-v2.png' ||
+    merged.heroImageUrl === '/images/vtuber-about.png'
+  ) {
+    merged.heroImageUrl = '/images/vtuber-model-hd.png'
   }
   return merged
 }

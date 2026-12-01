@@ -37,8 +37,8 @@ export function PhotoUploader({
   aspect = '16/10',
   preserveTransparency = false,
 }: PhotoUploaderProps) {
-  const outputWidth = aspect === '16/9' ? 1120 : aspect === 'portrait' ? 560 : 960
-  const outputHeight = aspect === '16/9' ? 630 : aspect === 'portrait' ? 620 : 600
+  const outputWidth = aspect === '16/9' ? 1120 : aspect === 'portrait' ? 1120 : 960
+  const outputHeight = aspect === '16/9' ? 630 : aspect === 'portrait' ? 1240 : 600
   const aspectClass =
     aspect === '16/9'
       ? 'aspect-video'
@@ -143,6 +143,9 @@ export function PhotoUploader({
       canvas.height = outputHeight
       const ctx = canvas.getContext('2d')
       if (!ctx) return
+
+      ctx.imageSmoothingEnabled = true
+      ctx.imageSmoothingQuality = 'high'
 
       if (preserveTransparency) {
         // Keep 100% alpha transparency — NEVER draw a solid background behind PNG cut-outs

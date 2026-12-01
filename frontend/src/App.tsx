@@ -282,10 +282,10 @@ export function App() {
                 description: siteCopy.heroDescription,
               }}
               portrait={{
-                src: siteCopy.heroImageUrl || '/images/vtuber-model-v2.png',
+                src: siteCopy.heroImageUrl || '/images/vtuber-model-hd.png',
                 alt: 'TAeOH VTuber cut-out portrait',
-                width: 446,
-                height: 492,
+                width: 1251,
+                height: 1380,
                 scale: Number.isFinite(parseFloat(siteCopy.heroImageScale))
                   ? parseFloat(siteCopy.heroImageScale)
                   : 1,
