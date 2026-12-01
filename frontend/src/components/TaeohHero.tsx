@@ -91,7 +91,15 @@ export interface TaeohHeroProps {
   navStatus?: { label: string; detail: string }
   name: { first: string; last: string }
   intro: { roles: string[]; headline: string[]; description: string }
-  portrait?: { src: string; alt: string; width: number; height: number }
+  portrait?: {
+    src: string
+    alt: string
+    width: number
+    height: number
+    scale?: number
+    offsetX?: number
+    offsetY?: number
+  }
   discs?: TaeohShowcaseDisc[]
   discCard?: { href: string; open: string; close: string; folio: string }
   letter?: TaeohLetter
@@ -144,7 +152,19 @@ interface HeroContextValue {
   NAV_STATUS: { label: string; detail: string }
   NAME: { first: string; last: string }
   INTRO: { roles: string[]; headline: string[]; description: string }
-  IMAGES: { portrait: { src: string; alt: string; width: number; height: number } | undefined }
+  IMAGES: {
+    portrait:
+      | {
+          src: string
+          alt: string
+          width: number
+          height: number
+          scale?: number
+          offsetX?: number
+          offsetY?: number
+        }
+      | undefined
+  }
   DISCS: TaeohShowcaseDisc[]
   DISC_CARD: { href: string; open: string; close: string; folio: string }
   LETTER: TaeohLetter
@@ -1224,33 +1244,49 @@ const HeroStage = () => {
 
               <div className="ea-layer ea-layer-portrait ea-layer-base">
                 {IMAGES.portrait && (
-                  <m.img
-                    src={IMAGES.portrait.src}
-                    alt={IMAGES.portrait.alt}
-                    width={IMAGES.portrait.width}
-                    height={IMAGES.portrait.height}
-                    fetchPriority="high"
-                    decoding="async"
-                    className="ea-portrait origin-bottom"
-                    style={{ x: portraitX }}
-                    initial={{ clipPath: 'inset(100% 0% 0% 0%)', scale: 1.06 }}
-                    animate={started ? { clipPath: 'inset(0% 0% 0% 0%)', scale: 1 } : undefined}
-                    transition={reveal(reduceMotion, delays.portrait, 1.3)}
-                  />
+                  <div
+                    className="pointer-events-none absolute inset-0"
+                    style={{
+                      transform: `translate3d(${IMAGES.portrait.offsetX ?? 0}px, ${IMAGES.portrait.offsetY ?? 0}px, 0) scale(${IMAGES.portrait.scale ?? 1})`,
+                      transformOrigin: '50% 85%',
+                    }}
+                  >
+                    <m.img
+                      src={IMAGES.portrait.src}
+                      alt={IMAGES.portrait.alt}
+                      width={IMAGES.portrait.width}
+                      height={IMAGES.portrait.height}
+                      fetchPriority="high"
+                      decoding="async"
+                      className="ea-portrait origin-bottom"
+                      style={{ x: portraitX }}
+                      initial={{ clipPath: 'inset(100% 0% 0% 0%)', scale: 1.06 }}
+                      animate={started ? { clipPath: 'inset(0% 0% 0% 0%)', scale: 1 } : undefined}
+                      transition={reveal(reduceMotion, delays.portrait, 1.3)}
+                    />
+                  </div>
                 )}
               </div>
 
               {spotActive && IMAGES.portrait && (
                 <div aria-hidden className="ea-layer ea-layer-portrait ea-layer-ink">
-                  <m.img
-                    src={IMAGES.portrait.src}
-                    alt=""
-                    width={IMAGES.portrait.width}
-                    height={IMAGES.portrait.height}
-                    decoding="async"
-                    className="ea-portrait ea-ink-portrait"
-                    style={{ x: portraitX }}
-                  />
+                  <div
+                    className="pointer-events-none absolute inset-0"
+                    style={{
+                      transform: `translate3d(${IMAGES.portrait.offsetX ?? 0}px, ${IMAGES.portrait.offsetY ?? 0}px, 0) scale(${IMAGES.portrait.scale ?? 1})`,
+                      transformOrigin: '50% 85%',
+                    }}
+                  >
+                    <m.img
+                      src={IMAGES.portrait.src}
+                      alt=""
+                      width={IMAGES.portrait.width}
+                      height={IMAGES.portrait.height}
+                      decoding="async"
+                      className="ea-portrait ea-ink-portrait"
+                      style={{ x: portraitX }}
+                    />
+                  </div>
                 </div>
               )}
             </div>

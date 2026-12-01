@@ -282,10 +282,19 @@ export function App() {
                 description: siteCopy.heroDescription,
               }}
               portrait={{
-                src: '/images/vtuber-about.png',
+                src: siteCopy.heroImageUrl || '/images/vtuber-model-v2.png',
                 alt: 'TAeOH VTuber cut-out portrait',
-                width: 720,
-                height: 820,
+                width: 446,
+                height: 492,
+                scale: Number.isFinite(parseFloat(siteCopy.heroImageScale))
+                  ? parseFloat(siteCopy.heroImageScale)
+                  : 1,
+                offsetX: Number.isFinite(parseFloat(siteCopy.heroImageOffsetX))
+                  ? parseFloat(siteCopy.heroImageOffsetX)
+                  : 0,
+                offsetY: Number.isFinite(parseFloat(siteCopy.heroImageOffsetY))
+                  ? parseFloat(siteCopy.heroImageOffsetY)
+                  : 0,
               }}
               discs={showcaseDiscs}
               discCard={{

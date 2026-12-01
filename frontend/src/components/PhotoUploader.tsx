@@ -4,6 +4,7 @@ import {
   CheckIcon,
   CropIcon,
   ImagePlusIcon,
+  MoveIcon,
   RotateCcwIcon,
   RotateCwIcon,
   ZoomInIcon,
@@ -13,18 +14,41 @@ interface PhotoUploaderProps {
   value: string
   onChange: (dataUrl: string) => void
   label: string
-  aspect?: '16/10' | '16/9'
+  aspect?: '16/10' | '16/9' | 'portrait'
+  preserveTransparency?: boolean
 }
 
+const CHECKERBOARD_STYLE = {
+  backgroundColor: '#f8f7fb',
+  backgroundImage:
+    'linear-gradient(45deg, #e7e3f1 25%, transparent 25%), linear-gradient(-45deg, #e7e3f1 25%, transparent 25%), linear-gradient(45deg, transparent 75%, #e7e3f1 75%), linear-gradient(-45deg, transparent 75%, #e7e3f1 75%)',
+  backgroundSize: '16px 16px',
+  backgroundPosition: '0 0, 0 8px, 8px -8px, -8px 0px',
+} as const
+
 /**
- * Apple-minimal Photo Uploader with built-in Crop (drag to pan + zoom) & 90° Rotate.
- * Exports a crisp JPEG Data URL ready for direct Neon PostgreSQL storage.
+ * Apple-minimal Photo Uploader with built-in Crop (drag to pan + X/Y sliders + zoom) & 90° Rotate.
+ * Supports opaque WebP/JPEG cover exports AND 100% alpha-preserving transparent PNG/WebP cut-outs.
  */
-export function PhotoUploader({ value, onChange, label, aspect = '16/10' }: PhotoUploaderProps) {
-  const outputWidth = aspect === '16/9' ? 1120 : 960
-  const outputHeight = aspect === '16/9' ? 630 : 600
-  const aspectClass = aspect === '16/9' ? 'aspect-video' : 'aspect-[16/10]'
-  const aspectLabel = aspect === '16/9' ? '16:9' : '16:10'
+export function PhotoUploader({
+  value,
+  onChange,
+  label,
+  aspect = '16/10',
+  preserveTransparency = false,
+}: PhotoUploaderProps) {
+  const outputWidth = aspect === '16/9' ? 1120 : aspect === 'portrait' ? 560 : 960
+  const outputHeight = aspect === '16/9' ? 630 : aspect === 'portrait' ? 620 : 600
+  const aspectClass =
+    aspect === '16/9'
+      ? 'aspect-video'
+      : aspect === 'portrait'
+        ? 'aspect-[14/15] max-h-[340px]'
+        : 'aspect-[16/10]'
+  const aspectLabel = aspect === '16/9' ? '16:9' : aspect === 'portrait' ? 'Portrait Cut-Out' : '16:10'
+  const minZoom = preserveTransparency ? 0.4 : 1
+  const maxZoom = preserveTransparency ? 3.5 : 3
+
   const inputRef = useRef<HTMLInputElement>(null)
   const stageRef = useRef<HTMLDivElement>(null)
   const imgRef = useRef<HTMLImageElement | null>(null)
@@ -55,15 +79,21 @@ export function PhotoUploader({ value, onChange, label, aspect = '16/10' }: Phot
     img.crossOrigin = 'anonymous'
     img.onload = () => {
       imgRef.current = img
-      setNaturalSize({ w: img.naturalWidth || img.width, h: img.naturalHeight || img.height })
+      const nw = img.naturalWidth || img.width
+      const nh = img.naturalHeight || img.height
+      setNaturalSize({ w: nw, h: nh })
+      // If a tall full-body standing PNG is loaded into portrait mode, auto-frame upper body nicely
+      if (preserveTransparency && nh > nw * 2.1) {
+        setZoom(1.85)
+        setOffset({ x: 0, y: 115 })
+      }
     }
     img.onerror = () => {
-      // External thumbnail blocked CORS canvas read — close crop studio and open file picker cleanly
       setEditingSrc(null)
       inputRef.current?.click()
     }
     img.src = editingSrc
-  }, [editingSrc])
+  }, [editingSrc, preserveTransparency])
 
   const handleFile = (file?: File) => {
     if (!file || !file.type.startsWith('image/')) return
@@ -86,10 +116,16 @@ export function PhotoUploader({ value, onChange, label, aspect = '16/10' }: Phot
     if (!panning) return
     const dx = e.clientX - panStartRef.current.px
     const dy = e.clientY - panStartRef.current.py
-    setOffset({ x: panStartRef.current.ox + dx, y: panStartRef.current.oy + dy })
+    setOffset({ x: Math.round(panStartRef.current.ox + dx), y: Math.round(panStartRef.current.oy + dy) })
   }
 
   const handlePointerUp = () => setPanning(false)
+
+  const computeBaseScale = (stageW: number, stageH: number, effW: number, effH: number) => {
+    return preserveTransparency
+      ? Math.min(stageW / effW, stageH / effH)
+      : Math.max(stageW / effW, stageH / effH)
+  }
 
   const applyCrop = () => {
     const img = imgRef.current
@@ -108,14 +144,18 @@ export function PhotoUploader({ value, onChange, label, aspect = '16/10' }: Phot
       const ctx = canvas.getContext('2d')
       if (!ctx) return
 
-      ctx.fillStyle = '#1d1d1f'
-      ctx.fillRect(0, 0, outputWidth, outputHeight)
+      if (preserveTransparency) {
+        // Keep 100% alpha transparency — NEVER draw a solid background behind PNG cut-outs
+        ctx.clearRect(0, 0, outputWidth, outputHeight)
+      } else {
+        ctx.fillStyle = '#1d1d1f'
+        ctx.fillRect(0, 0, outputWidth, outputHeight)
+      }
 
-      // Compute cover scale for the rotated image inside the stage
       const isRotated90 = Math.abs(rotation) % 180 === 90
       const effW = isRotated90 ? naturalSize.h : naturalSize.w
       const effH = isRotated90 ? naturalSize.w : naturalSize.h
-      const baseScale = Math.max(stageW / effW, stageH / effH)
+      const baseScale = computeBaseScale(stageW, stageH, effW, effH)
 
       const ratioX = outputWidth / stageW
       const ratioY = outputHeight / stageH
@@ -128,17 +168,26 @@ export function PhotoUploader({ value, onChange, label, aspect = '16/10' }: Phot
       ctx.drawImage(img, -drawW / 2, -drawH / 2, drawW, drawH)
       ctx.restore()
 
-      // Prefer compact WebP (~50% smaller in RAM/DB than JPEG), falling back to JPEG if unsupported
-      let dataUrl = canvas.toDataURL('image/webp', 0.82)
-      if (!dataUrl.startsWith('data:image/webp')) {
-        dataUrl = canvas.toDataURL('image/jpeg', 0.82)
+      let dataUrl: string
+      if (preserveTransparency) {
+        // WebP supports full 8-bit alpha channel in compact size; fall back to lossless PNG (never JPEG!)
+        const webpAlpha = canvas.toDataURL('image/webp', 0.9)
+        dataUrl = webpAlpha.startsWith('data:image/webp')
+          ? webpAlpha
+          : canvas.toDataURL('image/png')
+      } else {
+        dataUrl = canvas.toDataURL('image/webp', 0.82)
+        if (!dataUrl.startsWith('data:image/webp')) {
+          dataUrl = canvas.toDataURL('image/jpeg', 0.82)
+        }
+        if (dataUrl.length > 220_000) {
+          const smaller = canvas.toDataURL('image/webp', 0.7)
+          dataUrl = smaller.startsWith('data:image/webp')
+            ? smaller
+            : canvas.toDataURL('image/jpeg', 0.72)
+        }
       }
-      if (dataUrl.length > 220_000) {
-        const smaller = canvas.toDataURL('image/webp', 0.7)
-        dataUrl = smaller.startsWith('data:image/webp')
-          ? smaller
-          : canvas.toDataURL('image/jpeg', 0.72)
-      }
+
       onChange(dataUrl)
       setEditingSrc(null)
     } finally {
@@ -158,7 +207,7 @@ export function PhotoUploader({ value, onChange, label, aspect = '16/10' }: Phot
     const isRotated90 = Math.abs(rotation) % 180 === 90
     const effW = isRotated90 ? naturalSize.h : naturalSize.w
     const effH = isRotated90 ? naturalSize.w : naturalSize.h
-    const baseScale = Math.max(stageW / effW, stageH / effH)
+    const baseScale = computeBaseScale(stageW, stageH, effW, effH)
 
     return {
       width: `${naturalSize.w * baseScale}px`,
@@ -174,7 +223,7 @@ export function PhotoUploader({ value, onChange, label, aspect = '16/10' }: Phot
       <input
         ref={inputRef}
         type="file"
-        accept="image/*"
+        accept={preserveTransparency ? 'image/png,image/webp,image/*' : 'image/*'}
         className="hidden"
         onChange={e => {
           handleFile(e.target.files?.[0])
@@ -182,11 +231,13 @@ export function PhotoUploader({ value, onChange, label, aspect = '16/10' }: Phot
         }}
       />
 
-      {/* Inline Apple Crop & Rotate Studio */}
+      {/* Inline Apple Crop, Zoom & Move X/Y Studio */}
       {editingSrc ? (
         <div className="space-y-3 rounded-2xl border border-[#1d1d1f]/12 bg-[#f5f5f7] p-3.5">
           <div className="flex items-center justify-between text-[12px]">
-            <span className="font-semibold text-[#1d1d1f]">Drag photo to adjust crop ({aspectLabel})</span>
+            <span className="font-semibold text-[#1d1d1f]">
+              Drag or use sliders to crop &amp; position ({aspectLabel})
+            </span>
             <button
               type="button"
               onClick={() => {
@@ -207,7 +258,10 @@ export function PhotoUploader({ value, onChange, label, aspect = '16/10' }: Phot
             onPointerMove={handlePointerMove}
             onPointerUp={handlePointerUp}
             onPointerCancel={handlePointerUp}
-            className={`relative flex ${aspectClass} w-full cursor-grab touch-none items-center justify-center overflow-hidden rounded-xl bg-[#1d1d1f] select-none active:cursor-grabbing`}
+            style={preserveTransparency ? CHECKERBOARD_STYLE : undefined}
+            className={`relative mx-auto flex ${aspectClass} w-full cursor-grab touch-none items-center justify-center overflow-hidden rounded-xl ${
+              preserveTransparency ? 'border border-[#1d1d1f]/12' : 'bg-[#1d1d1f]'
+            } select-none active:cursor-grabbing`}
           >
             <img
               src={editingSrc}
@@ -219,36 +273,38 @@ export function PhotoUploader({ value, onChange, label, aspect = '16/10' }: Phot
             {/* Subtle Apple rule-of-thirds crop guides */}
             <div
               aria-hidden="true"
-              className="pointer-events-none absolute inset-0 grid grid-cols-3 grid-rows-3 border border-white/25"
+              className={`pointer-events-none absolute inset-0 grid grid-cols-3 grid-rows-3 border ${
+                preserveTransparency ? 'border-[#6f5894]/25' : 'border-white/25'
+              }`}
             >
-              <span className="border-r border-b border-white/15" />
-              <span className="border-r border-b border-white/15" />
-              <span className="border-b border-white/15" />
-              <span className="border-r border-b border-white/15" />
-              <span className="border-r border-b border-white/15" />
-              <span className="border-b border-white/15" />
-              <span className="border-r border-white/15" />
-              <span className="border-r border-white/15" />
+              <span className={preserveTransparency ? 'border-r border-b border-[#6f5894]/15' : 'border-r border-b border-white/15'} />
+              <span className={preserveTransparency ? 'border-r border-b border-[#6f5894]/15' : 'border-r border-b border-white/15'} />
+              <span className={preserveTransparency ? 'border-b border-[#6f5894]/15' : 'border-b border-white/15'} />
+              <span className={preserveTransparency ? 'border-r border-b border-[#6f5894]/15' : 'border-r border-b border-white/15'} />
+              <span className={preserveTransparency ? 'border-r border-b border-[#6f5894]/15' : 'border-r border-b border-white/15'} />
+              <span className={preserveTransparency ? 'border-b border-[#6f5894]/15' : 'border-b border-white/15'} />
+              <span className={preserveTransparency ? 'border-r border-[#6f5894]/15' : 'border-r border-white/15'} />
+              <span className={preserveTransparency ? 'border-r border-[#6f5894]/15' : 'border-r border-white/15'} />
               <span />
             </div>
           </div>
 
           {/* Zoom + Rotate Controls */}
-          <div className="flex flex-wrap items-center gap-3">
+          <div className="flex flex-wrap items-center gap-2.5">
             <div className="flex min-w-[160px] flex-1 items-center gap-2 rounded-full bg-white px-3.5 py-2">
               <ZoomInIcon className="h-4 w-4 shrink-0 text-[#6e6e73]" />
               <input
                 type="range"
-                min={1}
-                max={3}
+                min={minZoom}
+                max={maxZoom}
                 step={0.05}
                 value={zoom}
                 onChange={e => setZoom(parseFloat(e.target.value))}
                 aria-label="Zoom photo"
                 className="w-full accent-[#a288c7]"
               />
-              <span className="w-8 text-right text-[11px] font-semibold text-[#6e6e73] tabular-nums">
-                {zoom.toFixed(1)}x
+              <span className="w-10 text-right text-[11px] font-semibold text-[#6e6e73] tabular-nums">
+                {zoom.toFixed(2)}x
               </span>
             </div>
 
@@ -272,6 +328,44 @@ export function PhotoUploader({ value, onChange, label, aspect = '16/10' }: Phot
             </div>
           </div>
 
+          {/* Fine X & Y Position Sliders */}
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+            <div className="flex items-center gap-2 rounded-full bg-white px-3.5 py-1.5">
+              <MoveIcon className="h-3.5 w-3.5 shrink-0 text-[#6e6e73]" />
+              <span className="text-[11px] font-semibold text-[#1d1d1f]">X</span>
+              <input
+                type="range"
+                min={-260}
+                max={260}
+                step={1}
+                value={offset.x}
+                onChange={e => setOffset(prev => ({ ...prev, x: parseInt(e.target.value, 10) }))}
+                aria-label="Move X horizontal"
+                className="w-full accent-[#a288c7]"
+              />
+              <span className="w-9 text-right text-[11px] font-semibold text-[#6e6e73] tabular-nums">
+                {offset.x}
+              </span>
+            </div>
+            <div className="flex items-center gap-2 rounded-full bg-white px-3.5 py-1.5">
+              <MoveIcon className="h-3.5 w-3.5 shrink-0 text-[#6e6e73]" />
+              <span className="text-[11px] font-semibold text-[#1d1d1f]">Y</span>
+              <input
+                type="range"
+                min={-360}
+                max={360}
+                step={1}
+                value={offset.y}
+                onChange={e => setOffset(prev => ({ ...prev, y: parseInt(e.target.value, 10) }))}
+                aria-label="Move Y vertical"
+                className="w-full accent-[#a288c7]"
+              />
+              <span className="w-9 text-right text-[11px] font-semibold text-[#6e6e73] tabular-nums">
+                {offset.y}
+              </span>
+            </div>
+          </div>
+
           {/* Cancel / Apply Buttons */}
           <div className="flex items-center justify-end gap-2 pt-1">
             <button
@@ -288,7 +382,7 @@ export function PhotoUploader({ value, onChange, label, aspect = '16/10' }: Phot
               className="inline-flex h-9 items-center gap-1.5 rounded-full bg-[#a288c7] px-5 text-xs font-semibold text-white shadow-sm transition hover:bg-[#8d72b5] disabled:opacity-50"
             >
               <CheckIcon className="h-3.5 w-3.5" />
-              {saving ? 'Applying...' : 'Use Photo'}
+              {saving ? 'Applying...' : preserveTransparency ? 'Use Transparent PNG' : 'Use Photo'}
             </button>
           </div>
         </div>
@@ -308,7 +402,13 @@ export function PhotoUploader({ value, onChange, label, aspect = '16/10' }: Phot
             draggingFile ? 'border-[#a288c7] ring-2 ring-[#a288c7]/40' : 'border-[#1d1d1f]/10'
           } bg-[#f5f5f7]`}
         >
-          <img src={value} alt="Selected preview" className={`${aspectClass} w-full object-cover`} />
+          <div style={preserveTransparency ? CHECKERBOARD_STYLE : undefined} className="flex justify-center">
+            <img
+              src={value}
+              alt="Selected preview"
+              className={`${aspectClass} ${preserveTransparency ? 'object-contain' : 'w-full object-cover'}`}
+            />
+          </div>
           <div className="flex flex-wrap items-center justify-between gap-2 bg-white px-3.5 py-2.5">
             <button
               type="button"
@@ -316,7 +416,7 @@ export function PhotoUploader({ value, onChange, label, aspect = '16/10' }: Phot
               className="inline-flex items-center gap-1.5 rounded-full bg-[#f2eef8] px-3.5 py-1.5 text-xs font-semibold text-[#6f5894] transition hover:bg-[#a288c7] hover:text-white"
             >
               <CropIcon className="h-3.5 w-3.5" />
-              Crop / Rotate
+              Crop / Move X·Y
             </button>
             <div className="flex items-center gap-2">
               <button
@@ -361,9 +461,13 @@ export function PhotoUploader({ value, onChange, label, aspect = '16/10' }: Phot
             <ImagePlusIcon className="h-5 w-5" />
           </div>
           <p className="text-sm font-semibold text-[#1d1d1f]">
-            Drop a photo here, or click to choose
+            {preserveTransparency ? 'Drop transparent PNG / WebP here, or click' : 'Drop a photo here, or click to choose'}
           </p>
-          <p className="text-xs text-[#6e6e73]">You can crop, zoom &amp; rotate before saving</p>
+          <p className="text-xs text-[#6e6e73]">
+            {preserveTransparency
+              ? 'Background stays 100% transparent · Crop, zoom & move X/Y'
+              : 'You can crop, zoom & rotate before saving'}
+          </p>
         </button>
       )}
     </div>

@@ -136,6 +136,10 @@ export interface SiteCopy {
   heroHeadlineLine1: string
   heroHeadlineLine2: string
   heroDescription: string
+  heroImageUrl: string
+  heroImageScale: string
+  heroImageOffsetX: string
+  heroImageOffsetY: string
 
   // Note from TAeOH (Letter)
   letterEyebrow: string
@@ -178,6 +182,10 @@ export const DEFAULT_SITE_COPY: SiteCopy = {
   heroHeadlineLine2: 'lavender skies.',
   heroDescription:
     'คุณพร้อมเป็นส่วนหนึ่งในเรื่องราวของผมหรือยังครับ? Explore covers, Thai adaptations, collaborations & limited drops.',
+  heroImageUrl: '/images/vtuber-model-v2.png',
+  heroImageScale: '1',
+  heroImageOffsetX: '0',
+  heroImageOffsetY: '0',
 
   letterEyebrow: 'Note from TAeOH',
   letterGreeting: 'Dear Starlight,',

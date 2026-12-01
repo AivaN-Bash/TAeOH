@@ -1382,6 +1382,110 @@ export function AdminModal({
 
                 {copySection === 'hero' && (
                   <div className="space-y-4">
+                    {/* Center VTuber Model (Transparent PNG + Crop / Zoom / Move X·Y) */}
+                    <div className="space-y-3 rounded-2xl border border-[#1d1d1f]/10 bg-[#fbfbfd] p-4">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                          <p className="text-[13.5px] font-bold text-[#1d1d1f]">
+                            Center VTuber Model (Transparent PNG)
+                          </p>
+                          <p className="text-[11.5px] text-[#6e6e73]">
+                            PNG transparency is preserved automatically — crop, zoom, or fine-tune stage X/Y position.
+                          </p>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setCopyDraft(p => ({
+                              ...p,
+                              heroImageUrl: DEFAULT_SITE_COPY.heroImageUrl,
+                              heroImageScale: '1',
+                              heroImageOffsetX: '0',
+                              heroImageOffsetY: '0',
+                            }))
+                          }
+                          className="rounded-full bg-[#f2eef8] px-3 py-1 text-[11px] font-semibold text-[#6f5894] transition hover:bg-[#a288c7] hover:text-white"
+                        >
+                          Reset Default Model
+                        </button>
+                      </div>
+
+                      <PhotoUploader
+                        label="Model Cut-Out Image"
+                        aspect="portrait"
+                        preserveTransparency
+                        value={copyDraft.heroImageUrl || DEFAULT_SITE_COPY.heroImageUrl}
+                        onChange={url =>
+                          setCopyDraft(p => ({
+                            ...p,
+                            heroImageUrl: url || DEFAULT_SITE_COPY.heroImageUrl,
+                          }))
+                        }
+                      />
+
+                      <div className="grid grid-cols-1 gap-2.5 pt-1 sm:grid-cols-3">
+                        <div className="rounded-xl border border-[#1d1d1f]/10 bg-white px-3 py-2">
+                          <div className="mb-1 flex items-center justify-between text-[11px] font-semibold">
+                            <span className="text-[#1d1d1f]">Stage Zoom</span>
+                            <span className="text-[#6f5894] tabular-nums">
+                              {(parseFloat(copyDraft.heroImageScale || '1') || 1).toFixed(2)}x
+                            </span>
+                          </div>
+                          <input
+                            type="range"
+                            min={0.6}
+                            max={1.8}
+                            step={0.02}
+                            value={parseFloat(copyDraft.heroImageScale || '1') || 1}
+                            onChange={e =>
+                              setCopyDraft(p => ({ ...p, heroImageScale: e.target.value }))
+                            }
+                            className="w-full accent-[#a288c7]"
+                          />
+                        </div>
+
+                        <div className="rounded-xl border border-[#1d1d1f]/10 bg-white px-3 py-2">
+                          <div className="mb-1 flex items-center justify-between text-[11px] font-semibold">
+                            <span className="text-[#1d1d1f]">Move X (Left ↔ Right)</span>
+                            <span className="text-[#6f5894] tabular-nums">
+                              {parseInt(copyDraft.heroImageOffsetX || '0', 10) || 0}px
+                            </span>
+                          </div>
+                          <input
+                            type="range"
+                            min={-180}
+                            max={180}
+                            step={2}
+                            value={parseInt(copyDraft.heroImageOffsetX || '0', 10) || 0}
+                            onChange={e =>
+                              setCopyDraft(p => ({ ...p, heroImageOffsetX: e.target.value }))
+                            }
+                            className="w-full accent-[#a288c7]"
+                          />
+                        </div>
+
+                        <div className="rounded-xl border border-[#1d1d1f]/10 bg-white px-3 py-2">
+                          <div className="mb-1 flex items-center justify-between text-[11px] font-semibold">
+                            <span className="text-[#1d1d1f]">Move Y (Up ↕ Down)</span>
+                            <span className="text-[#6f5894] tabular-nums">
+                              {parseInt(copyDraft.heroImageOffsetY || '0', 10) || 0}px
+                            </span>
+                          </div>
+                          <input
+                            type="range"
+                            min={-180}
+                            max={180}
+                            step={2}
+                            value={parseInt(copyDraft.heroImageOffsetY || '0', 10) || 0}
+                            onChange={e =>
+                              setCopyDraft(p => ({ ...p, heroImageOffsetY: e.target.value }))
+                            }
+                            className="w-full accent-[#a288c7]"
+                          />
+                        </div>
+                      </div>
+                    </div>
+
                     <div className="grid grid-cols-2 gap-3">
                       <div>
                         <label className="mb-1.5 block text-[13px] font-medium text-[#1d1d1f]">Display Name (Top)</label>
