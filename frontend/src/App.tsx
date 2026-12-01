@@ -184,9 +184,10 @@ export function App() {
       setHasRealSnapshot(true)
     }
 
-    // If we served from Edge or local cache while Render may be waking up, confirm quietly with direct backend
-    if (res.source !== 'api') {
-      const delays = res.source === 'edge' ? [1500, 14000] : [3500, 8000, 14000, 22000]
+    // Only poll direct backend if BOTH Edge and direct missed (e.g. cold Edge POP during Render cold boot).
+    // When res.source === 'edge', Vercel CDN already served the cached snapshot and revalidates asynchronously.
+    if (res.source === 'cache' || res.source === 'local') {
+      const delays = [3500, 8000, 14000, 22000]
       for (const waitMs of delays) {
         await new Promise(resolve => window.setTimeout(resolve, waitMs))
         if (state?.cancelled || mutationVersionRef.current !== startVersion) return

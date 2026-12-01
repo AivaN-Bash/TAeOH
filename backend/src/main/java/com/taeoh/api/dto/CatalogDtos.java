@@ -12,7 +12,7 @@ import java.util.List;
 public class CatalogDtos {
 
     private static final String SAFE_IMAGE_URL_REGEX =
-            "^(?:/[^\\s]*|https?://[^\\s]+|data:image/(?:png|jpeg|jpg|webp|gif);base64,[A-Za-z0-9+/=\\r\\n]+)$";
+            "^\\s*(?:/[^\\s]*|https?://[^\\s]+|data:image/(?:png|jpeg|jpg|webp|gif);base64,[A-Za-z0-9+/=\\r\\n]+)\\s*$";
 
     public record SongRequest(
             @NotBlank @Size(max = 200) String title,
@@ -48,7 +48,7 @@ public class CatalogDtos {
             String imageUrl,
             @NotBlank
             @Size(max = 1000)
-            @Pattern(regexp = "^https?://[^\\s]+$", message = "must be a valid http(s) URL")
+            @Pattern(regexp = "^\\s*https?://[^\\s]+\\s*$", message = "must be a valid http(s) URL")
             String googleFormUrl,
             Boolean featured,
             @Min(1) @Max(9999) Integer displayOrder

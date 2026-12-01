@@ -40,7 +40,7 @@ public class CatalogCacheService {
 
     private static final ZoneId EVENT_ZONE = ZoneId.of("Asia/Bangkok");
     private static final long CACHE_TTL_MS = 5 * 60 * 1000L; // 5 minutes soft refresh
-    private static final long MAX_SECTION_CACHE_BYTES = 2_500_000L; // ~2.5 MB cap per section
+    private static final long MAX_SECTION_CACHE_BYTES = 10_000_000L; // ~10 MB cap per section (SoftReference + 48MB heap guard)
     private static final long MIN_FREE_HEAP_BYTES = 48L * 1024L * 1024L; // 48 MB minimum headroom
     private static final double MIN_FREE_HEAP_RATIO = 0.22; // 22% minimum free heap ratio
 
@@ -286,6 +286,7 @@ public class CatalogCacheService {
     }
 
     private static long strBytes(String s) {
-        return s == null ? 0 : (long) s.length() * 2L;
+        // Java 21 Compact Strings store Latin-1 / Base64 ASCII at 1 byte per char (+ object header)
+        return s == null ? 0 : 24L + (long) s.length();
     }
 }
