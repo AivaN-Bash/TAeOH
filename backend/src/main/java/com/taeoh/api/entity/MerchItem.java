@@ -2,6 +2,8 @@ package com.taeoh.api.entity;
 
 import jakarta.persistence.*;
 import java.time.OffsetDateTime;
+import java.util.ArrayList;
+import java.util.List;
 
 @Entity
 @Table(name = "merch_items")
@@ -20,6 +22,9 @@ public class MerchItem {
     @Column(nullable = false, columnDefinition = "varchar(60) not null default 'Collectibles'")
     private String category = "Collectibles";
 
+    @Column(name = "categories", columnDefinition = "text[]")
+    private List<String> categories = new ArrayList<>();
+
     @Column(nullable = false, columnDefinition = "text")
     private String description;
 
@@ -28,6 +33,9 @@ public class MerchItem {
 
     @Column(nullable = false)
     private String status = "PRE_ORDER";
+
+    @Column(name = "statuses", columnDefinition = "text[]")
+    private List<String> statuses = new ArrayList<>();
 
     @Column(name = "image_url", nullable = false, columnDefinition = "text")
     private String imageUrl;
@@ -64,6 +72,9 @@ public class MerchItem {
     public String getCategory() { return category; }
     public void setCategory(String category) { this.category = category; }
 
+    public List<String> getCategories() { return categories; }
+    public void setCategories(List<String> categories) { this.categories = categories; }
+
     public String getDescription() { return description; }
     public void setDescription(String description) { this.description = description; }
 
@@ -72,6 +83,9 @@ public class MerchItem {
 
     public String getStatus() { return status; }
     public void setStatus(String status) { this.status = status; }
+
+    public List<String> getStatuses() { return statuses; }
+    public void setStatuses(List<String> statuses) { this.statuses = statuses; }
 
     public String getImageUrl() { return imageUrl; }
     public void setImageUrl(String imageUrl) { this.imageUrl = imageUrl; }

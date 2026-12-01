@@ -176,7 +176,8 @@ export default async function handler(req, res) {
           throw dbErr
         }
       }
-      res.setHeader('Cache-Control', EDGE_CACHE_CONTROL)
+      const isCacheBust = typeof req.url === 'string' && req.url.includes('_t=')
+      res.setHeader('Cache-Control', isCacheBust ? 'no-store' : EDGE_CACHE_CONTROL)
       res.setHeader('Content-Type', 'application/json; charset=utf-8')
       res.setHeader('X-TAeOH-Engine', 'vercel-sin1-neon')
       return res.status(200).send(JSON.stringify(payload))
