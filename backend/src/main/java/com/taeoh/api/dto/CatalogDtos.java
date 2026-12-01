@@ -93,4 +93,26 @@ public class CatalogDtos {
     public record FeaturedToggleRequest(boolean featured) {}
 
     public record OrderRequest(@NotNull @Min(1) @Max(9999) Integer displayOrder) {}
+
+    public record UpcomingEventRequest(
+            @NotBlank @Size(max = 200) String title,
+            @NotBlank
+            @Pattern(
+                    regexp = "^\\d{4}-\\d{2}-\\d{2}[T ]\\d{2}:\\d{2}(?::\\d{2})?$",
+                    message = "eventDate must be YYYY-MM-DDTHH:mm"
+            )
+            String eventDate,
+            @Size(max = 200) String subtitle,
+            @NotBlank @Size(max = 850_000) String imageUrl,
+            @Size(max = 80) String ctaLabel,
+            @NotBlank
+            @Size(max = 1000)
+            @Pattern(regexp = "^\\s*(?:https?://[^\\s]+|/[^\\s]*)\\s*$", message = "must be a valid http(s) URL or /path")
+            String ctaUrl
+    ) {
+        @AssertTrue(message = "imageUrl must be a safe /path, http(s) URL, or data:image base64 URI")
+        public boolean isImageUrlSafe() {
+            return isSafeImageUri(imageUrl);
+        }
+    }
 }

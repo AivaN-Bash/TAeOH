@@ -5,9 +5,11 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.taeoh.api.entity.MerchItem;
 import com.taeoh.api.entity.SiteSetting;
 import com.taeoh.api.entity.Song;
+import com.taeoh.api.entity.UpcomingEventItem;
 import com.taeoh.api.repository.MerchItemRepository;
 import com.taeoh.api.repository.SiteSettingRepository;
 import com.taeoh.api.repository.SongRepository;
+import com.taeoh.api.repository.UpcomingEventRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -52,6 +54,7 @@ public class CatalogCacheService {
 
     private final SongRepository songRepository;
     private final MerchItemRepository merchItemRepository;
+    private final UpcomingEventRepository upcomingEventRepository;
     private final SiteSettingRepository siteSettingRepository;
     private final ObjectMapper objectMapper;
 
@@ -59,16 +62,19 @@ public class CatalogCacheService {
 
     private volatile SoftReference<TimedSnapshot<List<Song>>> songsRef = new SoftReference<>(null);
     private volatile SoftReference<TimedSnapshot<List<MerchItem>>> merchRef = new SoftReference<>(null);
+    private volatile SoftReference<TimedSnapshot<List<UpcomingEventItem>>> upcomingRef = new SoftReference<>(null);
     private volatile SoftReference<TimedSnapshot<Map<String, String>>> siteSettingsRef = new SoftReference<>(null);
 
     public CatalogCacheService(
             SongRepository songRepository,
             MerchItemRepository merchItemRepository,
+            UpcomingEventRepository upcomingEventRepository,
             SiteSettingRepository siteSettingRepository,
             ObjectMapper objectMapper
     ) {
         this.songRepository = songRepository;
         this.merchItemRepository = merchItemRepository;
+        this.upcomingEventRepository = upcomingEventRepository;
         this.siteSettingRepository = siteSettingRepository;
         this.objectMapper = objectMapper;
     }
@@ -95,6 +101,7 @@ public class CatalogCacheService {
     public void evictAll() {
         songsRef = new SoftReference<>(null);
         merchRef = new SoftReference<>(null);
+        upcomingRef = new SoftReference<>(null);
         siteSettingsRef = new SoftReference<>(null);
     }
 
@@ -184,17 +191,67 @@ public class CatalogCacheService {
         return map;
     }
 
+    @Transactional(readOnly = true)
+    public List<UpcomingEventItem> getUpcomingEvents() {
+        if (isHeapUnderPressure()) {
+            evictAll();
+            return upcomingEventRepository.findAllByOrderByEventDateAscIdAsc();
+        }
+        long now = System.currentTimeMillis();
+        TimedSnapshot<List<UpcomingEventItem>> snap = upcomingRef.get();
+        if (snap != null && snap.isFresh(now)) {
+            return snap.value();
+        }
+        synchronized (this) {
+            snap = upcomingRef.get();
+            if (snap != null && snap.isFresh(now)) {
+                return snap.value();
+            }
+            List<UpcomingEventItem> fresh = List.copyOf(upcomingEventRepository.findAllByOrderByEventDateAscIdAsc());
+            if (!isHeapUnderPressure() && estimateUpcomingBytes(fresh) <= MAX_SECTION_CACHE_BYTES) {
+                upcomingRef = new SoftReference<>(new TimedSnapshot<>(fresh, now + CACHE_TTL_MS));
+            } else {
+                upcomingRef = new SoftReference<>(null);
+            }
+            return fresh;
+        }
+    }
+
     /**
      * Returns site settings enriched with the real-time nearest upcoming event ID.
      */
     @Transactional(readOnly = true)
     public Map<String, String> getSiteCopyWithComputed() {
         Map<String, String> copy = new LinkedHashMap<>(getRawSiteSettings());
-        String nearestId = resolveNearestUpcomingEventId(copy.get(UPCOMING_EVENTS_KEY));
+        String nearestId = resolveNearestFromTable(getUpcomingEvents());
+        if (nearestId == null) {
+            nearestId = resolveNearestUpcomingEventId(copy.get(UPCOMING_EVENTS_KEY));
+        }
         if (nearestId != null) {
             copy.put(NEAREST_UPCOMING_EVENT_ID_KEY, nearestId);
         }
         return copy;
+    }
+
+    private String resolveNearestFromTable(List<UpcomingEventItem> items) {
+        if (items == null || items.isEmpty()) return null;
+        Instant now = Instant.now();
+        String nearestId = null;
+        Instant nearestInstant = null;
+        for (UpcomingEventItem item : items) {
+            if (item.getId() == null || item.getEventDate() == null || item.getEventDate().isBlank()) {
+                continue;
+            }
+            Instant inst = parseEventInstant(item.getEventDate().trim());
+            if (inst == null || !inst.isAfter(now)) {
+                continue;
+            }
+            if (nearestInstant == null || inst.isBefore(nearestInstant)) {
+                nearestInstant = inst;
+                nearestId = String.valueOf(item.getId());
+            }
+        }
+        return nearestId;
     }
 
     public void invalidateSongs() {
@@ -204,6 +261,11 @@ public class CatalogCacheService {
 
     public void invalidateMerch() {
         merchRef = new SoftReference<>(null);
+        revision.incrementAndGet();
+    }
+
+    public void invalidateUpcomingEvents() {
+        upcomingRef = new SoftReference<>(null);
         revision.incrementAndGet();
     }
 
@@ -273,6 +335,15 @@ public class CatalogCacheService {
         for (MerchItem m : merch) {
             total += 180;
             total += strBytes(m.getName()) + strBytes(m.getDescription()) + strBytes(m.getImageUrl());
+        }
+        return total;
+    }
+
+    private static long estimateUpcomingBytes(List<UpcomingEventItem> items) {
+        long total = 64;
+        for (UpcomingEventItem e : items) {
+            total += 180;
+            total += strBytes(e.getTitle()) + strBytes(e.getSubtitle()) + strBytes(e.getImageUrl());
         }
         return total;
     }

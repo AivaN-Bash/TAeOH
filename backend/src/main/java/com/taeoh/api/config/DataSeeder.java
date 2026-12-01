@@ -20,6 +20,8 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -104,6 +106,24 @@ public class DataSeeder implements CommandLineRunner {
                 ")"
         );
         jdbcTemplate.execute(
+                "CREATE TABLE IF NOT EXISTS public.upcoming_events (" +
+                "id BIGSERIAL PRIMARY KEY, " +
+                "title VARCHAR(200) NOT NULL, " +
+                "event_date VARCHAR(40) NOT NULL, " +
+                "subtitle VARCHAR(200) NOT NULL DEFAULT 'YouTube Live', " +
+                "image_url TEXT NOT NULL, " +
+                "cta_label VARCHAR(80) NOT NULL DEFAULT 'Set Reminder', " +
+                "cta_url VARCHAR(1000) NOT NULL DEFAULT 'https://www.youtube.com/c/TAeOH', " +
+                "display_order INTEGER NOT NULL DEFAULT 0, " +
+                "created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(), " +
+                "updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()" +
+                ")"
+        );
+        jdbcTemplate.execute(
+                "CREATE INDEX IF NOT EXISTS idx_upcoming_events_date ON public.upcoming_events (event_date ASC, id ASC)"
+        );
+        seedUpcomingEventsTableOnce();
+        jdbcTemplate.execute(
                 "CREATE INDEX IF NOT EXISTS idx_songs_display_order ON public.songs (display_order, id)"
         );
         jdbcTemplate.execute(
@@ -139,6 +159,90 @@ public class DataSeeder implements CommandLineRunner {
         if (!youtubeApiKey.isEmpty()) {
             Thread.ofVirtual().name("yt-release-date-backfill").start(this::backfillMissingSongReleaseDates);
         }
+    }
+
+    private void seedUpcomingEventsTableOnce() {
+        try {
+            Integer seededFlag = jdbcTemplate.queryForObject(
+                    "SELECT COUNT(*) FROM public.site_settings WHERE setting_key = 'upcomingEventsTableSeeded'",
+                    Integer.class
+            );
+            if (seededFlag != null && seededFlag > 0) {
+                return;
+            }
+
+            Integer existingRows = jdbcTemplate.queryForObject(
+                    "SELECT COUNT(*) FROM public.upcoming_events",
+                    Integer.class
+            );
+            if (existingRows != null && existingRows > 0) {
+                markUpcomingTableSeeded();
+                return;
+            }
+
+            List<String> jsonRows = jdbcTemplate.query(
+                    "SELECT setting_value FROM public.site_settings WHERE setting_key = 'upcomingEventsJson'",
+                    (rs, rowNum) -> rs.getString("setting_value")
+            );
+
+            int inserted = 0;
+            if (!jsonRows.isEmpty() && jsonRows.get(0) != null && !jsonRows.get(0).isBlank()) {
+                JsonNode arr = objectMapper.readTree(jsonRows.get(0));
+                if (arr.isArray()) {
+                    int order = 1;
+                    for (JsonNode n : arr) {
+                        String title = n.path("title").asText("").trim();
+                        String eventDate = n.path("eventDate").asText("").trim();
+                        if (title.isEmpty() || eventDate.isEmpty()) continue;
+                        String subtitle = n.path("subtitle").asText("YouTube Live").trim();
+                        String imageUrl = n.path("imageUrl").asText("/images/Song_1.jpg").trim();
+                        String ctaLabel = n.path("ctaLabel").asText("Set Reminder").trim();
+                        String ctaUrl = n.path("ctaUrl").asText("https://www.youtube.com/c/TAeOH").trim();
+                        jdbcTemplate.update(
+                                "INSERT INTO public.upcoming_events (title, event_date, subtitle, image_url, cta_label, cta_url, display_order) " +
+                                "VALUES (?, ?, ?, ?, ?, ?, ?)",
+                                title,
+                                eventDate,
+                                subtitle.isEmpty() ? "YouTube Live" : subtitle,
+                                imageUrl.isEmpty() ? "/images/Song_1.jpg" : imageUrl,
+                                ctaLabel.isEmpty() ? "Set Reminder" : ctaLabel,
+                                ctaUrl.isEmpty() ? "https://www.youtube.com/c/TAeOH" : ctaUrl,
+                                order++
+                        );
+                        inserted++;
+                    }
+                }
+            }
+
+            if (inserted == 0) {
+                LocalDate today = LocalDate.now(ZoneId.of("Asia/Bangkok"));
+                Object[][] starters = new Object[][]{
+                        {"Starlight Acoustic Night", today.plusDays(4) + "T20:00", "YouTube Live · Special Cover Set", "/images/Song_2.jpg", "Set Reminder", "https://www.youtube.com/c/TAeOH", 1},
+                        {"TAeOH × Friends Collab", today.plusDays(9) + "T21:00", "Special Guest Stream", "/images/Song_5.jpg", "Watch Channel", "https://www.youtube.com/c/TAeOH", 2},
+                        {"Next Merch Drop Reveal", today.plusDays(15) + "T19:00", "Limited Edition Preview", "/images/Merch_2.jpg", "Follow Updates", "https://x.com/taeotsunaide", 3},
+                        {"Late-Night Chatting & Q&A", today.plusDays(21) + "T22:00", "Chill Talk · Starlight Lounge", "/images/Song_6.jpg", "Join Stream", "https://www.youtube.com/c/TAeOH", 4}
+                };
+                for (Object[] row : starters) {
+                    jdbcTemplate.update(
+                            "INSERT INTO public.upcoming_events (title, event_date, subtitle, image_url, cta_label, cta_url, display_order) " +
+                            "VALUES (?, ?, ?, ?, ?, ?, ?)",
+                            row
+                    );
+                }
+            }
+
+            markUpcomingTableSeeded();
+            catalogCacheService.invalidateUpcomingEvents();
+        } catch (Exception ignored) {
+            // Non-blocking fallback
+        }
+    }
+
+    private void markUpcomingTableSeeded() {
+        jdbcTemplate.update(
+                "INSERT INTO public.site_settings (setting_key, setting_value, updated_at) VALUES ('upcomingEventsTableSeeded', 'true', NOW()) " +
+                "ON CONFLICT (setting_key) DO UPDATE SET setting_value = 'true', updated_at = NOW()"
+        );
     }
 
     private void backfillMissingSongReleaseDates() {

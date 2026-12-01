@@ -41,7 +41,14 @@ public class SecurityConfig {
                 .sessionManagement(sm -> sm.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/error", "/api/health", "/api/auth/**").permitAll()
-                        .requestMatchers(HttpMethod.GET, "/api/bootstrap", "/api/songs/**", "/api/merch/**", "/api/site-copy").permitAll()
+                        .requestMatchers(
+                                HttpMethod.GET,
+                                "/api/bootstrap",
+                                "/api/songs/**",
+                                "/api/merch/**",
+                                "/api/upcoming-events/**",
+                                "/api/site-copy"
+                        ).permitAll()
                         .requestMatchers("/api/admin/**").hasRole("ADMIN")
                         .anyRequest().authenticated()
                 )

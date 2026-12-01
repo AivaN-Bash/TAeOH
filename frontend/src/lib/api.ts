@@ -1,4 +1,5 @@
 import { SEED_MERCH, SEED_SONGS } from '@/data/seed'
+import type { UpcomingEvent } from '@/data/siteCopy'
 import type {
   AuthResponse,
   CreateMerchPayload,
@@ -25,6 +26,7 @@ function getLastAdminWriteAt(): number {
 export interface CatalogSnapshot {
   songs: Song[]
   merch: MerchItem[]
+  upcomingEvents?: UpcomingEvent[]
   siteCopy: Record<string, string>
   savedAt: number
 }
@@ -32,6 +34,7 @@ export interface CatalogSnapshot {
 export interface BootstrapPayload {
   songs: Song[]
   merch: MerchItem[]
+  upcomingEvents?: UpcomingEvent[]
   siteCopy: Record<string, string>
   generatedAt?: number
 }
@@ -71,6 +74,7 @@ export function readCachedSnapshot(): CatalogSnapshot | null {
     return {
       songs: parsed.songs,
       merch: parsed.merch,
+      ...(Array.isArray(parsed.upcomingEvents) ? { upcomingEvents: parsed.upcomingEvents } : {}),
       siteCopy: parsed.siteCopy && typeof parsed.siteCopy === 'object' ? parsed.siteCopy : {},
       savedAt: typeof parsed.savedAt === 'number' ? parsed.savedAt : 0,
     }
@@ -82,12 +86,15 @@ export function readCachedSnapshot(): CatalogSnapshot | null {
 export function writeCachedSnapshot(partial: {
   songs?: Song[]
   merch?: MerchItem[]
+  upcomingEvents?: UpcomingEvent[]
   siteCopy?: Record<string, string>
 }) {
   const prev = readCachedSnapshot()
+  const resolvedUpcoming = partial.upcomingEvents !== undefined ? partial.upcomingEvents : prev?.upcomingEvents
   const next: CatalogSnapshot = {
     songs: partial.songs ?? prev?.songs ?? SEED_SONGS,
     merch: partial.merch ?? prev?.merch ?? SEED_MERCH,
+    ...(resolvedUpcoming !== undefined ? { upcomingEvents: resolvedUpcoming } : {}),
     siteCopy: partial.siteCopy ?? prev?.siteCopy ?? {},
     savedAt: Date.now(),
   }
@@ -105,6 +112,14 @@ export function writeCachedSnapshot(partial: {
           ...m,
           imageUrl: m.imageUrl?.startsWith('data:') ? '/images/Merch_1.jpg' : m.imageUrl,
         })),
+        ...(next.upcomingEvents
+          ? {
+              upcomingEvents: next.upcomingEvents.map(ev => ({
+                ...ev,
+                imageUrl: ev.imageUrl?.startsWith('data:') ? '/images/Song_1.jpg' : ev.imageUrl,
+              })),
+            }
+          : {}),
         siteCopy: Object.fromEntries(
           Object.entries(next.siteCopy).filter(([, v]) => typeof v === 'string' && !v.startsWith('data:'))
         ),
@@ -279,12 +294,14 @@ export async function fetchBootstrap(options?: {
           writeCachedSnapshot({
             songs: edgeData.songs,
             merch: edgeData.merch,
+            ...(Array.isArray(edgeData.upcomingEvents) ? { upcomingEvents: edgeData.upcomingEvents } : {}),
             siteCopy: edgeData.siteCopy ?? {},
           })
           return {
             data: {
               songs: edgeData.songs,
               merch: edgeData.merch,
+              ...(Array.isArray(edgeData.upcomingEvents) ? { upcomingEvents: edgeData.upcomingEvents } : {}),
               siteCopy: edgeData.siteCopy ?? {},
               generatedAt: edgeData.generatedAt,
             },
@@ -308,12 +325,14 @@ export async function fetchBootstrap(options?: {
         writeCachedSnapshot({
           songs: directData.songs,
           merch: directData.merch,
+          ...(Array.isArray(directData.upcomingEvents) ? { upcomingEvents: directData.upcomingEvents } : {}),
           siteCopy: directData.siteCopy ?? {},
         })
         return {
           data: {
             songs: directData.songs,
             merch: directData.merch,
+            ...(Array.isArray(directData.upcomingEvents) ? { upcomingEvents: directData.upcomingEvents } : {}),
             siteCopy: directData.siteCopy ?? {},
             generatedAt: directData.generatedAt,
           },
@@ -339,6 +358,7 @@ export async function fetchBootstrap(options?: {
       data: {
         songs: cached.songs,
         merch: cached.merch,
+        ...(Array.isArray(cached.upcomingEvents) ? { upcomingEvents: cached.upcomingEvents } : {}),
         siteCopy: cached.siteCopy,
         generatedAt: cached.savedAt,
       },
@@ -534,6 +554,56 @@ export async function saveSiteCopy(updates: Record<string, string>): Promise<Rec
   )
   scheduleEdgeCacheRefresh()
   return saved
+}
+
+export type UpcomingEventPayload = Omit<UpcomingEvent, 'id'>
+
+export async function createUpcomingEvent(payload: UpcomingEventPayload): Promise<UpcomingEvent> {
+  const created = await apiFetch<UpcomingEvent>(
+    '/api/admin/upcoming-events',
+    {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    },
+    { timeoutMs: 45000, retriesOnWake: 1 }
+  )
+  scheduleEdgeCacheRefresh()
+  return { ...created, id: String(created.id) }
+}
+
+export async function updateUpcomingEvent(
+  id: string,
+  payload: UpcomingEventPayload
+): Promise<UpcomingEvent> {
+  // If editing a legacy local/seed ID (e.g. "up-1"), promote it into a real PostgreSQL row
+  if (!/^\d+$/.test(id)) {
+    return createUpcomingEvent(payload)
+  }
+  const updated = await apiFetch<UpcomingEvent>(
+    `/api/admin/upcoming-events/${encodeURIComponent(id)}`,
+    {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    },
+    { timeoutMs: 45000, retriesOnWake: 1 }
+  )
+  scheduleEdgeCacheRefresh()
+  return { ...updated, id: String(updated.id) }
+}
+
+export async function deleteUpcomingEvent(id: string): Promise<void> {
+  if (!/^\d+$/.test(id)) {
+    scheduleEdgeCacheRefresh()
+    return
+  }
+  await apiFetch<void>(
+    `/api/admin/upcoming-events/${encodeURIComponent(id)}`,
+    {
+      method: 'DELETE',
+    },
+    { timeoutMs: 40000, retriesOnWake: 1 }
+  )
+  scheduleEdgeCacheRefresh()
 }
 
 export interface YouTubeMeta {

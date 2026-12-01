@@ -20,17 +20,22 @@ import { SEED_MERCH, SEED_SONGS } from '@/data/seed'
 import {
   DEFAULT_SITE_COPY,
   mergeSiteCopy,
+  parseUpcomingEvents,
   type ScheduleEvent,
   type SiteCopy,
   type SiteCopySection,
   type UpcomingEvent,
 } from '@/data/siteCopy'
 import {
+  createUpcomingEvent,
+  deleteUpcomingEvent,
   fetchBootstrap,
   getStoredToken,
   readCachedSnapshot,
   saveSiteCopy,
+  updateUpcomingEvent,
   writeCachedSnapshot,
+  type UpcomingEventPayload,
 } from '@/lib/api'
 import type { MerchItem, Song } from '@/types'
 
@@ -87,6 +92,12 @@ export function App() {
   const [siteCopy, setSiteCopy] = useState<SiteCopy>(() =>
     initialSnapshot ? mergeSiteCopy(initialSnapshot.siteCopy) : DEFAULT_SITE_COPY
   )
+  const [upcomingEvents, setUpcomingEvents] = useState<UpcomingEvent[]>(() => {
+    if (initialSnapshot?.upcomingEvents) {
+      return [...initialSnapshot.upcomingEvents].sort((a, b) => a.eventDate.localeCompare(b.eventDate))
+    }
+    return parseUpcomingEvents(initialSnapshot?.siteCopy?.upcomingEventsJson)
+  })
   const [dataSource, setDataSource] = useState<'api' | 'local'>(() =>
     initialSnapshot ? 'api' : 'local'
   )
@@ -156,26 +167,76 @@ export function App() {
     [markAdminMutation]
   )
 
-  const handleSaveUpcomingEvents = useCallback(
-    async (nextEvents: UpcomingEvent[]) => {
+  const handleCreateUpcomingEvent = useCallback(
+    async (payload: UpcomingEventPayload): Promise<UpcomingEvent> => {
       markAdminMutation()
-      const json = JSON.stringify(nextEvents)
-      let previousJson = ''
-      setSiteCopy(prev => {
-        previousJson = prev.upcomingEventsJson
-        return { ...prev, upcomingEventsJson: json }
-      })
       try {
-        const saved = await saveSiteCopy({ upcomingEventsJson: json })
-        if (saved && typeof saved.nearestUpcomingEventId === 'string') {
-          setSiteCopy(prev => ({ ...prev, nearestUpcomingEventId: saved.nearestUpcomingEventId }))
-        }
+        const created = await createUpcomingEvent(payload)
+        setUpcomingEvents(prev =>
+          [...prev, created].sort((a, b) => a.eventDate.localeCompare(b.eventDate))
+        )
+        return created
       } catch (err) {
-        setSiteCopy(prev => ({ ...prev, upcomingEventsJson: previousJson }))
+        if (err instanceof Error && err.message.startsWith('HTTP 404')) {
+          const fallbackItem: UpcomingEvent = { id: `up-${Date.now()}`, ...payload }
+          const next = [...upcomingEvents, fallbackItem].sort((a, b) =>
+            a.eventDate.localeCompare(b.eventDate)
+          )
+          await saveSiteCopy({ upcomingEventsJson: JSON.stringify(next) })
+          setUpcomingEvents(next)
+          return fallbackItem
+        }
         throw err
       }
     },
-    [markAdminMutation]
+    [markAdminMutation, upcomingEvents]
+  )
+
+  const handleUpdateUpcomingEvent = useCallback(
+    async (id: string, payload: UpcomingEventPayload): Promise<UpcomingEvent> => {
+      markAdminMutation()
+      try {
+        const updated = await updateUpcomingEvent(id, payload)
+        setUpcomingEvents(prev =>
+          prev
+            .map(ev => (ev.id === id ? updated : ev))
+            .sort((a, b) => a.eventDate.localeCompare(b.eventDate))
+        )
+        return updated
+      } catch (err) {
+        if (err instanceof Error && err.message.startsWith('HTTP 404')) {
+          const fallbackItem: UpcomingEvent = { id, ...payload }
+          const next = upcomingEvents
+            .map(ev => (ev.id === id ? fallbackItem : ev))
+            .sort((a, b) => a.eventDate.localeCompare(b.eventDate))
+          await saveSiteCopy({ upcomingEventsJson: JSON.stringify(next) })
+          setUpcomingEvents(next)
+          return fallbackItem
+        }
+        throw err
+      }
+    },
+    [markAdminMutation, upcomingEvents]
+  )
+
+  const handleDeleteUpcomingEvent = useCallback(
+    async (id: string): Promise<void> => {
+      markAdminMutation()
+      const prevEvents = upcomingEvents
+      const next = prevEvents.filter(ev => ev.id !== id)
+      setUpcomingEvents(next)
+      try {
+        await deleteUpcomingEvent(id)
+      } catch (err) {
+        if (err instanceof Error && err.message.startsWith('HTTP 404')) {
+          await saveSiteCopy({ upcomingEventsJson: JSON.stringify(next) })
+          return
+        }
+        setUpcomingEvents(prevEvents)
+        throw err
+      }
+    },
+    [markAdminMutation, upcomingEvents]
   )
 
   const handleSaveHeroModel = useCallback(
@@ -244,7 +305,15 @@ export function App() {
     if (res.source === 'api' || res.source === 'edge' || res.source === 'cache') {
       setSongs(sortByDisplayOrder(res.data.songs))
       setMerch(sortByDisplayOrder(res.data.merch))
-      setSiteCopy(mergeSiteCopy(res.data.siteCopy))
+      const mergedCopy = mergeSiteCopy(res.data.siteCopy)
+      setSiteCopy(mergedCopy)
+      if (Array.isArray(res.data.upcomingEvents)) {
+        setUpcomingEvents(
+          [...res.data.upcomingEvents].sort((a, b) => a.eventDate.localeCompare(b.eventDate))
+        )
+      } else {
+        setUpcomingEvents(parseUpcomingEvents(mergedCopy.upcomingEventsJson))
+      }
       setDataSource('api')
       setHasRealSnapshot(true)
     }
@@ -261,7 +330,15 @@ export function App() {
         if (direct.source === 'api') {
           setSongs(sortByDisplayOrder(direct.data.songs))
           setMerch(sortByDisplayOrder(direct.data.merch))
-          setSiteCopy(mergeSiteCopy(direct.data.siteCopy))
+          const mergedCopy = mergeSiteCopy(direct.data.siteCopy)
+          setSiteCopy(mergedCopy)
+          if (Array.isArray(direct.data.upcomingEvents)) {
+            setUpcomingEvents(
+              [...direct.data.upcomingEvents].sort((a, b) => a.eventDate.localeCompare(b.eventDate))
+            )
+          } else {
+            setUpcomingEvents(parseUpcomingEvents(mergedCopy.upcomingEventsJson))
+          }
           setDataSource('api')
           setHasRealSnapshot(true)
           break
@@ -284,9 +361,10 @@ export function App() {
     writeCachedSnapshot({
       songs,
       merch,
+      upcomingEvents,
       siteCopy: siteCopy as unknown as Record<string, string>,
     })
-  }, [hasRealSnapshot, songs, merch, siteCopy])
+  }, [hasRealSnapshot, songs, merch, upcomingEvents, siteCopy])
 
   const homeSongs = useMemo(() => songs.filter(s => Boolean(s.featured)), [songs])
   const homeMerch = useMemo(() => merch.filter(m => m.featured ?? true), [merch])
@@ -416,9 +494,12 @@ export function App() {
 
             <main>
               <UpcomingEventsSection
+                events={upcomingEvents}
                 siteCopy={siteCopy}
                 isAdminLoggedIn={isAdminLoggedIn}
-                onSaveUpcomingEvents={handleSaveUpcomingEvents}
+                onCreateEvent={handleCreateUpcomingEvent}
+                onUpdateEvent={handleUpdateUpcomingEvent}
+                onDeleteEvent={handleDeleteUpcomingEvent}
               />
               <SongsSection
                 songs={homeSongs}

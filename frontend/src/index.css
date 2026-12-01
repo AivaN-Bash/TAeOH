@@ -153,27 +153,56 @@ a {
     0 18px 38px -8px rgba(141, 114, 181, 0.65);
 }
 
-/* Orbiting prism aura for the nearest Upcoming Event hanging pass */
+/* Dual-wave luminous prism aura for the nearest (UP NEXT) Upcoming Event hanging pass */
 .p5-prism-pass {
   position: relative;
-  padding: 3.5px;
-  border-radius: 26px;
+  z-index: 1;
+  padding: 5px;
+  border-radius: 28px;
   background: conic-gradient(
     from var(--p5-angle),
-    #24222b 0deg,
-    #8d72b5 50deg,
-    #c4b1e1 100deg,
-    #f5eeff 145deg,
-    #e5b8dc 185deg,
-    #9da8e8 230deg,
-    #6f5894 270deg,
-    #24222b 315deg,
-    #24222b 360deg
+    #311f4f 0deg,
+    #8358e8 32deg,
+    #d59bf6 68deg,
+    #ff9fd2 96deg,
+    #ffffff 120deg,
+    #82b1ff 148deg,
+    #311f4f 180deg,
+    #8358e8 212deg,
+    #d59bf6 248deg,
+    #ff9fd2 276deg,
+    #ffffff 300deg,
+    #82b1ff 328deg,
+    #311f4f 360deg
   );
   box-shadow:
-    0 22px 46px -14px rgba(141, 114, 181, 0.55),
-    0 0 22px -4px rgba(196, 177, 225, 0.4);
-  animation: p5-orbit 4s linear infinite;
+    0 24px 50px -12px rgba(124, 77, 255, 0.58),
+    0 0 28px -2px rgba(213, 155, 246, 0.65);
+  animation: p5-orbit 3.4s linear infinite;
+}
+
+.p5-prism-pass::before {
+  content: "";
+  position: absolute;
+  inset: -6px;
+  z-index: -1;
+  border-radius: 33px;
+  background: conic-gradient(
+    from var(--p5-angle),
+    transparent 0deg,
+    rgba(131, 88, 232, 0.65) 45deg,
+    rgba(255, 159, 210, 0.85) 110deg,
+    rgba(130, 177, 255, 0.7) 155deg,
+    transparent 180deg,
+    rgba(131, 88, 232, 0.65) 225deg,
+    rgba(255, 159, 210, 0.85) 290deg,
+    rgba(130, 177, 255, 0.7) 335deg,
+    transparent 360deg
+  );
+  filter: blur(14px);
+  opacity: 0.82;
+  pointer-events: none;
+  animation: p5-orbit 3.4s linear infinite;
 }
 
 /* Orbiting prism light border for the LIMITED merch corner stamp */
@@ -255,6 +284,7 @@ a {
   .p5-prism-frame,
   .p5-prism-card,
   .p5-prism-pass,
+  .p5-prism-pass::before,
   .p5-prism-badge,
   .p5-prism-pill,
   .p5-prism-donate,

@@ -16,6 +16,7 @@ import {
 } from 'lucide-react'
 import { TaeohLogo } from '@/components/TaeohLogo'
 import { PhotoUploader } from '@/components/PhotoUploader'
+import { TypedDateInput } from '@/components/TypedDateInput'
 import {
   DEFAULT_SITE_COPY,
   parseScheduleEvents,
@@ -1110,17 +1111,17 @@ export function AdminModal({
                         </button>
                       )}
                     </div>
-                    <input
-                      type="date"
+                    <TypedDateInput
                       value={songReleaseDate}
-                      onChange={e => {
-                        const val = e.target.value
+                      onChange={val => {
                         setSongReleaseDate(val)
                         if (/^\d{4}/.test(val)) {
                           setSongReleaseYear(parseInt(val.slice(0, 4), 10))
                         }
                       }}
-                      className="h-11 w-full rounded-2xl border border-[#d2d2d7] bg-[#fbfbfd] px-3.5 text-[14px] tabular-nums focus:border-[#a288c7] focus:bg-white focus:outline-none"
+                      allowEmpty
+                      guideEmpty="Type Day / Month / Year (e.g. 18 / 11 / 2025) or auto-fill via YouTube"
+                      guideValidPrefix="Published:"
                     />
                   </div>
 
@@ -1137,6 +1138,9 @@ export function AdminModal({
                       placeholder={`e.g. ${songs.length + 1}`}
                       className="h-11 w-full rounded-2xl border border-[#d2d2d7] bg-[#fbfbfd] px-4 text-[14px] tabular-nums focus:border-[#a288c7] focus:bg-white focus:outline-none"
                     />
+                    <p className="mt-1 text-[11px] text-[#6e6e73]">
+                      Featured slot on Home page (leave blank for automatic)
+                    </p>
                   </div>
                 </div>
 
@@ -1832,25 +1836,32 @@ export function AdminModal({
                           )}
                         </div>
 
-                        <div className="grid grid-cols-2 gap-2.5">
+                        <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-[1fr_120px]">
                           <div>
-                            <label className="mb-1 block text-[11.5px] font-medium text-[#6e6e73]">Date</label>
-                            <input
-                              type="date"
+                            <label className="mb-1 block text-[11.5px] font-medium text-[#6e6e73]">
+                              Date <span className="font-normal">(DD / MM / YYYY)</span>
+                            </label>
+                            <TypedDateInput
                               value={eventDate}
-                              onChange={e => setEventDate(e.target.value)}
-                              className="h-10 w-full rounded-xl border border-[#d2d2d7] bg-white px-3 text-[13px] focus:border-[#a288c7] focus:outline-none"
+                              onChange={setEventDate}
+                              allowEmpty={false}
+                              compact
+                              guideEmpty="Type DD / MM / YYYY or pick from calendar"
+                              guideValidPrefix="Stream date:"
                             />
                           </div>
                           <div>
-                            <label className="mb-1 block text-[11.5px] font-medium text-[#6e6e73]">Time</label>
+                            <label className="mb-1 block text-[11.5px] font-medium text-[#6e6e73]">
+                              Time <span className="font-normal">(24h)</span>
+                            </label>
                             <input
                               type="text"
                               value={eventTime}
                               onChange={e => setEventTime(e.target.value)}
                               placeholder="21:00"
-                              className="h-10 w-full rounded-xl border border-[#d2d2d7] bg-white px-3 text-[13px] tabular-nums focus:border-[#a288c7] focus:outline-none"
+                              className="h-10 w-full rounded-2xl border border-[#d2d2d7] bg-white px-3 text-[13px] tabular-nums focus:border-[#a288c7] focus:outline-none"
                             />
+                            <p className="mt-1 text-[11px] text-[#6e6e73]">e.g. 21:00</p>
                           </div>
                         </div>
 

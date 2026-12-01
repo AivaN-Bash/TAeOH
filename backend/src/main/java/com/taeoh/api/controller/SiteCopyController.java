@@ -51,7 +51,7 @@ public class SiteCopyController {
             if (key == null || key.isBlank() || key.length() > 120 || !key.matches("^[a-zA-Z0-9_.-]+$")) {
                 throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid setting key");
             }
-            int maxLen = key.endsWith("ImageUrl") ? 850_000 : key.endsWith("Json") ? 1_000_000 : 2000;
+            int maxLen = key.endsWith("ImageUrl") ? 850_000 : key.endsWith("Json") ? 6_000_000 : 2000;
             if (val == null || val.length() > maxLen) {
                 throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Setting value too long");
             }

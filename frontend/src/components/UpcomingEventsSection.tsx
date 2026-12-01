@@ -12,25 +12,29 @@ import {
   SparklesIcon,
   Trash2Icon,
 } from 'lucide-react'
+import { TypedDateInput } from '@/components/TypedDateInput'
 import {
   DEFAULT_SITE_COPY,
   parseUpcomingEvents,
   type SiteCopy,
   type UpcomingEvent,
 } from '@/data/siteCopy'
+import type { UpcomingEventPayload } from '@/lib/api'
 
-const Calendar = lazy(() => import('@/components/ui/calendar').then(mod => ({ default: mod.Calendar })))
 const PhotoUploader = lazy(() =>
   import('@/components/PhotoUploader').then(mod => ({ default: mod.PhotoUploader }))
 )
 
 interface UpcomingEventsSectionProps {
+  events?: UpcomingEvent[]
   siteCopy?: SiteCopy
   isAdminLoggedIn?: boolean
-  onSaveUpcomingEvents?: (nextEvents: UpcomingEvent[]) => Promise<void>
+  onCreateEvent?: (payload: UpcomingEventPayload) => Promise<UpcomingEvent>
+  onUpdateEvent?: (id: string, payload: UpcomingEventPayload) => Promise<UpcomingEvent>
+  onDeleteEvent?: (id: string) => Promise<void>
 }
 
-const MAX_EVENTS = 4
+const MAX_EVENTS = 30
 const RIBBON_COLORS = ['#a288c7', '#9da8e8', '#b89fd6', '#8d72b5']
 const DROP_OFFSETS = [0, 10, 4, 12]
 
@@ -80,46 +84,17 @@ function getCountdown(targetIso: string, nowMs: number): CountdownParts {
 function formatEventDate(targetIso: string): string {
   const ms = parseLocalDateTimeMs(targetIso)
   if (!Number.isFinite(ms)) return targetIso
-  return new Date(ms).toLocaleDateString('en-US', {
-    month: 'numeric',
-    day: 'numeric',
+  return new Date(ms).toLocaleDateString('en-GB', {
+    day: '2-digit',
+    month: 'short',
     year: 'numeric',
   })
-}
-
-/** Smartly normalizes user-typed date strings (YYYY-MM-DD, YYYY/M/D, DD/MM/YYYY) into YYYY-MM-DD */
-function normalizeDateInput(raw: string): string | null {
-  const s = raw.trim()
-  if (!s) return null
-  // YYYY-MM-DD or YYYY/M/D
-  let m = s.match(/^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})$/)
-  if (m) {
-    const y = Number(m[1])
-    const mo = Number(m[2])
-    const d = Number(m[3])
-    if (mo >= 1 && mo <= 12 && d >= 1 && d <= 31) {
-      return `${y}-${String(mo).padStart(2, '0')}-${String(d).padStart(2, '0')}`
-    }
-    return null
-  }
-  // DD/MM/YYYY or DD-MM-YYYY
-  m = s.match(/^(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})$/)
-  if (m) {
-    const d = Number(m[1])
-    const mo = Number(m[2])
-    const y = Number(m[3])
-    if (mo >= 1 && mo <= 12 && d >= 1 && d <= 31) {
-      return `${y}-${String(mo).padStart(2, '0')}-${String(d).padStart(2, '0')}`
-    }
-  }
-  return null
 }
 
 /** Smartly normalizes user-typed time strings ("20:00", "20.30", "8pm", "8:30 pm", "2000") into HH:mm */
 function normalizeTimeInput(raw: string): string | null {
   const s = raw.trim().toLowerCase()
   if (!s) return null
-  // e.g. 8pm, 8:30pm, 8.30 am
   let m = s.match(/^(\d{1,2})(?:[:.](\d{1,2}))?\s*(am|pm)$/)
   if (m) {
     let h = Number(m[1])
@@ -130,7 +105,6 @@ function normalizeTimeInput(raw: string): string | null {
     if (meridiem === 'am' && h === 12) h = 0
     return `${String(h).padStart(2, '0')}:${String(min).padStart(2, '0')}`
   }
-  // e.g. 20:00, 9:5, 20.30
   m = s.match(/^(\d{1,2})[:.](\d{1,2})$/)
   if (m) {
     const h = Number(m[1])
@@ -140,7 +114,6 @@ function normalizeTimeInput(raw: string): string | null {
     }
     return null
   }
-  // e.g. 2000 -> 20:00
   m = s.match(/^(\d{2})(\d{2})$/)
   if (m) {
     const h = Number(m[1])
@@ -160,165 +133,98 @@ function EventDateTimePicker({
   onChange: (isoLocal: string) => void
 }) {
   const [initDate, initTime] = value.includes('T') ? value.split('T') : [value, '20:00']
-  const [dateText, setDateText] = useState(initDate || '')
+  const [isoDate, setIsoDate] = useState(initDate || '')
   const [timeText, setTimeText] = useState((initTime || '20:00').slice(0, 5))
-  const [openCal, setOpenCal] = useState(false)
-  const [hint, setHint] = useState<string | null>(null)
+  const [timeHint, setTimeHint] = useState<string | null>(null)
   const [lastProp, setLastProp] = useState(value)
-  const wrapRef = useRef<HTMLDivElement>(null)
 
   if (value !== lastProp) {
     setLastProp(value)
     const [d, t] = value.includes('T') ? value.split('T') : [value, '20:00']
-    setDateText(d || '')
+    setIsoDate(d || '')
     setTimeText((t || '20:00').slice(0, 5))
-    setHint(null)
+    setTimeHint(null)
   }
 
-  useEffect(() => {
-    if (!openCal) return
-    const onDown = (e: MouseEvent) => {
-      if (wrapRef.current && !wrapRef.current.contains(e.target as Node)) {
-        setOpenCal(false)
-      }
-    }
-    document.addEventListener('mousedown', onDown)
-    return () => document.removeEventListener('mousedown', onDown)
-  }, [openCal])
-
-  const commitDate = (raw: string) => {
-    const norm = normalizeDateInput(raw)
-    if (norm) {
-      setDateText(norm)
-      setHint(null)
+  const handleDateChange = (nextIso: string) => {
+    setIsoDate(nextIso)
+    if (nextIso) {
       const safeTime = normalizeTimeInput(timeText) ?? '20:00'
-      onChange(`${norm}T${safeTime}`)
-    } else {
-      setHint('Use YYYY-MM-DD (e.g. 2026-12-03) or pick from calendar')
+      const combined = `${nextIso}T${safeTime}`
+      setLastProp(combined)
+      onChange(combined)
     }
   }
 
-  const commitTime = (raw: string) => {
+  const handleTimeChange = (raw: string) => {
+    setTimeText(raw)
+    const norm = normalizeTimeInput(raw)
+    if (norm && isoDate) {
+      setTimeHint(null)
+      const combined = `${isoDate}T${norm}`
+      setLastProp(combined)
+      onChange(combined)
+    }
+  }
+
+  const handleTimeBlur = (raw: string) => {
     const norm = normalizeTimeInput(raw)
     if (norm) {
       setTimeText(norm)
-      setHint(null)
-      const safeDate = normalizeDateInput(dateText)
-      if (safeDate) onChange(`${safeDate}T${norm}`)
+      setTimeHint(null)
+      if (isoDate) {
+        const combined = `${isoDate}T${norm}`
+        setLastProp(combined)
+        onChange(combined)
+      }
     } else {
-      setHint('Use 24h time like 20:00 or 8:30pm')
+      setTimeHint('Use 24h time like 20:00 or 8:30pm')
     }
   }
 
-  const selectedDateObj = (() => {
-    const norm = normalizeDateInput(dateText)
-    if (!norm) return undefined
-    const [y, m, d] = norm.split('-').map(Number)
-    return new Date(y, m - 1, d)
-  })()
-
-  const previewLabel = (() => {
-    const normDate = normalizeDateInput(dateText)
-    const normTime = normalizeTimeInput(timeText)
-    if (!normDate || !normTime) return null
-    const d = new Date(`${normDate}T${normTime}`)
-    if (Number.isNaN(d.getTime())) return null
-    return `${d.toLocaleDateString('en-US', {
-      weekday: 'short',
-      month: 'short',
-      day: 'numeric',
-      year: 'numeric',
-    })} at ${normTime}`
-  })()
-
   return (
-    <div ref={wrapRef} className="relative">
-      <label className="mb-1 block text-[12px] font-semibold text-[#1d1d1f]">
-        Date &amp; Time <span className="font-normal text-[#6e6e73]">(Type or pick on calendar)</span>
-      </label>
+    <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-[1fr_118px]">
+      <div>
+        <label className="mb-1 block text-[12px] font-semibold text-[#1d1d1f]">
+          Event Date <span className="font-normal text-[#6e6e73]">(DD / MM / YYYY)</span>
+        </label>
+        <TypedDateInput
+          value={isoDate}
+          onChange={handleDateChange}
+          allowEmpty={false}
+          guideEmpty="Type DD / MM / YYYY or pick from calendar"
+          guideValidPrefix="Countdown:"
+        />
+      </div>
 
-      <div className="grid grid-cols-[1fr_108px] gap-2">
-        {/* Date Input + Pale Lavender Calendar Popover Trigger */}
-        <div className="relative flex items-center">
-          <input
-            type="text"
-            required
-            value={dateText}
-            onChange={e => setDateText(e.target.value)}
-            onBlur={e => commitDate(e.target.value)}
-            placeholder="YYYY-MM-DD"
-            aria-label="Event date (YYYY-MM-DD)"
-            className="h-11 w-full rounded-2xl border border-[#d2d2d7] bg-[#fbfbfd] pr-10 pl-3.5 text-[13.5px] font-medium tabular-nums focus:border-[#a288c7] focus:bg-white focus:outline-none"
-          />
-          <button
-            type="button"
-            onClick={() => setOpenCal(v => !v)}
-            aria-label="Pick date from calendar"
-            title="Pick date from calendar"
-            className={`absolute right-1.5 grid h-8 w-8 place-items-center rounded-xl transition ${
-              openCal
-                ? 'bg-[#a288c7] text-white'
-                : 'text-[#6f5894] hover:bg-[#f2eef8]'
-            }`}
-          >
-            <CalendarIcon className="h-4 w-4" />
-          </button>
-        </div>
-
-        {/* Smart Auto-Correcting Time Input */}
+      <div>
+        <label className="mb-1 block text-[12px] font-semibold text-[#1d1d1f]">
+          Time <span className="font-normal text-[#6e6e73]">(24h)</span>
+        </label>
         <div className="relative flex items-center">
           <ClockIcon className="pointer-events-none absolute left-3 h-3.5 w-3.5 text-[#6e6e73]" />
           <input
             type="text"
             required
             value={timeText}
-            onChange={e => setTimeText(e.target.value)}
-            onBlur={e => commitTime(e.target.value)}
+            onChange={e => handleTimeChange(e.target.value)}
+            onBlur={e => handleTimeBlur(e.target.value)}
             placeholder="20:00"
             aria-label="Event time (e.g. 20:00 or 8pm)"
-            className="h-11 w-full rounded-2xl border border-[#d2d2d7] bg-[#fbfbfd] pr-3 pl-8 text-[13.5px] font-medium tabular-nums focus:border-[#a288c7] focus:bg-white focus:outline-none"
+            className="h-11 w-full rounded-2xl border border-[#d2d2d7] bg-[#fbfbfd] pr-3 pl-8 text-[13.5px] font-semibold tabular-nums focus:border-[#a288c7] focus:bg-white focus:outline-none"
           />
         </div>
+        {timeHint ? (
+          <p className="mt-1 text-[11px] font-medium text-amber-600">{timeHint}</p>
+        ) : (
+          <p className="mt-1 text-[11px] text-[#6e6e73]">e.g. 20:00 or 8pm</p>
+        )}
       </div>
-
-      {/* Live Guide / Auto-Correction Feedback */}
-      {hint ? (
-        <p className="mt-1 text-[11px] font-medium text-amber-600">{hint}</p>
-      ) : previewLabel ? (
-        <p className="mt-1 text-[11px] font-medium text-[#6f5894]">
-          ✓ Countdown target: {previewLabel}
-        </p>
-      ) : (
-        <p className="mt-1 text-[11px] text-[#6e6e73]">
-          Format: <span className="font-semibold">2026-12-03</span> and <span className="font-semibold">20:00</span> (or <span className="font-semibold">8pm</span>)
-        </p>
-      )}
-
-      {/* Matching Pale-Lavender Calendar Popover */}
-      {openCal && (
-        <div className="absolute right-0 z-50 mt-2 rounded-2xl border-2 border-[#1d1d1f] bg-white p-3 shadow-[5px_5px_0px_#a288c7] sm:left-0 sm:right-auto">
-          <Suspense fallback={<div className="h-[280px] w-[260px]" />}>
-            <Calendar
-              mode="single"
-              selected={selectedDateObj}
-              onSelect={d => {
-                if (!d) return
-                const isoDate = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
-                setDateText(isoDate)
-                setHint(null)
-                const safeTime = normalizeTimeInput(timeText) ?? '20:00'
-                onChange(`${isoDate}T${safeTime}`)
-                setOpenCal(false)
-              }}
-            />
-          </Suspense>
-        </div>
-      )}
     </div>
   )
 }
 
-/** Self-contained 1-second countdown so only these 4 tiles re-render each second */
+/** Self-contained 1-second countdown so only visible countdown tiles re-render each second */
 const EventCountdown = memo(function EventCountdown({
   targetIso,
   onExpire,
@@ -409,21 +315,37 @@ const HangingEventCard = memo(function HangingEventCard({
   const swing = useSpring(rawSwing, { stiffness: 120, damping: 11, mass: 1.1 })
   const cordScaleY = useTransform(pullY, y => Math.max(1, (18 + y) / 18))
 
-  const dragStartRef = useRef<{ x: number; y: number } | null>(null)
+  const dragStartRef = useRef<{ x: number; y: number; axis: 'x' | 'y' | null } | null>(null)
 
   const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     if (prefersReduced) return
     if ((e.target as HTMLElement).closest('a, button')) return
-    dragStartRef.current = { x: e.clientX, y: e.clientY }
-    e.currentTarget.setPointerCapture(e.pointerId)
+    dragStartRef.current = { x: e.clientX, y: e.clientY, axis: null }
+    // On mouse, capture immediately for lanyard tug; on touch, let horizontal swipe pass through cleanly!
+    if (e.pointerType === 'mouse') {
+      e.currentTarget.setPointerCapture(e.pointerId)
+    }
   }
 
   const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (!dragStartRef.current || prefersReduced) return
-    const dx = e.clientX - dragStartRef.current.x
-    const dy = Math.max(0, e.clientY - dragStartRef.current.y)
-    // Soft rubber-band stretch on pull-down
-    const stretched = Math.min(46, dy * 0.45)
+    const start = dragStartRef.current
+    if (!start || prefersReduced) return
+    const dx = e.clientX - start.x
+    const dy = e.clientY - start.y
+
+    if (e.pointerType !== 'mouse' && start.axis === null) {
+      if (Math.abs(dx) > Math.abs(dy) + 6) {
+        start.axis = 'x'
+      } else if (dy > Math.abs(dx) + 8) {
+        start.axis = 'y'
+      } else {
+        return
+      }
+    }
+    if (start.axis === 'x') return
+
+    const clampedDy = Math.max(0, dy)
+    const stretched = Math.min(46, clampedDy * 0.45)
     rawPullY.set(stretched)
     rawSwing.set(Math.max(-9, Math.min(9, -dx * 0.06)))
   }
@@ -440,13 +362,16 @@ const HangingEventCard = memo(function HangingEventCard({
 
   const widthClass =
     totalCount >= 4
-      ? 'w-[274px] sm:w-[280px] lg:w-[238px] xl:w-[274px]'
+      ? 'w-[274px] sm:w-[280px] lg:w-[236px] xl:w-[272px]'
       : totalCount === 3
         ? 'w-[280px] sm:w-[292px] lg:w-[284px] xl:w-[300px]'
         : 'w-[284px] sm:w-[306px]'
 
+  // Snap every 4th card on desktop so whole-row page slides align cleanly on 4-card boundaries
+  const snapClass = index % 4 === 0 ? 'snap-center lg:snap-start' : 'snap-center lg:snap-none'
+
   return (
-    <div className={`relative flex shrink-0 snap-center flex-col items-center ${widthClass}`}>
+    <div className={`relative flex shrink-0 flex-col items-center ${snapClass} ${widthClass}`}>
       {/* Metallic Ring Hooked Around Top Rail */}
       <span
         aria-hidden="true"
@@ -515,15 +440,15 @@ const HangingEventCard = memo(function HangingEventCard({
             style={{ clipPath: 'polygon(22% 0, 78% 0, 100% 75%, 94% 100%, 6% 100%, 0 75%)' }}
           />
 
-          {/* Event Card (Adapted from Reference + TAeOH Pale Lavender Theme) */}
+          {/* Event Card — Nearest Event Features Vivid Dual-Wave Prism Aura */}
           <article
             className={
               isNearest
-                ? 'p5-prism-pass relative w-full text-white transition duration-300'
+                ? 'p5-prism-pass w-full text-white transition duration-300'
                 : 'relative w-full overflow-hidden rounded-[26px] border border-white/12 bg-[#16151a] p-3.5 text-white shadow-[0_22px_44px_-16px_rgba(29,29,31,0.45)] transition duration-300 hover:border-[#a288c7]/60'
             }
           >
-            <div className={isNearest ? 'relative overflow-hidden rounded-[22.5px] bg-[#16151a] p-3.5' : ''}>
+            <div className={isNearest ? 'relative overflow-hidden rounded-[23px] bg-[#16151a] p-3.5' : ''}>
               {/* Punched Lanyard Slot */}
               <div className="mb-2.5 flex justify-center">
                 <span
@@ -543,9 +468,11 @@ const HangingEventCard = memo(function HangingEventCard({
                   className="h-full w-full object-cover select-none"
                 />
                 {isNearest && (
-                  <span className="pointer-events-none absolute top-2.5 left-2.5 inline-flex items-center gap-1.5 rounded-full border border-[#d4c4ec]/50 bg-[#16151a]/80 px-2.5 py-1 text-[10px] font-bold tracking-[0.1em] text-[#f3ebff] uppercase shadow-sm backdrop-blur-md">
-                    <span className="h-1.5 w-1.5 rounded-full bg-[#d4c4ec] shadow-[0_0_8px_#d4c4ec]" />
-                    Up Next
+                  <span className="p5-prism-pill pointer-events-none absolute top-2.5 left-2.5 inline-flex shadow-md">
+                    <span className="inline-flex items-center gap-1.5 rounded-full bg-[#1a1326]/92 px-2.5 py-1 text-[10px] font-extrabold tracking-[0.11em] text-[#fdf7ff] uppercase backdrop-blur-md">
+                      <span className="h-2 w-2 rounded-full bg-[#ff9fd2] shadow-[0_0_10px_#ff9fd2]" />
+                      Up Next
+                    </span>
                   </span>
                 )}
                 {editing && (
@@ -589,7 +516,7 @@ const HangingEventCard = memo(function HangingEventCard({
                   )}
                 </div>
 
-                {/* Live Ticking Countdown (isolated 1s tick) */}
+                {/* Live Ticking Countdown */}
                 <EventCountdown targetIso={event.eventDate} onExpire={onExpire} />
 
                 {/* Action CTA Button */}
@@ -612,90 +539,161 @@ const HangingEventCard = memo(function HangingEventCard({
 })
 
 export function UpcomingEventsSection({
+  events: propEvents,
   siteCopy = DEFAULT_SITE_COPY,
   isAdminLoggedIn = false,
-  onSaveUpcomingEvents,
+  onCreateEvent,
+  onUpdateEvent,
+  onDeleteEvent,
 }: UpcomingEventsSectionProps) {
   const allEvents = useMemo(
-    () => parseUpcomingEvents(siteCopy.upcomingEventsJson),
-    [siteCopy.upcomingEventsJson]
+    () => propEvents ?? parseUpcomingEvents(siteCopy.upcomingEventsJson),
+    [propEvents, siteCopy.upcomingEventsJson]
   )
 
   const [expiryTick, setExpiryTick] = useState(() => Date.now())
   const handleEventExpire = useCallback(() => setExpiryTick(Date.now()), [])
 
-  // Automatically hide/remove events once their countdown reaches zero (max 4)
+  // Active future events sorted chronologically so UP NEXT is always first
   const events = useMemo(
     () =>
-      allEvents
+      [...allEvents]
         .filter(ev => {
           const ts = parseLocalDateTimeMs(ev.eventDate)
           return Number.isFinite(ts) && ts > expiryTick
         })
+        .sort((a, b) => parseLocalDateTimeMs(a.eventDate) - parseLocalDateTimeMs(b.eventDate))
         .slice(0, MAX_EVENTS),
     [allEvents, expiryTick]
   )
 
-  // Prefer the backend-computed nearestUpcomingEventId; fall back to earliest active event if offline or just expired
+  // Clean up expired events in PostgreSQL automatically when admin is signed in
+  const prunedIdsRef = useRef<Set<string>>(new Set())
+  useEffect(() => {
+    if (!isAdminLoggedIn || !onDeleteEvent) return
+    const expired = allEvents.filter(ev => {
+      const ts = parseLocalDateTimeMs(ev.eventDate)
+      return Number.isFinite(ts) && ts <= expiryTick && /^\d+$/.test(ev.id)
+    })
+    for (const exp of expired) {
+      if (prunedIdsRef.current.has(exp.id)) continue
+      prunedIdsRef.current.add(exp.id)
+      void onDeleteEvent(exp.id).catch(() => {})
+    }
+  }, [allEvents, expiryTick, isAdminLoggedIn, onDeleteEvent])
+
+  // Prefer backend-computed nearestUpcomingEventId; fall back to earliest active event
   const nearestEventId = useMemo(() => {
     const serverId = siteCopy.nearestUpcomingEventId?.trim()
     if (serverId && events.some(ev => ev.id === serverId)) {
       return serverId
     }
-    let bestId: string | null = null
-    let bestTs = Infinity
-    for (const ev of events) {
-      const ts = parseLocalDateTimeMs(ev.eventDate)
-      if (Number.isFinite(ts) && ts < bestTs) {
-        bestTs = ts
-        bestId = ev.id
-      }
-    }
-    return bestId
+    return events[0]?.id ?? null
   }, [events, siteCopy.nearestUpcomingEventId])
 
+  // Smooth Responsive Carousel State (Whole-Row Slide on Desktop, Card/Row Swipe on Mobile)
   const railRef = useRef<HTMLDivElement>(null)
-  const [activeSlide, setActiveSlide] = useState(0)
+  const [canPrev, setCanPrev] = useState(false)
+  const [canNext, setCanNext] = useState(false)
+  const [pageIdx, setPageIdx] = useState(0)
+  const [pageCount, setPageCount] = useState(1)
+  const [isDesktopViewport, setIsDesktopViewport] = useState(() =>
+    typeof window !== 'undefined' ? window.innerWidth >= 1024 : true
+  )
+
+  const syncCarouselMetrics = useCallback(() => {
+    const el = railRef.current
+    const desktop = typeof window !== 'undefined' && window.innerWidth >= 1024
+    setIsDesktopViewport(desktop)
+    if (!el || events.length <= 1) {
+      setCanPrev(false)
+      setCanNext(false)
+      setPageIdx(0)
+      setPageCount(1)
+      return
+    }
+    const maxScroll = Math.max(0, el.scrollWidth - el.clientWidth)
+    setCanPrev(el.scrollLeft > 8)
+    setCanNext(el.scrollLeft < maxScroll - 8)
+
+    if (desktop) {
+      const pages = Math.max(1, Math.ceil(events.length / 4))
+      setPageCount(pages)
+      if (maxScroll <= 8 || pages <= 1) {
+        setPageIdx(0)
+      } else {
+        const ratio = Math.min(1, Math.max(0, el.scrollLeft / maxScroll))
+        setPageIdx(Math.round(ratio * (pages - 1)))
+      }
+    } else {
+      setPageCount(events.length)
+      if (maxScroll <= 8) {
+        setPageIdx(0)
+      } else {
+        const ratio = Math.min(1, Math.max(0, el.scrollLeft / maxScroll))
+        setPageIdx(Math.round(ratio * (events.length - 1)))
+      }
+    }
+  }, [events.length])
 
   useEffect(() => {
-    if (activeSlide >= events.length && events.length > 0) {
-      setActiveSlide(events.length - 1)
-    }
-  }, [activeSlide, events.length])
-
-  const handleRailScroll = () => {
+    syncCarouselMetrics()
     const el = railRef.current
-    if (!el || events.length <= 1) return
-    const ratio = el.scrollLeft / Math.max(1, el.scrollWidth - el.clientWidth)
-    setActiveSlide(Math.round(ratio * (events.length - 1)))
-  }
+    if (!el || typeof ResizeObserver === 'undefined') return
+    const ro = new ResizeObserver(() => syncCarouselMetrics())
+    ro.observe(el)
+    window.addEventListener('resize', syncCarouselMetrics)
+    return () => {
+      ro.disconnect()
+      window.removeEventListener('resize', syncCarouselMetrics)
+    }
+  }, [syncCarouselMetrics, events.length])
 
-  const scrollToSlide = (idx: number) => {
+  const slideByDirection = (dir: -1 | 1) => {
     const el = railRef.current
     if (!el) return
-    const card = el.children[idx] as HTMLElement | undefined
-    if (card) {
-      card.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' })
+    if (isDesktopViewport) {
+      // Whole-row slide on desktop (4 cards per row)
+      const step = Math.max(320, el.clientWidth * 0.96)
+      el.scrollBy({ left: dir * step, behavior: 'smooth' })
+    } else {
+      // Card-by-card on phone, multi-card on tablet
+      const targetIdx = Math.max(0, Math.min(events.length - 1, pageIdx + dir))
+      const card = el.children[targetIdx] as HTMLElement | undefined
+      if (card) {
+        card.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' })
+      } else {
+        el.scrollBy({ left: dir * Math.max(260, el.clientWidth * 0.85), behavior: 'smooth' })
+      }
     }
   }
 
-  const prunedRef = useRef<string | null>(null)
-  useEffect(() => {
-    if (!isAdminLoggedIn || !onSaveUpcomingEvents) return
-    if (events.length < allEvents.length) {
-      const sig = `${allEvents.length}:${events.map(e => e.id).join(',')}`
-      if (prunedRef.current === sig) return
-      prunedRef.current = sig
-      void onSaveUpcomingEvents(events).catch(() => {})
+  const jumpToPage = (targetPage: number) => {
+    const el = railRef.current
+    if (!el) return
+    if (isDesktopViewport) {
+      const firstCardOfRow = el.children[targetPage * 4] as HTMLElement | undefined
+      if (firstCardOfRow) {
+        el.scrollTo({ left: firstCardOfRow.offsetLeft - 16, behavior: 'smooth' })
+      } else {
+        el.scrollTo({ left: targetPage * el.clientWidth, behavior: 'smooth' })
+      }
+    } else {
+      const card = el.children[targetPage] as HTMLElement | undefined
+      if (card) {
+        card.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' })
+      }
     }
-  }, [isAdminLoggedIn, onSaveUpcomingEvents, events, allEvents.length])
+  }
+
+  const canManage = Boolean(isAdminLoggedIn && (onCreateEvent || onUpdateEvent))
   const [editing, setEditing] = useState(false)
   const [editingId, setEditingId] = useState<string | null>(null)
   const [title, setTitle] = useState('')
   const [eventDate, setEventDate] = useState(() => {
     const d = new Date()
     d.setDate(d.getDate() + 3)
-    return `${d.toISOString().slice(0, 10)}T20:00`
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}T20:00`
   })
   const [subtitle, setSubtitle] = useState('YouTube Live')
   const [imageUrl, setImageUrl] = useState('')
@@ -705,12 +703,16 @@ export function UpcomingEventsSection({
   const [notice, setNotice] = useState<string | null>(null)
   const [errorMsg, setErrorMsg] = useState<string | null>(null)
 
+  const defaultFutureIso = () => {
+    const d = new Date()
+    d.setDate(d.getDate() + 3)
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}T20:00`
+  }
+
   const resetForm = () => {
     setEditingId(null)
     setTitle('')
-    const d = new Date()
-    d.setDate(d.getDate() + 3)
-    setEventDate(`${d.toISOString().slice(0, 10)}T20:00`)
+    setEventDate(defaultFutureIso())
     setSubtitle('YouTube Live')
     setImageUrl('')
     setCtaLabel('Set Reminder')
@@ -718,6 +720,8 @@ export function UpcomingEventsSection({
   }
 
   const startEdit = (ev: UpcomingEvent) => {
+    setErrorMsg(null)
+    setNotice(null)
     setEditingId(ev.id)
     setTitle(ev.title)
     setEventDate(ev.eventDate)
@@ -725,22 +729,6 @@ export function UpcomingEventsSection({
     setImageUrl(ev.imageUrl)
     setCtaLabel(ev.ctaLabel)
     setCtaUrl(ev.ctaUrl)
-  }
-
-  const persist = async (next: UpcomingEvent[], msg: string) => {
-    if (!onSaveUpcomingEvents) return
-    setSaving(true)
-    setNotice(null)
-    setErrorMsg(null)
-    try {
-      await onSaveUpcomingEvents(next)
-      setNotice(msg)
-      window.setTimeout(() => setNotice(null), 2600)
-    } catch {
-      setErrorMsg('Could not save — please sign in again in Studio.')
-    } finally {
-      setSaving(false)
-    }
   }
 
   const atLimit = !editingId && events.length >= MAX_EVENTS
@@ -753,28 +741,55 @@ export function UpcomingEventsSection({
       setErrorMsg('Please choose a future date & time so the countdown can run.')
       return
     }
-    const nextItem: UpcomingEvent = {
-      id: editingId ?? `up-${Date.now()}`,
+    const payload: UpcomingEventPayload = {
       title: title.trim(),
-      eventDate,
+      eventDate: eventDate.trim().replace(' ', 'T'),
       subtitle: subtitle.trim() || 'YouTube Live',
       imageUrl: imageUrl || '/images/Song_1.jpg',
       ctaLabel: ctaLabel.trim() || 'Set Reminder',
       ctaUrl: ctaUrl.trim() || 'https://www.youtube.com/c/TAeOH',
     }
-    const nextList = editingId
-      ? events.map(ev => (ev.id === editingId ? nextItem : ev))
-      : [...events, nextItem].slice(0, MAX_EVENTS)
-    resetForm()
-    await persist(nextList, editingId ? 'Event updated!' : 'Event added!')
+
+    setSaving(true)
+    setNotice(null)
+    setErrorMsg(null)
+    try {
+      if (editingId && onUpdateEvent) {
+        await onUpdateEvent(editingId, payload)
+        setNotice('Event updated & saved to database!')
+      } else if (onCreateEvent) {
+        await onCreateEvent(payload)
+        setNotice('New event added & saved to database!')
+      }
+      resetForm()
+      window.setTimeout(() => setNotice(null), 3000)
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Unknown error'
+      setErrorMsg(`Could not save event (${msg})`)
+    } finally {
+      setSaving(false)
+    }
   }
 
   const handleDelete = async (id: string) => {
-    if (saving) return
-    const nextList = events.filter(ev => ev.id !== id)
-    if (editingId === id) resetForm()
-    await persist(nextList, 'Event removed!')
+    if (saving || !onDeleteEvent) return
+    setSaving(true)
+    setNotice(null)
+    setErrorMsg(null)
+    try {
+      if (editingId === id) resetForm()
+      await onDeleteEvent(id)
+      setNotice('Event removed from database!')
+      window.setTimeout(() => setNotice(null), 2600)
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Unknown error'
+      setErrorMsg(`Could not remove event (${msg})`)
+    } finally {
+      setSaving(false)
+    }
   }
+
+  const showCarouselControls = pageCount > 1 || canPrev || canNext
 
   return (
     <section
@@ -786,6 +801,7 @@ export function UpcomingEventsSection({
         <div className="animate-prism h-[4px] w-full bg-[linear-gradient(90deg,#8d72b5,#a288c7,#8b9ae8,#d99bc9,#8d72b5)] bg-[length:220%_100%]" />
         <div className="animate-prism absolute top-0 left-1/2 h-6 w-4/5 -translate-x-1/2 rounded-full bg-[linear-gradient(90deg,#8d72b5,#a288c7,#8b9ae8,#d99bc9,#8d72b5)] bg-[length:220%_100%] opacity-55 blur-xl" />
       </div>
+
       {/* Subtle Apple Dot Grid Backdrop */}
       <div
         aria-hidden="true"
@@ -807,41 +823,70 @@ export function UpcomingEventsSection({
             </h2>
             <p className="mt-2 text-[13.5px] leading-relaxed text-[#6e6e73] sm:text-[14.5px]">
               {editing
-                ? 'Add a new event below or click Edit on any hanging card — auto-saves immediately!'
+                ? 'Add new events or click Edit on any hanging card — saves directly to database!'
                 : siteCopy.upcomingSubtitle}
             </p>
           </div>
 
-          {isAdminLoggedIn && onSaveUpcomingEvents && (
-            <button
-              type="button"
-              onClick={() => {
-                setEditing(v => !v)
-                setNotice(null)
-                setErrorMsg(null)
-              }}
-              className={`inline-flex h-9 items-center gap-1.5 self-start rounded-full px-4 text-[11.5px] font-semibold shadow-xs transition hover:-translate-y-0.5 sm:self-end ${
-                editing
-                  ? 'bg-[#a288c7] text-white'
-                  : 'border border-[#a288c7]/60 bg-white text-[#6f5894] hover:bg-[#a288c7] hover:text-white'
-              }`}
-            >
-              {editing ? (
-                <>
-                  <CheckIcon className="h-3.5 w-3.5" />
-                  <span>Done</span>
-                </>
-              ) : (
-                <>
-                  <PencilIcon className="h-3.5 w-3.5" />
-                  <span>Edit Events</span>
-                </>
-              )}
-            </button>
-          )}
+          <div className="flex flex-wrap items-center gap-2.5 self-start sm:self-end">
+            {/* Desktop Header Row Slide Buttons when > 4 events */}
+            {events.length > 4 && (
+              <div className="hidden items-center gap-1.5 lg:flex">
+                <button
+                  type="button"
+                  aria-label="Slide to previous row of events"
+                  disabled={!canPrev}
+                  onClick={() => slideByDirection(-1)}
+                  className="grid h-9 w-9 place-items-center rounded-full border-2 border-[#1d1d1f] bg-white text-[#1d1d1f] shadow-[2.5px_2.5px_0px_#a288c7] transition hover:bg-[#a288c7] hover:text-white active:translate-y-0.5 disabled:border-[#1d1d1f]/15 disabled:bg-white/60 disabled:text-[#1d1d1f]/30 disabled:shadow-none"
+                >
+                  <ChevronLeftIcon className="h-4 w-4" />
+                </button>
+                <span className="px-1.5 text-[11.5px] font-bold tracking-wide text-[#6f5894] tabular-nums">
+                  Row {pageIdx + 1} / {pageCount}
+                </span>
+                <button
+                  type="button"
+                  aria-label="Slide to next row of events"
+                  disabled={!canNext}
+                  onClick={() => slideByDirection(1)}
+                  className="grid h-9 w-9 place-items-center rounded-full border-2 border-[#1d1d1f] bg-white text-[#1d1d1f] shadow-[2.5px_2.5px_0px_#a288c7] transition hover:bg-[#a288c7] hover:text-white active:translate-y-0.5 disabled:border-[#1d1d1f]/15 disabled:bg-white/60 disabled:text-[#1d1d1f]/30 disabled:shadow-none"
+                >
+                  <ChevronRightIcon className="h-4 w-4" />
+                </button>
+              </div>
+            )}
+
+            {canManage && (
+              <button
+                type="button"
+                onClick={() => {
+                  setEditing(v => !v)
+                  setNotice(null)
+                  setErrorMsg(null)
+                }}
+                className={`inline-flex h-9 items-center gap-1.5 rounded-full px-4 text-[11.5px] font-semibold shadow-xs transition ${
+                  editing
+                    ? 'bg-[#a288c7] text-white'
+                    : 'border border-[#a288c7]/60 bg-white text-[#6f5894] hover:bg-[#a288c7] hover:text-white'
+                }`}
+              >
+                {editing ? (
+                  <>
+                    <CheckIcon className="h-3.5 w-3.5" />
+                    <span>Done</span>
+                  </>
+                ) : (
+                  <>
+                    <PencilIcon className="h-3.5 w-3.5" />
+                    <span>Edit Events</span>
+                  </>
+                )}
+              </button>
+            )}
+          </div>
         </div>
 
-        {/* Effortless Inline Event Editor (Admin Only) */}
+        {/* Inline Event Editor (Admin Only — Persists to PostgreSQL upcoming_events) */}
         {editing && (
           <form
             onSubmit={handleSubmit}
@@ -849,7 +894,7 @@ export function UpcomingEventsSection({
           >
             <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
               <p className="text-[14px] font-bold text-[#1d1d1f]">
-                {editingId ? 'Edit Upcoming Event' : `Add New Upcoming Event (${events.length}/${MAX_EVENTS})`}
+                {editingId ? 'Edit Upcoming Event' : `Add New Upcoming Event (${events.length} active)`}
               </p>
               {editingId ? (
                 <button
@@ -859,11 +904,11 @@ export function UpcomingEventsSection({
                 >
                   Cancel Edit
                 </button>
-              ) : atLimit ? (
+              ) : (
                 <span className="rounded-full bg-[#f2eef8] px-3 py-1 text-[11px] font-semibold text-[#6f5894]">
-                  Max {MAX_EVENTS} reached — edit or remove a card below
+                  4 per row · extra events slide smoothly left / right
                 </span>
-              ) : null}
+              )}
             </div>
 
             {notice && (
@@ -885,7 +930,7 @@ export function UpcomingEventsSection({
 
               <div className="flex flex-col justify-between space-y-4">
                 <div className="space-y-3.5">
-                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <div className="grid grid-cols-1 gap-3 xl:grid-cols-[1fr_1.15fr]">
                     <div>
                       <label className="mb-1 block text-[12px] font-semibold text-[#1d1d1f]">
                         Event Name
@@ -897,6 +942,7 @@ export function UpcomingEventsSection({
                         placeholder="e.g. Starlight Acoustic Night"
                         className="h-11 w-full rounded-2xl border border-[#d2d2d7] bg-[#fbfbfd] px-4 text-[14px] focus:border-[#a288c7] focus:bg-white focus:outline-none"
                       />
+                      <p className="mt-1 text-[11px] text-[#6e6e73]">Shown prominently on the pass</p>
                     </div>
                     <EventDateTimePicker value={eventDate} onChange={setEventDate} />
                   </div>
@@ -946,7 +992,7 @@ export function UpcomingEventsSection({
                     className="inline-flex h-11 flex-1 items-center justify-center gap-1.5 rounded-full bg-[#a288c7] px-7 text-[13.5px] font-semibold text-white shadow-sm transition hover:bg-[#8d72b5] disabled:opacity-45 sm:flex-none"
                   >
                     <PlusIcon className="h-4 w-4" />
-                    {saving ? 'Saving...' : editingId ? 'Save Changes' : atLimit ? `Max ${MAX_EVENTS} Events` : 'Add Event'}
+                    {saving ? 'Saving...' : editingId ? 'Save Changes' : 'Add Event'}
                   </button>
                   {editingId && (
                     <button
@@ -975,12 +1021,11 @@ export function UpcomingEventsSection({
               'linear-gradient(to bottom, #e4e4e7 0%, #ffffff 22%, #a1a1aa 58%, #52525b 100%)',
           }}
         >
-          {/* Left & Right Wall Brackets */}
           <span className="absolute top-1/2 left-1 hidden h-7 w-3.5 -translate-y-1/2 rounded-[3px] bg-gradient-to-r from-[#d4d4d8] via-[#71717a] to-[#3f3f46] shadow-md sm:block" />
           <span className="absolute top-1/2 right-1 hidden h-7 w-3.5 -translate-y-1/2 rounded-[3px] bg-gradient-to-r from-[#d4d4d8] via-[#71717a] to-[#3f3f46] shadow-md sm:block" />
         </div>
 
-        {/* Cards Row — Smooth Swipe Carousel on Mobile, Centered Hanging Rail on Desktop */}
+        {/* Cards Row — Smooth Swipe on Mobile + Whole-Row Slide on Desktop */}
         {events.length === 0 ? (
           <div className="mx-auto mt-10 max-w-md rounded-3xl border border-[#1d1d1f]/10 bg-white px-6 py-12 text-center">
             <p className="text-[15px] font-bold text-[#1d1d1f]">No upcoming events yet</p>
@@ -989,53 +1034,93 @@ export function UpcomingEventsSection({
             </p>
           </div>
         ) : (
-          <div
-            ref={railRef}
-            onScroll={handleRailScroll}
-            className="flex snap-x snap-mandatory gap-4 overflow-x-auto px-5 pt-0 pb-8 [scrollbar-width:none] sm:gap-5 sm:px-8 lg:justify-center lg:gap-4 xl:gap-6 [&::-webkit-scrollbar]:hidden"
-          >
-            {events.map((ev, idx) => (
-              <HangingEventCard
-                key={ev.id}
-                event={ev}
-                index={idx}
-                totalCount={events.length}
-                isNearest={ev.id === nearestEventId}
-                editing={editing}
-                onEdit={startEdit}
-                onDelete={id => void handleDelete(id)}
-                onExpire={handleEventExpire}
-              />
-            ))}
+          <div className="relative mx-auto max-w-[1220px]">
+            {/* Desktop Side Quick-Slide Arrows when > 4 events */}
+            {events.length > 4 && (
+              <>
+                <button
+                  type="button"
+                  aria-label="Previous events row"
+                  disabled={!canPrev}
+                  onClick={() => slideByDirection(-1)}
+                  className="absolute top-[235px] left-1 z-30 hidden h-11 w-11 -translate-y-1/2 place-items-center rounded-full border-2 border-[#1d1d1f] bg-white/95 text-[#1d1d1f] shadow-[3px_3px_0px_#a288c7] backdrop-blur-md transition hover:bg-[#a288c7] hover:text-white active:scale-95 disabled:pointer-events-none disabled:opacity-0 xl:grid"
+                >
+                  <ChevronLeftIcon className="h-5 w-5" />
+                </button>
+                <button
+                  type="button"
+                  aria-label="Next events row"
+                  disabled={!canNext}
+                  onClick={() => slideByDirection(1)}
+                  className="absolute top-[235px] right-1 z-30 hidden h-11 w-11 -translate-y-1/2 place-items-center rounded-full border-2 border-[#1d1d1f] bg-white/95 text-[#1d1d1f] shadow-[3px_3px_0px_#a288c7] backdrop-blur-md transition hover:bg-[#a288c7] hover:text-white active:scale-95 disabled:pointer-events-none disabled:opacity-0 xl:grid"
+                >
+                  <ChevronRightIcon className="h-5 w-5" />
+                </button>
+              </>
+            )}
+
+            <div
+              ref={railRef}
+              onScroll={syncCarouselMetrics}
+              className={`flex snap-x snap-mandatory gap-4 overflow-x-auto scroll-smooth px-5 pt-0 pb-9 [scrollbar-width:none] sm:gap-5 sm:px-8 lg:gap-4 xl:gap-5 xl:px-7 [&::-webkit-scrollbar]:hidden ${
+                events.length <= 4 ? 'lg:justify-center' : 'lg:justify-start'
+              }`}
+            >
+              {events.map((ev, idx) => (
+                <HangingEventCard
+                  key={ev.id}
+                  event={ev}
+                  index={idx}
+                  totalCount={events.length}
+                  isNearest={ev.id === nearestEventId}
+                  editing={editing}
+                  onEdit={startEdit}
+                  onDelete={id => void handleDelete(id)}
+                  onExpire={handleEventExpire}
+                />
+              ))}
+            </div>
           </div>
         )}
 
-        {events.length > 1 && (
-          <div className="mt-2 flex flex-col items-center gap-2 lg:hidden">
-            <div className="flex items-center gap-2" role="group" aria-label="Event carousel navigation">
+        {/* Theme-Matched Carousel Bar — Visible on Mobile (2+ cards) & Desktop (5+ cards) */}
+        {events.length > 1 && showCarouselControls && (
+          <div
+            className={`mt-1 flex flex-col items-center gap-2 px-4 ${
+              events.length <= 4 ? 'lg:hidden' : ''
+            }`}
+          >
+            <div
+              className="inline-flex items-center gap-2 rounded-full border-2 border-[#1d1d1f] bg-white px-2.5 py-1.5 shadow-[4px_4px_0px_#a288c7]"
+              role="group"
+              aria-label="Upcoming events slide controls"
+            >
               <button
                 type="button"
-                aria-label="Previous event"
-                disabled={activeSlide <= 0}
-                onClick={() => scrollToSlide(Math.max(0, activeSlide - 1))}
-                className="grid h-10 w-10 place-items-center rounded-full border border-[#1d1d1f]/12 bg-white text-[#1d1d1f] shadow-xs transition active:scale-95 disabled:opacity-35"
+                aria-label="Slide left"
+                disabled={!canPrev && pageIdx <= 0}
+                onClick={() => slideByDirection(-1)}
+                className="inline-flex h-8 items-center gap-1 rounded-full bg-[#f2eef8] px-3 text-[11.5px] font-bold text-[#6f5894] transition hover:bg-[#a288c7] hover:text-white active:scale-95 disabled:opacity-35 disabled:hover:bg-[#f2eef8] disabled:hover:text-[#6f5894]"
               >
-                <ChevronLeftIcon className="h-4 w-4" />
+                <ChevronLeftIcon className="h-3.5 w-3.5" />
+                <span className="hidden sm:inline">Prev</span>
               </button>
 
-              <div className="flex items-center gap-1 rounded-full bg-white/90 px-2 py-1 shadow-xs">
-                {events.map((ev, idx) => (
+              <div className="flex items-center gap-1 px-1">
+                {Array.from({ length: pageCount }).map((_, idx) => (
                   <button
-                    key={ev.id}
+                    key={idx}
                     type="button"
-                    aria-label={`Show ${ev.title}`}
-                    aria-current={activeSlide === idx}
-                    onClick={() => scrollToSlide(idx)}
-                    className="grid h-8 min-w-[28px] place-items-center rounded-full px-1 transition active:scale-90"
+                    aria-label={isDesktopViewport ? `Row ${idx + 1}` : `Event ${idx + 1}`}
+                    aria-current={pageIdx === idx}
+                    onClick={() => jumpToPage(idx)}
+                    className="grid h-7 min-w-[22px] place-items-center rounded-full px-0.5 transition active:scale-90"
                   >
                     <span
                       className={`block h-2.5 rounded-full transition-all duration-300 ${
-                        activeSlide === idx ? 'w-7 bg-[#a288c7]' : 'w-2.5 bg-[#1d1d1f]/25'
+                        pageIdx === idx
+                          ? 'w-7 bg-[#a288c7] shadow-[0_0_8px_rgba(162,136,199,0.7)]'
+                          : 'w-2.5 bg-[#1d1d1f]/20 hover:bg-[#a288c7]/50'
                       }`}
                     />
                   </button>
@@ -1044,16 +1129,20 @@ export function UpcomingEventsSection({
 
               <button
                 type="button"
-                aria-label="Next event"
-                disabled={activeSlide >= events.length - 1}
-                onClick={() => scrollToSlide(Math.min(events.length - 1, activeSlide + 1))}
-                className="grid h-10 w-10 place-items-center rounded-full border border-[#1d1d1f]/12 bg-white text-[#1d1d1f] shadow-xs transition active:scale-95 disabled:opacity-35"
+                aria-label="Slide right"
+                disabled={!canNext && pageIdx >= pageCount - 1}
+                onClick={() => slideByDirection(1)}
+                className="inline-flex h-8 items-center gap-1 rounded-full bg-[#f2eef8] px-3 text-[11.5px] font-bold text-[#6f5894] transition hover:bg-[#a288c7] hover:text-white active:scale-95 disabled:opacity-35 disabled:hover:bg-[#f2eef8] disabled:hover:text-[#6f5894]"
               >
-                <ChevronRightIcon className="h-4 w-4" />
+                <span className="hidden sm:inline">Next</span>
+                <ChevronRightIcon className="h-3.5 w-3.5" />
               </button>
             </div>
+
             <p className="text-[11px] font-medium text-[#6e6e73]">
-              Swipe or tap arrows to browse · Pull card to tug
+              {isDesktopViewport
+                ? `Showing row ${pageIdx + 1} of ${pageCount} · ${events.length} upcoming events`
+                : `Swipe left/right or tap Prev · Next (${pageIdx + 1} / ${events.length})`}
             </p>
           </div>
         )}

@@ -6,8 +6,8 @@ server:
       max: 24
       min-spare: 2
     accept-count: 50
-    max-http-form-post-size: 2MB
-    max-swallow-size: 2MB
+    max-http-form-post-size: 6MB
+    max-swallow-size: 6MB
   compression:
     enabled: true
     mime-types: application/json,text/plain,text/html,text/css,application/javascript

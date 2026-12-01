@@ -2,6 +2,7 @@ package com.taeoh.api.controller;
 
 import com.taeoh.api.entity.MerchItem;
 import com.taeoh.api.entity.Song;
+import com.taeoh.api.entity.UpcomingEventItem;
 import com.taeoh.api.service.CatalogCacheService;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -13,7 +14,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Single round-trip public bootstrap endpoint returning songs, merch, and site settings together.
+ * Single round-trip public bootstrap endpoint returning songs, merch, upcoming events, and site settings together.
  * Supports weak ETag (304 Not Modified with zero JSON allocation) and CDN stale-while-revalidate.
  */
 @RestController
@@ -25,6 +26,7 @@ public class BootstrapController {
     public record BootstrapResponse(
             List<Song> songs,
             List<MerchItem> merch,
+            List<UpcomingEventItem> upcomingEvents,
             Map<String, String> siteCopy,
             long generatedAt
     ) {}
@@ -54,6 +56,7 @@ public class BootstrapController {
         BootstrapResponse payload = new BootstrapResponse(
                 catalogCacheService.getSongs(),
                 catalogCacheService.getMerch(),
+                catalogCacheService.getUpcomingEvents(),
                 siteCopy,
                 System.currentTimeMillis()
         );
