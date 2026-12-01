@@ -217,12 +217,48 @@ a {
   animation: p5-orbit 4s linear infinite;
 }
 
+/* Orbiting eager pink-lavender-sky light for the Donate button */
+.p5-prism-donate {
+  padding: 2px;
+  border-radius: 9999px;
+  background: conic-gradient(
+    from var(--p5-angle),
+    #b983c7 0deg,
+    #f4a7c8 75deg,
+    #fff0f7 135deg,
+    #b8d4ee 205deg,
+    #8d72b5 280deg,
+    #b983c7 360deg
+  );
+  box-shadow: 0 6px 18px -6px rgba(244, 167, 200, 0.7), 0 2px 8px -2px rgba(141, 114, 181, 0.35);
+  animation: p5-orbit 3.4s linear infinite;
+}
+
+/* Orbiting crimson-rose-lavender light adapted for the YouTube button */
+.p5-prism-yt {
+  padding: 2px;
+  border-radius: 9999px;
+  background: conic-gradient(
+    from var(--p5-angle),
+    #1d1d1f 0deg,
+    #ff2e4c 70deg,
+    #ff8fa3 135deg,
+    #c4b1e1 200deg,
+    #1d1d1f 275deg,
+    #1d1d1f 360deg
+  );
+  box-shadow: 0 6px 16px -6px rgba(255, 46, 76, 0.38);
+  animation: p5-orbit 3.8s linear infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .p5-prism-frame,
   .p5-prism-card,
   .p5-prism-pass,
   .p5-prism-badge,
-  .p5-prism-pill {
+  .p5-prism-pill,
+  .p5-prism-donate,
+  .p5-prism-yt {
     animation: none;
   }
 }

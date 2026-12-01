@@ -1,6 +1,6 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { AnimatePresence, m } from 'motion/react'
-import { ArrowUpRightIcon, LockIcon, MenuIcon, XIcon } from 'lucide-react'
+import { ArrowUpRightIcon, ChevronDownIcon, HeartIcon, LockIcon, MenuIcon, XIcon } from 'lucide-react'
 import { TaeohLogo } from '@/components/TaeohLogo'
 import { cn } from '@/lib/utils'
 
@@ -15,6 +15,23 @@ interface PageNavbarProps {
 
 const EASE = [0.16, 1, 0.3, 1] as const
 
+const DONATE_LINKS = [
+  {
+    name: 'EasyDonate',
+    tag: 'Main',
+    subtitle: 'Primary tip jar · PromptPay & TH',
+    href: 'https://easydonate.app/taeoh',
+    primary: true,
+  },
+  {
+    name: 'SociaBuzz',
+    tag: 'Global',
+    subtitle: 'International cards & wallets',
+    href: 'https://sociabuzz.com/taeohnomemo/donate',
+    primary: false,
+  },
+] as const
+
 export function PageNavbar({
   currentPage,
   onNavigate,
@@ -22,20 +39,41 @@ export function PageNavbar({
   isAdminLoggedIn,
 }: PageNavbarProps) {
   const [mobileOpen, setMobileOpen] = useState(false)
+  const [donateOpen, setDonateOpen] = useState(false)
+  const donateRef = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    if (!donateOpen) return
+    const onPointerDown = (e: PointerEvent) => {
+      if (donateRef.current && !donateRef.current.contains(e.target as Node)) {
+        setDonateOpen(false)
+      }
+    }
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setDonateOpen(false)
+    }
+    document.addEventListener('pointerdown', onPointerDown)
+    document.addEventListener('keydown', onKeyDown)
+    return () => {
+      document.removeEventListener('pointerdown', onPointerDown)
+      document.removeEventListener('keydown', onKeyDown)
+    }
+  }, [donateOpen])
 
   const go = (page: PageRoute) => {
     setMobileOpen(false)
+    setDonateOpen(false)
     onNavigate(page)
   }
 
   return (
     <header className="sticky top-0 z-40 w-full border-b border-[#1d1d1f]/[0.08] bg-[#f5f5f7]/85 backdrop-blur-xl lg:static lg:bg-[#f5f5f7] lg:backdrop-blur-none">
-      <div className="mx-auto flex h-14 w-[min(100%-32px,1440px)] items-center justify-between gap-3 sm:w-[min(100%-48px,1440px)] lg:grid lg:h-[76px] lg:w-[min(100%-80px,1440px)] lg:grid-cols-[1fr_auto_1fr] lg:items-center">
+      <div className="mx-auto flex h-14 w-[min(100%-32px,1440px)] items-center justify-between gap-2 sm:w-[min(100%-48px,1440px)] lg:grid lg:h-[76px] lg:w-[min(100%-80px,1440px)] lg:grid-cols-[1fr_auto_1fr] lg:items-center">
         {/* Brand */}
         <button
           type="button"
           onClick={() => go('home')}
-          className="group inline-flex items-center gap-2.5 lg:justify-self-start"
+          className="group inline-flex shrink-0 items-center gap-2 lg:justify-self-start"
         >
           <TaeohLogo size={30} className="transition duration-300 group-hover:scale-105 lg:h-8 lg:w-8" />
           <span className="text-[14px] font-semibold tracking-[-0.01em] text-[#1d1d1f]">
@@ -73,39 +111,137 @@ export function PageNavbar({
 
         {/* Right Controls */}
         <div className="flex items-center gap-2 lg:justify-self-end">
+          {/* Donate Me Button with Orbiting Prism Light + Popover (Desktop & Mobile) */}
+          <div ref={donateRef} className="relative">
+            <span className="p5-prism-donate inline-flex transition duration-200 hover:-translate-y-0.5">
+              <button
+                type="button"
+                aria-haspopup="menu"
+                aria-expanded={donateOpen}
+                onClick={() => {
+                  setMobileOpen(false)
+                  setDonateOpen(v => !v)
+                }}
+                className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full bg-gradient-to-r from-[#FCE1EE] via-[#ECE0F8] to-[#E2EEFC] px-3 text-[11px] font-bold tracking-[0.06em] text-[#2A1E35] uppercase not-italic transition hover:brightness-[1.03] lg:h-9 lg:px-3.5"
+              >
+                <HeartIcon className="h-3.5 w-3.5 shrink-0 fill-[#e05793] text-[#e05793]" />
+                <span>Donate</span>
+                <ChevronDownIcon
+                  className={cn(
+                    'h-3 w-3 shrink-0 text-[#6f5894] transition-transform duration-200',
+                    donateOpen && 'rotate-180'
+                  )}
+                />
+              </button>
+            </span>
+
+            <AnimatePresence>
+              {donateOpen && (
+                <m.div
+                  role="menu"
+                  aria-label="Donate to TAeOH"
+                  initial={{ opacity: 0, y: -6, scale: 0.96 }}
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  exit={{ opacity: 0, y: -6, scale: 0.96 }}
+                  transition={{ duration: 0.18, ease: EASE }}
+                  className="absolute right-0 z-50 mt-2.5 w-[248px] origin-top-right overflow-hidden rounded-2xl border-2 border-[#1d1d1f] bg-white/98 p-2 text-[#1d1d1f] shadow-[5px_5px_0px_#a288c7,0_18px_36px_-12px_rgba(29,29,31,0.3)] backdrop-blur-xl sm:w-[264px]"
+                >
+                  <p className="px-2.5 pt-1 pb-1.5 text-[10.5px] font-bold tracking-[0.12em] text-[#6e6e73] uppercase not-italic">
+                    Support TAeOH
+                  </p>
+                  <div className="flex flex-col gap-1.5">
+                    {DONATE_LINKS.map(link => (
+                      <a
+                        key={link.name}
+                        href={link.href}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        role="menuitem"
+                        onClick={() => setDonateOpen(false)}
+                        className={cn(
+                          'group flex items-center justify-between gap-2.5 rounded-xl px-3 py-2.5 transition',
+                          link.primary
+                            ? 'bg-gradient-to-r from-[#FDF1F6] via-[#F3EAF9] to-[#EDF4FC] ring-1 ring-[#c4b1e1]/70 hover:brightness-[0.98]'
+                            : 'bg-[#f5f5f7] hover:bg-[#f2eef8]'
+                        )}
+                      >
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-1.5">
+                            <span className="text-[13px] font-bold text-[#2A1E35] not-italic">
+                              {link.name}
+                            </span>
+                            <span
+                              className={cn(
+                                'rounded-full px-2 py-0.5 text-[9.5px] font-bold tracking-[0.06em] uppercase not-italic',
+                                link.primary
+                                  ? 'bg-[#a288c7] text-white'
+                                  : 'bg-[#1d1d1f]/8 text-[#6e6e73]'
+                              )}
+                            >
+                              {link.tag}
+                            </span>
+                          </div>
+                          <p className="mt-0.5 truncate text-[11px] text-[#6e6e73] not-italic">
+                            {link.subtitle}
+                          </p>
+                        </div>
+                        <ArrowUpRightIcon className="h-4 w-4 shrink-0 text-[#6f5894] transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
+                      </a>
+                    ))}
+                  </div>
+                </m.div>
+              )}
+            </AnimatePresence>
+          </div>
+
+          {/* YouTube Button with Orbiting Crimson-Rose-Lavender Light (Desktop) */}
+          <span className="p5-prism-yt hidden transition duration-200 hover:-translate-y-0.5 lg:inline-flex">
+            <a
+              href="https://www.youtube.com/c/TAeOH"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex h-9 items-center gap-1.5 rounded-full bg-[#1d1d1f] px-4 text-[11px] font-bold tracking-[0.12em] text-white uppercase not-italic transition hover:bg-[#27242c]"
+            >
+              <span>YouTube</span>
+              <ArrowUpRightIcon className="h-3.5 w-3.5 text-[#ff8fa3]" />
+            </a>
+          </span>
+
+          {/* Minimized Admin / Studio Icon Button */}
           <button
             type="button"
             onClick={() => {
               setMobileOpen(false)
+              setDonateOpen(false)
               onOpenAdmin()
             }}
+            title={isAdminLoggedIn ? 'Admin Studio (Signed In)' : 'Admin Login'}
+            aria-label={isAdminLoggedIn ? 'Open Admin Studio (Signed In)' : 'Admin Login'}
             className={cn(
-              'inline-flex h-9 items-center justify-center gap-2 rounded-full border px-3 text-[11px] font-semibold tracking-[0.1em] uppercase transition lg:h-10 lg:px-4',
+              'relative grid h-9 w-9 shrink-0 cursor-pointer place-items-center rounded-full border transition lg:h-10 lg:w-10',
               isAdminLoggedIn
-                ? 'border-[#a288c7] bg-[#a288c7]/10 text-[#6f5894]'
-                : 'border-[#1d1d1f]/15 bg-white/80 text-[#1d1d1f] hover:border-[#a288c7] hover:text-[#a288c7]'
+                ? 'border-[#a288c7] bg-[#f2eef8] text-[#6f5894]'
+                : 'border-[#1d1d1f]/15 bg-white/85 text-[#1d1d1f]/75 hover:border-[#a288c7] hover:text-[#6f5894]'
             )}
-            aria-label="Open TAeOH Studio Admin"
           >
-            <LockIcon className="h-3.5 w-3.5" />
-            <span className="hidden lg:inline">{isAdminLoggedIn ? 'Studio' : 'Admin'}</span>
+            <LockIcon className="h-4 w-4" />
+            {isAdminLoggedIn && (
+              <span
+                aria-hidden="true"
+                className="absolute top-1.5 right-1.5 h-2 w-2 rounded-full bg-[#a288c7] ring-2 ring-white"
+              />
+            )}
           </button>
 
-          <a
-            href="https://www.youtube.com/c/TAeOH"
-            target="_blank"
-            rel="noreferrer"
-            className="hidden h-10 items-center gap-1.5 rounded-full bg-[#1d1d1f] px-4 text-[11px] font-bold tracking-[0.12em] text-white uppercase transition hover:bg-[#a288c7] lg:inline-flex"
-          >
-            <span>YouTube</span>
-            <ArrowUpRightIcon className="h-3.5 w-3.5" />
-          </a>
-
+          {/* Mobile Menu Toggle */}
           <button
             type="button"
-            onClick={() => setMobileOpen(prev => !prev)}
+            onClick={() => {
+              setDonateOpen(false)
+              setMobileOpen(prev => !prev)
+            }}
             aria-label={mobileOpen ? 'Close menu' : 'Open menu'}
-            className="grid h-9 w-9 place-items-center rounded-full bg-[#1d1d1f]/[0.06] text-[#1d1d1f] lg:hidden"
+            className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-[#1d1d1f]/[0.06] text-[#1d1d1f] lg:hidden"
           >
             {mobileOpen ? <XIcon className="h-4 w-4" /> : <MenuIcon className="h-4 w-4" />}
           </button>
@@ -123,7 +259,7 @@ export function PageNavbar({
             transition={{ duration: 0.25, ease: EASE }}
             className="overflow-hidden border-t border-[#1d1d1f]/[0.07] bg-white/95 backdrop-blur-2xl lg:hidden"
           >
-            <div className="mx-auto flex w-[min(100%-32px,1440px)] flex-col gap-1 py-4">
+            <div className="mx-auto flex w-[min(100%-32px,1440px)] flex-col gap-1.5 py-4">
               {(
                 [
                   { id: 'home', label: 'Home' },
@@ -145,15 +281,50 @@ export function PageNavbar({
                   <span>{item.label}</span>
                 </button>
               ))}
-              <a
-                href="https://www.youtube.com/c/TAeOH"
-                target="_blank"
-                rel="noreferrer"
-                className="mt-2 flex h-12 items-center justify-center gap-2 rounded-full bg-[#1d1d1f] text-[14px] font-semibold text-white"
-              >
-                <span>Watch on YouTube</span>
-                <ArrowUpRightIcon className="h-4 w-4" />
-              </a>
+
+              {/* Mobile Quick Support Links */}
+              <div className="mt-2 grid grid-cols-2 gap-2">
+                {DONATE_LINKS.map(link => (
+                  <a
+                    key={link.name}
+                    href={link.href}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    onClick={() => setMobileOpen(false)}
+                    className={cn(
+                      'flex h-11 items-center justify-center gap-1.5 rounded-full text-[13px] font-bold not-italic transition',
+                      link.primary
+                        ? 'p5-prism-donate'
+                        : 'border border-[#1d1d1f]/12 bg-[#f5f5f7] text-[#1d1d1f]'
+                    )}
+                  >
+                    {link.primary ? (
+                      <span className="flex h-full w-full items-center justify-center gap-1.5 rounded-full bg-gradient-to-r from-[#FCE1EE] via-[#ECE0F8] to-[#E2EEFC] text-[#2A1E35]">
+                        <HeartIcon className="h-3.5 w-3.5 fill-[#e05793] text-[#e05793]" />
+                        <span>{link.name}</span>
+                      </span>
+                    ) : (
+                      <>
+                        <span>{link.name}</span>
+                        <ArrowUpRightIcon className="h-3.5 w-3.5 text-[#6f5894]" />
+                      </>
+                    )}
+                  </a>
+                ))}
+              </div>
+
+              {/* Mobile YouTube CTA with Matching Orbiting Crimson-Lavender Light */}
+              <span className="p5-prism-yt mt-1.5 flex w-full">
+                <a
+                  href="https://www.youtube.com/c/TAeOH"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="flex h-11 w-full items-center justify-center gap-2 rounded-full bg-[#1d1d1f] text-[14px] font-semibold text-white not-italic"
+                >
+                  <span>Watch on YouTube</span>
+                  <ArrowUpRightIcon className="h-4 w-4 text-[#ff8fa3]" />
+                </a>
+              </span>
             </div>
           </m.nav>
         )}
