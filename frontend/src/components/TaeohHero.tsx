@@ -13,7 +13,18 @@ import {
   useTransform,
 } from 'motion/react'
 import type { MotionStyle, Transition } from 'motion/react'
-import { ArrowUpRightIcon, PencilIcon } from 'lucide-react'
+import {
+  ArrowUpRightIcon,
+  CheckIcon,
+  ImagePlusIcon,
+  LayersIcon,
+  MinusIcon,
+  MoveIcon,
+  PencilIcon,
+  PlusIcon,
+  RotateCcwIcon,
+  XIcon,
+} from 'lucide-react'
 import { cn } from '@/lib/utils'
 
 /* ------------------------------ Props ------------------------------ */
@@ -99,7 +110,15 @@ export interface TaeohHeroProps {
     scale?: number
     offsetX?: number
     offsetY?: number
+    layer?: 'front' | 'back'
   }
+  onSaveHeroModel?: (next: {
+    src: string
+    scale: number
+    offsetX: number
+    offsetY: number
+    layer: 'front' | 'back'
+  }) => Promise<void>
   discs?: TaeohShowcaseDisc[]
   discCard?: { href: string; open: string; close: string; folio: string }
   letter?: TaeohLetter
@@ -162,9 +181,17 @@ interface HeroContextValue {
           scale?: number
           offsetX?: number
           offsetY?: number
+          layer?: 'front' | 'back'
         }
       | undefined
   }
+  onSaveHeroModel?: (next: {
+    src: string
+    scale: number
+    offsetX: number
+    offsetY: number
+    layer: 'front' | 'back'
+  }) => Promise<void>
   DISCS: TaeohShowcaseDisc[]
   DISC_CARD: { href: string; open: string; close: string; folio: string }
   LETTER: TaeohLetter
@@ -1100,10 +1127,32 @@ const DEPTH_SPRING = { stiffness: 50, damping: 18, mass: 0.9 }
 const SPOT_SPRING = { stiffness: 380, damping: 36, mass: 0.6 }
 
 const HeroStage = () => {
-  const { DISCS, IMAGES, LETTER: letter, MOTION, NAME, REDUCED } = useHeroCtx()
+  const {
+    DISCS,
+    IMAGES,
+    LETTER: letter,
+    MOTION,
+    NAME,
+    REDUCED,
+    isAdminLoggedIn,
+    onSaveHeroModel,
+  } = useHeroCtx()
   const [opened, setOpened] = useState(false)
   const [spotReady, setSpotReady] = useState(false)
   const [onScreen, setOnScreen] = useState(true)
+
+  // Direct on-stage X / Y / Z model transform studio state (Admin only)
+  const [modelEditing, setModelEditing] = useState(false)
+  const [draftSrc, setDraftSrc] = useState('')
+  const [draftX, setDraftX] = useState(0)
+  const [draftY, setDraftY] = useState(0)
+  const [draftZ, setDraftZ] = useState(1)
+  const [draftLayer, setDraftLayer] = useState<'front' | 'back'>('front')
+  const [modelSaving, setModelSaving] = useState(false)
+  const [modelToast, setModelToast] = useState<string | null>(null)
+  const dragOverlayRef = useRef<HTMLDivElement>(null)
+  const fileInputRef = useRef<HTMLInputElement>(null)
+  const dragStartRef = useRef<{ px: number; py: number; startX: number; startY: number } | null>(null)
 
   const sectionRef = useRef<HTMLElement>(null)
   const canvasRef = useRef<HTMLDivElement>(null)
@@ -1112,8 +1161,134 @@ const HeroStage = () => {
   const reduceMotion = useReduce()
   const finePointer = useMediaQuery(MEDIA.finePointer)
   const composition = useMediaQuery(MEDIA.composition)
+  const isTabletUp = useMediaQuery('(min-width: 640px)')
+  const isDesktopUp = useMediaQuery('(min-width: 1024px)')
+  const coordScale = isDesktopUp ? 1 : isTabletUp ? 0.75 : 0.55
   const mediaReduced = useMediaQuery(MEDIA.reducedMotion)
   const prefersReduced = REDUCED ?? mediaReduced
+
+  const activePortraitSrc = modelEditing ? draftSrc : IMAGES.portrait?.src ?? '/images/vtuber-model-hd.png'
+  const activeX = modelEditing ? draftX : IMAGES.portrait?.offsetX ?? 0
+  const activeY = modelEditing ? draftY : IMAGES.portrait?.offsetY ?? 0
+  const activeZ = modelEditing ? draftZ : IMAGES.portrait?.scale ?? 1
+  const activeLayer = modelEditing ? draftLayer : IMAGES.portrait?.layer ?? 'front'
+
+  const startModelEditing = () => {
+    if (!IMAGES.portrait) return
+    setDraftSrc(IMAGES.portrait.src)
+    setDraftX(IMAGES.portrait.offsetX ?? 0)
+    setDraftY(IMAGES.portrait.offsetY ?? 0)
+    setDraftZ(IMAGES.portrait.scale ?? 1)
+    setDraftLayer(IMAGES.portrait.layer ?? 'front')
+    setModelToast(null)
+    setModelEditing(true)
+  }
+
+  // Mouse wheel zoom (Z) directly on the stage without scrolling the page
+  useEffect(() => {
+    if (!modelEditing) return
+    const el = dragOverlayRef.current
+    if (!el) return
+    const onWheel = (e: WheelEvent) => {
+      e.preventDefault()
+      const delta = e.deltaY < 0 ? 0.04 : -0.04
+      setDraftZ(prev => Math.round(Math.min(3, Math.max(0.35, prev + delta)) * 100) / 100)
+    }
+    el.addEventListener('wheel', onWheel, { passive: false })
+    return () => el.removeEventListener('wheel', onWheel)
+  }, [modelEditing])
+
+  // Keyboard arrow nudge (X/Y), +/- zoom (Z), and Esc to exit
+  useEffect(() => {
+    if (!modelEditing) return
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.target as HTMLElement)?.tagName === 'INPUT') return
+      const step = e.shiftKey ? 10 : 2
+      if (e.key === 'ArrowLeft') {
+        e.preventDefault()
+        setDraftX(v => v - step)
+      } else if (e.key === 'ArrowRight') {
+        e.preventDefault()
+        setDraftX(v => v + step)
+      } else if (e.key === 'ArrowUp') {
+        e.preventDefault()
+        setDraftY(v => v - step)
+      } else if (e.key === 'ArrowDown') {
+        e.preventDefault()
+        setDraftY(v => v + step)
+      } else if (e.key === '+' || e.key === '=') {
+        e.preventDefault()
+        setDraftZ(v => Math.round(Math.min(3, v + 0.05) * 100) / 100)
+      } else if (e.key === '-') {
+        e.preventDefault()
+        setDraftZ(v => Math.round(Math.max(0.35, v - 0.05) * 100) / 100)
+      } else if (e.key === 'Escape') {
+        setModelEditing(false)
+      }
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [modelEditing])
+
+  const handleUploadStagePng = (file?: File) => {
+    if (!file || !file.type.startsWith('image/')) return
+    const reader = new FileReader()
+    reader.onload = () => {
+      if (typeof reader.result !== 'string') return
+      const img = new Image()
+      img.onload = () => {
+        const nw = img.naturalWidth || img.width
+        const nh = img.naturalHeight || img.height
+        const maxDim = 1560
+        const ratio = Math.min(1, maxDim / Math.max(nw, nh))
+        const outW = Math.max(1, Math.round(nw * ratio))
+        const outH = Math.max(1, Math.round(nh * ratio))
+        const canvas = document.createElement('canvas')
+        canvas.width = outW
+        canvas.height = outH
+        const ctx = canvas.getContext('2d')
+        if (!ctx) return
+        ctx.imageSmoothingEnabled = true
+        ctx.imageSmoothingQuality = 'high'
+        ctx.clearRect(0, 0, outW, outH)
+        ctx.drawImage(img, 0, 0, outW, outH)
+        const webp = canvas.toDataURL('image/webp', 0.9)
+        const transparentDataUrl = webp.startsWith('data:image/webp')
+          ? webp
+          : canvas.toDataURL('image/png')
+        setDraftSrc(transparentDataUrl)
+        // If user uploaded a tall full-body PNG, start zoomed nicely on upper body so they can drag freely
+        if (nh > nw * 2.1) {
+          setDraftZ(1.9)
+          setDraftY(165)
+        }
+      }
+      img.src = reader.result
+    }
+    reader.readAsDataURL(file)
+  }
+
+  const handleSaveStageModel = async () => {
+    if (!onSaveHeroModel || modelSaving) return
+    setModelSaving(true)
+    setModelToast(null)
+    try {
+      await onSaveHeroModel({
+        src: draftSrc,
+        scale: draftZ,
+        offsetX: draftX,
+        offsetY: draftY,
+        layer: draftLayer,
+      })
+      setModelEditing(false)
+      setModelToast('Model position saved!')
+      window.setTimeout(() => setModelToast(null), 2400)
+    } catch {
+      setModelToast('Could not save — check Studio login.')
+    } finally {
+      setModelSaving(false)
+    }
+  }
 
   const pointerX = useMotionValue(0)
   const pointerY = useMotionValue(0)
@@ -1135,10 +1310,10 @@ const HeroStage = () => {
   const spotRadiusVar = useMotionTemplate`${spotRadius}px`
 
   const { delays, spotlight } = MOTION
-  const depthActive = finePointer && !reduceMotion
+  const depthActive = finePointer && !reduceMotion && !modelEditing
   const spotActive = depthActive && composition && spotReady
   const started = opened || prefersReduced
-  const cursorActive = finePointer && composition && !prefersReduced
+  const cursorActive = finePointer && composition && !prefersReduced && !modelEditing
 
   const spotStyle = {
     '--ea-spot-x': spotXVar,
@@ -1217,8 +1392,14 @@ const HeroStage = () => {
         <div className="ea-wrap ea-stage">
           <m.div ref={canvasRef} className="ea-canvas" style={spotStyle}>
             <div className="ea-figure">
-              <div className="ea-layer ea-layer-name ea-layer-base">
-                <h1 className="ea-name font-ea-display font-extrabold uppercase">
+              <div
+                className="ea-layer ea-layer-name ea-layer-base"
+                style={activeLayer === 'back' ? { zIndex: 3 } : undefined}
+              >
+                <h1
+                  className="ea-name font-ea-display font-extrabold uppercase"
+                  style={activeLayer === 'back' ? { zIndex: 3 } : undefined}
+                >
                   <span className="sr-only">{`${NAME.first} ${NAME.last}`}</span>
                   <m.span className="ea-name-first text-ea-accent" style={{ x: firstX, y: firstY }}>
                     <MaskedWord text={NAME.first} delay={delays.first} from="below" />
@@ -1230,7 +1411,11 @@ const HeroStage = () => {
               </div>
 
               {spotActive && (
-                <div aria-hidden className="ea-layer ea-layer-name ea-layer-ink">
+                <div
+                  aria-hidden
+                  className="ea-layer ea-layer-name ea-layer-ink"
+                  style={activeLayer === 'back' ? { zIndex: 3 } : undefined}
+                >
                   <div className="ea-name font-ea-display font-extrabold uppercase">
                     <m.span className="ea-name-first ea-ink-first" style={{ x: firstX, y: firstY }}>
                       {NAME.first}
@@ -1242,24 +1427,30 @@ const HeroStage = () => {
                 </div>
               )}
 
-              <div className="ea-layer ea-layer-portrait ea-layer-base">
+              <div
+                className="ea-layer ea-layer-portrait ea-layer-base"
+                style={activeLayer === 'back' ? { zIndex: 1 } : undefined}
+              >
                 {IMAGES.portrait && (
                   <div
                     className="pointer-events-none absolute inset-0"
                     style={{
-                      transform: `translate3d(${IMAGES.portrait.offsetX ?? 0}px, ${IMAGES.portrait.offsetY ?? 0}px, 0) scale(${IMAGES.portrait.scale ?? 1})`,
+                      transform: `translate3d(${activeX * coordScale}px, ${activeY * coordScale}px, 0) scale(${activeZ})`,
                       transformOrigin: '50% 85%',
                     }}
                   >
                     <m.img
-                      src={IMAGES.portrait.src}
+                      src={activePortraitSrc}
                       alt={IMAGES.portrait.alt}
                       width={IMAGES.portrait.width}
                       height={IMAGES.portrait.height}
                       fetchPriority="high"
                       decoding="async"
-                      className="ea-portrait origin-bottom"
-                      style={{ x: portraitX }}
+                      className={cn(
+                        'ea-portrait origin-bottom',
+                        modelEditing && 'ring-2 ring-[#a288c7] ring-offset-2 ring-offset-transparent rounded-xl'
+                      )}
+                      style={{ x: modelEditing ? 0 : portraitX }}
                       initial={{ clipPath: 'inset(100% 0% 0% 0%)', scale: 1.06 }}
                       animate={started ? { clipPath: 'inset(0% 0% 0% 0%)', scale: 1 } : undefined}
                       transition={reveal(reduceMotion, delays.portrait, 1.3)}
@@ -1269,25 +1460,221 @@ const HeroStage = () => {
               </div>
 
               {spotActive && IMAGES.portrait && (
-                <div aria-hidden className="ea-layer ea-layer-portrait ea-layer-ink">
+                <div
+                  aria-hidden
+                  className="ea-layer ea-layer-portrait ea-layer-ink"
+                  style={activeLayer === 'back' ? { zIndex: 1 } : undefined}
+                >
                   <div
                     className="pointer-events-none absolute inset-0"
                     style={{
-                      transform: `translate3d(${IMAGES.portrait.offsetX ?? 0}px, ${IMAGES.portrait.offsetY ?? 0}px, 0) scale(${IMAGES.portrait.scale ?? 1})`,
+                      transform: `translate3d(${activeX * coordScale}px, ${activeY * coordScale}px, 0) scale(${activeZ})`,
                       transformOrigin: '50% 85%',
                     }}
                   >
                     <m.img
-                      src={IMAGES.portrait.src}
+                      src={activePortraitSrc}
                       alt=""
                       width={IMAGES.portrait.width}
                       height={IMAGES.portrait.height}
                       decoding="async"
                       className="ea-portrait ea-ink-portrait"
-                      style={{ x: portraitX }}
+                      style={{ x: modelEditing ? 0 : portraitX }}
                     />
                   </div>
                 </div>
+              )}
+
+              {/* Direct On-Stage Admin Trigger & Interactive Drag/Zoom Gizmo */}
+              {isAdminLoggedIn && IMAGES.portrait && onSaveHeroModel && !modelEditing && (
+                <div className="pointer-events-auto absolute bottom-3 left-3 z-30 flex items-center gap-2 lg:bottom-4 lg:left-[max(248px,calc(100cqw-1030*var(--ea-u)))]">
+                  <button
+                    type="button"
+                    onClick={startModelEditing}
+                    className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full border border-[#a288c7]/80 bg-white/92 px-3.5 text-[11px] font-bold tracking-[0.05em] text-[#6f5894] uppercase not-italic shadow-[3px_3px_0px_#1d1d1f] backdrop-blur-md transition hover:-translate-y-0.5 hover:bg-[#a288c7] hover:text-white"
+                  >
+                    <MoveIcon className="h-3.5 w-3.5" />
+                    <span>Move / Edit Model</span>
+                  </button>
+                  {modelToast && (
+                    <span className="rounded-full bg-[#1d1d1f]/90 px-3 py-1 text-[11px] font-semibold text-white not-italic shadow-md">
+                      {modelToast}
+                    </span>
+                  )}
+                </div>
+              )}
+
+              {modelEditing && (
+                <>
+                  <input
+                    ref={fileInputRef}
+                    type="file"
+                    accept="image/png,image/webp,image/*"
+                    className="hidden"
+                    onChange={e => {
+                      handleUploadStagePng(e.target.files?.[0])
+                      e.target.value = ''
+                    }}
+                  />
+
+                  {/* Full-stage interactive drag & wheel-zoom surface */}
+                  <div
+                    ref={dragOverlayRef}
+                    onPointerDown={e => {
+                      e.currentTarget.setPointerCapture(e.pointerId)
+                      dragStartRef.current = {
+                        px: e.clientX,
+                        py: e.clientY,
+                        startX: draftX,
+                        startY: draftY,
+                      }
+                    }}
+                    onPointerMove={e => {
+                      if (!dragStartRef.current) return
+                      const dx = (e.clientX - dragStartRef.current.px) / coordScale
+                      const dy = (e.clientY - dragStartRef.current.py) / coordScale
+                      setDraftX(Math.round(dragStartRef.current.startX + dx))
+                      setDraftY(Math.round(dragStartRef.current.startY + dy))
+                    }}
+                    onPointerUp={() => {
+                      dragStartRef.current = null
+                    }}
+                    onPointerCancel={() => {
+                      dragStartRef.current = null
+                    }}
+                    className="pointer-events-auto absolute inset-0 z-20 cursor-grab touch-none rounded-2xl ring-2 ring-dashed ring-[#a288c7]/80 active:cursor-grabbing"
+                  >
+                    <span className="pointer-events-none absolute top-3 left-1/2 -translate-x-1/2 rounded-full bg-[#1d1d1f]/85 px-3.5 py-1 text-[11px] font-semibold whitespace-nowrap text-white not-italic shadow-md backdrop-blur-md">
+                      Drag to move X·Y · Scroll or slider to zoom Z · Arrow keys to nudge
+                    </span>
+                  </div>
+
+                  {/* Compact Floating X / Y / Z Studio Toolbar */}
+                  <div className="pointer-events-auto absolute right-2 bottom-2 left-2 z-30 mx-auto max-w-[680px] rounded-2xl border-2 border-[#1d1d1f] bg-white/96 p-2.5 text-[#1d1d1f] shadow-[5px_5px_0px_#a288c7,0_20px_40px_-14px_rgba(29,29,31,0.35)] backdrop-blur-xl sm:right-4 sm:bottom-3 sm:left-4 sm:p-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      {/* Live X & Y numeric inputs + Z zoom slider + Z layer toggle */}
+                      <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+                        <label className="inline-flex h-8 items-center gap-1 rounded-xl border border-[#d2d2d7] bg-[#f5f5f7] px-2.5 text-[11px] font-bold not-italic">
+                          <span className="text-[#6f5894]">X</span>
+                          <input
+                            type="number"
+                            value={draftX}
+                            onChange={e => setDraftX(parseInt(e.target.value || '0', 10) || 0)}
+                            className="w-12 bg-transparent text-right text-[11.5px] font-semibold text-[#1d1d1f] tabular-nums focus:outline-none"
+                          />
+                        </label>
+
+                        <label className="inline-flex h-8 items-center gap-1 rounded-xl border border-[#d2d2d7] bg-[#f5f5f7] px-2.5 text-[11px] font-bold not-italic">
+                          <span className="text-[#6f5894]">Y</span>
+                          <input
+                            type="number"
+                            value={draftY}
+                            onChange={e => setDraftY(parseInt(e.target.value || '0', 10) || 0)}
+                            className="w-12 bg-transparent text-right text-[11.5px] font-semibold text-[#1d1d1f] tabular-nums focus:outline-none"
+                          />
+                        </label>
+
+                        <div className="inline-flex h-8 items-center gap-1.5 rounded-xl border border-[#d2d2d7] bg-[#f5f5f7] px-2 text-[11px] font-bold not-italic">
+                          <span className="text-[#6f5894]">Z</span>
+                          <button
+                            type="button"
+                            aria-label="Zoom out"
+                            onClick={() =>
+                              setDraftZ(v => Math.round(Math.max(0.35, v - 0.05) * 100) / 100)
+                            }
+                            className="grid h-5 w-5 place-items-center rounded-md bg-white text-[#1d1d1f] hover:bg-[#f2eef8]"
+                          >
+                            <MinusIcon className="h-3 w-3" />
+                          </button>
+                          <input
+                            type="range"
+                            min={0.35}
+                            max={3}
+                            step={0.02}
+                            value={draftZ}
+                            onChange={e => setDraftZ(parseFloat(e.target.value))}
+                            aria-label="Zoom Z scale"
+                            className="w-20 accent-[#a288c7] sm:w-24"
+                          />
+                          <button
+                            type="button"
+                            aria-label="Zoom in"
+                            onClick={() =>
+                              setDraftZ(v => Math.round(Math.min(3, v + 0.05) * 100) / 100)
+                            }
+                            className="grid h-5 w-5 place-items-center rounded-md bg-white text-[#1d1d1f] hover:bg-[#f2eef8]"
+                          >
+                            <PlusIcon className="h-3 w-3" />
+                          </button>
+                          <span className="w-10 text-right text-[11px] text-[#6e6e73] tabular-nums">
+                            {draftZ.toFixed(2)}x
+                          </span>
+                        </div>
+
+                        <button
+                          type="button"
+                          onClick={() => setDraftLayer(l => (l === 'front' ? 'back' : 'front'))}
+                          title="Toggle Z-depth layer (In Front of Text vs Behind Text)"
+                          className={cn(
+                            'inline-flex h-8 items-center gap-1 rounded-xl border px-2.5 text-[11px] font-bold not-italic transition',
+                            draftLayer === 'front'
+                              ? 'border-[#a288c7] bg-[#f2eef8] text-[#6f5894]'
+                              : 'border-[#d2d2d7] bg-white text-[#6e6e73]'
+                          )}
+                        >
+                          <LayersIcon className="h-3.5 w-3.5" />
+                          <span>{draftLayer === 'front' ? 'Front' : 'Behind'}</span>
+                        </button>
+                      </div>
+
+                      {/* Upload PNG / Reset / Cancel / Save Actions */}
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => fileInputRef.current?.click()}
+                          title="Upload transparent PNG / WebP"
+                          className="inline-flex h-8 items-center gap-1 rounded-xl border border-[#d2d2d7] bg-white px-2.5 text-[11px] font-semibold text-[#1d1d1f] not-italic transition hover:border-[#a288c7] hover:text-[#6f5894]"
+                        >
+                          <ImagePlusIcon className="h-3.5 w-3.5 text-[#a288c7]" />
+                          <span>PNG</span>
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setDraftX(0)
+                            setDraftY(0)
+                            setDraftZ(1)
+                            setDraftLayer('front')
+                          }}
+                          title="Reset X, Y, Z to center"
+                          className="grid h-8 w-8 place-items-center rounded-xl border border-[#d2d2d7] bg-white text-[#6e6e73] transition hover:text-[#1d1d1f]"
+                        >
+                          <RotateCcwIcon className="h-3.5 w-3.5" />
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => setModelEditing(false)}
+                          title="Cancel"
+                          className="grid h-8 w-8 place-items-center rounded-xl border border-[#d2d2d7] bg-white text-[#6e6e73] transition hover:text-[#1d1d1f]"
+                        >
+                          <XIcon className="h-4 w-4" />
+                        </button>
+
+                        <button
+                          type="button"
+                          disabled={modelSaving}
+                          onClick={() => void handleSaveStageModel()}
+                          className="inline-flex h-8 items-center gap-1 rounded-xl bg-[#a288c7] px-3.5 text-[11.5px] font-bold text-white not-italic shadow-sm transition hover:bg-[#8d72b5] disabled:opacity-50"
+                        >
+                          <CheckIcon className="h-3.5 w-3.5" />
+                          <span>{modelSaving ? 'Saving...' : 'Save'}</span>
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                </>
               )}
             </div>
 
@@ -1701,6 +2088,7 @@ export function TaeohHero({
   isAdminLoggedIn,
   editMode,
   onEditSection,
+  onSaveHeroModel,
   reducedMotion,
   className,
 }: TaeohHeroProps) {
@@ -1724,6 +2112,7 @@ export function TaeohHero({
     isAdminLoggedIn,
     editMode,
     onEditSection,
+    onSaveHeroModel,
   }
 
   return (

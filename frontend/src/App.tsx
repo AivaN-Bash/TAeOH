@@ -156,6 +156,40 @@ export function App() {
     [markAdminMutation]
   )
 
+  const handleSaveHeroModel = useCallback(
+    async (next: {
+      src: string
+      scale: number
+      offsetX: number
+      offsetY: number
+      layer: 'front' | 'back'
+    }) => {
+      markAdminMutation()
+      const updates: Pick<
+        SiteCopy,
+        'heroImageUrl' | 'heroImageScale' | 'heroImageOffsetX' | 'heroImageOffsetY' | 'heroImageLayer'
+      > = {
+        heroImageUrl: next.src,
+        heroImageScale: String(Math.round(next.scale * 1000) / 1000),
+        heroImageOffsetX: String(Math.round(next.offsetX)),
+        heroImageOffsetY: String(Math.round(next.offsetY)),
+        heroImageLayer: next.layer,
+      }
+      let prevSnapshot: SiteCopy | null = null
+      setSiteCopy(prev => {
+        prevSnapshot = prev
+        return { ...prev, ...updates }
+      })
+      try {
+        await saveSiteCopy(updates)
+      } catch (err) {
+        if (prevSnapshot) setSiteCopy(prevSnapshot)
+        throw err
+      }
+    },
+    [markAdminMutation]
+  )
+
   const navigate = useCallback((next: PageRoute) => {
     const targetPath = next === 'home' ? '/' : next === 'not-found' ? '/404' : `/${next}`
     if (window.location.pathname !== targetPath) {
@@ -295,7 +329,9 @@ export function App() {
                 offsetY: Number.isFinite(parseFloat(siteCopy.heroImageOffsetY))
                   ? parseFloat(siteCopy.heroImageOffsetY)
                   : 0,
+                layer: siteCopy.heroImageLayer === 'back' ? 'back' : 'front',
               }}
+              onSaveHeroModel={handleSaveHeroModel}
               discs={showcaseDiscs}
               discCard={{
                 href: '/songs',

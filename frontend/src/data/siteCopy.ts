@@ -140,6 +140,7 @@ export interface SiteCopy {
   heroImageScale: string
   heroImageOffsetX: string
   heroImageOffsetY: string
+  heroImageLayer: string
 
   // Note from TAeOH (Letter)
   letterEyebrow: string
@@ -186,6 +187,7 @@ export const DEFAULT_SITE_COPY: SiteCopy = {
   heroImageScale: '1',
   heroImageOffsetX: '0',
   heroImageOffsetY: '0',
+  heroImageLayer: 'front',
 
   letterEyebrow: 'Note from TAeOH',
   letterGreeting: 'Dear Starlight,',
