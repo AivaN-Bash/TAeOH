@@ -18,7 +18,8 @@ const PLATFORMS = [
   },
   {
     name: 'TikTok',
-    href: 'https://www.tiktok.com',
+    href: 'https://www.tiktok.com/@solacetaeoh',
+    title: '@solacetaeoh',
     color: '#FFFFFF',
     icon: (
       <svg viewBox="0 0 24 24" className="h-6 w-6" fill="currentColor" aria-hidden="true">
@@ -38,7 +39,8 @@ const PLATFORMS = [
   },
   {
     name: 'Instagram',
-    href: 'https://instagram.com',
+    href: 'https://www.instagram.com/tae_lery',
+    title: '@tae_lery',
     color: '#E1306C',
     icon: (
       <svg viewBox="0 0 24 24" className="h-6 w-6" fill="currentColor" aria-hidden="true">
@@ -121,10 +123,10 @@ export function BrandStrip({ onNavigate }: BrandStripProps) {
           })}
         </div>
 
-        <div className="mt-7 flex justify-center border-t border-white/8 pt-5">
+        <div className="mt-7 flex justify-center border-t border-white/10 pt-5">
           <a
             href="mailto:taeohnomemo@gmail.com"
-            className="not-italic text-[11.5px] font-medium tracking-wide text-white/45 transition hover:text-[#c4b1e1]"
+            className="inline-flex items-center gap-2 rounded-full px-4 py-1.5 text-[15px] font-semibold tracking-[0.02em] text-white/85 not-italic transition hover:bg-white/8 hover:text-[#d4c4ec] sm:text-[16.5px]"
           >
             taeohnomemo@gmail.com
           </a>
