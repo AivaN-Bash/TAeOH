@@ -17,6 +17,9 @@ public class MerchItem {
     @Column(name = "edition_label", nullable = false)
     private String editionLabel;
 
+    @Column(nullable = false, columnDefinition = "varchar(60) not null default 'Collectibles'")
+    private String category = "Collectibles";
+
     @Column(nullable = false, columnDefinition = "text")
     private String description;
 
@@ -57,6 +60,9 @@ public class MerchItem {
 
     public String getEditionLabel() { return editionLabel; }
     public void setEditionLabel(String editionLabel) { this.editionLabel = editionLabel; }
+
+    public String getCategory() { return category; }
+    public void setCategory(String category) { this.category = category; }
 
     public String getDescription() { return description; }
     public void setDescription(String description) { this.description = description; }

@@ -2,7 +2,7 @@ export const maxDuration = 60
 
 const DEFAULT_UPSTREAM = 'https://taeoh-spring-api.onrender.com'
 const EDGE_CACHE_CONTROL =
-  'public, max-age=0, s-maxage=15, stale-while-revalidate=604800, stale-if-error=604800'
+  'public, max-age=0, s-maxage=1, stale-while-revalidate=604800, stale-if-error=604800'
 
 function sleep(ms) {
   return new Promise(resolve => setTimeout(resolve, ms))

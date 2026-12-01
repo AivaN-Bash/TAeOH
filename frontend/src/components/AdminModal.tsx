@@ -41,7 +41,8 @@ import {
   updateSong,
   updateSongOrder,
 } from '@/lib/api'
-import type { MerchItem, Song, SongCategory } from '@/types'
+import { MERCH_CATEGORIES, resolveMerchCategory } from '@/components/MerchSection'
+import type { MerchCategory, MerchItem, Song, SongCategory } from '@/types'
 
 interface AdminModalProps {
   open: boolean
@@ -299,6 +300,7 @@ export function AdminModal({
   // Merch form state
   const [merchName, setMerchName] = useState('')
   const [editionLabel, setEditionLabel] = useState('LIMITED EDITION')
+  const [merchCategory, setMerchCategory] = useState<MerchCategory>('Collectibles')
   const [merchDesc, setMerchDesc] = useState('')
   const [price, setPrice] = useState('฿290 THB')
   const [merchStatus, setMerchStatus] = useState<MerchItem['status']>('PRE_ORDER')
@@ -329,6 +331,7 @@ export function AdminModal({
     setEditingMerchId(null)
     setMerchName('')
     setEditionLabel('LIMITED EDITION')
+    setMerchCategory('Collectibles')
     setMerchDesc('')
     setPrice('฿290 THB')
     setMerchStatus('PRE_ORDER')
@@ -365,6 +368,7 @@ export function AdminModal({
     setEditingMerchId(item.id)
     setMerchName(item.name)
     setEditionLabel(item.editionLabel)
+    setMerchCategory(resolveMerchCategory(item))
     setMerchDesc(item.description)
     setPrice(item.price)
     setMerchStatus(item.status)
@@ -476,8 +480,9 @@ export function AdminModal({
     setStatusMsg(null)
     onLocalSongToggleHome(song.id, next)
     try {
-      await toggleSongFeatured(song.id, next)
-      setStatusMsg(next ? 'Pinned to Home — live for all visitors!' : 'Hidden from Home — live for all visitors!')
+      const updated = await toggleSongFeatured(song.id, next)
+      onLocalSongUpdate(updated)
+      setStatusMsg(next ? 'Pinned to Display — live for all visitors!' : 'Hidden from Display — live for all visitors!')
     } catch {
       onLocalSongToggleHome(song.id, !next)
       setErrorMsg('Could not save to database. Please sign in again or wait a moment for the API to wake up.')
@@ -510,6 +515,7 @@ export function AdminModal({
     const payload = {
       name: merchName,
       editionLabel,
+      category: merchCategory,
       description: merchDesc,
       price,
       status: merchStatus,
@@ -524,10 +530,12 @@ export function AdminModal({
       if (editingMerchId !== null) {
         const updated = await updateMerch(editingMerchId, payload)
         onLocalMerchUpdate(updated)
+        if (parsedOrder) void onCatalogUpdated()
         setStatusMsg('Merch updated — live for all visitors!')
       } else {
         const created = await createMerch(payload)
         onLocalMerchAdd(created)
+        if (parsedOrder) void onCatalogUpdated()
         setStatusMsg('Merch published — live for all visitors!')
       }
       resetMerchForm()
@@ -657,8 +665,9 @@ export function AdminModal({
     setStatusMsg(null)
     onLocalMerchToggleHome(item.id, next)
     try {
-      await toggleMerchFeatured(item.id, next)
-      setStatusMsg(next ? 'Merch pinned to Home — live for all visitors!' : 'Merch hidden from Home — live for all visitors!')
+      const updated = await toggleMerchFeatured(item.id, next)
+      onLocalMerchUpdate(updated)
+      setStatusMsg(next ? 'Merch set to On Display — live for all visitors!' : 'Merch hidden from Display — live for all visitors!')
     } catch {
       onLocalMerchToggleHome(item.id, !next)
       setErrorMsg('Could not save to database. Please sign in again or wait a moment for the API to wake up.')
@@ -1174,6 +1183,28 @@ export function AdminModal({
                       <option value="COMING_SOON">Coming Soon</option>
                       <option value="SOLD_OUT">Sold Out</option>
                     </select>
+                  </div>
+                </div>
+
+                <div>
+                  <label className="mb-2 block text-[13px] font-medium text-[#1d1d1f]">
+                    Category <span className="font-normal text-[#6e6e73]">(used for Merch page filter chips)</span>
+                  </label>
+                  <div className="flex flex-wrap gap-1.5">
+                    {MERCH_CATEGORIES.map(cat => (
+                      <button
+                        key={cat}
+                        type="button"
+                        onClick={() => setMerchCategory(cat)}
+                        className={`rounded-full px-3.5 py-1.5 text-[12px] font-semibold not-italic transition ${
+                          merchCategory === cat
+                            ? 'bg-[#a288c7] text-white shadow-xs'
+                            : 'bg-[#f5f5f7] text-[#6e6e73] hover:bg-[#e8e8ed] hover:text-[#1d1d1f]'
+                        }`}
+                      >
+                        {cat}
+                      </button>
+                    ))}
                   </div>
                 </div>
 

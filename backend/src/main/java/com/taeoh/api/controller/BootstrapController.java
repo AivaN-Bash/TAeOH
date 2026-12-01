@@ -20,7 +20,7 @@ import java.util.Map;
 public class BootstrapController {
 
     private static final String EDGE_CACHE_HEADER =
-            "public, max-age=0, s-maxage=15, stale-while-revalidate=604800, stale-if-error=604800";
+            "public, max-age=0, s-maxage=1, stale-while-revalidate=604800, stale-if-error=604800";
 
     public record BootstrapResponse(
             List<Song> songs,

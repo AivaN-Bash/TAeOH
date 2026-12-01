@@ -44,6 +44,11 @@ public class MerchController {
         item.setEditionLabel(request.editionLabel() != null && !request.editionLabel().isBlank()
                 ? request.editionLabel().trim()
                 : "LIMITED EDITION");
+        if (request.category() != null && !request.category().isBlank()) {
+            item.setCategory(request.category().trim());
+        } else if (item.getCategory() == null || item.getCategory().isBlank()) {
+            item.setCategory("Collectibles");
+        }
         item.setDescription(request.description().trim());
         item.setPrice(request.price().trim());
         item.setStatus(request.status().trim());
@@ -80,6 +85,11 @@ public class MerchController {
         item.setEditionLabel(request.editionLabel() != null && !request.editionLabel().isBlank()
                 ? request.editionLabel().trim()
                 : "LIMITED EDITION");
+        if (request.category() != null && !request.category().isBlank()) {
+            item.setCategory(request.category().trim());
+        } else if (item.getCategory() == null || item.getCategory().isBlank()) {
+            item.setCategory("Collectibles");
+        }
         item.setDescription(request.description().trim());
         item.setPrice(request.price().trim());
         item.setStatus(request.status().trim());

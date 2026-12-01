@@ -44,6 +44,9 @@ public class DataSeeder implements CommandLineRunner {
                 "ALTER TABLE IF EXISTS public.merch_items ADD COLUMN IF NOT EXISTS display_order INTEGER NOT NULL DEFAULT 0"
         );
         jdbcTemplate.execute(
+                "ALTER TABLE IF EXISTS public.merch_items ADD COLUMN IF NOT EXISTS category VARCHAR(60) NOT NULL DEFAULT 'Collectibles'"
+        );
+        jdbcTemplate.execute(
                 "ALTER TABLE IF EXISTS public.songs ADD COLUMN IF NOT EXISTS display_order INTEGER NOT NULL DEFAULT 0"
         );
         jdbcTemplate.execute(

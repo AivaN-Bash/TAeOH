@@ -14,10 +14,22 @@ export interface Song {
   createdAt?: string
 }
 
+export type MerchCategory =
+  | 'Collectibles'
+  | 'Badges'
+  | 'Cards & Prints'
+  | 'Acrylic'
+  | 'Apparel'
+  | 'Stickers'
+  | 'Keychains'
+  | 'Digital'
+  | 'Bundles'
+
 export interface MerchItem {
   id: number
   name: string
   editionLabel: string
+  category?: string
   description: string
   price: string
   status: 'AVAILABLE' | 'PRE_ORDER' | 'LIMITED' | 'COMING_SOON' | 'SOLD_OUT'
@@ -49,6 +61,7 @@ export interface CreateSongPayload {
 export interface CreateMerchPayload {
   name: string
   editionLabel: string
+  category?: string
   description: string
   price: string
   status: MerchItem['status']

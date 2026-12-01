@@ -65,6 +65,7 @@ public class CatalogDtos {
     public record MerchRequest(
             @NotBlank @Size(max = 200) String name,
             @Size(max = 80) String editionLabel,
+            @Size(max = 60) String category,
             @NotBlank @Size(max = 2000) String description,
             @NotBlank @Size(max = 60) String price,
             @NotBlank

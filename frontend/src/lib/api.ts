@@ -10,6 +10,17 @@ import type {
 const API_BASE = (import.meta.env.VITE_API_BASE_URL || '').replace(/\/$/, '')
 const TOKEN_KEY = 'taeoh_admin_jwt'
 const SNAPSHOT_KEY = 'taeoh_catalog_snapshot_v1'
+const LAST_ADMIN_WRITE_KEY = 'taeoh_last_admin_write_at'
+
+function getLastAdminWriteAt(): number {
+  try {
+    const raw = localStorage.getItem(LAST_ADMIN_WRITE_KEY)
+    const ts = raw ? Number(raw) : 0
+    return Number.isFinite(ts) ? ts : 0
+  } catch {
+    return 0
+  }
+}
 
 export interface CatalogSnapshot {
   songs: Song[]
@@ -106,26 +117,34 @@ export function writeCachedSnapshot(partial: {
   }
 }
 
-let edgeRefreshTimer: number | null = null
+let edgeRefreshTimerA: number | null = null
+let edgeRefreshTimerB: number | null = null
 
 /**
- * Warms Vercel's Edge CDN /api/bootstrap cache right after an admin write (and again after
- * the 15s s-maxage window expires while Render is awake) so future visitors see the latest
- * admin state immediately even after Render goes back to sleep.
+ * Stamps the exact admin write timestamp locally and warms Vercel's Edge /api/bootstrap
+ * cache at 1.2s (right after s-maxage=1 expires while Render is awake) and 3.4s so
+ * newly added/edited Merch, Songs, and Site Settings stay live even after Render hibernates.
  */
 export function scheduleEdgeCacheRefresh() {
   if (typeof window === 'undefined') return
+  try {
+    localStorage.setItem(LAST_ADMIN_WRITE_KEY, String(Date.now()))
+  } catch {
+    // Ignore storage errors
+  }
   const ping = () => {
     fetch('/api/bootstrap', { headers: { Accept: 'application/json' } }).catch(() => {})
   }
-  window.setTimeout(ping, 200)
-  if (edgeRefreshTimer !== null) {
-    window.clearTimeout(edgeRefreshTimer)
-  }
-  edgeRefreshTimer = window.setTimeout(() => {
-    edgeRefreshTimer = null
+  if (edgeRefreshTimerA !== null) window.clearTimeout(edgeRefreshTimerA)
+  if (edgeRefreshTimerB !== null) window.clearTimeout(edgeRefreshTimerB)
+  edgeRefreshTimerA = window.setTimeout(() => {
+    edgeRefreshTimerA = null
     ping()
-  }, 16000)
+  }, 1200)
+  edgeRefreshTimerB = window.setTimeout(() => {
+    edgeRefreshTimerB = null
+    ping()
+  }, 3400)
 }
 
 /**
@@ -238,8 +257,11 @@ export async function fetchBootstrap(options?: {
   needsDirectConfirm?: boolean
 }> {
   const timeoutMs = options?.timeoutMs ?? 12000
+  const lastWriteAt = getLastAdminWriteAt()
+  // If this admin browser saved Merch/Song/Site settings within the last 30s, bypass Edge first so F5 never shows stale SWR
+  const preferDirectFirst = Boolean(options?.directOnly) || (Boolean(API_BASE) && Date.now() - lastWriteAt < 30_000)
 
-  if (!options?.directOnly) {
+  if (!preferDirectFirst) {
     try {
       const edgeData = await apiFetch<BootstrapPayload>('/api/bootstrap', undefined, {
         baseOverride: '',
@@ -247,20 +269,28 @@ export async function fetchBootstrap(options?: {
         retriesOnWake: 0,
       })
       if (Array.isArray(edgeData?.songs) && Array.isArray(edgeData?.merch)) {
-        writeCachedSnapshot({
-          songs: edgeData.songs,
-          merch: edgeData.merch,
-          siteCopy: edgeData.siteCopy ?? {},
-        })
-        return {
-          data: {
+        // Foresight guard: never let an older Edge POP snapshot clobber a newer local admin write
+        const edgeIsOlderThanAdminWrite =
+          lastWriteAt > 0 &&
+          typeof edgeData.generatedAt === 'number' &&
+          edgeData.generatedAt + 1500 < lastWriteAt
+
+        if (!edgeIsOlderThanAdminWrite) {
+          writeCachedSnapshot({
             songs: edgeData.songs,
             merch: edgeData.merch,
             siteCopy: edgeData.siteCopy ?? {},
-            generatedAt: edgeData.generatedAt,
-          },
-          source: API_BASE ? 'edge' : 'api',
-          needsDirectConfirm: Boolean(API_BASE),
+          })
+          return {
+            data: {
+              songs: edgeData.songs,
+              merch: edgeData.merch,
+              siteCopy: edgeData.siteCopy ?? {},
+              generatedAt: edgeData.generatedAt,
+            },
+            source: API_BASE ? 'edge' : 'api',
+            needsDirectConfirm: false,
+          }
         }
       }
     } catch {
