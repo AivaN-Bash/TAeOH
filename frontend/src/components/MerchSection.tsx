@@ -63,10 +63,11 @@ const STATUS_VISUAL: Record<
     stamp: 'LIMITED',
     centered: false,
     imgClass: 'group-hover:scale-105',
-    scrimClass: 'bg-gradient-to-br from-[#a288c7]/24 via-transparent to-[#1d1d1f]/55',
+    scrimClass: 'bg-gradient-to-br from-[#F4A7C8]/22 via-[#B983C7]/12 to-[#1d1d1f]/55',
     frameClass:
-      'border-[#1d1d1f] bg-gradient-to-br from-[#e2d6f5] via-[#b89fd6] to-[#9b7ec4] text-[#1d1d1f] shadow-[3px_3px_0px_#1d1d1f,0_6px_16px_rgba(29,29,31,0.28)]',
-    pillClass: 'bg-[#f2eef8] text-[#6f5894]',
+      'border-[#E6B84C] bg-gradient-to-br from-[#F8CBE0] via-[#D8B4E8] to-[#B8D4EE] text-[#2A1E35] ring-1 ring-inset ring-white/70 shadow-[3px_3px_0px_#2A1E35,0_8px_18px_-4px_rgba(230,184,76,0.45)]',
+    pillClass:
+      'border border-[#E6B84C]/65 bg-gradient-to-r from-[#FDF1F6] via-[#F3EAF9] to-[#EDF4FC] text-[#2A1E35]',
   },
   AVAILABLE: {
     stamp: 'IN STOCK',
