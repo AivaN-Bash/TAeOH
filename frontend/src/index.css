@@ -19,11 +19,11 @@
   --color-accent-foreground: #6f5894;
   --color-border: rgba(29, 29, 31, 0.12);
 
-  --font-impact: 'Anton', Impact, ui-sans-serif, sans-serif;
-  --font-display: 'Syne', ui-sans-serif, system-ui, sans-serif;
-  --font-serif-editorial: 'Instrument Serif', Georgia, serif;
-  --font-sans: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Noto Sans Thai', 'Helvetica Neue', system-ui, sans-serif;
-  --font-mono: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Noto Sans Thai', system-ui, sans-serif;
+  --font-impact: 'Anton', 'Kanit', Impact, ui-sans-serif, sans-serif;
+  --font-display: 'Syne', 'Kanit', ui-sans-serif, system-ui, sans-serif;
+  --font-serif-editorial: 'Instrument Serif', 'Kanit', Georgia, serif;
+  --font-sans: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Kanit', 'Noto Sans Thai', 'Helvetica Neue', system-ui, sans-serif;
+  --font-mono: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Kanit', 'Noto Sans Thai', system-ui, sans-serif;
 }
 
 html {
