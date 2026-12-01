@@ -260,27 +260,19 @@ export function SongsSection({
                 {FILTERS.map(chip => {
                   const active = activeFilter === chip.id
                   return (
-                    <m.button
+                    <button
                       key={chip.id}
                       type="button"
                       onClick={() => onFilterChange(chip.id)}
-                      whileHover={prefersReduced ? undefined : { y: -2.5, scale: 1.035 }}
-                      whileTap={prefersReduced ? undefined : { y: 0, scale: 0.96 }}
-                      transition={{ type: 'spring', stiffness: 440, damping: 26, mass: 0.65 }}
                       className={cn(
-                        'group relative min-h-[36px] cursor-pointer overflow-hidden rounded-full px-4 py-1.5 text-[11.5px] font-bold tracking-[0.08em] uppercase transition-[background-color,color,box-shadow] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]',
+                        'min-h-[36px] cursor-pointer rounded-full px-4 py-1.5 text-[11.5px] font-bold tracking-[0.08em] uppercase transition-colors duration-150',
                         active
-                          ? 'bg-[#1d1d1f] text-white shadow-[3px_3px_0px_rgba(255,255,255,0.88),0_10px_22px_-8px_rgba(29,29,31,0.4)]'
-                          : 'bg-white/95 text-[#1d1d1f] shadow-[0_2px_8px_-2px_rgba(29,29,31,0.14)] hover:bg-white hover:text-[#6f5894] hover:shadow-[0_10px_24px_-6px_rgba(29,29,31,0.28),0_0_0_2px_rgba(242,238,248,0.8)]'
+                          ? 'bg-[#1d1d1f] text-white shadow-[3px_3px_0px_rgba(255,255,255,0.88)]'
+                          : 'bg-white/95 text-[#1d1d1f] shadow-[0_2px_8px_-2px_rgba(29,29,31,0.14)] hover:bg-white hover:text-[#6f5894]'
                       )}
                     >
-                      {/* Subtle Apple-style specular glass sheen on hover */}
-                      <span
-                        aria-hidden
-                        className="pointer-events-none absolute inset-0 -translate-x-full bg-gradient-to-r from-transparent via-white/45 to-transparent transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:translate-x-full"
-                      />
-                      <span className="relative z-10">{chip.label}</span>
-                    </m.button>
+                      {chip.label}
+                    </button>
                   )
                 })}
               </div>
