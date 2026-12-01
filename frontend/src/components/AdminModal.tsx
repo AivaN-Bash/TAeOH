@@ -55,6 +55,8 @@ interface AdminModalProps {
   onToggleEditMode: () => void
   initialTab: 'songs' | 'merch' | 'copy' | null
   onClearInitialTab: () => void
+  initialEditSongId?: number | null
+  onClearInitialEditSong?: () => void
   initialEditMerchId?: number | null
   onClearInitialEditMerch?: () => void
   initialCopySection: SiteCopySection | null
@@ -155,6 +157,8 @@ export function AdminModal({
   onToggleEditMode,
   initialTab,
   onClearInitialTab,
+  initialEditSongId,
+  onClearInitialEditSong,
   initialEditMerchId,
   onClearInitialEditMerch,
   initialCopySection,
@@ -201,6 +205,33 @@ export function AdminModal({
     if (open) {
       prewarmBackend()
       setCopyDraft(siteCopy)
+      if (initialEditSongId !== undefined && initialEditSongId !== null) {
+        const target = songs.find(s => s.id === initialEditSongId)
+        if (target) {
+          setErrorMsg(null)
+          setStatusMsg(null)
+          setTab('songs')
+          setEditingSongId(target.id)
+          setTitle(target.title)
+          setArtist(target.artist)
+          setDuration(target.duration)
+          setYoutubeInput(target.youtubeId)
+          setCoverUrl(target.coverUrl)
+          setSelectedCategories(target.categories.length > 0 ? target.categories : ['cover'])
+          setSongShowOnHome(Boolean(target.featured))
+          setSongOrder(target.displayOrder && target.displayOrder > 0 ? String(target.displayOrder) : '')
+          setSongReleaseYear(target.releaseYear ?? null)
+          setYtHint(null)
+          lastFetchedYtIdRef.current = target.youtubeId
+          autoFilledRef.current = { title: '', coverUrl: '' }
+          setView('form')
+        } else {
+          setTab('songs')
+          setView('list')
+        }
+        onClearInitialEditSong?.()
+        return
+      }
       if (initialEditMerchId !== undefined && initialEditMerchId !== null) {
         const target = merch.find(m => m.id === initialEditMerchId)
         if (target) {
@@ -240,9 +271,12 @@ export function AdminModal({
   }, [
     open,
     siteCopy,
+    songs,
     merch,
     initialTab,
     onClearInitialTab,
+    initialEditSongId,
+    onClearInitialEditSong,
     initialEditMerchId,
     onClearInitialEditMerch,
     initialCopySection,

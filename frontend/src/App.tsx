@@ -101,11 +101,13 @@ export function App() {
   const [isAdminLoggedIn, setIsAdminLoggedIn] = useState(() => Boolean(getStoredToken()))
   const [editMode, setEditMode] = useState(false)
   const [initialAdminTab, setInitialAdminTab] = useState<'songs' | 'merch' | 'copy' | null>(null)
+  const [initialEditSongId, setInitialEditSongId] = useState<number | null>(null)
   const [initialEditMerchId, setInitialEditMerchId] = useState<number | null>(null)
   const [initialCopySection, setInitialCopySection] = useState<SiteCopySection | null>(null)
 
   const openCopyEditor = useCallback((section: SiteCopySection) => {
     setInitialAdminTab('copy')
+    setInitialEditSongId(null)
     setInitialEditMerchId(null)
     setInitialCopySection(section)
     setAdminOpen(true)
@@ -113,14 +115,24 @@ export function App() {
 
   const openCatalogManager = useCallback((tab: 'songs' | 'merch') => {
     setInitialAdminTab(tab)
+    setInitialEditSongId(null)
     setInitialEditMerchId(null)
     setInitialCopySection(null)
+    setAdminOpen(true)
+  }, [])
+
+  const openSongItemEditor = useCallback((songId: number) => {
+    setInitialAdminTab(null)
+    setInitialCopySection(null)
+    setInitialEditMerchId(null)
+    setInitialEditSongId(songId)
     setAdminOpen(true)
   }, [])
 
   const openMerchItemEditor = useCallback((itemId: number) => {
     setInitialAdminTab(null)
     setInitialCopySection(null)
+    setInitialEditSongId(null)
     setInitialEditMerchId(itemId)
     setAdminOpen(true)
   }, [])
@@ -419,6 +431,7 @@ export function App() {
                 siteCopy={siteCopy}
                 isAdminLoggedIn={isAdminLoggedIn}
                 onManageSongs={() => openCatalogManager('songs')}
+                onEditSongItem={openSongItemEditor}
                 editMode={isAdminLoggedIn && editMode}
                 onEditSection={() => openCopyEditor('songs')}
               />
@@ -459,6 +472,7 @@ export function App() {
               siteCopy={siteCopy}
               isAdminLoggedIn={isAdminLoggedIn}
               onManageSongs={() => openCatalogManager('songs')}
+              onEditSongItem={openSongItemEditor}
               editMode={isAdminLoggedIn && editMode}
               onEditSection={() => openCopyEditor('songs')}
             />
@@ -533,6 +547,8 @@ export function App() {
               onToggleEditMode={() => setEditMode(v => !v)}
               initialTab={initialAdminTab}
               onClearInitialTab={() => setInitialAdminTab(null)}
+              initialEditSongId={initialEditSongId}
+              onClearInitialEditSong={() => setInitialEditSongId(null)}
               initialEditMerchId={initialEditMerchId}
               onClearInitialEditMerch={() => setInitialEditMerchId(null)}
               initialCopySection={initialCopySection}

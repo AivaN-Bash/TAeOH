@@ -67,6 +67,7 @@ interface SongsSectionProps {
   siteCopy?: SiteCopy
   isAdminLoggedIn?: boolean
   onManageSongs?: () => void
+  onEditSongItem?: (songId: number) => void
   editMode?: boolean
   onEditSection?: () => void
 }
@@ -89,6 +90,7 @@ export function SongsSection({
   siteCopy = DEFAULT_SITE_COPY,
   isAdminLoggedIn = false,
   onManageSongs,
+  onEditSongItem,
   editMode,
   onEditSection,
 }: SongsSectionProps) {
@@ -398,17 +400,39 @@ export function SongsSection({
                   className="group flex flex-col"
                 >
                   {/* Unified TRACK card with Persona 5 Royal-inspired crisp ink border + kinetic offset shadow */}
-                  <button
-                    type="button"
+                  <div
+                    role="link"
+                    tabIndex={0}
                     onClick={() => openYoutube(song.youtubeId)}
-                    className="relative block aspect-[16/10] w-full overflow-hidden rounded-2xl border-2 border-[#1d1d1f] bg-white text-left text-[#1d1d1f] shadow-[6px_6px_0px_#1d1d1f] transition duration-300 group-hover:-translate-y-1.5 group-hover:shadow-[10px_10px_0px_#1d1d1f]"
+                    onKeyDown={e => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault()
+                        openYoutube(song.youtubeId)
+                      }
+                    }}
+                    className="relative block aspect-[16/10] w-full cursor-pointer overflow-hidden rounded-2xl border-2 border-[#1d1d1f] bg-white text-left text-[#1d1d1f] shadow-[6px_6px_0px_#1d1d1f] transition duration-300 group-hover:-translate-y-1.5 group-hover:shadow-[10px_10px_0px_#1d1d1f] focus-visible:ring-2 focus-visible:ring-[#a288c7] focus-visible:outline-none"
                   >
                     <div className="absolute inset-0 flex flex-col">
-                      {/* Crisp white Apple-styled top bar with angled P5R-style track badge */}
-                      <div className="flex h-[50px] shrink-0 items-center justify-between gap-3 border-b border-[#1d1d1f]/10 bg-white px-4">
-                        <span className="inline-flex shrink-0 -skew-x-6 items-center whitespace-nowrap rounded-md bg-[#1d1d1f] px-2.5 py-1 text-[13px] leading-none font-extrabold tracking-[0.06em] text-white tabular-nums uppercase">
-                          TRACK {num}
-                        </span>
+                      {/* Crisp white Apple-styled top bar with angled P5R-style track badge + 1-click Admin Edit */}
+                      <div className="flex h-[50px] shrink-0 items-center justify-between gap-2.5 border-b border-[#1d1d1f]/10 bg-white px-4">
+                        <div className="flex shrink-0 items-center gap-2">
+                          <span className="inline-flex shrink-0 -skew-x-6 items-center whitespace-nowrap rounded-md bg-[#1d1d1f] px-2.5 py-1 text-[13px] leading-none font-extrabold tracking-[0.06em] text-white tabular-nums uppercase">
+                            TRACK {num}
+                          </span>
+                          {isAdminLoggedIn && onEditSongItem && (
+                            <button
+                              type="button"
+                              onClick={e => {
+                                e.stopPropagation()
+                                onEditSongItem(song.id)
+                              }}
+                              className="inline-flex h-6 shrink-0 cursor-pointer items-center gap-1 rounded-full border border-[#a288c7]/70 bg-[#f2eef8] px-2.5 text-[10.5px] leading-none font-bold tracking-[0.06em] text-[#6f5894] uppercase not-italic transition hover:bg-[#a288c7] hover:text-white"
+                            >
+                              <PencilIcon className="h-3 w-3" />
+                              <span>Edit</span>
+                            </button>
+                          )}
+                        </div>
                         <span className="min-w-0 truncate text-[12px] font-medium tracking-[-0.01em] text-[#6e6e73] tabular-nums">
                           {song.duration} · {song.artist}
                         </span>
@@ -434,7 +458,7 @@ export function SongsSection({
                         </div>
                       </div>
                     </div>
-                  </button>
+                  </div>
                 </m.article>
               )
             })}
