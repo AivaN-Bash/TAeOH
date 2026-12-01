@@ -198,11 +198,31 @@ a {
   animation: p5-orbit 4s linear infinite;
 }
 
+/* Orbiting prism light border for the Limited Edition header pill */
+.p5-prism-pill {
+  padding: 1.5px;
+  border-radius: 9999px;
+  background: conic-gradient(
+    from var(--p5-angle),
+    #1d1d1f 0deg,
+    #8d72b5 50deg,
+    #c4b1e1 100deg,
+    #f3ebff 145deg,
+    #e5b8dc 185deg,
+    #9da8e8 230deg,
+    #6f5894 270deg,
+    #1d1d1f 315deg,
+    #1d1d1f 360deg
+  );
+  animation: p5-orbit 4s linear infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .p5-prism-frame,
   .p5-prism-card,
   .p5-prism-pass,
-  .p5-prism-badge {
+  .p5-prism-badge,
+  .p5-prism-pill {
     animation: none;
   }
 }

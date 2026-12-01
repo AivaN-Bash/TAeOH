@@ -200,9 +200,17 @@ export function MerchSection({
                       <span className="inline-flex -skew-x-6 rounded-md bg-[#1d1d1f] px-2.5 py-1 text-[11px] font-bold tracking-[0.12em] text-white tabular-nums uppercase">
                         MERCH {num}
                       </span>
-                      <span className={cn('rounded-full px-3 py-1 text-[11px] font-semibold', visual.pillClass)}>
-                        {STATUS_BADGE[item.status]}
-                      </span>
+                      {isLimited ? (
+                        <span className="p5-prism-pill inline-flex">
+                          <span className="rounded-full bg-gradient-to-r from-[#FDF1F6] via-[#F3EAF9] to-[#EDF4FC] px-3 py-1 text-[11px] leading-none font-semibold text-[#2A1E35]">
+                            {STATUS_BADGE[item.status]}
+                          </span>
+                        </span>
+                      ) : (
+                        <span className={cn('rounded-full px-3 py-1 text-[11px] font-semibold', visual.pillClass)}>
+                          {STATUS_BADGE[item.status]}
+                        </span>
+                      )}
                     </div>
 
                     <div className="relative aspect-[16/10] w-full overflow-hidden bg-[#1d1d1f]">
