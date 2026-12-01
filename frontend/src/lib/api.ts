@@ -505,3 +505,21 @@ export async function saveSiteCopy(updates: Record<string, string>): Promise<Rec
   scheduleEdgeCacheRefresh()
   return saved
 }
+
+export interface YouTubeMeta {
+  youtubeId: string
+  title: string
+  channelTitle: string
+  duration: string
+  releaseYear: number | null
+  thumbnailUrl: string
+  source: 'youtube-api-v3' | 'public-fallback'
+}
+
+export async function fetchYouTubeMeta(videoId: string): Promise<YouTubeMeta> {
+  return apiFetch<YouTubeMeta>(
+    `/api/admin/youtube-meta?id=${encodeURIComponent(videoId)}`,
+    undefined,
+    { timeoutMs: 12000, retriesOnWake: 1 }
+  )
+}

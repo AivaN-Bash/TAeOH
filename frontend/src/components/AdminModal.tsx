@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import {
   CheckCircle2Icon,
   HistoryIcon,
@@ -9,6 +9,7 @@ import {
   PlusIcon,
   RotateCcwIcon,
   SaveIcon,
+  SparklesIcon,
   Trash2Icon,
   TypeIcon,
   XIcon,
@@ -28,6 +29,7 @@ import {
   createSong,
   deleteMerch,
   deleteSong,
+  fetchYouTubeMeta,
   loginAdmin,
   prewarmBackend,
   saveSiteCopy,
@@ -222,6 +224,51 @@ export function AdminModal({
   const [selectedCategories, setSelectedCategories] = useState<SongCategory[]>(['cover', 'taeoh'])
   const [songShowOnHome, setSongShowOnHome] = useState(true)
   const [songOrder, setSongOrder] = useState('')
+  const [songReleaseYear, setSongReleaseYear] = useState<number | null>(null)
+  const [ytFetching, setYtFetching] = useState(false)
+  const [ytHint, setYtHint] = useState<string | null>(null)
+  const lastFetchedYtIdRef = useRef<string>('')
+
+  // Auto-fetch YouTube duration & metadata whenever a new YouTube URL / 11-char ID is pasted
+  useEffect(() => {
+    if (!open || !isLoggedIn || tab !== 'songs' || view !== 'form') return
+    const cleanId = extractYoutubeId(youtubeInput)
+    if (!/^[a-zA-Z0-9_-]{11}$/.test(cleanId)) return
+    if (cleanId === lastFetchedYtIdRef.current) return
+
+    let cancelled = false
+    const timer = window.setTimeout(async () => {
+      lastFetchedYtIdRef.current = cleanId
+      setYtFetching(true)
+      setYtHint(null)
+      try {
+        const meta = await fetchYouTubeMeta(cleanId)
+        if (cancelled) return
+        if (meta.duration) setDuration(meta.duration)
+        if (meta.releaseYear) setSongReleaseYear(meta.releaseYear)
+        setTitle(prev => (prev.trim() ? prev : meta.title || prev))
+        setCoverUrl(prev => (prev.trim() ? prev : meta.thumbnailUrl || prev))
+        setYtHint(
+          meta.duration
+            ? `Auto-filled length ${meta.duration}`
+            : meta.title
+              ? 'Auto-filled title & cover (enter length manually)'
+              : null
+        )
+      } catch {
+        if (!cancelled) {
+          setYtHint('Could not auto-detect length — you can enter it manually.')
+        }
+      } finally {
+        if (!cancelled) setYtFetching(false)
+      }
+    }, 400)
+
+    return () => {
+      cancelled = true
+      window.clearTimeout(timer)
+    }
+  }, [open, isLoggedIn, tab, view, youtubeInput])
 
   // Merch form state
   const [merchName, setMerchName] = useState('')
@@ -246,6 +293,9 @@ export function AdminModal({
     setSelectedCategories(['cover', 'taeoh'])
     setSongShowOnHome(true)
     setSongOrder('')
+    setSongReleaseYear(null)
+    setYtHint(null)
+    lastFetchedYtIdRef.current = ''
   }
 
   const resetMerchForm = () => {
@@ -274,6 +324,9 @@ export function AdminModal({
     setSelectedCategories(song.categories.length > 0 ? song.categories : ['cover'])
     setSongShowOnHome(Boolean(song.featured))
     setSongOrder(song.displayOrder && song.displayOrder > 0 ? String(song.displayOrder) : '')
+    setSongReleaseYear(song.releaseYear ?? null)
+    setYtHint(null)
+    lastFetchedYtIdRef.current = song.youtubeId
     setView('form')
   }
 
@@ -349,7 +402,7 @@ export function AdminModal({
       youtubeId: cleanYoutubeId,
       coverUrl: finalCover,
       categories: cats,
-      releaseYear: existingSong?.releaseYear ?? new Date().getFullYear(),
+      releaseYear: songReleaseYear ?? existingSong?.releaseYear ?? new Date().getFullYear(),
       featured: songShowOnHome,
       ...(parsedOrder && parsedOrder >= 1 && parsedOrder <= 9999 ? { displayOrder: parsedOrder } : {}),
     }
@@ -840,16 +893,61 @@ export function AdminModal({
                 </div>
 
                 <div>
-                  <label className="mb-1.5 block text-[13px] font-medium text-[#1d1d1f]">
-                    YouTube Link
-                  </label>
-                  <input
-                    required
-                    value={youtubeInput}
-                    onChange={e => setYoutubeInput(e.target.value)}
-                    placeholder="Paste YouTube URL or Video ID"
-                    className="h-11 w-full rounded-2xl border border-[#d2d2d7] bg-[#fbfbfd] px-4 text-[14px] focus:border-[#a288c7] focus:bg-white focus:outline-none"
-                  />
+                  <div className="mb-1.5 flex items-center justify-between gap-2">
+                    <label className="block text-[13px] font-medium text-[#1d1d1f]">
+                      YouTube Link
+                    </label>
+                    {ytFetching ? (
+                      <span className="text-[11px] font-semibold text-[#6f5894]">
+                        Detecting video length...
+                      </span>
+                    ) : ytHint ? (
+                      <span className="inline-flex items-center gap-1 rounded-full bg-[#f2eef8] px-2.5 py-0.5 text-[11px] font-semibold text-[#6f5894]">
+                        <SparklesIcon className="h-3 w-3" />
+                        {ytHint}
+                      </span>
+                    ) : null}
+                  </div>
+                  <div className="flex gap-2">
+                    <input
+                      required
+                      value={youtubeInput}
+                      onChange={e => setYoutubeInput(e.target.value)}
+                      placeholder="Paste YouTube URL or Video ID (auto-fills length)"
+                      className="h-11 min-w-0 flex-1 rounded-2xl border border-[#d2d2d7] bg-[#fbfbfd] px-4 text-[14px] focus:border-[#a288c7] focus:bg-white focus:outline-none"
+                    />
+                    <button
+                      type="button"
+                      disabled={ytFetching || !/^[a-zA-Z0-9_-]{6,32}$/.test(extractYoutubeId(youtubeInput))}
+                      onClick={async () => {
+                        const cleanId = extractYoutubeId(youtubeInput)
+                        if (!/^[a-zA-Z0-9_-]{6,32}$/.test(cleanId)) return
+                        lastFetchedYtIdRef.current = cleanId
+                        setYtFetching(true)
+                        setYtHint(null)
+                        try {
+                          const meta = await fetchYouTubeMeta(cleanId)
+                          if (meta.duration) setDuration(meta.duration)
+                          if (meta.releaseYear) setSongReleaseYear(meta.releaseYear)
+                          if (meta.title && !title.trim()) setTitle(meta.title)
+                          if (meta.thumbnailUrl && !coverUrl.trim()) setCoverUrl(meta.thumbnailUrl)
+                          setYtHint(
+                            meta.duration
+                              ? `Auto-filled length ${meta.duration}`
+                              : 'Fetched info (enter length manually)'
+                          )
+                        } catch {
+                          setYtHint('Could not detect length — enter manually')
+                        } finally {
+                          setYtFetching(false)
+                        }
+                      }}
+                      className="inline-flex h-11 shrink-0 items-center gap-1.5 rounded-2xl border border-[#d2d2d7] bg-white px-3.5 text-[12px] font-semibold text-[#1d1d1f] transition hover:border-[#a288c7] hover:bg-[#f2eef8] hover:text-[#6f5894] disabled:opacity-45"
+                    >
+                      <SparklesIcon className="h-3.5 w-3.5" />
+                      <span>Auto-fill</span>
+                    </button>
+                  </div>
                 </div>
 
                 <div>
