@@ -98,6 +98,7 @@ interface MerchSectionProps {
   siteCopy?: SiteCopy
   isAdminLoggedIn?: boolean
   onManageMerch?: () => void
+  onEditMerchItem?: (itemId: number) => void
   editMode?: boolean
   onEditSection?: () => void
 }
@@ -173,6 +174,7 @@ export function MerchSection({
   siteCopy = DEFAULT_SITE_COPY,
   isAdminLoggedIn = false,
   onManageMerch,
+  onEditMerchItem,
   editMode,
   onEditSection,
 }: MerchSectionProps) {
@@ -661,9 +663,18 @@ export function MerchSection({
                       </div>
 
                       <div className="flex flex-wrap items-center justify-between gap-4 border-t border-[#1d1d1f]/8 pt-5">
-                        <div className="font-mono-tech text-xs text-[#6e6e73]">
-                          ITEM {num} / {String(displayedItems.length).padStart(2, '0')}
-                        </div>
+                        {isAdminLoggedIn && onEditMerchItem ? (
+                          <button
+                            type="button"
+                            onClick={() => onEditMerchItem(item.id)}
+                            className="inline-flex h-10 cursor-pointer items-center gap-1.5 rounded-full border border-[#a288c7]/70 bg-[#f2eef8] px-4 text-xs font-bold tracking-[0.1em] text-[#6f5894] uppercase not-italic transition hover:bg-[#a288c7] hover:text-white"
+                          >
+                            <PencilIcon className="h-3.5 w-3.5" />
+                            <span>Edit</span>
+                          </button>
+                        ) : (
+                          <span />
+                        )}
 
                         {isSoldOut ? (
                           <span

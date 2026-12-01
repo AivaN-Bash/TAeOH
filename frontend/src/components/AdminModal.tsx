@@ -55,6 +55,8 @@ interface AdminModalProps {
   onToggleEditMode: () => void
   initialTab: 'songs' | 'merch' | 'copy' | null
   onClearInitialTab: () => void
+  initialEditMerchId?: number | null
+  onClearInitialEditMerch?: () => void
   initialCopySection: SiteCopySection | null
   onClearInitialCopySection: () => void
   isLoggedIn: boolean
@@ -153,6 +155,8 @@ export function AdminModal({
   onToggleEditMode,
   initialTab,
   onClearInitialTab,
+  initialEditMerchId,
+  onClearInitialEditMerch,
   initialCopySection,
   onClearInitialCopySection,
   isLoggedIn,
@@ -197,6 +201,31 @@ export function AdminModal({
     if (open) {
       prewarmBackend()
       setCopyDraft(siteCopy)
+      if (initialEditMerchId !== undefined && initialEditMerchId !== null) {
+        const target = merch.find(m => m.id === initialEditMerchId)
+        if (target) {
+          setErrorMsg(null)
+          setStatusMsg(null)
+          setTab('merch')
+          setEditingMerchId(target.id)
+          setMerchName(target.name)
+          setEditionLabel(target.editionLabel)
+          setMerchCategory(resolveMerchCategory(target))
+          setMerchDesc(target.description)
+          setPrice(target.price)
+          setMerchStatus(target.status)
+          setMerchImageUrl(target.imageUrl)
+          setGoogleFormUrl(target.googleFormUrl)
+          setMerchShowOnHome(target.featured ?? true)
+          setMerchOrder(target.displayOrder && target.displayOrder > 0 ? String(target.displayOrder) : '')
+          setView('form')
+        } else {
+          setTab('merch')
+          setView('list')
+        }
+        onClearInitialEditMerch?.()
+        return
+      }
       if (initialTab) {
         setTab(initialTab)
         if (initialTab !== 'copy') setView('list')
@@ -208,7 +237,17 @@ export function AdminModal({
         onClearInitialCopySection()
       }
     }
-  }, [open, siteCopy, initialTab, onClearInitialTab, initialCopySection, onClearInitialCopySection])
+  }, [
+    open,
+    siteCopy,
+    merch,
+    initialTab,
+    onClearInitialTab,
+    initialEditMerchId,
+    onClearInitialEditMerch,
+    initialCopySection,
+    onClearInitialCopySection,
+  ])
 
   const [username, setUsername] = useState('admin')
   const [password, setPassword] = useState('')
