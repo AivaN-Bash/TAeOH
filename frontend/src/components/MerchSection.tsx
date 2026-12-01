@@ -97,16 +97,16 @@ function ShippingPostBoxButton() {
       <m.button
         type="button"
         aria-expanded={open}
-        aria-label="Shipping fee notice — price excludes shipping"
+        aria-label="Shipping fee notice — price does not include shipping"
         onClick={() => setOpen(v => !v)}
         whileHover={prefersReduced ? undefined : { y: -1.5 }}
-        whileTap={prefersReduced ? undefined : { scale: 0.96 }}
+        whileTap={prefersReduced ? undefined : { scale: 0.97 }}
         transition={{ type: 'spring', stiffness: 460, damping: 24 }}
         className={cn(
-          'group/post inline-flex h-[42px] cursor-pointer items-center gap-1.5 rounded-full border-2 px-3.5 text-[11px] font-bold tracking-[0.04em] not-italic transition-colors',
+          'group/post inline-flex h-[42px] cursor-pointer items-center gap-2 rounded-full border-2 border-[#1d1d1f] px-4.5 text-xs font-bold tracking-[0.1em] uppercase not-italic transition-colors',
           open
-            ? 'border-[#1d1d1f] bg-[#f2eef8] text-[#6f5894] shadow-[2.5px_2.5px_0px_#a288c7]'
-            : 'border-[#1d1d1f]/18 bg-[#f5f5f7] text-[#1d1d1f]/80 hover:border-[#a288c7] hover:bg-[#f2eef8] hover:text-[#6f5894]'
+            ? 'bg-[#a288c7] text-white shadow-[2px_2px_0px_#1d1d1f]'
+            : 'bg-white text-[#1d1d1f] shadow-[3px_3px_0px_#a288c7] hover:bg-[#f2eef8]'
         )}
       >
         <m.span
@@ -116,11 +116,14 @@ function ShippingPostBoxButton() {
               : { rotate: 0, y: 0 }
           }
           transition={{ duration: 0.45 }}
-          className="grid h-5 w-5 place-items-center rounded-md bg-[#a288c7]/20 text-[#6f5894] transition-transform duration-200 group-hover/post:-rotate-6 group-hover/post:scale-110"
+          className={cn(
+            'inline-flex shrink-0 transition-transform duration-200 group-hover/post:-rotate-6 group-hover/post:scale-110',
+            open ? 'text-white' : 'text-[#6f5894]'
+          )}
         >
-          <PackageIcon className="h-3.5 w-3.5" />
+          <PackageIcon className="h-4 w-4" />
         </m.span>
-        <span className="whitespace-nowrap">Excl. Shipping</span>
+        <span className="whitespace-nowrap">+ Shipping</span>
       </m.button>
 
       <AnimatePresence>
@@ -132,22 +135,22 @@ function ShippingPostBoxButton() {
             animate={prefersReduced ? { opacity: 1 } : { opacity: 1, y: 0, scale: 1 }}
             exit={prefersReduced ? { opacity: 0 } : { opacity: 0, y: 6, scale: 0.95 }}
             transition={{ type: 'spring', stiffness: 440, damping: 28 }}
-            className="absolute right-0 bottom-full z-30 mb-2.5 w-[256px] origin-bottom-right rounded-2xl border-2 border-[#1d1d1f] bg-white p-3.5 text-left not-italic shadow-[4px_4px_0px_#a288c7,0_16px_32px_-12px_rgba(29,29,31,0.28)] sm:w-[276px]"
+            className="absolute right-0 bottom-full z-30 mb-3 w-[248px] origin-bottom-right rounded-2xl border-2 border-[#1d1d1f] bg-white p-3.5 text-left not-italic shadow-[4px_4px_0px_#a288c7,0_16px_32px_-12px_rgba(29,29,31,0.28)] sm:w-[264px]"
           >
             <div className="flex items-start gap-2.5">
               <m.div
                 animate={prefersReduced ? undefined : { y: [0, -2.5, 0] }}
                 transition={{ duration: 1.8, repeat: Infinity, ease: 'easeInOut' }}
-                className="grid h-9 w-9 shrink-0 place-items-center rounded-xl border border-[#a288c7]/40 bg-[#f2eef8] text-[#6f5894]"
+                className="grid h-8 w-8 shrink-0 place-items-center rounded-xl bg-[#f2eef8] text-[#6f5894]"
               >
-                <PackageIcon className="h-4.5 w-4.5" />
+                <PackageIcon className="h-4 w-4" />
               </m.div>
               <div className="min-w-0 flex-1">
-                <p className="text-[12px] font-extrabold tracking-[0.02em] text-[#1d1d1f]">
-                  Price Excludes Shipping
+                <p className="text-[12.5px] font-bold tracking-[-0.01em] text-[#1d1d1f]">
+                  Shipping not included
                 </p>
-                <p className="mt-0.5 text-[11.5px] leading-relaxed text-[#6e6e73]">
-                  Shipping fee is not included in the listed price and will be calculated in the Google Form based on your region.
+                <p className="mt-0.5 text-[11.5px] leading-snug text-[#6e6e73]">
+                  Calculated in the Google Form by region (TH &amp; Worldwide).
                 </p>
               </div>
             </div>
