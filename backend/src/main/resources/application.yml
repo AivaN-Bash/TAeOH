@@ -1,5 +1,13 @@
 server:
   port: ${PORT:8080}
+  max-http-request-header-size: 16KB
+  tomcat:
+    threads:
+      max: 24
+      min-spare: 2
+    accept-count: 50
+    max-http-form-post-size: 2MB
+    max-swallow-size: 2MB
   compression:
     enabled: true
     mime-types: application/json,text/plain,text/html,text/css,application/javascript
@@ -8,6 +16,10 @@ server:
 spring:
   application:
     name: taeoh-api
+  servlet:
+    multipart:
+      max-file-size: 2MB
+      max-request-size: 2MB
   datasource:
     url: ${DB_URL:jdbc:postgresql://localhost:5432/postgres}
     username: ${DB_USERNAME:postgres}

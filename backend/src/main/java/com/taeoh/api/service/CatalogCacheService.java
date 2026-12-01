@@ -9,7 +9,9 @@ import com.taeoh.api.repository.MerchItemRepository;
 import com.taeoh.api.repository.SiteSettingRepository;
 import com.taeoh.api.repository.SongRepository;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
+import java.lang.ref.SoftReference;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
@@ -19,19 +21,28 @@ import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicLong;
 
 /**
- * Thread-safe in-memory read-through cache for public catalog & site settings.
- * Eliminates repetitive cross-network PostgreSQL queries on public page loads while
- * guaranteeing immediate consistency via explicit invalidation on every admin write.
+ * Memory-adaptive read-through cache with automatic Plan-B Direct-DB fallback:
+ * 1. Entries are wrapped in {@link SoftReference} so the JVM GC automatically reclaims them
+ *    before OutOfMemoryError can ever occur.
+ * 2. Enforces a per-section byte budget (~2.5 MB) AND a live JVM heap headroom circuit breaker
+ *    (requires >= 48 MB / 22% free headroom). If the catalog grows large with base64 images or
+ *    heap pressure rises, Plan B activates automatically: RAM cache is bypassed/evicted and reads
+ *    stream directly from PostgreSQL without crashing or losing data.
  */
 @Service
 public class CatalogCacheService {
 
     public static final String UPCOMING_EVENTS_KEY = "upcomingEventsJson";
     public static final String NEAREST_UPCOMING_EVENT_ID_KEY = "nearestUpcomingEventId";
+
     private static final ZoneId EVENT_ZONE = ZoneId.of("Asia/Bangkok");
     private static final long CACHE_TTL_MS = 5 * 60 * 1000L; // 5 minutes soft refresh
+    private static final long MAX_SECTION_CACHE_BYTES = 2_500_000L; // ~2.5 MB cap per section
+    private static final long MIN_FREE_HEAP_BYTES = 48L * 1024L * 1024L; // 48 MB minimum headroom
+    private static final double MIN_FREE_HEAP_RATIO = 0.22; // 22% minimum free heap ratio
 
     private record TimedSnapshot<T>(T value, long expiresAtMs) {
         boolean isFresh(long nowMs) {
@@ -44,9 +55,11 @@ public class CatalogCacheService {
     private final SiteSettingRepository siteSettingRepository;
     private final ObjectMapper objectMapper;
 
-    private volatile TimedSnapshot<List<Song>> songsCache;
-    private volatile TimedSnapshot<List<MerchItem>> merchCache;
-    private volatile TimedSnapshot<Map<String, String>> siteSettingsCache;
+    private final AtomicLong revision = new AtomicLong(1);
+
+    private volatile SoftReference<TimedSnapshot<List<Song>>> songsRef = new SoftReference<>(null);
+    private volatile SoftReference<TimedSnapshot<List<MerchItem>>> merchRef = new SoftReference<>(null);
+    private volatile SoftReference<TimedSnapshot<Map<String, String>>> siteSettingsRef = new SoftReference<>(null);
 
     public CatalogCacheService(
             SongRepository songRepository,
@@ -60,64 +73,121 @@ public class CatalogCacheService {
         this.objectMapper = objectMapper;
     }
 
+    public long getRevision() {
+        return revision.get();
+    }
+
+    /**
+     * Live JVM heap circuit breaker: returns true when free heap headroom is tight,
+     * triggering Plan-B direct PostgreSQL reads instead of holding snapshots in RAM.
+     */
+    public boolean isHeapUnderPressure() {
+        Runtime rt = Runtime.getRuntime();
+        long max = rt.maxMemory();
+        if (max <= 0 || max == Long.MAX_VALUE) {
+            return false;
+        }
+        long used = rt.totalMemory() - rt.freeMemory();
+        long available = max - used;
+        return available < MIN_FREE_HEAP_BYTES || ((double) available / (double) max) < MIN_FREE_HEAP_RATIO;
+    }
+
+    public void evictAll() {
+        songsRef = new SoftReference<>(null);
+        merchRef = new SoftReference<>(null);
+        siteSettingsRef = new SoftReference<>(null);
+    }
+
+    @Transactional(readOnly = true)
     public List<Song> getSongs() {
+        if (isHeapUnderPressure()) {
+            evictAll();
+            return songRepository.findAllByOrderByDisplayOrderAscIdAsc();
+        }
         long now = System.currentTimeMillis();
-        TimedSnapshot<List<Song>> snap = this.songsCache;
+        TimedSnapshot<List<Song>> snap = songsRef.get();
         if (snap != null && snap.isFresh(now)) {
             return snap.value();
         }
         synchronized (this) {
-            snap = this.songsCache;
+            snap = songsRef.get();
             if (snap != null && snap.isFresh(now)) {
                 return snap.value();
             }
             List<Song> fresh = List.copyOf(songRepository.findAllByOrderByDisplayOrderAscIdAsc());
-            this.songsCache = new TimedSnapshot<>(fresh, now + CACHE_TTL_MS);
+            if (!isHeapUnderPressure() && estimateSongsBytes(fresh) <= MAX_SECTION_CACHE_BYTES) {
+                songsRef = new SoftReference<>(new TimedSnapshot<>(fresh, now + CACHE_TTL_MS));
+            } else {
+                songsRef = new SoftReference<>(null);
+            }
             return fresh;
         }
     }
 
+    @Transactional(readOnly = true)
     public List<MerchItem> getMerch() {
+        if (isHeapUnderPressure()) {
+            evictAll();
+            return merchItemRepository.findAllByOrderByDisplayOrderAscIdAsc();
+        }
         long now = System.currentTimeMillis();
-        TimedSnapshot<List<MerchItem>> snap = this.merchCache;
+        TimedSnapshot<List<MerchItem>> snap = merchRef.get();
         if (snap != null && snap.isFresh(now)) {
             return snap.value();
         }
         synchronized (this) {
-            snap = this.merchCache;
+            snap = merchRef.get();
             if (snap != null && snap.isFresh(now)) {
                 return snap.value();
             }
             List<MerchItem> fresh = List.copyOf(merchItemRepository.findAllByOrderByDisplayOrderAscIdAsc());
-            this.merchCache = new TimedSnapshot<>(fresh, now + CACHE_TTL_MS);
+            if (!isHeapUnderPressure() && estimateMerchBytes(fresh) <= MAX_SECTION_CACHE_BYTES) {
+                merchRef = new SoftReference<>(new TimedSnapshot<>(fresh, now + CACHE_TTL_MS));
+            } else {
+                merchRef = new SoftReference<>(null);
+            }
             return fresh;
         }
     }
 
+    @Transactional(readOnly = true)
     public Map<String, String> getRawSiteSettings() {
+        if (isHeapUnderPressure()) {
+            evictAll();
+            return loadSiteSettingsFromDb();
+        }
         long now = System.currentTimeMillis();
-        TimedSnapshot<Map<String, String>> snap = this.siteSettingsCache;
+        TimedSnapshot<Map<String, String>> snap = siteSettingsRef.get();
         if (snap != null && snap.isFresh(now)) {
             return snap.value();
         }
         synchronized (this) {
-            snap = this.siteSettingsCache;
+            snap = siteSettingsRef.get();
             if (snap != null && snap.isFresh(now)) {
                 return snap.value();
             }
-            Map<String, String> map = new LinkedHashMap<>();
-            for (SiteSetting setting : siteSettingRepository.findAll()) {
-                map.put(setting.getKey(), setting.getValue());
+            Map<String, String> fresh = Collections.unmodifiableMap(loadSiteSettingsFromDb());
+            if (!isHeapUnderPressure() && estimateMapBytes(fresh) <= MAX_SECTION_CACHE_BYTES) {
+                siteSettingsRef = new SoftReference<>(new TimedSnapshot<>(fresh, now + CACHE_TTL_MS));
+            } else {
+                siteSettingsRef = new SoftReference<>(null);
             }
-            Map<String, String> fresh = Collections.unmodifiableMap(map);
-            this.siteSettingsCache = new TimedSnapshot<>(fresh, now + CACHE_TTL_MS);
             return fresh;
         }
+    }
+
+    private Map<String, String> loadSiteSettingsFromDb() {
+        Map<String, String> map = new LinkedHashMap<>();
+        for (SiteSetting setting : siteSettingRepository.findAll()) {
+            map.put(setting.getKey(), setting.getValue());
+        }
+        return map;
     }
 
     /**
      * Returns site settings enriched with the real-time nearest upcoming event ID.
      */
+    @Transactional(readOnly = true)
     public Map<String, String> getSiteCopyWithComputed() {
         Map<String, String> copy = new LinkedHashMap<>(getRawSiteSettings());
         String nearestId = resolveNearestUpcomingEventId(copy.get(UPCOMING_EVENTS_KEY));
@@ -128,15 +198,18 @@ public class CatalogCacheService {
     }
 
     public void invalidateSongs() {
-        this.songsCache = null;
+        songsRef = new SoftReference<>(null);
+        revision.incrementAndGet();
     }
 
     public void invalidateMerch() {
-        this.merchCache = null;
+        merchRef = new SoftReference<>(null);
+        revision.incrementAndGet();
     }
 
     public void invalidateSiteSettings() {
-        this.siteSettingsCache = null;
+        siteSettingsRef = new SoftReference<>(null);
+        revision.incrementAndGet();
     }
 
     public String resolveNearestUpcomingEventId(String upcomingEventsJson) {
@@ -184,5 +257,35 @@ public class CatalogCacheService {
         } catch (Exception ignored) {
             return null;
         }
+    }
+
+    private static long estimateSongsBytes(List<Song> songs) {
+        long total = 64;
+        for (Song s : songs) {
+            total += 160;
+            total += strBytes(s.getTitle()) + strBytes(s.getArtist()) + strBytes(s.getCoverUrl());
+        }
+        return total;
+    }
+
+    private static long estimateMerchBytes(List<MerchItem> merch) {
+        long total = 64;
+        for (MerchItem m : merch) {
+            total += 180;
+            total += strBytes(m.getName()) + strBytes(m.getDescription()) + strBytes(m.getImageUrl());
+        }
+        return total;
+    }
+
+    private static long estimateMapBytes(Map<String, String> map) {
+        long total = 64;
+        for (Map.Entry<String, String> e : map.entrySet()) {
+            total += 48 + strBytes(e.getKey()) + strBytes(e.getValue());
+        }
+        return total;
+    }
+
+    private static long strBytes(String s) {
+        return s == null ? 0 : (long) s.length() * 2L;
     }
 }

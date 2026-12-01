@@ -3,8 +3,10 @@ package com.taeoh.api.controller;
 import com.taeoh.api.entity.MerchItem;
 import com.taeoh.api.entity.Song;
 import com.taeoh.api.service.CatalogCacheService;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
@@ -12,8 +14,7 @@ import java.util.Map;
 
 /**
  * Single round-trip public bootstrap endpoint returning songs, merch, and site settings together.
- * Includes CDN stale-while-revalidate headers so Vercel Edge can serve the last admin-saved
- * snapshot instantly even while the Render container is asleep or cold-starting.
+ * Supports weak ETag (304 Not Modified with zero JSON allocation) and CDN stale-while-revalidate.
  */
 @RestController
 public class BootstrapController {
@@ -35,15 +36,29 @@ public class BootstrapController {
     }
 
     @GetMapping("/api/bootstrap")
-    public ResponseEntity<BootstrapResponse> getBootstrap() {
+    public ResponseEntity<BootstrapResponse> getBootstrap(
+            @RequestHeader(value = "If-None-Match", required = false) String ifNoneMatch
+    ) {
+        Map<String, String> siteCopy = catalogCacheService.getSiteCopyWithComputed();
+        String nearestId = siteCopy.getOrDefault(CatalogCacheService.NEAREST_UPCOMING_EVENT_ID_KEY, "none");
+        String etag = "W/\"r" + catalogCacheService.getRevision() + "-" + nearestId + "\"";
+
+        if (ifNoneMatch != null && ifNoneMatch.equals(etag)) {
+            return ResponseEntity.status(HttpStatus.NOT_MODIFIED)
+                    .header("Cache-Control", EDGE_CACHE_HEADER)
+                    .header("ETag", etag)
+                    .build();
+        }
+
         BootstrapResponse payload = new BootstrapResponse(
                 catalogCacheService.getSongs(),
                 catalogCacheService.getMerch(),
-                catalogCacheService.getSiteCopyWithComputed(),
+                siteCopy,
                 System.currentTimeMillis()
         );
         return ResponseEntity.ok()
                 .header("Cache-Control", EDGE_CACHE_HEADER)
+                .header("ETag", etag)
                 .body(payload);
     }
 }

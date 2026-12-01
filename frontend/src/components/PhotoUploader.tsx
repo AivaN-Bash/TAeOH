@@ -123,7 +123,17 @@ export function PhotoUploader({ value, onChange, label, aspect = '16/10' }: Phot
       ctx.drawImage(img, -drawW / 2, -drawH / 2, drawW, drawH)
       ctx.restore()
 
-      const dataUrl = canvas.toDataURL('image/jpeg', 0.84)
+      // Prefer compact WebP (~50% smaller in RAM/DB than JPEG), falling back to JPEG if unsupported
+      let dataUrl = canvas.toDataURL('image/webp', 0.82)
+      if (!dataUrl.startsWith('data:image/webp')) {
+        dataUrl = canvas.toDataURL('image/jpeg', 0.82)
+      }
+      if (dataUrl.length > 220_000) {
+        const smaller = canvas.toDataURL('image/webp', 0.7)
+        dataUrl = smaller.startsWith('data:image/webp')
+          ? smaller
+          : canvas.toDataURL('image/jpeg', 0.72)
+      }
       onChange(dataUrl)
       setEditingSrc(null)
     } finally {
