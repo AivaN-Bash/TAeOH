@@ -101,7 +101,16 @@ export interface TaeohHeroProps {
   brand: { name: string; href: string }
   navCta?: { label: string; href: string }
   navStatus?: { label: string; detail: string }
-  name: { first: string; last: string }
+  name: {
+    first: string
+    last: string
+    word1Scale?: number
+    word1OffsetX?: number
+    word1OffsetY?: number
+    word2Scale?: number
+    word2OffsetX?: number
+    word2OffsetY?: number
+  }
   intro: { roles: string[]; headline: string[]; description: string }
   portrait?: {
     src: string
@@ -119,6 +128,12 @@ export interface TaeohHeroProps {
     offsetX: number
     offsetY: number
     layer: 'front' | 'back'
+    word1Scale: number
+    word1OffsetX: number
+    word1OffsetY: number
+    word2Scale: number
+    word2OffsetX: number
+    word2OffsetY: number
   }) => Promise<void>
   discs?: TaeohShowcaseDisc[]
   discCard?: { href: string; open: string; close: string; folio: string }
@@ -170,7 +185,16 @@ interface HeroContextValue {
   BRAND: { name: string; href: string }
   NAV_CTA: { label: string; href: string } | undefined
   NAV_STATUS: { label: string; detail: string }
-  NAME: { first: string; last: string }
+  NAME: {
+    first: string
+    last: string
+    word1Scale?: number
+    word1OffsetX?: number
+    word1OffsetY?: number
+    word2Scale?: number
+    word2OffsetX?: number
+    word2OffsetY?: number
+  }
   INTRO: { roles: string[]; headline: string[]; description: string }
   IMAGES: {
     portrait:
@@ -192,6 +216,12 @@ interface HeroContextValue {
     offsetX: number
     offsetY: number
     layer: 'front' | 'back'
+    word1Scale: number
+    word1OffsetX: number
+    word1OffsetY: number
+    word2Scale: number
+    word2OffsetX: number
+    word2OffsetY: number
   }) => Promise<void>
   DISCS: TaeohShowcaseDisc[]
   DISC_CARD: { href: string; open: string; close: string; folio: string }
@@ -1142,18 +1172,35 @@ const HeroStage = () => {
   const [spotReady, setSpotReady] = useState(false)
   const [onScreen, setOnScreen] = useState(true)
 
-  // Direct on-stage X / Y / Z model transform studio state (Admin only)
+  // Direct on-stage X / Y / Z multi-box transform studio state (Model + Word 1 + Word 2)
+  type StageBoxId = 'model' | 'word1' | 'word2'
   const [modelEditing, setModelEditing] = useState(false)
+  const [selectedBox, setSelectedBox] = useState<StageBoxId>('model')
   const [draftSrc, setDraftSrc] = useState('')
   const [draftX, setDraftX] = useState(0)
   const [draftY, setDraftY] = useState(0)
   const [draftZ, setDraftZ] = useState(1)
   const [draftLayer, setDraftLayer] = useState<'front' | 'back'>('front')
+  const [draftW1X, setDraftW1X] = useState(0)
+  const [draftW1Y, setDraftW1Y] = useState(0)
+  const [draftW1Z, setDraftW1Z] = useState(1)
+  const [draftW2X, setDraftW2X] = useState(0)
+  const [draftW2Y, setDraftW2Y] = useState(0)
+  const [draftW2Z, setDraftW2Z] = useState(1)
   const [modelSaving, setModelSaving] = useState(false)
   const [modelToast, setModelToast] = useState<string | null>(null)
   const dragOverlayRef = useRef<HTMLDivElement>(null)
   const fileInputRef = useRef<HTMLInputElement>(null)
-  const dragStartRef = useRef<{ px: number; py: number; startX: number; startY: number } | null>(null)
+  const modelBoxRef = useRef<HTMLImageElement>(null)
+  const word1BoxRef = useRef<HTMLSpanElement>(null)
+  const word2BoxRef = useRef<HTMLSpanElement>(null)
+  const dragStartRef = useRef<{
+    box: StageBoxId
+    px: number
+    py: number
+    startX: number
+    startY: number
+  } | null>(null)
 
   const sectionRef = useRef<HTMLElement>(null)
   const canvasRef = useRef<HTMLDivElement>(null)
@@ -1174,6 +1221,45 @@ const HeroStage = () => {
   const activeZ = modelEditing ? draftZ : IMAGES.portrait?.scale ?? 1
   const activeLayer = modelEditing ? draftLayer : IMAGES.portrait?.layer ?? 'front'
 
+  const activeW1X = modelEditing ? draftW1X : NAME.word1OffsetX ?? 0
+  const activeW1Y = modelEditing ? draftW1Y : NAME.word1OffsetY ?? 0
+  const activeW1Z = modelEditing ? draftW1Z : NAME.word1Scale ?? 1
+
+  const activeW2X = modelEditing ? draftW2X : NAME.word2OffsetX ?? 0
+  const activeW2Y = modelEditing ? draftW2Y : NAME.word2OffsetY ?? 0
+  const activeW2Z = modelEditing ? draftW2Z : NAME.word2Scale ?? 1
+
+  const curBoxX = selectedBox === 'word1' ? draftW1X : selectedBox === 'word2' ? draftW2X : draftX
+  const curBoxY = selectedBox === 'word1' ? draftW1Y : selectedBox === 'word2' ? draftW2Y : draftY
+  const curBoxZ = selectedBox === 'word1' ? draftW1Z : selectedBox === 'word2' ? draftW2Z : draftZ
+
+  const setCurBoxX = useCallback(
+    (updater: number | ((prev: number) => number)) => {
+      if (selectedBox === 'word1') setDraftW1X(updater)
+      else if (selectedBox === 'word2') setDraftW2X(updater)
+      else setDraftX(updater)
+    },
+    [selectedBox]
+  )
+
+  const setCurBoxY = useCallback(
+    (updater: number | ((prev: number) => number)) => {
+      if (selectedBox === 'word1') setDraftW1Y(updater)
+      else if (selectedBox === 'word2') setDraftW2Y(updater)
+      else setDraftY(updater)
+    },
+    [selectedBox]
+  )
+
+  const setCurBoxZ = useCallback(
+    (updater: number | ((prev: number) => number)) => {
+      if (selectedBox === 'word1') setDraftW1Z(updater)
+      else if (selectedBox === 'word2') setDraftW2Z(updater)
+      else setDraftZ(updater)
+    },
+    [selectedBox]
+  )
+
   const startModelEditing = () => {
     if (!IMAGES.portrait) return
     setDraftSrc(IMAGES.portrait.src)
@@ -1181,11 +1267,18 @@ const HeroStage = () => {
     setDraftY(IMAGES.portrait.offsetY ?? 0)
     setDraftZ(IMAGES.portrait.scale ?? 1)
     setDraftLayer(IMAGES.portrait.layer ?? 'front')
+    setDraftW1X(NAME.word1OffsetX ?? 0)
+    setDraftW1Y(NAME.word1OffsetY ?? 0)
+    setDraftW1Z(NAME.word1Scale ?? 1)
+    setDraftW2X(NAME.word2OffsetX ?? 0)
+    setDraftW2Y(NAME.word2OffsetY ?? 0)
+    setDraftW2Z(NAME.word2Scale ?? 1)
+    setSelectedBox('model')
     setModelToast(null)
     setModelEditing(true)
   }
 
-  // Mouse wheel zoom (Z) directly on the stage without scrolling the page
+  // Mouse wheel zoom (Z) on whichever box is currently selected
   useEffect(() => {
     if (!modelEditing) return
     const el = dragOverlayRef.current
@@ -1193,13 +1286,13 @@ const HeroStage = () => {
     const onWheel = (e: WheelEvent) => {
       e.preventDefault()
       const delta = e.deltaY < 0 ? 0.04 : -0.04
-      setDraftZ(prev => Math.round(Math.min(3, Math.max(0.35, prev + delta)) * 100) / 100)
+      setCurBoxZ(prev => Math.round(Math.min(3, Math.max(0.35, prev + delta)) * 100) / 100)
     }
     el.addEventListener('wheel', onWheel, { passive: false })
     return () => el.removeEventListener('wheel', onWheel)
-  }, [modelEditing])
+  }, [modelEditing, setCurBoxZ])
 
-  // Keyboard arrow nudge (X/Y), +/- zoom (Z), and Esc to exit
+  // Keyboard arrow nudge (X/Y), +/- zoom (Z), and Esc to exit on active box
   useEffect(() => {
     if (!modelEditing) return
     const onKeyDown = (e: KeyboardEvent) => {
@@ -1207,29 +1300,45 @@ const HeroStage = () => {
       const step = e.shiftKey ? 10 : 2
       if (e.key === 'ArrowLeft') {
         e.preventDefault()
-        setDraftX(v => v - step)
+        setCurBoxX(v => v - step)
       } else if (e.key === 'ArrowRight') {
         e.preventDefault()
-        setDraftX(v => v + step)
+        setCurBoxX(v => v + step)
       } else if (e.key === 'ArrowUp') {
         e.preventDefault()
-        setDraftY(v => v - step)
+        setCurBoxY(v => v - step)
       } else if (e.key === 'ArrowDown') {
         e.preventDefault()
-        setDraftY(v => v + step)
+        setCurBoxY(v => v + step)
       } else if (e.key === '+' || e.key === '=') {
         e.preventDefault()
-        setDraftZ(v => Math.round(Math.min(3, v + 0.05) * 100) / 100)
+        setCurBoxZ(v => Math.round(Math.min(3, v + 0.05) * 100) / 100)
       } else if (e.key === '-') {
         e.preventDefault()
-        setDraftZ(v => Math.round(Math.max(0.35, v - 0.05) * 100) / 100)
+        setCurBoxZ(v => Math.round(Math.max(0.35, v - 0.05) * 100) / 100)
       } else if (e.key === 'Escape') {
         setModelEditing(false)
       }
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [modelEditing])
+  }, [modelEditing, setCurBoxX, setCurBoxY, setCurBoxZ])
+
+  const hitTestStageBox = (clientX: number, clientY: number): StageBoxId => {
+    const inside = (el: HTMLElement | null) => {
+      if (!el) return false
+      const r = el.getBoundingClientRect()
+      return clientX >= r.left && clientX <= r.right && clientY >= r.top && clientY <= r.bottom
+    }
+    const refFor = (box: StageBoxId) =>
+      box === 'word1' ? word1BoxRef.current : box === 'word2' ? word2BoxRef.current : modelBoxRef.current
+    // Keep current box if pointer pressed inside it (prevents accidental switching where layers overlap)
+    if (inside(refFor(selectedBox))) return selectedBox
+    if (inside(word1BoxRef.current)) return 'word1'
+    if (inside(word2BoxRef.current)) return 'word2'
+    if (inside(modelBoxRef.current)) return 'model'
+    return selectedBox
+  }
 
   const handleUploadStagePng = (file?: File) => {
     if (!file || !file.type.startsWith('image/')) return
@@ -1277,9 +1386,15 @@ const HeroStage = () => {
         offsetX: draftX,
         offsetY: draftY,
         layer: draftLayer,
+        word1Scale: draftW1Z,
+        word1OffsetX: draftW1X,
+        word1OffsetY: draftW1Y,
+        word2Scale: draftW2Z,
+        word2OffsetX: draftW2X,
+        word2OffsetY: draftW2Y,
       })
       setModelEditing(false)
-      setModelToast('Model position saved!')
+      setModelToast('Stage layout saved!')
       window.setTimeout(() => setModelToast(null), 2400)
     } catch {
       setModelToast('Could not save — check Studio login.')
@@ -1399,11 +1514,55 @@ const HeroStage = () => {
                   style={activeLayer === 'back' ? { zIndex: 3 } : undefined}
                 >
                   <span className="sr-only">{`${NAME.first} ${NAME.last}`}</span>
-                  <m.span className="ea-name-first text-ea-accent" style={{ x: firstX, y: firstY }}>
-                    <MaskedWord text={NAME.first} delay={delays.first} from="below" />
+                  <m.span
+                    className="ea-name-first text-ea-accent"
+                    style={{ x: modelEditing ? 0 : firstX, y: modelEditing ? 0 : firstY }}
+                  >
+                    <span
+                      ref={word1BoxRef}
+                      className={cn(
+                        'relative inline-block origin-center',
+                        modelEditing &&
+                          (selectedBox === 'word1'
+                            ? 'rounded-xl bg-[#a288c7]/[0.08] ring-2 ring-[#a288c7]'
+                            : 'rounded-xl ring-1 ring-dashed ring-[#6f5894]/45')
+                      )}
+                      style={{
+                        transform: `translate3d(${activeW1X * coordScale}px, ${activeW1Y * coordScale}px, 0) scale(${activeW1Z})`,
+                      }}
+                    >
+                      {modelEditing && (
+                        <span className="pointer-events-none absolute -top-5 left-1 rounded-md bg-[#6f5894] px-1.5 py-0.5 font-sans text-[9.5px] leading-none font-bold tracking-[0.08em] text-white not-italic">
+                          BOX 1 · {NAME.first}
+                        </span>
+                      )}
+                      <MaskedWord text={NAME.first} delay={delays.first} from="below" />
+                    </span>
                   </m.span>
-                  <m.span className="ea-name-last text-ea-ink" style={{ x: lastX, y: lastY }}>
-                    <MaskedWord text={NAME.last} delay={delays.last} from="above" reverse />
+                  <m.span
+                    className="ea-name-last text-ea-ink"
+                    style={{ x: modelEditing ? 0 : lastX, y: modelEditing ? 0 : lastY }}
+                  >
+                    <span
+                      ref={word2BoxRef}
+                      className={cn(
+                        'relative inline-block origin-center',
+                        modelEditing &&
+                          (selectedBox === 'word2'
+                            ? 'rounded-xl bg-[#a288c7]/[0.08] ring-2 ring-[#a288c7]'
+                            : 'rounded-xl ring-1 ring-dashed ring-[#6f5894]/45')
+                      )}
+                      style={{
+                        transform: `translate3d(${activeW2X * coordScale}px, ${activeW2Y * coordScale}px, 0) scale(${activeW2Z})`,
+                      }}
+                    >
+                      {modelEditing && (
+                        <span className="pointer-events-none absolute -top-5 right-1 rounded-md bg-[#1d1d1f] px-1.5 py-0.5 font-sans text-[9.5px] leading-none font-bold tracking-[0.08em] text-white not-italic">
+                          BOX 2 · {NAME.last}
+                        </span>
+                      )}
+                      <MaskedWord text={NAME.last} delay={delays.last} from="above" reverse />
+                    </span>
                   </m.span>
                 </h1>
               </div>
@@ -1416,10 +1575,24 @@ const HeroStage = () => {
                 >
                   <div className="ea-name font-ea-display font-extrabold uppercase">
                     <m.span className="ea-name-first ea-ink-first" style={{ x: firstX, y: firstY }}>
-                      {NAME.first}
+                      <span
+                        className="inline-block origin-center"
+                        style={{
+                          transform: `translate3d(${activeW1X * coordScale}px, ${activeW1Y * coordScale}px, 0) scale(${activeW1Z})`,
+                        }}
+                      >
+                        {NAME.first}
+                      </span>
                     </m.span>
                     <m.span className="ea-name-last ea-ink-last" style={{ x: lastX, y: lastY }}>
-                      {NAME.last}
+                      <span
+                        className="inline-block origin-center"
+                        style={{
+                          transform: `translate3d(${activeW2X * coordScale}px, ${activeW2Y * coordScale}px, 0) scale(${activeW2Z})`,
+                        }}
+                      >
+                        {NAME.last}
+                      </span>
                     </m.span>
                   </div>
                 </div>
@@ -1438,6 +1611,7 @@ const HeroStage = () => {
                     }}
                   >
                     <m.img
+                      ref={modelBoxRef}
                       src={activePortraitSrc}
                       alt={IMAGES.portrait.alt}
                       width={IMAGES.portrait.width}
@@ -1446,7 +1620,10 @@ const HeroStage = () => {
                       decoding="async"
                       className={cn(
                         'ea-portrait origin-bottom',
-                        modelEditing && 'ring-2 ring-[#a288c7] ring-offset-2 ring-offset-transparent rounded-xl'
+                        modelEditing &&
+                          (selectedBox === 'model'
+                            ? 'rounded-xl ring-2 ring-[#a288c7]'
+                            : 'rounded-xl ring-1 ring-dashed ring-[#6f5894]/45')
                       )}
                       style={{ x: modelEditing ? 0 : portraitX }}
                       initial={{ clipPath: 'inset(100% 0% 0% 0%)', scale: 1.06 }}
@@ -1492,7 +1669,7 @@ const HeroStage = () => {
                     className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full border border-[#a288c7]/80 bg-white/92 px-3.5 text-[11px] font-bold tracking-[0.05em] text-[#6f5894] uppercase not-italic shadow-[3px_3px_0px_#1d1d1f] backdrop-blur-md transition hover:-translate-y-0.5 hover:bg-[#a288c7] hover:text-white"
                   >
                     <MoveIcon className="h-3.5 w-3.5" />
-                    <span>Move / Edit Model</span>
+                    <span>Move Stage / Boxes</span>
                   </button>
                   {modelToast && (
                     <span className="rounded-full bg-[#1d1d1f]/90 px-3 py-1 text-[11px] font-semibold text-white not-italic shadow-md">
@@ -1515,24 +1692,41 @@ const HeroStage = () => {
                     }}
                   />
 
-                  {/* Full-stage interactive drag & wheel-zoom surface */}
+                  {/* Full-stage interactive click-to-select, drag & wheel-zoom surface */}
                   <div
                     ref={dragOverlayRef}
                     onPointerDown={e => {
                       e.currentTarget.setPointerCapture(e.pointerId)
+                      const targetBox = hitTestStageBox(e.clientX, e.clientY)
+                      setSelectedBox(targetBox)
+                      const sx =
+                        targetBox === 'word1' ? draftW1X : targetBox === 'word2' ? draftW2X : draftX
+                      const sy =
+                        targetBox === 'word1' ? draftW1Y : targetBox === 'word2' ? draftW2Y : draftY
                       dragStartRef.current = {
+                        box: targetBox,
                         px: e.clientX,
                         py: e.clientY,
-                        startX: draftX,
-                        startY: draftY,
+                        startX: sx,
+                        startY: sy,
                       }
                     }}
                     onPointerMove={e => {
                       if (!dragStartRef.current) return
-                      const dx = (e.clientX - dragStartRef.current.px) / coordScale
-                      const dy = (e.clientY - dragStartRef.current.py) / coordScale
-                      setDraftX(Math.round(dragStartRef.current.startX + dx))
-                      setDraftY(Math.round(dragStartRef.current.startY + dy))
+                      const dx = Math.round((e.clientX - dragStartRef.current.px) / coordScale)
+                      const dy = Math.round((e.clientY - dragStartRef.current.py) / coordScale)
+                      const nx = dragStartRef.current.startX + dx
+                      const ny = dragStartRef.current.startY + dy
+                      if (dragStartRef.current.box === 'word1') {
+                        setDraftW1X(nx)
+                        setDraftW1Y(ny)
+                      } else if (dragStartRef.current.box === 'word2') {
+                        setDraftW2X(nx)
+                        setDraftW2Y(ny)
+                      } else {
+                        setDraftX(nx)
+                        setDraftY(ny)
+                      }
                     }}
                     onPointerUp={() => {
                       dragStartRef.current = null
@@ -1542,43 +1736,68 @@ const HeroStage = () => {
                     }}
                     className="pointer-events-auto absolute inset-0 z-20 cursor-grab touch-none rounded-2xl ring-2 ring-dashed ring-[#a288c7]/80 active:cursor-grabbing"
                   >
-                    <span className="pointer-events-none absolute top-3 left-1/2 -translate-x-1/2 rounded-full bg-[#1d1d1f]/85 px-3.5 py-1 text-[11px] font-semibold whitespace-nowrap text-white not-italic shadow-md backdrop-blur-md">
-                      Drag to move X·Y · Scroll or slider to zoom Z · Arrow keys to nudge
+                    <span className="pointer-events-none absolute top-3 left-1/2 -translate-x-1/2 rounded-full bg-[#1d1d1f]/88 px-3.5 py-1 text-[11px] font-semibold whitespace-nowrap text-white not-italic shadow-md backdrop-blur-md">
+                      Click or pick a box below (Model / {NAME.first} / {NAME.last}) · Drag X·Y · Scroll Z
                     </span>
                   </div>
 
-                  {/* Compact Floating X / Y / Z Studio Toolbar */}
-                  <div className="pointer-events-auto absolute right-2 bottom-2 left-2 z-30 mx-auto max-w-[680px] rounded-2xl border-2 border-[#1d1d1f] bg-white/96 p-2.5 text-[#1d1d1f] shadow-[5px_5px_0px_#a288c7,0_20px_40px_-14px_rgba(29,29,31,0.35)] backdrop-blur-xl sm:right-4 sm:bottom-3 sm:left-4 sm:p-3">
+                  {/* Compact Floating Multi-Box X / Y / Z Studio Toolbar */}
+                  <div className="pointer-events-auto absolute right-2 bottom-2 left-2 z-30 mx-auto max-w-[780px] rounded-2xl border-2 border-[#1d1d1f] bg-white/98 p-2.5 text-[#1d1d1f] shadow-[5px_5px_0px_#a288c7,0_20px_40px_-14px_rgba(29,29,31,0.35)] backdrop-blur-xl sm:right-4 sm:bottom-3 sm:left-4 sm:p-3">
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      {/* Live X & Y numeric inputs + Z zoom slider + Z layer toggle */}
+                      {/* 3 Independent Selectable Boxes: Model | Word 1 | Word 2 */}
+                      <div className="inline-flex rounded-xl border border-[#1d1d1f]/12 bg-[#f5f5f7] p-0.5">
+                        {(
+                          [
+                            { id: 'model', label: 'Model' },
+                            { id: 'word1', label: `Box 1: ${NAME.first}` },
+                            { id: 'word2', label: `Box 2: ${NAME.last}` },
+                          ] as const
+                        ).map(item => (
+                          <button
+                            key={item.id}
+                            type="button"
+                            onClick={() => setSelectedBox(item.id)}
+                            className={cn(
+                              'h-7 rounded-lg px-2.5 text-[11px] font-bold not-italic transition',
+                              selectedBox === item.id
+                                ? 'bg-[#1d1d1f] text-white shadow-xs'
+                                : 'text-[#6e6e73] hover:text-[#1d1d1f]'
+                            )}
+                          >
+                            {item.label}
+                          </button>
+                        ))}
+                      </div>
+
+                      {/* Live X & Y numeric inputs + Z zoom slider for selected box */}
                       <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
-                        <label className="inline-flex h-8 items-center gap-1 rounded-xl border border-[#d2d2d7] bg-[#f5f5f7] px-2.5 text-[11px] font-bold not-italic">
+                        <label className="inline-flex h-8 items-center gap-1 rounded-xl border border-[#d2d2d7] bg-[#f5f5f7] px-2 text-[11px] font-bold not-italic">
                           <span className="text-[#6f5894]">X</span>
                           <input
                             type="number"
-                            value={draftX}
-                            onChange={e => setDraftX(parseInt(e.target.value || '0', 10) || 0)}
-                            className="w-12 bg-transparent text-right text-[11.5px] font-semibold text-[#1d1d1f] tabular-nums focus:outline-none"
+                            value={curBoxX}
+                            onChange={e => setCurBoxX(parseInt(e.target.value || '0', 10) || 0)}
+                            className="w-11 bg-transparent text-right text-[11.5px] font-semibold text-[#1d1d1f] tabular-nums focus:outline-none"
                           />
                         </label>
 
-                        <label className="inline-flex h-8 items-center gap-1 rounded-xl border border-[#d2d2d7] bg-[#f5f5f7] px-2.5 text-[11px] font-bold not-italic">
+                        <label className="inline-flex h-8 items-center gap-1 rounded-xl border border-[#d2d2d7] bg-[#f5f5f7] px-2 text-[11px] font-bold not-italic">
                           <span className="text-[#6f5894]">Y</span>
                           <input
                             type="number"
-                            value={draftY}
-                            onChange={e => setDraftY(parseInt(e.target.value || '0', 10) || 0)}
-                            className="w-12 bg-transparent text-right text-[11.5px] font-semibold text-[#1d1d1f] tabular-nums focus:outline-none"
+                            value={curBoxY}
+                            onChange={e => setCurBoxY(parseInt(e.target.value || '0', 10) || 0)}
+                            className="w-11 bg-transparent text-right text-[11.5px] font-semibold text-[#1d1d1f] tabular-nums focus:outline-none"
                           />
                         </label>
 
-                        <div className="inline-flex h-8 items-center gap-1.5 rounded-xl border border-[#d2d2d7] bg-[#f5f5f7] px-2 text-[11px] font-bold not-italic">
+                        <div className="inline-flex h-8 items-center gap-1 rounded-xl border border-[#d2d2d7] bg-[#f5f5f7] px-2 text-[11px] font-bold not-italic">
                           <span className="text-[#6f5894]">Z</span>
                           <button
                             type="button"
                             aria-label="Zoom out"
                             onClick={() =>
-                              setDraftZ(v => Math.round(Math.max(0.35, v - 0.05) * 100) / 100)
+                              setCurBoxZ(v => Math.round(Math.max(0.35, v - 0.05) * 100) / 100)
                             }
                             className="grid h-5 w-5 place-items-center rounded-md bg-white text-[#1d1d1f] hover:bg-[#f2eef8]"
                           >
@@ -1589,63 +1808,67 @@ const HeroStage = () => {
                             min={0.35}
                             max={3}
                             step={0.02}
-                            value={draftZ}
-                            onChange={e => setDraftZ(parseFloat(e.target.value))}
+                            value={curBoxZ}
+                            onChange={e => setCurBoxZ(parseFloat(e.target.value))}
                             aria-label="Zoom Z scale"
-                            className="w-20 accent-[#a288c7] sm:w-24"
+                            className="w-16 accent-[#a288c7] sm:w-20"
                           />
                           <button
                             type="button"
                             aria-label="Zoom in"
                             onClick={() =>
-                              setDraftZ(v => Math.round(Math.min(3, v + 0.05) * 100) / 100)
+                              setCurBoxZ(v => Math.round(Math.min(3, v + 0.05) * 100) / 100)
                             }
                             className="grid h-5 w-5 place-items-center rounded-md bg-white text-[#1d1d1f] hover:bg-[#f2eef8]"
                           >
                             <PlusIcon className="h-3 w-3" />
                           </button>
                           <span className="w-10 text-right text-[11px] text-[#6e6e73] tabular-nums">
-                            {draftZ.toFixed(2)}x
+                            {curBoxZ.toFixed(2)}x
                           </span>
                         </div>
 
-                        <button
-                          type="button"
-                          onClick={() => setDraftLayer(l => (l === 'front' ? 'back' : 'front'))}
-                          title="Toggle Z-depth layer (In Front of Text vs Behind Text)"
-                          className={cn(
-                            'inline-flex h-8 items-center gap-1 rounded-xl border px-2.5 text-[11px] font-bold not-italic transition',
-                            draftLayer === 'front'
-                              ? 'border-[#a288c7] bg-[#f2eef8] text-[#6f5894]'
-                              : 'border-[#d2d2d7] bg-white text-[#6e6e73]'
-                          )}
-                        >
-                          <LayersIcon className="h-3.5 w-3.5" />
-                          <span>{draftLayer === 'front' ? 'Front' : 'Behind'}</span>
-                        </button>
+                        {selectedBox === 'model' && (
+                          <button
+                            type="button"
+                            onClick={() => setDraftLayer(l => (l === 'front' ? 'back' : 'front'))}
+                            title="Toggle Z-depth layer (In Front of Text vs Behind Text)"
+                            className={cn(
+                              'inline-flex h-8 items-center gap-1 rounded-xl border px-2 text-[11px] font-bold not-italic transition',
+                              draftLayer === 'front'
+                                ? 'border-[#a288c7] bg-[#f2eef8] text-[#6f5894]'
+                                : 'border-[#d2d2d7] bg-white text-[#6e6e73]'
+                            )}
+                          >
+                            <LayersIcon className="h-3.5 w-3.5" />
+                            <span>{draftLayer === 'front' ? 'Front' : 'Behind'}</span>
+                          </button>
+                        )}
                       </div>
 
-                      {/* Upload PNG / Reset / Cancel / Save Actions */}
+                      {/* Upload PNG / Reset Active Box / Cancel / Save Actions */}
                       <div className="flex items-center gap-1.5">
-                        <button
-                          type="button"
-                          onClick={() => fileInputRef.current?.click()}
-                          title="Upload transparent PNG / WebP"
-                          className="inline-flex h-8 items-center gap-1 rounded-xl border border-[#d2d2d7] bg-white px-2.5 text-[11px] font-semibold text-[#1d1d1f] not-italic transition hover:border-[#a288c7] hover:text-[#6f5894]"
-                        >
-                          <ImagePlusIcon className="h-3.5 w-3.5 text-[#a288c7]" />
-                          <span>PNG</span>
-                        </button>
+                        {selectedBox === 'model' && (
+                          <button
+                            type="button"
+                            onClick={() => fileInputRef.current?.click()}
+                            title="Upload transparent PNG / WebP"
+                            className="inline-flex h-8 items-center gap-1 rounded-xl border border-[#d2d2d7] bg-white px-2.5 text-[11px] font-semibold text-[#1d1d1f] not-italic transition hover:border-[#a288c7] hover:text-[#6f5894]"
+                          >
+                            <ImagePlusIcon className="h-3.5 w-3.5 text-[#a288c7]" />
+                            <span>PNG</span>
+                          </button>
+                        )}
 
                         <button
                           type="button"
                           onClick={() => {
-                            setDraftX(0)
-                            setDraftY(0)
-                            setDraftZ(1)
-                            setDraftLayer('front')
+                            setCurBoxX(0)
+                            setCurBoxY(0)
+                            setCurBoxZ(1)
+                            if (selectedBox === 'model') setDraftLayer('front')
                           }}
-                          title="Reset X, Y, Z to center"
+                          title={`Reset ${selectedBox === 'model' ? 'Model' : selectedBox === 'word1' ? NAME.first : NAME.last} box`}
                           className="grid h-8 w-8 place-items-center rounded-xl border border-[#d2d2d7] bg-white text-[#6e6e73] transition hover:text-[#1d1d1f]"
                         >
                           <RotateCcwIcon className="h-3.5 w-3.5" />

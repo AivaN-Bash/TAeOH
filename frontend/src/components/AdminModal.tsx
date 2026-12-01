@@ -1402,6 +1402,13 @@ export function AdminModal({
                               heroImageScale: '1',
                               heroImageOffsetX: '0',
                               heroImageOffsetY: '0',
+                              heroImageLayer: 'front',
+                              heroWord1Scale: '1',
+                              heroWord1OffsetX: '0',
+                              heroWord1OffsetY: '0',
+                              heroWord2Scale: '1',
+                              heroWord2OffsetX: '0',
+                              heroWord2OffsetY: '0',
                             }))
                           }
                           className="rounded-full bg-[#f2eef8] px-3 py-1 text-[11px] font-semibold text-[#6f5894] transition hover:bg-[#a288c7] hover:text-white"

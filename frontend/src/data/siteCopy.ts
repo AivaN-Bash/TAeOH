@@ -141,6 +141,12 @@ export interface SiteCopy {
   heroImageOffsetX: string
   heroImageOffsetY: string
   heroImageLayer: string
+  heroWord1Scale: string
+  heroWord1OffsetX: string
+  heroWord1OffsetY: string
+  heroWord2Scale: string
+  heroWord2OffsetX: string
+  heroWord2OffsetY: string
 
   // Note from TAeOH (Letter)
   letterEyebrow: string
@@ -188,6 +194,12 @@ export const DEFAULT_SITE_COPY: SiteCopy = {
   heroImageOffsetX: '0',
   heroImageOffsetY: '0',
   heroImageLayer: 'front',
+  heroWord1Scale: '1',
+  heroWord1OffsetX: '0',
+  heroWord1OffsetY: '0',
+  heroWord2Scale: '1',
+  heroWord2OffsetX: '0',
+  heroWord2OffsetY: '0',
 
   letterEyebrow: 'Note from TAeOH',
   letterGreeting: 'Dear Starlight,',

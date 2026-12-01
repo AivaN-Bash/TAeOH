@@ -163,17 +163,26 @@ export function App() {
       offsetX: number
       offsetY: number
       layer: 'front' | 'back'
+      word1Scale: number
+      word1OffsetX: number
+      word1OffsetY: number
+      word2Scale: number
+      word2OffsetX: number
+      word2OffsetY: number
     }) => {
       markAdminMutation()
-      const updates: Pick<
-        SiteCopy,
-        'heroImageUrl' | 'heroImageScale' | 'heroImageOffsetX' | 'heroImageOffsetY' | 'heroImageLayer'
-      > = {
+      const updates: Partial<SiteCopy> & Record<string, string> = {
         heroImageUrl: next.src,
         heroImageScale: String(Math.round(next.scale * 1000) / 1000),
         heroImageOffsetX: String(Math.round(next.offsetX)),
         heroImageOffsetY: String(Math.round(next.offsetY)),
         heroImageLayer: next.layer,
+        heroWord1Scale: String(Math.round(next.word1Scale * 1000) / 1000),
+        heroWord1OffsetX: String(Math.round(next.word1OffsetX)),
+        heroWord1OffsetY: String(Math.round(next.word1OffsetY)),
+        heroWord2Scale: String(Math.round(next.word2Scale * 1000) / 1000),
+        heroWord2OffsetX: String(Math.round(next.word2OffsetX)),
+        heroWord2OffsetY: String(Math.round(next.word2OffsetY)),
       }
       let prevSnapshot: SiteCopy | null = null
       setSiteCopy(prev => {
@@ -306,7 +315,28 @@ export function App() {
               brand={{ name: siteCopy.heroFirstName, href: '/' }}
               navStatus={{ label: 'ON AIR', detail: 'STARLIGHT ARCHIVE' }}
               navCta={{ label: 'YouTube', href: 'https://www.youtube.com/c/TAeOH' }}
-              name={{ first: siteCopy.heroFirstName, last: siteCopy.heroLastName }}
+              name={{
+                first: siteCopy.heroFirstName,
+                last: siteCopy.heroLastName,
+                word1Scale: Number.isFinite(parseFloat(siteCopy.heroWord1Scale))
+                  ? parseFloat(siteCopy.heroWord1Scale)
+                  : 1,
+                word1OffsetX: Number.isFinite(parseFloat(siteCopy.heroWord1OffsetX))
+                  ? parseFloat(siteCopy.heroWord1OffsetX)
+                  : 0,
+                word1OffsetY: Number.isFinite(parseFloat(siteCopy.heroWord1OffsetY))
+                  ? parseFloat(siteCopy.heroWord1OffsetY)
+                  : 0,
+                word2Scale: Number.isFinite(parseFloat(siteCopy.heroWord2Scale))
+                  ? parseFloat(siteCopy.heroWord2Scale)
+                  : 1,
+                word2OffsetX: Number.isFinite(parseFloat(siteCopy.heroWord2OffsetX))
+                  ? parseFloat(siteCopy.heroWord2OffsetX)
+                  : 0,
+                word2OffsetY: Number.isFinite(parseFloat(siteCopy.heroWord2OffsetY))
+                  ? parseFloat(siteCopy.heroWord2OffsetY)
+                  : 0,
+              }}
               intro={{
                 roles: siteCopy.heroRoles
                   .split('/')
