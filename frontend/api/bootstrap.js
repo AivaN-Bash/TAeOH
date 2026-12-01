@@ -1,76 +1,203 @@
-export const maxDuration = 60
+import {
+  computeNearestUpcomingEventId,
+  ensureSchema,
+  getSql,
+  hasDatabaseConfig,
+  loadActiveUpcomingEvents,
+  mapMerch,
+  mapSong,
+} from './_lib/db.js'
+
+export const maxDuration = 30
 
 const DEFAULT_UPSTREAM = 'https://taeoh-spring-api.onrender.com'
 const EDGE_CACHE_CONTROL =
   'public, max-age=0, s-maxage=1, stale-while-revalidate=604800, stale-if-error=604800'
 
+let seededCheckDone = false
+let ytBackfillDone = false
+
 function sleep(ms) {
   return new Promise(resolve => setTimeout(resolve, ms))
 }
 
-async function fetchBootstrapWithWakeRetry(base) {
+async function queryBootstrapFromNeon(sql) {
+  const [songRows, merchRows, upcomingEvents, settingRows] = await Promise.all([
+    sql`SELECT * FROM public.songs ORDER BY display_order ASC, id ASC`,
+    sql`SELECT * FROM public.merch_items ORDER BY display_order ASC, id ASC`,
+    loadActiveUpcomingEvents(sql),
+    sql`SELECT setting_key, setting_value FROM public.site_settings`,
+  ])
+
+  const siteCopy = {}
+  for (const r of settingRows) {
+    siteCopy[r.setting_key] = r.setting_value
+  }
+
+  // One-time migration if site_settings had upcomingEventsJson before upcoming_events table existed
+  let finalUpcoming = upcomingEvents
+  if (!seededCheckDone) {
+    seededCheckDone = true
+    if (
+      finalUpcoming.length === 0 &&
+      !siteCopy.upcomingEventsTableSeeded &&
+      siteCopy.upcomingEventsJson
+    ) {
+      try {
+        const arr = JSON.parse(siteCopy.upcomingEventsJson)
+        if (Array.isArray(arr) && arr.length > 0) {
+          let order = 1
+          for (const ev of arr) {
+            if (!ev?.title || !ev?.eventDate) continue
+            await sql`
+              INSERT INTO public.upcoming_events (title, event_date, subtitle, image_url, cta_label, cta_url, display_order)
+              VALUES (
+                ${String(ev.title).trim()},
+                ${String(ev.eventDate).trim()},
+                ${String(ev.subtitle || 'YouTube Live').trim()},
+                ${String(ev.imageUrl || '/images/Song_1.jpg').trim()},
+                ${String(ev.ctaLabel || 'Set Reminder').trim()},
+                ${String(ev.ctaUrl || 'https://www.youtube.com/c/TAeOH').trim()},
+                ${order++}
+              )
+            `
+          }
+          await sql`
+            INSERT INTO public.site_settings (setting_key, setting_value, updated_at)
+            VALUES ('upcomingEventsTableSeeded', 'true', NOW())
+            ON CONFLICT (setting_key) DO UPDATE SET setting_value = 'true', updated_at = NOW()
+          `
+          finalUpcoming = await loadActiveUpcomingEvents(sql)
+        }
+      } catch {
+        // Safe non-blocking migration
+      }
+    }
+  }
+
+  const songs = songRows.map(mapSong)
+  const merch = merchRows.map(mapMerch)
+
+  const nearestId = computeNearestUpcomingEventId(finalUpcoming, siteCopy.upcomingEventsJson)
+  if (nearestId) {
+    siteCopy.nearestUpcomingEventId = nearestId
+  }
+
+  // Optional one-time YouTube release_date backfill per container if YOUTUBE_API_KEY is present
+  const ytKey = (process.env.YOUTUBE_API_KEY || '').trim()
+  if (!ytBackfillDone && ytKey && songs.some(s => !s.releaseDate)) {
+    ytBackfillDone = true
+    backfillMissingSongDates(sql, songs, ytKey).catch(() => {})
+  }
+
+  return {
+    songs,
+    merch,
+    upcomingEvents: finalUpcoming,
+    siteCopy,
+    generatedAt: Date.now(),
+  }
+}
+
+async function backfillMissingSongDates(sql, songs, ytKey) {
+  const missing = songs.filter(
+    s => !s.releaseDate && /^[a-zA-Z0-9_-]{6,32}$/.test(String(s.youtubeId || '').trim())
+  )
+  if (missing.length === 0) return
+
+  for (let i = 0; i < missing.length; i += 50) {
+    const chunk = missing.slice(i, i + 50)
+    const ids = [...new Set(chunk.map(s => s.youtubeId.trim()))]
+    const url =
+      `https://www.googleapis.com/youtube/v3/videos?part=snippet&id=` +
+      `${encodeURIComponent(ids.join(','))}&key=${encodeURIComponent(ytKey)}`
+    const res = await fetch(url, { signal: AbortSignal.timeout(6000) })
+    if (!res.ok) continue
+    const data = await res.json()
+    const dateByYt = new Map()
+    for (const item of data?.items || []) {
+      const pub = String(item?.snippet?.publishedAt || '').trim()
+      if (item?.id && /^\d{4}-\d{2}-\d{2}/.test(pub)) {
+        dateByYt.set(item.id, pub.slice(0, 10))
+      }
+    }
+    for (const s of chunk) {
+      const date = dateByYt.get(s.youtubeId.trim())
+      if (date) {
+        const year = Number(date.slice(0, 4))
+        await sql`
+          UPDATE public.songs
+          SET release_date = ${date}, release_year = ${year}, updated_at = NOW()
+          WHERE id = ${s.id} AND (release_date IS NULL OR release_date = '')
+        `
+      }
+    }
+  }
+}
+
+async function fetchRenderBootstrapWithRetry(base) {
   for (let attempt = 0; attempt < 2; attempt++) {
     const res = await fetch(`${base}/api/bootstrap`, {
       headers: { Accept: 'application/json' },
       signal: AbortSignal.timeout(attempt === 0 ? 32000 : 22000),
     })
-    if (res.status === 502 || res.status === 503 || res.status === 504) {
-      if (attempt === 0) {
-        await sleep(3500)
-        continue
-      }
+    if ((res.status === 502 || res.status === 503 || res.status === 504) && attempt === 0) {
+      await sleep(3500)
+      continue
     }
     return res
   }
   throw new Error('Upstream unavailable')
 }
 
-/**
- * Vercel Serverless proxy for /api/bootstrap with Global Edge CDN caching & 4-tier resilience:
- * - Plan A: Single round-trip /api/bootstrap cached at Edge (s-maxage=15, SWR/SIE=7 days).
- * - Plan B: Automatic 3.5s wake retry if Render returns transient 502/503/504 during container boot.
- * - Plan C: Legacy 3-endpoint bundle fallback if /api/bootstrap returns 404 during rollout.
- * - Plan D: Returns 503 with no-store so Vercel CDN keeps serving the last good 200 snapshot.
- */
 export default async function handler(req, res) {
   if (req.method !== 'GET' && req.method !== 'HEAD') {
     res.setHeader('Allow', 'GET, HEAD')
     return res.status(405).json({ error: 'Method not allowed' })
   }
 
-  const base = (process.env.VITE_API_BASE_URL || DEFAULT_UPSTREAM).replace(/\/$/, '')
+  // Plan A: Direct Vercel (sin1) -> Neon PostgreSQL (~45ms warm / 0.8-2.2s cold wake!)
+  if (hasDatabaseConfig()) {
+    const sql = getSql()
+    try {
+      let payload
+      try {
+        payload = await queryBootstrapFromNeon(sql)
+      } catch (dbErr) {
+        const code = dbErr?.code || ''
+        if (code === '42P01' || code === '42703') {
+          await ensureSchema(sql)
+          payload = await queryBootstrapFromNeon(sql)
+        } else {
+          throw dbErr
+        }
+      }
+      res.setHeader('Cache-Control', EDGE_CACHE_CONTROL)
+      res.setHeader('Content-Type', 'application/json; charset=utf-8')
+      res.setHeader('X-TAeOH-Engine', 'vercel-sin1-neon')
+      return res.status(200).send(JSON.stringify(payload))
+    } catch {
+      res.setHeader('Cache-Control', 'no-store')
+      return res.status(503).json({ error: 'Database waking up' })
+    }
+  }
+
+  // Plan B: Zero-downtime fallback to Render if DATABASE_URL hasn't been added to Vercel yet
+  const base = (
+    process.env.LEGACY_UPSTREAM_API_URL ||
+    process.env.VITE_API_BASE_URL ||
+    DEFAULT_UPSTREAM
+  ).replace(/\/$/, '')
 
   try {
-    const upstreamRes = await fetchBootstrapWithWakeRetry(base)
-
+    const upstreamRes = await fetchRenderBootstrapWithRetry(base)
     if (upstreamRes.ok) {
       const data = await upstreamRes.json()
       res.setHeader('Cache-Control', EDGE_CACHE_CONTROL)
       res.setHeader('Content-Type', 'application/json; charset=utf-8')
+      res.setHeader('X-TAeOH-Engine', 'render-fallback')
       return res.status(200).send(JSON.stringify(data))
     }
-
-    if (upstreamRes.status === 404) {
-      const [songsRes, merchRes, copyRes] = await Promise.all([
-        fetch(`${base}/api/songs`, { signal: AbortSignal.timeout(22000) }),
-        fetch(`${base}/api/merch`, { signal: AbortSignal.timeout(22000) }),
-        fetch(`${base}/api/site-copy`, { signal: AbortSignal.timeout(22000) }),
-      ])
-
-      if (songsRes.ok && merchRes.ok) {
-        const [songs, merch, siteCopy] = await Promise.all([
-          songsRes.json(),
-          merchRes.json(),
-          copyRes.ok ? copyRes.json() : Promise.resolve({}),
-        ])
-        res.setHeader('Cache-Control', EDGE_CACHE_CONTROL)
-        res.setHeader('Content-Type', 'application/json; charset=utf-8')
-        return res.status(200).send(
-          JSON.stringify({ songs, merch, siteCopy, generatedAt: Date.now() })
-        )
-      }
-    }
-
     res.setHeader('Cache-Control', 'no-store')
     return res.status(503).json({ error: `Upstream unavailable (${upstreamRes.status})` })
   } catch {

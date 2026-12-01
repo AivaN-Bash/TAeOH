@@ -3,7 +3,21 @@
   "framework": "vite",
   "buildCommand": "npm run build",
   "outputDirectory": "dist",
+  "regions": ["sin1"],
+  "functions": {
+    "api/**/*.js": {
+      "maxDuration": 30
+    }
+  },
   "rewrites": [
+    {
+      "source": "/api/bootstrap",
+      "destination": "/api/bootstrap"
+    },
+    {
+      "source": "/api/:path*",
+      "destination": "/api/router?__path=:path*"
+    },
     {
       "source": "/((?!api/).*)",
       "destination": "/index.html"

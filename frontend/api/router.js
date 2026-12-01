@@ -1,0 +1,747 @@
+import {
+  computeNearestUpcomingEventId,
+  ensureSchema,
+  getSql,
+  hasDatabaseConfig,
+  loadActiveUpcomingEvents,
+  mapMerch,
+  mapSong,
+  mapUpcomingEvent,
+} from './_lib/db.js'
+import {
+  checkLoginRateLimit,
+  clearLoginFailures,
+  generateJwt,
+  getClientIp,
+  isSafeImageUri,
+  recordLoginFailure,
+  requireAdmin,
+  verifyAdminCredentials,
+} from './_lib/security.js'
+import { proxyToRenderFallback } from './_lib/upstreamFallback.js'
+import { resolveYouTubeMeta } from './_lib/youtube.js'
+
+export const maxDuration = 30
+
+const HIDDEN_ORDER = 9999
+const VALID_MERCH_STATUS = new Set([
+  'AVAILABLE',
+  'PRE_ORDER',
+  'LIMITED',
+  'COMING_SOON',
+  'SOLD_OUT',
+])
+
+function parseJsonBody(req) {
+  if (req.body === undefined || req.body === null || req.body === '') return {}
+  if (typeof req.body === 'object') return req.body
+  try {
+    return JSON.parse(String(req.body))
+  } catch {
+    return null
+  }
+}
+
+function resolveRequestPathAndQuery(req) {
+  const rawUrl = req.url || '/'
+  const parsed = new URL(rawUrl, 'http://localhost')
+  let pathname = parsed.pathname
+
+  // When invoked via vercel.json rewrite (/api/:path* -> /api/router?__path=:path*)
+  const rewritten = parsed.searchParams.get('__path')
+  if ((pathname === '/api/router' || pathname === '/api/router.js') && rewritten !== null) {
+    const cleanSub = rewritten.replace(/^\/+/, '')
+    pathname = `/api/${cleanSub}`
+    parsed.searchParams.delete('__path')
+  }
+
+  const search = parsed.searchParams.toString()
+  const cleanPathAndQuery = search ? `${pathname}?${search}` : pathname
+  return { pathname: pathname.replace(/\/+$/, '') || '/', searchParams: parsed.searchParams, cleanPathAndQuery }
+}
+
+function escapeLike(raw) {
+  return raw.replace(/\\/g, '\\\\').replace(/%/g, '\\%').replace(/_/g, '\\_')
+}
+
+function normalizeReleaseDate(raw) {
+  if (typeof raw !== 'string') return null
+  const trimmed = raw.trim()
+  return /^\d{4}-\d{2}-\d{2}$/.test(trimmed) ? trimmed : null
+}
+
+function yearFromDate(normDate) {
+  if (!normDate) return null
+  const y = Number(normDate.slice(0, 4))
+  return Number.isInteger(y) && y >= 2000 && y <= 2100 ? y : null
+}
+
+async function repackFeaturedTable(sql, tableName, pinnedId, requestedPos) {
+  const rows =
+    tableName === 'songs'
+      ? await sql`SELECT id, featured, display_order FROM public.songs ORDER BY display_order ASC, id ASC`
+      : await sql`SELECT id, featured, display_order FROM public.merch_items ORDER BY display_order ASC, id ASC`
+
+  const featured = []
+  let pinned = null
+  for (const r of rows) {
+    if (!r.featured) continue
+    if (pinnedId !== null && pinnedId !== undefined && Number(r.id) === Number(pinnedId)) {
+      pinned = r
+    } else {
+      featured.push(r)
+    }
+  }
+  if (pinned && requestedPos !== null && requestedPos !== undefined) {
+    const idx = Math.max(0, Math.min(featured.length, Number(requestedPos) - 1))
+    featured.splice(idx, 0, pinned)
+  }
+
+  for (let i = 0; i < featured.length; i++) {
+    const expected = i + 1
+    if (Number(featured[i].display_order) !== expected) {
+      if (tableName === 'songs') {
+        await sql`UPDATE public.songs SET display_order = ${expected}, updated_at = NOW() WHERE id = ${featured[i].id}`
+      } else {
+        await sql`UPDATE public.merch_items SET display_order = ${expected}, updated_at = NOW() WHERE id = ${featured[i].id}`
+      }
+    }
+  }
+}
+
+export default async function handler(req, res) {
+  if (req.method === 'OPTIONS') {
+    res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, PATCH, DELETE, OPTIONS')
+    res.setHeader('Access-Control-Allow-Headers', 'Authorization, Content-Type, Cache-Control, Pragma, If-None-Match')
+    return res.status(204).end()
+  }
+
+  const { pathname, searchParams, cleanPathAndQuery } = resolveRequestPathAndQuery(req)
+  const method = (req.method || 'GET').toUpperCase()
+
+  // Health endpoint wakes Neon immediately when Admin Studio opens (0ms cold wait on Save!)
+  if (pathname === '/api/health' && method === 'GET') {
+    if (hasDatabaseConfig()) {
+      const sql = getSql()
+      await sql`SELECT 1`.catch(() => {})
+      return res.status(200).json({
+        status: 'UP',
+        engine: 'vercel-sin1-neon',
+        region: process.env.VERCEL_REGION || 'sin1',
+      })
+    }
+    return proxyToRenderFallback(req, res, cleanPathAndQuery)
+  }
+
+  // Zero-downtime fallback if DATABASE_URL hasn't been configured on Vercel yet
+  if (!hasDatabaseConfig()) {
+    return proxyToRenderFallback(req, res, cleanPathAndQuery)
+  }
+
+  res.setHeader('X-TAeOH-Engine', 'vercel-sin1-neon')
+  const sql = getSql()
+
+  try {
+    // 1. AUTH LOGIN
+    if (pathname === '/api/auth/login' && method === 'POST') {
+      const ip = getClientIp(req)
+      if (!checkLoginRateLimit(ip)) {
+        return res.status(429).json({
+          error: 'Too many failed login attempts. Please wait a few minutes and try again.',
+        })
+      }
+      const body = parseJsonBody(req)
+      const username = String(body?.username || '').trim()
+      const password = String(body?.password || '')
+      if (!username || !password) {
+        return res.status(400).json({ error: 'Username and password are required' })
+      }
+      await ensureSchema(sql)
+      const admin = await verifyAdminCredentials(sql, username, password)
+      if (!admin) {
+        recordLoginFailure(ip)
+        return res.status(401).json({ error: 'Invalid credentials' })
+      }
+      clearLoginFailures(ip)
+      const token = generateJwt(admin.username, admin.role || 'ROLE_ADMIN')
+      return res.status(200).json({
+        token,
+        username: admin.username,
+        role: admin.role || 'ROLE_ADMIN',
+      })
+    }
+
+    // 2. PUBLIC SONGS LIST
+    if (pathname === '/api/songs' && method === 'GET') {
+      const q = (searchParams.get('q') || '').trim()
+      const cat = (searchParams.get('category') || '').trim().toLowerCase()
+      let rows
+      if (q) {
+        const pattern = `%${escapeLike(q)}%`
+        rows = await sql`
+          SELECT * FROM public.songs
+          WHERE title ILIKE ${pattern} OR artist ILIKE ${pattern}
+          ORDER BY display_order ASC, id ASC
+        `
+      } else {
+        rows = await sql`SELECT * FROM public.songs ORDER BY display_order ASC, id ASC`
+      }
+      let songs = rows.map(mapSong)
+      if (cat && cat !== 'all') {
+        songs = songs.filter(s => s.categories.some(c => String(c).toLowerCase() === cat))
+      }
+      return res.status(200).json(songs)
+    }
+
+    // 3. PUBLIC MERCH LIST
+    if (pathname === '/api/merch' && method === 'GET') {
+      const rows = await sql`SELECT * FROM public.merch_items ORDER BY display_order ASC, id ASC`
+      return res.status(200).json(rows.map(mapMerch))
+    }
+
+    // 4. PUBLIC UPCOMING EVENTS LIST
+    if (pathname === '/api/upcoming-events' && method === 'GET') {
+      const events = await loadActiveUpcomingEvents(sql)
+      return res.status(200).json(events)
+    }
+
+    // 5. PUBLIC SITE COPY
+    if (pathname === '/api/site-copy' && method === 'GET') {
+      const [settingRows, upcomingEvents] = await Promise.all([
+        sql`SELECT setting_key, setting_value FROM public.site_settings`,
+        loadActiveUpcomingEvents(sql),
+      ])
+      const copy = {}
+      for (const r of settingRows) copy[r.setting_key] = r.setting_value
+      const nearestId = computeNearestUpcomingEventId(upcomingEvents, copy.upcomingEventsJson)
+      if (nearestId) copy.nearestUpcomingEventId = nearestId
+      return res.status(200).json(copy)
+    }
+
+    // --- ALL /api/admin/** ROUTES REQUIRE VALID ADMIN JWT ---
+    if (pathname.startsWith('/api/admin/')) {
+      const claims = requireAdmin(req, res)
+      if (!claims) return
+      await ensureSchema(sql)
+
+      // 6. YOUTUBE METADATA RESOLVER
+      if (pathname === '/api/admin/youtube-meta' && method === 'GET') {
+        const id = searchParams.get('id') || ''
+        const result = await resolveYouTubeMeta(id)
+        if (result.status !== 200) {
+          return res.status(result.status).json({ error: result.error })
+        }
+        return res.status(200).json(result.data)
+      }
+
+      // 7. ADMIN SONGS CRUD & ORDERING
+      if (pathname === '/api/admin/songs' && method === 'POST') {
+        const b = parseJsonBody(req)
+        const vErr = validateSongBody(b)
+        if (vErr) return res.status(400).json({ error: vErr })
+
+        const isFeatured = Boolean(b.featured)
+        const normDate = normalizeReleaseDate(b.releaseDate)
+        const resolvedYear = yearFromDate(normDate) ?? (Number.isInteger(b.releaseYear) ? b.releaseYear : 2026)
+        const cats = b.categories.map(c => String(c).trim()).filter(Boolean)
+
+        let displayOrder = HIDDEN_ORDER
+        if (isFeatured) {
+          if (Number.isInteger(b.displayOrder) && b.displayOrder >= 1 && b.displayOrder < HIDDEN_ORDER) {
+            displayOrder = b.displayOrder
+          } else {
+            const cRows = await sql`SELECT COUNT(*)::int AS cnt FROM public.songs WHERE featured = TRUE`
+            displayOrder = (cRows[0]?.cnt ?? 0) + 1
+          }
+        }
+
+        const inserted = await sql`
+          INSERT INTO public.songs (
+            title, artist, duration, youtube_id, cover_url, categories,
+            release_year, release_date, featured, display_order
+          ) VALUES (
+            ${b.title.trim()}, ${b.artist.trim()}, ${b.duration.trim()}, ${b.youtubeId.trim()},
+            ${b.coverUrl.trim()}, ${cats}, ${resolvedYear}, ${normDate}, ${isFeatured}, ${displayOrder}
+          )
+          RETURNING *
+        `
+        const saved = inserted[0]
+        if (isFeatured && Number.isInteger(b.displayOrder)) {
+          await repackFeaturedTable(sql, 'songs', saved.id, b.displayOrder)
+          const refreshed = await sql`SELECT * FROM public.songs WHERE id = ${saved.id}`
+          return res.status(201).json(mapSong(refreshed[0] || saved))
+        }
+        return res.status(201).json(mapSong(saved))
+      }
+
+      const songIdMatch = /^\/api\/admin\/songs\/(\d+)(?:\/(featured|order))?$/.exec(pathname)
+      if (songIdMatch) {
+        const id = Number(songIdMatch[1])
+        const subAction = songIdMatch[2] || ''
+
+        if (!subAction && method === 'PUT') {
+          const b = parseJsonBody(req)
+          const vErr = validateSongBody(b)
+          if (vErr) return res.status(400).json({ error: vErr })
+
+          const existingRows = await sql`SELECT * FROM public.songs WHERE id = ${id}`
+          if (existingRows.length === 0) return res.status(404).json({ error: 'Song not found' })
+          const existing = existingRows[0]
+
+          const wasFeatured = Boolean(existing.featured)
+          const nextFeatured = b.featured !== undefined && b.featured !== null ? Boolean(b.featured) : wasFeatured
+          const cats = b.categories.map(c => String(c).trim()).filter(Boolean)
+
+          let nextDate = existing.release_date
+          let nextYear = existing.release_year
+          if (b.releaseDate !== undefined && b.releaseDate !== null) {
+            nextDate = normalizeReleaseDate(b.releaseDate)
+            nextYear = yearFromDate(nextDate) ?? (Number.isInteger(b.releaseYear) ? b.releaseYear : nextYear)
+          } else if (Number.isInteger(b.releaseYear)) {
+            nextYear = b.releaseYear
+          }
+
+          let nextOrder = Number(existing.display_order) || HIDDEN_ORDER
+          if (!nextFeatured) {
+            nextOrder = HIDDEN_ORDER
+          } else if (!wasFeatured && (!Number.isInteger(b.displayOrder) || b.displayOrder >= HIDDEN_ORDER)) {
+            const cRows = await sql`SELECT COUNT(*)::int AS cnt FROM public.songs WHERE featured = TRUE`
+            nextOrder = (cRows[0]?.cnt ?? 0) + 1
+          } else if (Number.isInteger(b.displayOrder) && b.displayOrder >= 1 && b.displayOrder < HIDDEN_ORDER) {
+            nextOrder = b.displayOrder
+          }
+
+          await sql`
+            UPDATE public.songs
+            SET title = ${b.title.trim()},
+                artist = ${b.artist.trim()},
+                duration = ${b.duration.trim()},
+                youtube_id = ${b.youtubeId.trim()},
+                cover_url = ${b.coverUrl.trim()},
+                categories = ${cats},
+                release_year = ${nextYear},
+                release_date = ${nextDate},
+                featured = ${nextFeatured},
+                display_order = ${nextOrder},
+                updated_at = NOW()
+            WHERE id = ${id}
+          `
+          if (!nextFeatured && wasFeatured) {
+            await repackFeaturedTable(sql, 'songs', null, null)
+          } else if (nextFeatured) {
+            await repackFeaturedTable(
+              sql,
+              'songs',
+              Number.isInteger(b.displayOrder) && b.displayOrder < HIDDEN_ORDER ? id : null,
+              b.displayOrder
+            )
+          }
+          const updated = await sql`SELECT * FROM public.songs WHERE id = ${id}`
+          return res.status(200).json(mapSong(updated[0]))
+        }
+
+        if (subAction === 'featured' && method === 'PATCH') {
+          const b = parseJsonBody(req)
+          const nextFeatured = Boolean(b?.featured)
+          const existing = await sql`SELECT * FROM public.songs WHERE id = ${id}`
+          if (existing.length === 0) return res.status(404).json({ error: 'Song not found' })
+          if (nextFeatured) {
+            const cRows = await sql`SELECT COUNT(*)::int AS cnt FROM public.songs WHERE featured = TRUE AND id <> ${id}`
+            await sql`UPDATE public.songs SET featured = TRUE, display_order = ${(cRows[0]?.cnt ?? 0) + 1}, updated_at = NOW() WHERE id = ${id}`
+          } else {
+            await sql`UPDATE public.songs SET featured = FALSE, display_order = ${HIDDEN_ORDER}, updated_at = NOW() WHERE id = ${id}`
+          }
+          await repackFeaturedTable(sql, 'songs', null, null)
+          const refreshed = await sql`SELECT * FROM public.songs WHERE id = ${id}`
+          return res.status(200).json(mapSong(refreshed[0]))
+        }
+
+        if (subAction === 'order' && method === 'PATCH') {
+          const b = parseJsonBody(req)
+          const reqOrder = Number(b?.displayOrder)
+          if (!Number.isInteger(reqOrder) || reqOrder < 1 || reqOrder > 9999) {
+            return res.status(400).json({ error: 'Invalid displayOrder' })
+          }
+          const featured = await sql`SELECT * FROM public.songs WHERE featured = TRUE ORDER BY display_order ASC, id ASC`
+          const oldIdx = featured.findIndex(r => Number(r.id) === id)
+          if (oldIdx >= 0 && featured.length > 1) {
+            const newIdx = Math.max(0, Math.min(featured.length - 1, reqOrder - 1))
+            if (newIdx !== oldIdx) {
+              const targetAtNew = featured[newIdx]
+              await sql`UPDATE public.songs SET display_order = ${newIdx + 1}, updated_at = NOW() WHERE id = ${id}`
+              await sql`UPDATE public.songs SET display_order = ${oldIdx + 1}, updated_at = NOW() WHERE id = ${targetAtNew.id}`
+            }
+          }
+          const refreshed = await sql`SELECT * FROM public.songs WHERE id = ${id}`
+          if (refreshed.length === 0) return res.status(404).json({ error: 'Song not found' })
+          return res.status(200).json(mapSong(refreshed[0]))
+        }
+
+        if (!subAction && method === 'DELETE') {
+          const existing = await sql`SELECT id, featured FROM public.songs WHERE id = ${id}`
+          if (existing.length === 0) return res.status(404).json({ error: 'Song not found' })
+          await sql`DELETE FROM public.songs WHERE id = ${id}`
+          if (existing[0].featured) {
+            await repackFeaturedTable(sql, 'songs', null, null)
+          }
+          return res.status(204).end()
+        }
+      }
+
+      // 8. ADMIN MERCH CRUD, REASSIGN CATEGORY & ORDERING
+      if (pathname === '/api/admin/merch/reassign-category' && method === 'POST') {
+        const b = parseJsonBody(req)
+        const fromCat = String(b?.fromCategory || '').trim()
+        const toCat = String(b?.toCategory || '').trim()
+        const itemIds = Array.isArray(b?.itemIds) ? b.itemIds.map(Number).filter(Number.isFinite) : []
+        if (!fromCat || !toCat) {
+          return res.status(400).json({ error: 'fromCategory and toCategory are required' })
+        }
+        if (itemIds.length > 0) {
+          await sql`
+            UPDATE public.merch_items
+            SET category = ${toCat}, updated_at = NOW()
+            WHERE LOWER(TRIM(category)) = LOWER(${fromCat}) OR id = ANY(${itemIds})
+          `
+        } else {
+          await sql`
+            UPDATE public.merch_items
+            SET category = ${toCat}, updated_at = NOW()
+            WHERE LOWER(TRIM(category)) = LOWER(${fromCat})
+          `
+        }
+        const all = await sql`SELECT * FROM public.merch_items ORDER BY display_order ASC, id ASC`
+        return res.status(200).json(all.map(mapMerch))
+      }
+
+      if (pathname === '/api/admin/merch' && method === 'POST') {
+        const b = parseJsonBody(req)
+        const vErr = validateMerchBody(b)
+        if (vErr) return res.status(400).json({ error: vErr })
+
+        const isFeatured = b.featured === undefined || b.featured === null ? true : Boolean(b.featured)
+        const editionLabel = String(b.editionLabel || '').trim() || 'LIMITED EDITION'
+        const category = String(b.category || '').trim() || 'Collectibles'
+
+        let displayOrder = HIDDEN_ORDER
+        if (isFeatured) {
+          if (Number.isInteger(b.displayOrder) && b.displayOrder >= 1 && b.displayOrder < HIDDEN_ORDER) {
+            displayOrder = b.displayOrder
+          } else {
+            const cRows = await sql`SELECT COUNT(*)::int AS cnt FROM public.merch_items WHERE featured = TRUE`
+            displayOrder = (cRows[0]?.cnt ?? 0) + 1
+          }
+        }
+
+        const inserted = await sql`
+          INSERT INTO public.merch_items (
+            name, edition_label, category, description, price, status,
+            image_url, google_form_url, featured, display_order
+          ) VALUES (
+            ${b.name.trim()}, ${editionLabel}, ${category}, ${b.description.trim()},
+            ${b.price.trim()}, ${b.status.trim()}, ${b.imageUrl.trim()},
+            ${b.googleFormUrl.trim()}, ${isFeatured}, ${displayOrder}
+          )
+          RETURNING *
+        `
+        const saved = inserted[0]
+        if (isFeatured && Number.isInteger(b.displayOrder)) {
+          await repackFeaturedTable(sql, 'merch_items', saved.id, b.displayOrder)
+          const refreshed = await sql`SELECT * FROM public.merch_items WHERE id = ${saved.id}`
+          return res.status(201).json(mapMerch(refreshed[0] || saved))
+        }
+        return res.status(201).json(mapMerch(saved))
+      }
+
+      const merchIdMatch = /^\/api\/admin\/merch\/(\d+)(?:\/(featured|order))?$/.exec(pathname)
+      if (merchIdMatch) {
+        const id = Number(merchIdMatch[1])
+        const subAction = merchIdMatch[2] || ''
+
+        if (!subAction && method === 'PUT') {
+          const b = parseJsonBody(req)
+          const vErr = validateMerchBody(b)
+          if (vErr) return res.status(400).json({ error: vErr })
+
+          const existingRows = await sql`SELECT * FROM public.merch_items WHERE id = ${id}`
+          if (existingRows.length === 0) return res.status(404).json({ error: 'Merch item not found' })
+          const existing = existingRows[0]
+
+          const wasFeatured = Boolean(existing.featured)
+          const nextFeatured = b.featured !== undefined && b.featured !== null ? Boolean(b.featured) : wasFeatured
+          const editionLabel = String(b.editionLabel || '').trim() || 'LIMITED EDITION'
+          const category = String(b.category || '').trim() || existing.category || 'Collectibles'
+
+          let nextOrder = Number(existing.display_order) || HIDDEN_ORDER
+          if (!nextFeatured) {
+            nextOrder = HIDDEN_ORDER
+          } else if (!wasFeatured && (!Number.isInteger(b.displayOrder) || b.displayOrder >= HIDDEN_ORDER)) {
+            const cRows = await sql`SELECT COUNT(*)::int AS cnt FROM public.merch_items WHERE featured = TRUE`
+            nextOrder = (cRows[0]?.cnt ?? 0) + 1
+          } else if (Number.isInteger(b.displayOrder) && b.displayOrder >= 1 && b.displayOrder < HIDDEN_ORDER) {
+            nextOrder = b.displayOrder
+          }
+
+          await sql`
+            UPDATE public.merch_items
+            SET name = ${b.name.trim()},
+                edition_label = ${editionLabel},
+                category = ${category},
+                description = ${b.description.trim()},
+                price = ${b.price.trim()},
+                status = ${b.status.trim()},
+                image_url = ${b.imageUrl.trim()},
+                google_form_url = ${b.googleFormUrl.trim()},
+                featured = ${nextFeatured},
+                display_order = ${nextOrder},
+                updated_at = NOW()
+            WHERE id = ${id}
+          `
+          if (!nextFeatured && wasFeatured) {
+            await repackFeaturedTable(sql, 'merch_items', null, null)
+          } else if (nextFeatured) {
+            await repackFeaturedTable(
+              sql,
+              'merch_items',
+              Number.isInteger(b.displayOrder) && b.displayOrder < HIDDEN_ORDER ? id : null,
+              b.displayOrder
+            )
+          }
+          const updated = await sql`SELECT * FROM public.merch_items WHERE id = ${id}`
+          return res.status(200).json(mapMerch(updated[0]))
+        }
+
+        if (subAction === 'featured' && method === 'PATCH') {
+          const b = parseJsonBody(req)
+          const nextFeatured = Boolean(b?.featured)
+          const existing = await sql`SELECT * FROM public.merch_items WHERE id = ${id}`
+          if (existing.length === 0) return res.status(404).json({ error: 'Merch item not found' })
+          if (nextFeatured) {
+            const cRows = await sql`SELECT COUNT(*)::int AS cnt FROM public.merch_items WHERE featured = TRUE AND id <> ${id}`
+            await sql`UPDATE public.merch_items SET featured = TRUE, display_order = ${(cRows[0]?.cnt ?? 0) + 1}, updated_at = NOW() WHERE id = ${id}`
+          } else {
+            await sql`UPDATE public.merch_items SET featured = FALSE, display_order = ${HIDDEN_ORDER}, updated_at = NOW() WHERE id = ${id}`
+          }
+          await repackFeaturedTable(sql, 'merch_items', null, null)
+          const refreshed = await sql`SELECT * FROM public.merch_items WHERE id = ${id}`
+          return res.status(200).json(mapMerch(refreshed[0]))
+        }
+
+        if (subAction === 'order' && method === 'PATCH') {
+          const b = parseJsonBody(req)
+          const reqOrder = Number(b?.displayOrder)
+          if (!Number.isInteger(reqOrder) || reqOrder < 1 || reqOrder > 9999) {
+            return res.status(400).json({ error: 'Invalid displayOrder' })
+          }
+          const featured = await sql`SELECT * FROM public.merch_items WHERE featured = TRUE ORDER BY display_order ASC, id ASC`
+          const oldIdx = featured.findIndex(r => Number(r.id) === id)
+          if (oldIdx >= 0 && featured.length > 1) {
+            const newIdx = Math.max(0, Math.min(featured.length - 1, reqOrder - 1))
+            if (newIdx !== oldIdx) {
+              const targetAtNew = featured[newIdx]
+              await sql`UPDATE public.merch_items SET display_order = ${newIdx + 1}, updated_at = NOW() WHERE id = ${id}`
+              await sql`UPDATE public.merch_items SET display_order = ${oldIdx + 1}, updated_at = NOW() WHERE id = ${targetAtNew.id}`
+            }
+          }
+          const refreshed = await sql`SELECT * FROM public.merch_items WHERE id = ${id}`
+          if (refreshed.length === 0) return res.status(404).json({ error: 'Merch item not found' })
+          return res.status(200).json(mapMerch(refreshed[0]))
+        }
+
+        if (!subAction && method === 'DELETE') {
+          const existing = await sql`SELECT id, featured FROM public.merch_items WHERE id = ${id}`
+          if (existing.length === 0) return res.status(404).json({ error: 'Merch item not found' })
+          await sql`DELETE FROM public.merch_items WHERE id = ${id}`
+          if (existing[0].featured) {
+            await repackFeaturedTable(sql, 'merch_items', null, null)
+          }
+          return res.status(204).end()
+        }
+      }
+
+      // 9. ADMIN UPCOMING EVENTS CRUD
+      if (pathname === '/api/admin/upcoming-events' && method === 'POST') {
+        const b = parseJsonBody(req)
+        const vErr = validateUpcomingEventBody(b)
+        if (vErr) return res.status(400).json({ error: vErr })
+
+        const countRows = await sql`SELECT COUNT(*)::int AS cnt FROM public.upcoming_events`
+        if ((countRows[0]?.cnt ?? 0) >= 30) {
+          return res.status(400).json({ error: 'Maximum of 30 upcoming events reached' })
+        }
+
+        const inserted = await sql`
+          INSERT INTO public.upcoming_events (
+            title, event_date, subtitle, image_url, cta_label, cta_url
+          ) VALUES (
+            ${b.title.trim()},
+            ${b.eventDate.trim().replace(' ', 'T')},
+            ${String(b.subtitle || '').trim() || 'YouTube Live'},
+            ${b.imageUrl.trim()},
+            ${String(b.ctaLabel || '').trim() || 'Set Reminder'},
+            ${b.ctaUrl.trim()}
+          )
+          RETURNING *
+        `
+        await sql`
+          INSERT INTO public.site_settings (setting_key, setting_value, updated_at)
+          VALUES ('upcomingEventsTableSeeded', 'true', NOW())
+          ON CONFLICT (setting_key) DO UPDATE SET setting_value = 'true', updated_at = NOW()
+        `
+        return res.status(201).json(mapUpcomingEvent(inserted[0]))
+      }
+
+      const upcomingIdMatch = /^\/api\/admin\/upcoming-events\/(\d+)$/.exec(pathname)
+      if (upcomingIdMatch) {
+        const id = Number(upcomingIdMatch[1])
+        if (method === 'PUT') {
+          const b = parseJsonBody(req)
+          const vErr = validateUpcomingEventBody(b)
+          if (vErr) return res.status(400).json({ error: vErr })
+
+          const updated = await sql`
+            UPDATE public.upcoming_events
+            SET title = ${b.title.trim()},
+                event_date = ${b.eventDate.trim().replace(' ', 'T')},
+                subtitle = ${String(b.subtitle || '').trim() || 'YouTube Live'},
+                image_url = ${b.imageUrl.trim()},
+                cta_label = ${String(b.ctaLabel || '').trim() || 'Set Reminder'},
+                cta_url = ${b.ctaUrl.trim()},
+                updated_at = NOW()
+            WHERE id = ${id}
+            RETURNING *
+          `
+          if (updated.length === 0) return res.status(404).json({ error: 'Upcoming event not found' })
+          return res.status(200).json(mapUpcomingEvent(updated[0]))
+        }
+
+        if (method === 'DELETE') {
+          await sql`DELETE FROM public.upcoming_events WHERE id = ${id}`
+          await sql`
+            INSERT INTO public.site_settings (setting_key, setting_value, updated_at)
+            VALUES ('upcomingEventsTableSeeded', 'true', NOW())
+            ON CONFLICT (setting_key) DO UPDATE SET setting_value = 'true', updated_at = NOW()
+          `
+          return res.status(204).end()
+        }
+      }
+
+      // 10. ADMIN SITE COPY UPSERT
+      if (pathname === '/api/admin/site-copy' && method === 'PUT') {
+        const updates = parseJsonBody(req)
+        if (!updates || typeof updates !== 'object' || Array.isArray(updates)) {
+          return res.status(400).json({ error: 'Invalid site copy payload' })
+        }
+        const entries = Object.entries(updates)
+        if (entries.length === 0 || entries.length > 60) {
+          return res.status(400).json({ error: 'Invalid site copy payload' })
+        }
+
+        const response = {}
+        for (const [key, val] of entries) {
+          if (key === 'nearestUpcomingEventId') continue
+          if (!key || key.length > 120 || !/^[a-zA-Z0-9_.-]+$/.test(key)) {
+            return res.status(400).json({ error: 'Invalid setting key' })
+          }
+          if (typeof val !== 'string') {
+            return res.status(400).json({ error: 'Invalid setting value' })
+          }
+          const maxLen = key.endsWith('ImageUrl') ? 850_000 : key.endsWith('Json') ? 6_000_000 : 2000
+          if (val.length > maxLen) {
+            return res.status(400).json({ error: 'Setting value too long' })
+          }
+          if (key.endsWith('ImageUrl') && val.trim() && !isSafeImageUri(val)) {
+            return res.status(400).json({ error: 'Invalid or unsafe image URL' })
+          }
+
+          await sql`
+            INSERT INTO public.site_settings (setting_key, setting_value, updated_at)
+            VALUES (${key}, ${val}, NOW())
+            ON CONFLICT (setting_key)
+            DO UPDATE SET setting_value = EXCLUDED.setting_value, updated_at = NOW()
+          `
+          response[key] = val
+        }
+
+        if ('upcomingEventsJson' in response) {
+          const activeEvents = await loadActiveUpcomingEvents(sql)
+          const nearest = computeNearestUpcomingEventId(activeEvents, response.upcomingEventsJson)
+          response.nearestUpcomingEventId = nearest || ''
+        }
+        return res.status(200).json(response)
+      }
+    }
+
+    return res.status(404).json({ error: `API route not found: ${method} ${pathname}` })
+  } catch (err) {
+    return res.status(500).json({
+      error: err instanceof Error ? err.message.slice(0, 180) : 'Internal server error',
+    })
+  }
+}
+
+function validateSongBody(b) {
+  if (!b || typeof b !== 'object') return 'Invalid song payload'
+  if (!b.title || typeof b.title !== 'string' || !b.title.trim() || b.title.length > 200) {
+    return 'Title is required (max 200 chars)'
+  }
+  if (!b.artist || typeof b.artist !== 'string' || !b.artist.trim() || b.artist.length > 160) {
+    return 'Artist is required (max 160 chars)'
+  }
+  if (!b.duration || typeof b.duration !== 'string' || !b.duration.trim() || b.duration.length > 24) {
+    return 'Duration is required'
+  }
+  if (!b.youtubeId || !/^[a-zA-Z0-9_-]{6,32}$/.test(String(b.youtubeId).trim())) {
+    return 'Valid YouTube video ID is required'
+  }
+  if (!isSafeImageUri(b.coverUrl)) {
+    return 'coverUrl must be a safe /path, http(s) URL, or data:image base64 URI'
+  }
+  if (!Array.isArray(b.categories) || b.categories.length === 0 || b.categories.length > 10) {
+    return 'At least one song category is required'
+  }
+  if (b.releaseDate && !/^(?:\d{4}-\d{2}-\d{2})?$/.test(String(b.releaseDate).trim())) {
+    return 'releaseDate must be YYYY-MM-DD'
+  }
+  return null
+}
+
+function validateMerchBody(b) {
+  if (!b || typeof b !== 'object') return 'Invalid merch payload'
+  if (!b.name || typeof b.name !== 'string' || !b.name.trim() || b.name.length > 200) {
+    return 'Product name is required'
+  }
+  if (!b.description || typeof b.description !== 'string' || !b.description.trim() || b.description.length > 2000) {
+    return 'Description is required'
+  }
+  if (!b.price || typeof b.price !== 'string' || !b.price.trim() || b.price.length > 60) {
+    return 'Price is required'
+  }
+  if (!b.status || !VALID_MERCH_STATUS.has(String(b.status).trim())) {
+    return 'Invalid merch status'
+  }
+  if (!isSafeImageUri(b.imageUrl)) {
+    return 'imageUrl must be a safe /path, http(s) URL, or data:image base64 URI'
+  }
+  if (!b.googleFormUrl || !/^\s*https?:\/\/\S+\s*$/.test(String(b.googleFormUrl))) {
+    return 'googleFormUrl must be a valid http(s) URL'
+  }
+  return null
+}
+
+function validateUpcomingEventBody(b) {
+  if (!b || typeof b !== 'object') return 'Invalid event payload'
+  if (!b.title || typeof b.title !== 'string' || !b.title.trim() || b.title.length > 200) {
+    return 'Event title is required'
+  }
+  if (!b.eventDate || !/^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(?::\d{2})?$/.test(String(b.eventDate).trim())) {
+    return 'eventDate must be YYYY-MM-DDTHH:mm'
+  }
+  if (!isSafeImageUri(b.imageUrl)) {
+    return 'imageUrl must be a safe /path, http(s) URL, or data:image base64 URI'
+  }
+  if (!b.ctaUrl || !/^\s*(?:https?:\/\/\S+|\/\S*)\s*$/.test(String(b.ctaUrl))) {
+    return 'ctaUrl must be a valid http(s) URL or /path'
+  }
+  return null
+}

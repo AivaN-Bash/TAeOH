@@ -8,7 +8,10 @@ import type {
   Song,
 } from '@/types'
 
-const API_BASE = (import.meta.env.VITE_API_BASE_URL || '').replace(/\/$/, '')
+const LEGACY_API_BASE = (import.meta.env.VITE_API_BASE_URL || '').replace(/\/$/, '')
+// In production on Vercel, always use same-origin Vercel Serverless (sin1 + Neon) first!
+// In local Vite dev (localhost:5173), use VITE_API_BASE_URL if provided.
+const PRIMARY_API_BASE = import.meta.env.DEV ? LEGACY_API_BASE : ''
 const TOKEN_KEY = 'taeoh_admin_jwt'
 const SNAPSHOT_KEY = 'taeoh_catalog_snapshot_v1'
 const LAST_ADMIN_WRITE_KEY = 'taeoh_last_admin_write_at'
@@ -163,12 +166,12 @@ export function scheduleEdgeCacheRefresh() {
 }
 
 /**
- * Proactively wakes up the Render backend when the Admin opens Studio so Sign In / Save
- * responds immediately with zero cold-start wait.
+ * Proactively wakes up the Vercel (sin1) + Neon database connection when Admin Studio opens
+ * so Sign In / Save responds in ~50-120ms with zero cold-wake wait.
  */
 export function prewarmBackend() {
-  const url = API_BASE ? `${API_BASE}/api/health` : '/api/health'
-  fetch(url, { mode: 'cors' }).catch(() => {})
+  const url = PRIMARY_API_BASE ? `${PRIMARY_API_BASE}/api/health` : '/api/health'
+  fetch(url).catch(() => {})
 }
 
 function isTransientGatewayStatus(status: number): boolean {
@@ -184,8 +187,8 @@ async function apiFetch<T>(
   init?: RequestInit,
   options?: { baseOverride?: string; timeoutMs?: number; retriesOnWake?: number }
 ): Promise<T> {
-  const base = options?.baseOverride !== undefined ? options.baseOverride : API_BASE
-  const timeoutMs = options?.timeoutMs ?? 35000
+  const base = options?.baseOverride !== undefined ? options.baseOverride : PRIMARY_API_BASE
+  const timeoutMs = options?.timeoutMs ?? 28000
   const maxRetries = options?.retriesOnWake ?? 1
   const token = getStoredToken()
 
@@ -194,7 +197,7 @@ async function apiFetch<T>(
     ...(init?.body ? { 'Content-Type': 'application/json' } : {}),
     ...(init?.headers as Record<string, string>),
   }
-  if (token && base === API_BASE) {
+  if (token && (base === '' || base === PRIMARY_API_BASE || base === LEGACY_API_BASE)) {
     headers.Authorization = `Bearer ${token}`
   }
 
@@ -209,7 +212,7 @@ async function apiFetch<T>(
 
       if (!res.ok) {
         if (attempt < maxRetries && isTransientGatewayStatus(res.status)) {
-          await sleep(3200 * (attempt + 1))
+          await sleep(1600 * (attempt + 1))
           continue
         }
         const text = await res.text().catch(() => res.statusText)
@@ -237,11 +240,30 @@ async function apiFetch<T>(
       const isHttpAuthOrClientErr =
         err instanceof Error && /^HTTP (4\d\d):/.test(err.message)
       if (isHttpAuthOrClientErr || attempt >= maxRetries) {
-        throw err
+        break
       }
-      await sleep(3200 * (attempt + 1))
+      await sleep(1600 * (attempt + 1))
     }
   }
+
+  // Plan-C Safety Net: if same-origin gateway timed out and a legacy upstream URL exists, try once directly
+  const isAuthError = lastErr instanceof Error && /^HTTP (401|403|400|429):/.test(lastErr.message)
+  if (!isAuthError && base === '' && LEGACY_API_BASE) {
+    try {
+      const fallbackRes = await fetch(`${LEGACY_API_BASE}${path}`, {
+        ...init,
+        headers,
+        signal: AbortSignal.timeout(35000),
+      })
+      if (fallbackRes.ok) {
+        if (fallbackRes.status === 204) return undefined as T
+        return (await fallbackRes.json()) as T
+      }
+    } catch {
+      // Keep primary error
+    }
+  }
+
   throw lastErr instanceof Error ? lastErr : new Error('Network error')
 }
 
@@ -273,51 +295,50 @@ export async function fetchBootstrap(options?: {
 }> {
   const timeoutMs = options?.timeoutMs ?? 12000
   const lastWriteAt = getLastAdminWriteAt()
-  // If this admin browser saved Merch/Song/Site settings within the last 30s, bypass Edge first so F5 never shows stale SWR
-  const preferDirectFirst = Boolean(options?.directOnly) || (Boolean(API_BASE) && Date.now() - lastWriteAt < 30_000)
+  const recentAdminWrite = Date.now() - lastWriteAt < 30_000
+  const bypassEdgeCache = Boolean(options?.directOnly) || recentAdminWrite
+  const bootstrapPath = bypassEdgeCache ? `/api/bootstrap?_t=${Date.now()}` : '/api/bootstrap'
 
-  if (!preferDirectFirst) {
-    try {
-      const edgeData = await apiFetch<BootstrapPayload>('/api/bootstrap', undefined, {
-        baseOverride: '',
-        timeoutMs: API_BASE ? 6500 : timeoutMs,
-        retriesOnWake: 0,
-      })
-      if (Array.isArray(edgeData?.songs) && Array.isArray(edgeData?.merch)) {
-        // Foresight guard: never let an older Edge POP snapshot clobber a newer local admin write
-        const edgeIsOlderThanAdminWrite =
-          lastWriteAt > 0 &&
-          typeof edgeData.generatedAt === 'number' &&
-          edgeData.generatedAt + 1500 < lastWriteAt
+  try {
+    const primaryData = await apiFetch<BootstrapPayload>(bootstrapPath, undefined, {
+      baseOverride: PRIMARY_API_BASE,
+      timeoutMs,
+      retriesOnWake: 1,
+    })
+    if (Array.isArray(primaryData?.songs) && Array.isArray(primaryData?.merch)) {
+      const isOlderThanWrite =
+        lastWriteAt > 0 &&
+        typeof primaryData.generatedAt === 'number' &&
+        primaryData.generatedAt + 1500 < lastWriteAt
 
-        if (!edgeIsOlderThanAdminWrite) {
-          writeCachedSnapshot({
-            songs: edgeData.songs,
-            merch: edgeData.merch,
-            ...(Array.isArray(edgeData.upcomingEvents) ? { upcomingEvents: edgeData.upcomingEvents } : {}),
-            siteCopy: edgeData.siteCopy ?? {},
-          })
-          return {
-            data: {
-              songs: edgeData.songs,
-              merch: edgeData.merch,
-              ...(Array.isArray(edgeData.upcomingEvents) ? { upcomingEvents: edgeData.upcomingEvents } : {}),
-              siteCopy: edgeData.siteCopy ?? {},
-              generatedAt: edgeData.generatedAt,
-            },
-            source: API_BASE ? 'edge' : 'api',
-            needsDirectConfirm: false,
-          }
+      if (!isOlderThanWrite || bypassEdgeCache) {
+        writeCachedSnapshot({
+          songs: primaryData.songs,
+          merch: primaryData.merch,
+          ...(Array.isArray(primaryData.upcomingEvents) ? { upcomingEvents: primaryData.upcomingEvents } : {}),
+          siteCopy: primaryData.siteCopy ?? {},
+        })
+        return {
+          data: {
+            songs: primaryData.songs,
+            merch: primaryData.merch,
+            ...(Array.isArray(primaryData.upcomingEvents) ? { upcomingEvents: primaryData.upcomingEvents } : {}),
+            siteCopy: primaryData.siteCopy ?? {},
+            generatedAt: primaryData.generatedAt,
+          },
+          source: bypassEdgeCache ? 'api' : 'edge',
+          needsDirectConfirm: false,
         }
       }
-    } catch {
-      // Edge cache cold or local Vite dev with external API_BASE — fall through to direct backend
     }
+  } catch {
+    // Fall through to legacy upstream or localStorage snapshot
   }
 
-  if (API_BASE || options?.directOnly) {
+  if (LEGACY_API_BASE && LEGACY_API_BASE !== PRIMARY_API_BASE) {
     try {
       const directData = await apiFetch<BootstrapPayload>('/api/bootstrap', undefined, {
+        baseOverride: LEGACY_API_BASE,
         timeoutMs,
         retriesOnWake: 0,
       })

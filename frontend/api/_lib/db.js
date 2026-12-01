@@ -1,0 +1,293 @@
+import { neon } from '@neondatabase/serverless'
+
+let cachedSql = null
+let cachedUrl = null
+let schemaReadyPromise = null
+
+/**
+ * Resolves a standard postgres:// connection string from:
+ * - DATABASE_URL / POSTGRES_URL / NEON_DATABASE_URL (Vercel + Neon standard)
+ * - DB_URL + DB_USERNAME + DB_PASSWORD (Render JDBC format: jdbc:postgresql://host/db?sslmode=require)
+ */
+export function resolveDatabaseUrl() {
+  const direct =
+    process.env.DATABASE_URL ||
+    process.env.POSTGRES_URL ||
+    process.env.POSTGRES_URL_NON_POOLING ||
+    process.env.NEON_DATABASE_URL ||
+    ''
+
+  if (direct.trim()) {
+    return normalizePostgresUrl(direct.trim())
+  }
+
+  const rawJdbc = (process.env.DB_URL || '').trim()
+  if (!rawJdbc) return ''
+
+  const stripped = rawJdbc.replace(/^jdbc:/i, '')
+  try {
+    const parsed = new URL(stripped)
+    if (!parsed.username && process.env.DB_USERNAME) {
+      parsed.username = process.env.DB_USERNAME.trim()
+    }
+    if (!parsed.password && process.env.DB_PASSWORD) {
+      parsed.password = process.env.DB_PASSWORD.trim()
+    }
+    if (!parsed.searchParams.has('sslmode') && !parsed.hostname.includes('localhost')) {
+      parsed.searchParams.set('sslmode', 'require')
+    }
+    return parsed.toString()
+  } catch {
+    return normalizePostgresUrl(stripped)
+  }
+}
+
+function normalizePostgresUrl(raw) {
+  let clean = raw.replace(/^jdbc:/i, '')
+  // Strip channel_binding=require if present, as HTTP fetch driver uses HTTPS TLS directly
+  try {
+    const u = new URL(clean)
+    if (!u.searchParams.has('sslmode') && !u.hostname.includes('localhost')) {
+      u.searchParams.set('sslmode', 'require')
+    }
+    return u.toString()
+  } catch {
+    return clean
+  }
+}
+
+export function hasDatabaseConfig() {
+  return Boolean(resolveDatabaseUrl())
+}
+
+export function getSql() {
+  const url = resolveDatabaseUrl()
+  if (!url) return null
+  if (cachedSql && cachedUrl === url) return cachedSql
+  cachedUrl = url
+  cachedSql = neon(url)
+  return cachedSql
+}
+
+/**
+ * Idempotent one-time schema check per warm serverless container.
+ * Uses IF NOT EXISTS everywhere — never drops or overwrites existing rows!
+ */
+export async function ensureSchema(sql) {
+  if (!sql) return
+  if (schemaReadyPromise) return schemaReadyPromise
+
+  schemaReadyPromise = (async () => {
+    try {
+      await sql`
+        CREATE TABLE IF NOT EXISTS public.admin_users (
+          id BIGSERIAL PRIMARY KEY,
+          username VARCHAR(255) NOT NULL UNIQUE,
+          password_hash VARCHAR(255) NOT NULL,
+          role VARCHAR(60) NOT NULL DEFAULT 'ROLE_ADMIN',
+          created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        )
+      `
+      await sql`
+        CREATE TABLE IF NOT EXISTS public.songs (
+          id BIGSERIAL PRIMARY KEY,
+          title VARCHAR(255) NOT NULL,
+          artist VARCHAR(255) NOT NULL,
+          duration VARCHAR(40) NOT NULL,
+          youtube_id VARCHAR(64) NOT NULL,
+          cover_url TEXT NOT NULL,
+          categories TEXT[] NOT NULL DEFAULT '{}',
+          release_year INTEGER DEFAULT 2026,
+          release_date VARCHAR(20),
+          featured BOOLEAN NOT NULL DEFAULT FALSE,
+          display_order INTEGER NOT NULL DEFAULT 0,
+          created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+          updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        )
+      `
+      await sql`ALTER TABLE IF EXISTS public.songs ADD COLUMN IF NOT EXISTS release_date VARCHAR(20)`
+      await sql`ALTER TABLE IF EXISTS public.songs ADD COLUMN IF NOT EXISTS featured BOOLEAN NOT NULL DEFAULT FALSE`
+      await sql`ALTER TABLE IF EXISTS public.songs ADD COLUMN IF NOT EXISTS display_order INTEGER NOT NULL DEFAULT 0`
+
+      await sql`
+        CREATE TABLE IF NOT EXISTS public.merch_items (
+          id BIGSERIAL PRIMARY KEY,
+          name VARCHAR(255) NOT NULL,
+          edition_label VARCHAR(120) NOT NULL DEFAULT 'LIMITED EDITION',
+          category VARCHAR(60) NOT NULL DEFAULT 'Collectibles',
+          description TEXT NOT NULL,
+          price VARCHAR(80) NOT NULL,
+          status VARCHAR(40) NOT NULL DEFAULT 'PRE_ORDER',
+          image_url TEXT NOT NULL,
+          google_form_url VARCHAR(1000) NOT NULL,
+          featured BOOLEAN NOT NULL DEFAULT TRUE,
+          display_order INTEGER NOT NULL DEFAULT 0,
+          created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+          updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        )
+      `
+      await sql`ALTER TABLE IF EXISTS public.merch_items ADD COLUMN IF NOT EXISTS category VARCHAR(60) NOT NULL DEFAULT 'Collectibles'`
+      await sql`ALTER TABLE IF EXISTS public.merch_items ADD COLUMN IF NOT EXISTS featured BOOLEAN NOT NULL DEFAULT TRUE`
+      await sql`ALTER TABLE IF EXISTS public.merch_items ADD COLUMN IF NOT EXISTS display_order INTEGER NOT NULL DEFAULT 0`
+
+      await sql`
+        CREATE TABLE IF NOT EXISTS public.site_settings (
+          setting_key VARCHAR(120) PRIMARY KEY,
+          setting_value TEXT NOT NULL,
+          updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        )
+      `
+      await sql`
+        CREATE TABLE IF NOT EXISTS public.upcoming_events (
+          id BIGSERIAL PRIMARY KEY,
+          title VARCHAR(200) NOT NULL,
+          event_date VARCHAR(40) NOT NULL,
+          subtitle VARCHAR(200) NOT NULL DEFAULT 'YouTube Live',
+          image_url TEXT NOT NULL,
+          cta_label VARCHAR(80) NOT NULL DEFAULT 'Set Reminder',
+          cta_url VARCHAR(1000) NOT NULL DEFAULT 'https://www.youtube.com/c/TAeOH',
+          display_order INTEGER NOT NULL DEFAULT 0,
+          created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+          updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        )
+      `
+      await sql`CREATE INDEX IF NOT EXISTS idx_songs_display_order ON public.songs (display_order, id)`
+      await sql`CREATE INDEX IF NOT EXISTS idx_songs_release_date ON public.songs (release_date DESC, id DESC)`
+      await sql`CREATE INDEX IF NOT EXISTS idx_merch_display_order ON public.merch_items (display_order, id)`
+      await sql`CREATE INDEX IF NOT EXISTS idx_upcoming_events_date ON public.upcoming_events (event_date ASC, id ASC)`
+    } catch (err) {
+      schemaReadyPromise = null
+      throw err
+    }
+  })()
+
+  return schemaReadyPromise
+}
+
+export function mapSong(row) {
+  return {
+    id: Number(row.id),
+    title: row.title,
+    artist: row.artist,
+    duration: row.duration,
+    youtubeId: row.youtube_id,
+    coverUrl: row.cover_url,
+    categories: Array.isArray(row.categories) ? row.categories : [],
+    releaseYear: row.release_year !== null && row.release_year !== undefined ? Number(row.release_year) : null,
+    releaseDate: row.release_date || null,
+    featured: Boolean(row.featured),
+    displayOrder: row.display_order !== null && row.display_order !== undefined ? Number(row.display_order) : 0,
+    createdAt: row.created_at ? new Date(row.created_at).toISOString() : undefined,
+    updatedAt: row.updated_at ? new Date(row.updated_at).toISOString() : undefined,
+  }
+}
+
+export function mapMerch(row) {
+  return {
+    id: Number(row.id),
+    name: row.name,
+    editionLabel: row.edition_label,
+    category: row.category || 'Collectibles',
+    description: row.description,
+    price: row.price,
+    status: row.status,
+    imageUrl: row.image_url,
+    googleFormUrl: row.google_form_url,
+    featured: Boolean(row.featured),
+    displayOrder: row.display_order !== null && row.display_order !== undefined ? Number(row.display_order) : 0,
+    createdAt: row.created_at ? new Date(row.created_at).toISOString() : undefined,
+    updatedAt: row.updated_at ? new Date(row.updated_at).toISOString() : undefined,
+  }
+}
+
+export function mapUpcomingEvent(row) {
+  return {
+    id: String(row.id),
+    title: row.title,
+    eventDate: row.event_date,
+    subtitle: row.subtitle || 'YouTube Live',
+    imageUrl: row.image_url,
+    ctaLabel: row.cta_label || 'Set Reminder',
+    ctaUrl: row.cta_url || 'https://www.youtube.com/c/TAeOH',
+    displayOrder: row.display_order !== null && row.display_order !== undefined ? Number(row.display_order) : 0,
+    createdAt: row.created_at ? new Date(row.created_at).toISOString() : undefined,
+    updatedAt: row.updated_at ? new Date(row.updated_at).toISOString() : undefined,
+  }
+}
+
+/**
+ * Parses eventDate ("YYYY-MM-DDTHH:mm" in Asia/Bangkok +07:00 or ISO with offset) into UTC epoch ms.
+ */
+export function parseBangkokEventMs(raw) {
+  if (!raw || typeof raw !== 'string') return NaN
+  const s = raw.trim()
+  if (!s) return NaN
+  if (s.endsWith('Z') || /[+-]\d{2}:?\d{2}$/.test(s)) {
+    return Date.parse(s)
+  }
+  const normalized = s.replace(' ', 'T')
+  const withSec = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(normalized) ? `${normalized}:00` : normalized
+  return Date.parse(`${withSec}+07:00`)
+}
+
+/**
+ * Filters out ended upcoming events and purges expired rows from PostgreSQL asynchronously.
+ */
+export async function loadActiveUpcomingEvents(sql) {
+  const rows = await sql`SELECT * FROM public.upcoming_events ORDER BY event_date ASC, id ASC`
+  const now = Date.now()
+  const active = []
+  const expiredIds = []
+
+  for (const r of rows) {
+    const ms = parseBangkokEventMs(r.event_date)
+    if (Number.isFinite(ms) && ms <= now) {
+      expiredIds.push(Number(r.id))
+    } else {
+      active.push(mapUpcomingEvent(r))
+    }
+  }
+
+  if (expiredIds.length > 0) {
+    sql`DELETE FROM public.upcoming_events WHERE id = ANY(${expiredIds})`.catch(() => {})
+  }
+
+  return active
+}
+
+export function computeNearestUpcomingEventId(events, upcomingEventsJson) {
+  const now = Date.now()
+  let bestId = null
+  let bestMs = Infinity
+
+  if (Array.isArray(events) && events.length > 0) {
+    for (const ev of events) {
+      const ms = parseBangkokEventMs(ev.eventDate)
+      if (Number.isFinite(ms) && ms > now && ms < bestMs) {
+        bestMs = ms
+        bestId = String(ev.id)
+      }
+    }
+    if (bestId) return bestId
+  }
+
+  if (upcomingEventsJson && typeof upcomingEventsJson === 'string') {
+    try {
+      const arr = JSON.parse(upcomingEventsJson)
+      if (Array.isArray(arr)) {
+        for (const ev of arr) {
+          const id = String(ev?.id || '').trim()
+          const ms = parseBangkokEventMs(ev?.eventDate)
+          if (id && Number.isFinite(ms) && ms > now && ms < bestMs) {
+            bestMs = ms
+            bestId = id
+          }
+        }
+      }
+    } catch {
+      // Ignore malformed JSON
+    }
+  }
+
+  return bestId
+}
