@@ -207,31 +207,38 @@ export function PageNavbar({
             </a>
           </span>
 
-          {/* Minimized Admin / Studio Icon Button */}
-          <button
-            type="button"
-            onClick={() => {
-              setMobileOpen(false)
-              setDonateOpen(false)
-              onOpenAdmin()
-            }}
-            title={isAdminLoggedIn ? 'Admin Studio (Signed In)' : 'Admin Login'}
-            aria-label={isAdminLoggedIn ? 'Open Admin Studio (Signed In)' : 'Admin Login'}
-            className={cn(
-              'relative grid h-9 w-9 shrink-0 cursor-pointer place-items-center rounded-full border transition lg:h-10 lg:w-10',
-              isAdminLoggedIn
-                ? 'border-[#a288c7] bg-[#f2eef8] text-[#6f5894]'
-                : 'border-[#1d1d1f]/15 bg-white/85 text-[#1d1d1f]/75 hover:border-[#a288c7] hover:text-[#6f5894]'
-            )}
-          >
-            <LockIcon className="h-4 w-4" />
-            {isAdminLoggedIn && (
-              <span
-                aria-hidden="true"
-                className="absolute top-1.5 right-1.5 h-2 w-2 rounded-full bg-[#a288c7] ring-2 ring-white"
-              />
-            )}
-          </button>
+          {/* Minimized Admin / Studio Icon Button — orbiting prism ring when signed in, static when logged out */}
+          {isAdminLoggedIn ? (
+            <span className="p5-prism-pill inline-flex shrink-0">
+              <button
+                type="button"
+                onClick={() => {
+                  setMobileOpen(false)
+                  setDonateOpen(false)
+                  onOpenAdmin()
+                }}
+                title="Admin Studio (Signed In)"
+                aria-label="Open Admin Studio (Signed In)"
+                className="grid h-8 w-8 cursor-pointer place-items-center rounded-full bg-[#f2eef8] text-[#6f5894] transition hover:bg-white lg:h-9 lg:w-9"
+              >
+                <LockIcon className="h-4 w-4" />
+              </button>
+            </span>
+          ) : (
+            <button
+              type="button"
+              onClick={() => {
+                setMobileOpen(false)
+                setDonateOpen(false)
+                onOpenAdmin()
+              }}
+              title="Admin Login"
+              aria-label="Admin Login"
+              className="grid h-9 w-9 shrink-0 cursor-pointer place-items-center rounded-full border border-[#1d1d1f]/15 bg-white/85 text-[#1d1d1f]/75 transition hover:border-[#a288c7] hover:text-[#6f5894] lg:h-10 lg:w-10"
+            >
+              <LockIcon className="h-4 w-4" />
+            </button>
+          )}
 
           {/* Mobile Menu Toggle */}
           <button
