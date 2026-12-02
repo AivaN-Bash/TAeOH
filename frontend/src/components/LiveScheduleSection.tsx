@@ -191,8 +191,9 @@ export function LiveScheduleSection({
                   {siteCopy.scheduleTitle}
                 </h2>
               </div>
-              <span className="font-script inline-block rotate-0 text-[21px] leading-none font-bold text-[#6d3fc4] select-none [text-shadow:0_1px_0_rgba(255,255,255,0.9)] sm:-rotate-3 sm:pl-1 sm:text-[clamp(22px,3vw,29px)]">
-                On Air · Starlight Calendar
+              <span className="font-script inline-flex rotate-0 flex-col text-[21px] leading-none font-bold text-[#6d3fc4] select-none [text-shadow:0_1px_0_rgba(255,255,255,0.9)] sm:-rotate-3 sm:pl-1 sm:text-[clamp(22px,3vw,29px)]">
+                <span>On Air · Starlight Calendar</span>
+                <span aria-hidden className="script-prism-track" />
               </span>
             </div>
             <p className="mt-2 text-[13px] leading-relaxed text-[#6e6e73] sm:text-[14px]">

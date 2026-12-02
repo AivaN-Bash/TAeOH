@@ -22,6 +22,7 @@ import {
   mergeSiteCopy,
   OUT_OF_DATE_MERCH_CATEGORY,
   parseMerchCategories,
+  parseScheduleEvents,
   parseUpcomingEvents,
   type ScheduleEvent,
   type SiteCopy,
@@ -459,6 +460,20 @@ export function App() {
   const homeSongs = useMemo(() => songs.filter(s => Boolean(s.featured)), [songs])
   const homeMerch = useMemo(() => merch.filter(m => m.featured ?? true), [merch])
 
+  const nextCalendarStreamDate = useMemo(() => {
+    const now = new Date()
+    const todayKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
+    const upcoming = parseScheduleEvents(siteCopy.scheduleEventsJson)
+      .filter(evt => evt.date >= todayKey)
+      .sort((a, b) => a.date.localeCompare(b.date) || a.time.localeCompare(b.time))
+    const next = upcoming[0]
+    if (!next) return null
+    const [y, m, d] = next.date.split('-').map(Number)
+    const parsed = new Date(y, (m || 1) - 1, d || 1)
+    if (Number.isNaN(parsed.getTime())) return null
+    return parsed.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }).toUpperCase()
+  }, [siteCopy.scheduleEventsJson])
+
   const showcaseDiscs = useMemo<TaeohShowcaseDisc[]>(() => {
     const pool = homeSongs.length > 0 ? homeSongs : songs
     const featured = pool.slice(0, 4)
@@ -565,7 +580,9 @@ export function App() {
                 stamp: siteCopy.letterStamp,
                 postmark: 'TAEOH',
                 seal: 'T',
-                sealing: 'Sealing for next stream',
+                sealing: nextCalendarStreamDate ? 'Sealing for next stream' : 'Hope you rest well ✨',
+                sealingDate: nextCalendarStreamDate ?? '',
+                postmarkDate: nextCalendarStreamDate ?? 'REST WELL',
                 counter: 'Note',
                 messages: [siteCopy.letterMessage1, siteCopy.letterMessage2, siteCopy.letterMessage3],
               }}

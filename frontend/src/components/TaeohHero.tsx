@@ -51,6 +51,8 @@ export interface TaeohLetter {
   postmark: string
   seal: string
   sealing: string
+  sealingDate?: string
+  postmarkDate?: string
   messages: string[]
   counter: string
 }
@@ -912,10 +914,18 @@ const StarlightLetter = () => {
               exit={{ opacity: 0, x: '70%', rotate: 8 }}
               transition={reduceMotion ? { duration: 0 } : { duration: 0.9, ease: [0.6, 0, 0.35, 1] }}
             >
-              <p className="ea-letter-eyebrow">
-                {LETTER.sealing} · {tomorrowLabel()}
-              </p>
-              <Envelope date={tomorrowLabel()} />
+              {(() => {
+                const sealDate = LETTER.sealingDate !== undefined ? LETTER.sealingDate : tomorrowLabel()
+                const markDate = LETTER.postmarkDate ?? (sealDate || 'REST WELL')
+                return (
+                  <>
+                    <p className="ea-letter-eyebrow">
+                      {sealDate ? `${LETTER.sealing} · ${sealDate}` : LETTER.sealing}
+                    </p>
+                    <Envelope date={markDate} />
+                  </>
+                )
+              })()}
             </m.div>
           )}
         </AnimatePresence>
