@@ -538,11 +538,11 @@ export function MerchSection({
                 Edit Merch Text
               </button>
             )}
-            <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
+            <div className="flex flex-col items-start gap-1.5 sm:flex-row sm:flex-wrap sm:items-baseline sm:gap-x-4 sm:gap-y-1">
               <h2 className="font-impact text-[clamp(44px,7vw,88px)] leading-[0.9] tracking-[0.01em] text-[#1d1d1f] uppercase [text-shadow:0.045em_0.045em_0_#a288c7]">
                 {mode === 'home' ? siteCopy.homeMerchTitle : siteCopy.pageMerchTitle}
               </h2>
-              <span className="font-script inline-block -rotate-3 text-[clamp(24px,3.6vw,34px)] leading-none font-bold text-[#6d3fc4] select-none [text-shadow:0_1px_0_rgba(255,255,255,0.9)]">
+              <span className="font-script inline-block rotate-0 text-[22px] leading-none font-bold text-[#6d3fc4] select-none [text-shadow:0_1px_0_rgba(255,255,255,0.9)] sm:-rotate-3 sm:text-[clamp(24px,3.6vw,34px)]">
                 Official Drops · {totalCount ?? items.length} Items
               </span>
             </div>

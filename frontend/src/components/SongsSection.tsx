@@ -206,11 +206,11 @@ export function SongsSection({
                 Edit Songs Heading
               </button>
             )}
-            <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
+            <div className="flex flex-col items-start gap-1.5 sm:flex-row sm:flex-wrap sm:items-baseline sm:gap-x-4 sm:gap-y-1">
               <h2 className="font-impact text-[clamp(44px,7vw,92px)] leading-[0.9] tracking-[0.01em] uppercase [text-shadow:0.06em_0.06em_0_#1d1d1f,0_10px_22px_rgba(29,29,31,0.28)]">
                 {mode === 'home' ? siteCopy.homeSongsTitle : siteCopy.pageSongsTitle}
               </h2>
-              <span className="font-script inline-block -rotate-3 text-[clamp(24px,3.6vw,35px)] leading-none font-bold text-white select-none [text-shadow:1.5px_1.5px_0_#1d1d1f]">
+              <span className="font-script inline-block rotate-0 text-[22px] leading-none font-bold text-white select-none [text-shadow:1.5px_1.5px_0_#1d1d1f] sm:-rotate-3 sm:text-[clamp(24px,3.6vw,35px)]">
                 Curated · {totalCount ?? songs.length} Tracks
               </span>
             </div>

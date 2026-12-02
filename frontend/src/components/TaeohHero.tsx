@@ -2089,7 +2089,7 @@ const HERO_CSS = `
 .ea-ink-last { color: var(--color-ea-ink); }
 .ea-ink-portrait { filter: url(#ea-ink-duotone); }
 
-.ea-name { position: relative; display: flex; flex-direction: column; line-height: 0.9; --ea-mask-top: 0.015em; --ea-mask-bottom: 0.015em; padding-top: 8px; }
+.ea-name { position: relative; display: flex; flex-direction: column; gap: 3px; line-height: 0.92; --ea-mask-top: 0.015em; --ea-mask-bottom: 0.015em; padding-top: 8px; }
 .ea-name-first, .ea-name-last { letter-spacing: -0.025em; }
 .ea-letter-mask { clip-path: inset(var(--ea-mask-top) -0.25em var(--ea-mask-bottom) -0.25em); }
 
@@ -2100,8 +2100,8 @@ const HERO_CSS = `
   content: '';
   display: block;
   width: 100%;
-  height: 76cqw;
-  margin: 4cqw 0 0;
+  height: 86cqw;
+  margin: 5cqw 0 0;
   border-radius: 24px;
   background: linear-gradient(180deg, #f2eef8 0%, #e9e2f4 100%);
 }
@@ -2112,7 +2112,7 @@ const HERO_CSS = `
   left: 0;
   right: 0;
   margin-inline: auto;
-  height: 82cqw;
+  height: 81cqw;
   width: auto;
   max-width: 92%;
   object-fit: contain;
