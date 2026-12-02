@@ -115,14 +115,14 @@ a {
   animation: script-prism-flow 6.5s linear infinite;
 }
 
-/* Vivid rose -> lavender -> sky prism gradient typography on dark ink pill (Songs banner) */
+/* Bright flowing prism gradient typography for the #a288c7 Songs banner */
 .script-prism-text-light {
   background-image: linear-gradient(
     90deg,
-    #ff6fa5 0%,
-    #c79eff 32%,
-    #6cc4ff 64%,
-    #ff6fa5 100%
+    #ffffff 0%,
+    #ffbadf 30%,
+    #b3e2ff 62%,
+    #ffffff 100%
   );
   background-size: 200% 100%;
   -webkit-background-clip: text;
