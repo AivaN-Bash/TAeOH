@@ -822,7 +822,7 @@ export function UpcomingEventsSection({
               <h2 className="font-impact text-[clamp(34px,5.5vw,58px)] leading-[0.92] tracking-[0.015em] text-[#1d1d1f] uppercase [text-shadow:0.04em_0.04em_0_#a288c7]">
                 {siteCopy.upcomingTitle}
               </h2>
-              <span className="font-script inline-block -rotate-3 text-[clamp(23px,3.2vw,31px)] leading-none font-bold text-[#b46b08] select-none [text-shadow:0_1.5px_0_rgba(255,255,255,0.9)]">
+              <span className="font-script inline-block -rotate-3 bg-gradient-to-r from-[#6d3fc4] via-[#8552d9] to-[#5e6fe0] bg-clip-text py-0.5 pr-1.5 text-[clamp(23px,3.2vw,31px)] leading-none font-bold text-transparent drop-shadow-[0_1.5px_0_rgba(255,255,255,0.95)] select-none">
                 {events.length > 0 ? `Live Countdowns · ${events.length} Active` : 'Live Countdowns'}
               </span>
             </div>
