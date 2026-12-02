@@ -469,7 +469,7 @@ const HangingEventCard = memo(function HangingEventCard({
                 />
                 {isNearest && (
                   <span className="p5-prism-pill pointer-events-none absolute top-2.5 left-2.5 inline-flex shadow-md">
-                    <span className="inline-flex items-center gap-1.5 rounded-full bg-[#1a1326]/92 px-2.5 py-1 text-[10px] font-extrabold tracking-[0.11em] text-[#fdf7ff] uppercase backdrop-blur-md">
+                    <span className="inline-flex items-center gap-1.5 rounded-full bg-[#1a1326]/95 px-2.5 py-1 text-[10px] font-extrabold tracking-[0.11em] text-[#fdf7ff] uppercase">
                       <span className="h-2 w-2 rounded-full bg-[#ff9fd2] shadow-[0_0_10px_#ff9fd2]" />
                       Up Next
                     </span>

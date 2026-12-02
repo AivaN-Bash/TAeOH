@@ -411,8 +411,16 @@ const InkCursor = () => {
     const hero = rootRef.current?.parentElement
     if (!hero) return
 
+    let cachedRect: DOMRect | null = null
+    const refreshRect = () => {
+      cachedRect = hero.getBoundingClientRect()
+    }
+    const clearRect = () => {
+      cachedRect = null
+    }
+
     const handleMove = (event: PointerEvent) => {
-      const rect = hero.getBoundingClientRect()
+      const rect = cachedRect ?? (cachedRect = hero.getBoundingClientRect())
       const next = modeFor(event.target)
       x.set(event.clientX - rect.left)
       y.set(event.clientY - rect.top)
@@ -423,13 +431,22 @@ const InkCursor = () => {
       }
     }
 
-    const handleLeave = () => visible.set(0)
+    const handleLeave = () => {
+      visible.set(0)
+      cachedRect = null
+    }
 
+    hero.addEventListener('pointerenter', refreshRect, { passive: true })
     hero.addEventListener('pointermove', handleMove, { passive: true })
     hero.addEventListener('pointerleave', handleLeave)
+    window.addEventListener('scroll', clearRect, { passive: true })
+    window.addEventListener('resize', clearRect, { passive: true })
     return () => {
+      hero.removeEventListener('pointerenter', refreshRect)
       hero.removeEventListener('pointermove', handleMove)
       hero.removeEventListener('pointerleave', handleLeave)
+      window.removeEventListener('scroll', clearRect)
+      window.removeEventListener('resize', clearRect)
     }
   }, [x, y, visible])
 
@@ -1036,8 +1053,13 @@ const FeaturedDiscShowcase = () => {
           aria-hidden
           className="relative flex h-full w-full items-center justify-center overflow-hidden [perspective:900px] [mask-image:linear-gradient(to_right,transparent_0%,#000_13%,#000_87%,transparent_100%)] [-webkit-mask-image:linear-gradient(to_right,transparent_0%,#000_13%,#000_87%,transparent_100%)]"
         >
-          {/* Soft ambient lavender glow behind center Polaroid */}
-          <span className="pointer-events-none absolute h-[75%] w-[52%] rounded-full bg-[#a288c7]/14 blur-2xl" />
+          {/* Soft ambient lavender glow behind center Polaroid (pure radial gradient, zero blur pass) */}
+          <span
+            className="pointer-events-none absolute h-[88%] w-[68%] rounded-full"
+            style={{
+              background: 'radial-gradient(closest-side, rgba(162, 136, 199, 0.2), rgba(162, 136, 199, 0))',
+            }}
+          />
 
           {DISCS.map((item, idx) => {
             const offset = getOffset(idx)
@@ -1170,7 +1192,9 @@ const HeroStage = () => {
   } = useHeroCtx()
   const [opened, setOpened] = useState(false)
   const [spotReady, setSpotReady] = useState(false)
+  const [spotVisible, setSpotVisible] = useState(false)
   const [onScreen, setOnScreen] = useState(true)
+  const canvasRectRef = useRef<DOMRect | null>(null)
 
   // Direct on-stage X / Y / Z multi-box transform studio state (Model + Word 1 + Word 2)
   type StageBoxId = 'model' | 'word1' | 'word2'
@@ -1424,7 +1448,7 @@ const HeroStage = () => {
 
   const { delays, spotlight } = MOTION
   const depthActive = finePointer && !reduceMotion && !modelEditing && onScreen
-  const spotActive = depthActive && composition && spotReady
+  const spotActive = depthActive && composition && spotReady && spotVisible
   const started = opened || prefersReduced
   const cursorActive = finePointer && composition && !prefersReduced && !modelEditing
 
@@ -1450,10 +1474,17 @@ const HeroStage = () => {
       update()
     })
     observer.observe(section)
+    const clearCanvasRect = () => {
+      canvasRectRef.current = null
+    }
     document.addEventListener('visibilitychange', update)
+    window.addEventListener('scroll', clearCanvasRect, { passive: true })
+    window.addEventListener('resize', clearCanvasRect, { passive: true })
     return () => {
       observer.disconnect()
       document.removeEventListener('visibilitychange', update)
+      window.removeEventListener('scroll', clearCanvasRect)
+      window.removeEventListener('resize', clearCanvasRect)
     }
   }, [])
 
@@ -1464,13 +1495,14 @@ const HeroStage = () => {
     pointerX.set((event.clientX / window.innerWidth) * 2 - 1)
     pointerY.set((event.clientY / window.innerHeight) * 2 - 1)
 
-    if (!spotActive || !canvasRef.current) return
-    const rect = canvasRef.current.getBoundingClientRect()
+    if (!(composition && spotReady) || !canvasRef.current) return
+    const rect = canvasRectRef.current ?? (canvasRectRef.current = canvasRef.current.getBoundingClientRect())
     const x = event.clientX - rect.left
     const y = event.clientY - rect.top
 
     if (!spotOpenRef.current) {
       spotOpenRef.current = true
+      setSpotVisible(true)
       if (spotRadius.get() < 1) {
         spotCentreX.jump(x)
         spotCentreY.jump(y)
@@ -1484,8 +1516,11 @@ const HeroStage = () => {
   const handlePointerLeave = () => {
     pointerX.set(0)
     pointerY.set(0)
+    canvasRectRef.current = null
     spotOpenRef.current = false
-    animate(spotRadius, 0, { duration: 0.45, ease: EASE })
+    animate(spotRadius, 0, { duration: 0.45, ease: EASE }).then(() => {
+      if (!spotOpenRef.current) setSpotVisible(false)
+    })
   }
 
   return (
@@ -1506,7 +1541,7 @@ const HeroStage = () => {
           <m.div ref={canvasRef} className="ea-canvas" style={spotStyle}>
             <div className="ea-figure">
               <div
-                className="ea-layer ea-layer-name ea-layer-base"
+                className={cn('ea-layer ea-layer-name', spotActive && 'ea-layer-base')}
                 style={activeLayer === 'back' ? { zIndex: 3 } : undefined}
               >
                 <h1
@@ -1599,7 +1634,7 @@ const HeroStage = () => {
               )}
 
               <div
-                className="ea-layer ea-layer-portrait ea-layer-base"
+                className={cn('ea-layer ea-layer-portrait', spotActive && 'ea-layer-base')}
                 style={activeLayer === 'back' ? { zIndex: 1 } : undefined}
               >
                 {IMAGES.portrait && (

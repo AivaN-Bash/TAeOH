@@ -67,7 +67,7 @@ export function PageNavbar({
   }
 
   return (
-    <header className="sticky top-0 z-40 w-full border-b border-[#1d1d1f]/[0.08] bg-[#f5f5f7]/85 backdrop-blur-xl lg:static lg:bg-[#f5f5f7] lg:backdrop-blur-none">
+    <header className="sticky top-0 z-40 w-full border-b border-[#1d1d1f]/[0.08] bg-[#f5f5f7]/96 lg:static lg:bg-[#f5f5f7]">
       <div className="mx-auto flex h-14 w-[min(100%-32px,1440px)] items-center justify-between gap-2 sm:w-[min(100%-48px,1440px)] lg:grid lg:h-[76px] lg:w-[min(100%-80px,1440px)] lg:grid-cols-[1fr_auto_1fr] lg:items-center">
         {/* Brand */}
         <button

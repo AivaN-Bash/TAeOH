@@ -291,16 +291,16 @@ const STATUS_VISUAL: Record<
     stamp: 'SOLD OUT',
     centered: true,
     imgClass: 'scale-[1.01] grayscale opacity-40 brightness-90',
-    scrimClass: 'bg-[#16151a]/42 backdrop-blur-[1.5px]',
-    frameClass: 'border-white/90 bg-[#1d1d1f]/85 text-white shadow-[4px_4px_0px_#a288c7]',
+    scrimClass: 'bg-[#16151a]/48',
+    frameClass: 'border-white/90 bg-[#1d1d1f]/92 text-white shadow-[4px_4px_0px_#a288c7]',
     pillClass: 'bg-[#1d1d1f]/8 text-[#6e6e73]',
   },
   COMING_SOON: {
     stamp: 'COMING SOON',
     centered: true,
-    imgClass: 'scale-[1.02] opacity-60 saturate-75 blur-[1.5px]',
-    scrimClass: 'bg-[#2a2138]/38 backdrop-blur-[2px]',
-    frameClass: 'border-[#d4c4ec] bg-[#1d1d1f]/82 text-[#f2eef8] shadow-[4px_4px_0px_#9da8e8]',
+    imgClass: 'scale-[1.02] opacity-55 saturate-75',
+    scrimClass: 'bg-[#2a2138]/44',
+    frameClass: 'border-[#d4c4ec] bg-[#1d1d1f]/92 text-[#f2eef8] shadow-[4px_4px_0px_#9da8e8]',
     pillClass: 'bg-[#ece9f9] text-[#5c64b0]',
   },
   PRE_ORDER: {
@@ -1032,7 +1032,7 @@ export function MerchSection({
                         >
                           <span
                             className={cn(
-                              'font-impact inline-flex -skew-x-6 items-center rounded-xl border-2 px-6 py-2 text-[clamp(24px,3.8vw,34px)] leading-none tracking-[0.08em] uppercase backdrop-blur-md',
+                              'font-impact inline-flex -skew-x-6 items-center rounded-xl border-2 px-6 py-2 text-[clamp(24px,3.8vw,34px)] leading-none tracking-[0.08em] uppercase',
                               visual.frameClass
                             )}
                           >
@@ -1053,7 +1053,7 @@ export function MerchSection({
                       ) : (
                         <span
                           className={cn(
-                            'font-impact pointer-events-none absolute top-3.5 left-4 inline-flex -skew-x-6 items-center rounded-xl border-2 px-4 py-1.5 text-[17px] leading-none tracking-[0.07em] uppercase backdrop-blur-md sm:top-4 sm:left-5 sm:px-4.5 sm:py-2 sm:text-[21px]',
+                            'font-impact pointer-events-none absolute top-3.5 left-4 inline-flex -skew-x-6 items-center rounded-xl border-2 px-4 py-1.5 text-[17px] leading-none tracking-[0.07em] uppercase sm:top-4 sm:left-5 sm:px-4.5 sm:py-2 sm:text-[21px]',
                             visual.frameClass
                           )}
                         >

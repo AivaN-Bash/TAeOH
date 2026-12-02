@@ -47,6 +47,14 @@ body {
   -webkit-tap-highlight-color: transparent;
 }
 
+/* Skip layout/paint for off-screen heavy sections until near viewport */
+#songs,
+#merch,
+#schedule {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 760px;
+}
+
 /* Keep horizontal snap carousels buttery smooth on mobile */
 .snap-x {
   touch-action: pan-x pan-y;
