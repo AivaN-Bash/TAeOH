@@ -1423,7 +1423,7 @@ const HeroStage = () => {
   const spotRadiusVar = useMotionTemplate`${spotRadius}px`
 
   const { delays, spotlight } = MOTION
-  const depthActive = finePointer && !reduceMotion && !modelEditing
+  const depthActive = finePointer && !reduceMotion && !modelEditing && onScreen
   const spotActive = depthActive && composition && spotReady
   const started = opened || prefersReduced
   const cursorActive = finePointer && composition && !prefersReduced && !modelEditing

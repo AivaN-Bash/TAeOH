@@ -796,10 +796,10 @@ export function UpcomingEventsSection({
       id="upcoming-events"
       className="relative overflow-hidden bg-[#f5f5f7] py-16 text-[#1d1d1f] sm:py-22"
     >
-      {/* Sleek flowing prism glow edge separating Hero and Upcoming Events */}
-      <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 z-20 w-full">
-        <div className="animate-prism h-[4px] w-full bg-[linear-gradient(90deg,#8d72b5,#a288c7,#8b9ae8,#d99bc9,#8d72b5)] bg-[length:220%_100%]" />
-        <div className="animate-prism absolute top-0 left-1/2 h-6 w-4/5 -translate-x-1/2 rounded-full bg-[linear-gradient(90deg,#8d72b5,#a288c7,#8b9ae8,#d99bc9,#8d72b5)] bg-[length:220%_100%] opacity-55 blur-xl" />
+      {/* Sleek flowing prism glow edge separating Hero and Upcoming Events (GPU-composited) */}
+      <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 z-20 w-full overflow-hidden">
+        <div className="animate-prism h-[4px] w-[200%] bg-[linear-gradient(90deg,#8d72b5,#a288c7,#8b9ae8,#d99bc9,#8d72b5,#a288c7,#8b9ae8,#d99bc9,#8d72b5)]" />
+        <div className="absolute top-0 left-1/2 h-5 w-4/5 -translate-x-1/2 rounded-full bg-[linear-gradient(90deg,#8d72b5,#a288c7,#8b9ae8,#d99bc9,#8d72b5)] opacity-45 blur-lg" />
       </div>
 
       {/* Subtle Apple Dot Grid Backdrop */}

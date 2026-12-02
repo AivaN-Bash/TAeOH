@@ -80,10 +80,10 @@ const PLATFORMS = [
 export function BrandStrip({ onNavigate }: BrandStripProps) {
   return (
     <footer className="relative overflow-hidden bg-[#0b0b0c] text-[#f5f5f7]">
-      {/* Sleek flowing prism glow edge along the top of the footer */}
-      <div aria-hidden="true" className="pointer-events-none relative w-full">
-        <div className="animate-prism h-[2px] w-full bg-[linear-gradient(90deg,#a288c7,#9da8e8,#d4c4ec,#e5b8dc,#a288c7)] bg-[length:220%_100%]" />
-        <div className="animate-prism absolute top-0 left-1/2 h-5 w-4/5 -translate-x-1/2 rounded-full bg-[linear-gradient(90deg,#a288c7,#9da8e8,#d4c4ec,#e5b8dc,#a288c7)] bg-[length:220%_100%] opacity-45 blur-xl" />
+      {/* Sleek flowing prism glow edge along the top of the footer (GPU-composited) */}
+      <div aria-hidden="true" className="pointer-events-none relative w-full overflow-hidden">
+        <div className="animate-prism h-[2px] w-[200%] bg-[linear-gradient(90deg,#a288c7,#9da8e8,#d4c4ec,#e5b8dc,#a288c7,#9da8e8,#d4c4ec,#e5b8dc,#a288c7)]" />
+        <div className="absolute top-0 left-1/2 h-4 w-4/5 -translate-x-1/2 rounded-full bg-[linear-gradient(90deg,#a288c7,#9da8e8,#d4c4ec,#e5b8dc,#a288c7)] opacity-40 blur-lg" />
       </div>
 
       {/* Symmetrical equal-width 6-column icon grid (3x2 on mobile, 6x1 on sm+) */}
