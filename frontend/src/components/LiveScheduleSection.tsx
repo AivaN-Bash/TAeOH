@@ -189,7 +189,7 @@ export function LiveScheduleSection({
               <h2 className="font-impact text-[clamp(32px,5vw,50px)] leading-none tracking-[0.015em] text-[#1d1d1f] uppercase [text-shadow:0.04em_0.04em_0_#a288c7]">
                 {siteCopy.scheduleTitle}
               </h2>
-              <span className="font-script inline-block -rotate-3 bg-gradient-to-r from-[#6d3fc4] via-[#8552d9] to-[#5e6fe0] bg-clip-text py-0.5 pr-1.5 pl-1 text-[clamp(22px,3vw,29px)] leading-none font-bold text-transparent drop-shadow-[0_1.5px_0_rgba(255,255,255,0.95)] select-none">
+              <span className="font-script inline-block -rotate-3 pl-1 text-[clamp(22px,3vw,29px)] leading-none font-bold text-[#6d3fc4] select-none [text-shadow:0_1px_0_rgba(255,255,255,0.9)]">
                 On Air · Starlight Calendar
               </span>
             </div>
