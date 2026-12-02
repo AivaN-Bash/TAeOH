@@ -1546,9 +1546,9 @@ const HeroStage = () => {
                         <m.span
                           aria-hidden
                           initial={{ opacity: 0, rotate: -10, y: 6 }}
-                          animate={started ? { opacity: 0.92, rotate: -6, y: 0 } : undefined}
+                          animate={started ? { opacity: 1, rotate: -6, y: 0 } : undefined}
                           transition={reveal(reduceMotion, delays.first + 0.48, 0.7)}
-                          className="font-script pointer-events-none absolute right-[0.04em] -bottom-[0.22em] z-10 text-[0.23em] leading-none font-bold tracking-normal text-[#6f5894] normal-case select-none [text-shadow:0_2px_10px_rgba(255,255,255,0.94),0_0_2px_rgba(255,255,255,0.96)]"
+                          className="font-script pointer-events-none absolute right-[0.04em] -bottom-[0.22em] z-10 text-[0.23em] leading-none font-bold tracking-normal text-[#1d1d1f] normal-case select-none [text-shadow:0_2px_0_rgba(255,255,255,0.96),0_0_12px_rgba(255,255,255,0.92)]"
                         >
                           TAeOH テオ
                         </m.span>
@@ -1590,14 +1590,22 @@ const HeroStage = () => {
                   style={activeLayer === 'back' ? { zIndex: 3 } : undefined}
                 >
                   <div className="ea-name font-ea-display font-extrabold uppercase">
-                    <m.span className="ea-name-first ea-ink-first" style={{ x: firstX, y: firstY }}>
+                    <m.span className="ea-name-first" style={{ x: firstX, y: firstY, textShadow: 'none' }}>
                       <span
-                        className="inline-block origin-center"
+                        className="relative inline-block origin-center"
                         style={{
                           transform: `translate3d(${activeW1X * coordScale}px, ${activeW1Y * coordScale}px, 0) scale(${activeW1Z})`,
                         }}
                       >
-                        {NAME.first}
+                        <span className="ea-ink-first">{NAME.first}</span>
+                        {!modelEditing && (
+                          <span
+                            aria-hidden
+                            className="font-script pointer-events-none absolute right-[0.04em] -bottom-[0.22em] z-10 -rotate-6 text-[0.23em] leading-none font-bold tracking-normal text-[#4c3473] normal-case select-none [text-shadow:0_2px_0_rgba(255,255,255,0.96),0_0_12px_rgba(255,255,255,0.92)]"
+                          >
+                            TAeOH テオ
+                          </span>
+                        )}
                       </span>
                     </m.span>
                     <m.span className="ea-name-last ea-ink-last" style={{ x: lastX, y: lastY }}>
