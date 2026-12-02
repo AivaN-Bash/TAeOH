@@ -22,6 +22,7 @@
   --font-impact: 'Anton', 'Kanit', Impact, ui-sans-serif, sans-serif;
   --font-display: 'Syne', 'Kanit', ui-sans-serif, system-ui, sans-serif;
   --font-serif-editorial: 'Instrument Serif', 'Kanit', Georgia, serif;
+  --font-script: 'Caveat', 'Kanit', cursive;
   --font-sans: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Kanit', 'Noto Sans Thai', 'Helvetica Neue', system-ui, sans-serif;
   --font-mono: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Kanit', 'Noto Sans Thai', system-ui, sans-serif;
 }
@@ -76,8 +77,20 @@ a {
   font-family: var(--font-serif-editorial);
 }
 
+.font-script {
+  font-family: var(--font-script);
+}
+
 .font-mono-tech {
   font-family: var(--font-mono);
+}
+
+.taeoh-colophon-ticks {
+  background-image: repeating-linear-gradient(
+    -55deg,
+    rgba(162, 136, 199, 0.42) 0 2px,
+    transparent 2px 7px
+  );
 }
 
 @keyframes prism-flow {

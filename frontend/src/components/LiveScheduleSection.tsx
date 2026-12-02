@@ -182,13 +182,16 @@ export function LiveScheduleSection({
                 Edit Heading Text
               </button>
             )}
-            <div className="flex items-center gap-2.5">
+            <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
               <span className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-white text-[#6f5894] shadow-xs">
                 <CalendarIcon className="h-4 w-4" />
               </span>
               <h2 className="font-impact text-[clamp(32px,5vw,50px)] leading-none tracking-[0.015em] text-[#1d1d1f] uppercase [text-shadow:0.04em_0.04em_0_#a288c7]">
                 {siteCopy.scheduleTitle}
               </h2>
+              <span className="font-script inline-block -rotate-3 pl-1 text-[clamp(22px,3vw,28px)] leading-none font-bold text-[#6f5894] select-none">
+                On Air · Starlight Calendar
+              </span>
             </div>
             <p className="mt-2 text-[13px] leading-relaxed text-[#6e6e73] sm:text-[14px]">
               {calendarEditing
