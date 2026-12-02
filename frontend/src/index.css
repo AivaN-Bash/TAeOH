@@ -89,61 +89,52 @@ a {
   font-family: var(--font-script);
 }
 
-@keyframes script-gleam {
-  0%,
-  12% {
-    transform: translate3d(-120%, 0, 0);
+@keyframes script-prism-flow {
+  0% {
+    background-position: 0% 50%;
   }
-  58%,
   100% {
-    transform: translate3d(260%, 0, 0);
+    background-position: 200% 50%;
   }
 }
 
-.script-prism-track,
-.script-prism-track-on-purple {
-  position: relative;
-  display: block;
-  width: 100%;
-  height: 2.5px;
-  margin-top: 3px;
-  border-radius: 9999px;
-  overflow: hidden;
+/* Flowing TAeOH prism gradient typography (rose -> violet -> sky-periwinkle) for light/lavender sections */
+.script-prism-text {
+  background-image: linear-gradient(
+    90deg,
+    #c94b8c 0%,
+    #7848e8 28%,
+    #4882e8 56%,
+    #9554d4 80%,
+    #c94b8c 100%
+  );
+  background-size: 200% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: script-prism-flow 6.5s linear infinite;
 }
 
-.script-prism-track {
-  background: linear-gradient(90deg, rgba(109, 63, 196, 0.18), rgba(157, 168, 232, 0.34), rgba(217, 155, 201, 0.22));
-}
-
-.script-prism-track::after {
-  content: "";
-  position: absolute;
-  inset: 0 auto 0 0;
-  width: 44%;
-  border-radius: 9999px;
-  background: linear-gradient(90deg, transparent, #8d72b5, #ffffff, #8b9ae8, transparent);
-  will-change: transform;
-  animation: script-gleam 4.4s ease-in-out infinite;
-}
-
-.script-prism-track-on-purple {
-  background: linear-gradient(90deg, rgba(255, 255, 255, 0.18), rgba(242, 238, 248, 0.36), rgba(255, 255, 255, 0.16));
-}
-
-.script-prism-track-on-purple::after {
-  content: "";
-  position: absolute;
-  inset: 0 auto 0 0;
-  width: 44%;
-  border-radius: 9999px;
-  background: linear-gradient(90deg, transparent, #f3ebff, #ffffff, #d4c4ec, transparent);
-  will-change: transform;
-  animation: script-gleam 4.4s ease-in-out infinite;
+/* Luminous pastel prism gradient typography for the #a288c7 Songs banner */
+.script-prism-text-light {
+  background-image: linear-gradient(
+    90deg,
+    #ffffff 0%,
+    #ffd0ea 28%,
+    #c8e5ff 56%,
+    #f1e5ff 80%,
+    #ffffff 100%
+  );
+  background-size: 200% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: script-prism-flow 6.5s linear infinite;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .script-prism-track::after,
-  .script-prism-track-on-purple::after {
+  .script-prism-text,
+  .script-prism-text-light {
     animation: none;
   }
 }

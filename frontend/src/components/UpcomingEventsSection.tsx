@@ -822,9 +822,8 @@ export function UpcomingEventsSection({
               <h2 className="font-impact text-[clamp(34px,5.5vw,58px)] leading-[0.92] tracking-[0.015em] text-[#1d1d1f] uppercase [text-shadow:0.04em_0.04em_0_#a288c7]">
                 {siteCopy.upcomingTitle}
               </h2>
-              <span className="font-script inline-flex rotate-0 flex-col text-[21px] leading-none font-bold text-[#6d3fc4] select-none [text-shadow:0_1px_0_rgba(255,255,255,0.9)] sm:-rotate-3 sm:text-[clamp(23px,3.2vw,31px)]">
-                <span>{events.length > 0 ? `Live Countdowns · ${events.length} Active` : 'Live Countdowns'}</span>
-                <span aria-hidden className="script-prism-track" />
+              <span className="font-script script-prism-text inline-block rotate-0 pr-1 text-[21px] leading-tight font-bold select-none sm:-rotate-3 sm:text-[clamp(23px,3.2vw,31px)]">
+                {events.length > 0 ? `Live Countdowns · ${events.length} Active` : 'Live Countdowns'}
               </span>
             </div>
             <p className="mt-2 text-[13.5px] leading-relaxed text-[#6e6e73] sm:text-[14.5px]">
