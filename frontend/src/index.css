@@ -85,14 +85,6 @@ a {
   font-family: var(--font-mono);
 }
 
-.taeoh-colophon-ticks {
-  background-image: repeating-linear-gradient(
-    -55deg,
-    rgba(162, 136, 199, 0.42) 0 2px,
-    transparent 2px 7px
-  );
-}
-
 @keyframes prism-flow {
   0% {
     background-position: 0% 50%;

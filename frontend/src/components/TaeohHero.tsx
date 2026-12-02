@@ -873,16 +873,11 @@ const StarlightLetter = () => {
               exit={{ opacity: 0, transform: 'translateY(40px) scale(0.94) rotate(-1.4deg)' }}
               transition={swap}
             >
-              <p className="ea-letter-eyebrow">
-                <span className="ea-letter-eyebrow-dot" aria-hidden />
-                {LETTER.eyebrow}
-              </p>
+              <p className="ea-letter-eyebrow">{LETTER.eyebrow}</p>
               <span className={cn('ea-letter-stamp', finished && 'is-ready', stage === 'pressing' && 'is-pressed')}>
                 {LETTER.stamp}
               </span>
-              <p className="ea-letter-greeting">
-                <span className="ea-letter-greeting-hl">{LETTER.greeting}</span>
-              </p>
+              <p className="ea-letter-greeting">{LETTER.greeting}</p>
               <p className="ea-letter-field ea-letter-read">
                 {shown}
                 {stage === 'typing' && !reduceMotion && <span className="ea-letter-caret" />}
@@ -1542,17 +1537,6 @@ const HeroStage = () => {
                         </span>
                       )}
                       <MaskedWord text={NAME.first} delay={delays.first} from="below" />
-                      {!modelEditing && (
-                        <m.span
-                          aria-hidden
-                          initial={{ opacity: 0, rotate: -10, y: 6 }}
-                          animate={started ? { opacity: 1, rotate: -6, y: 0 } : undefined}
-                          transition={reveal(reduceMotion, delays.first + 0.48, 0.7)}
-                          className="font-script pointer-events-none absolute -top-[0.44em] right-[0.04em] z-10 text-[0.34em] leading-none font-bold tracking-normal text-[#1d1d1f] normal-case select-none [text-shadow:0_2px_0_rgba(255,255,255,0.96),0_0_12px_rgba(255,255,255,0.92)] lg:top-auto lg:-bottom-[0.22em] lg:text-[0.23em]"
-                        >
-                          TAeOH テオ
-                        </m.span>
-                      )}
                     </span>
                   </m.span>
                   <m.span
@@ -1590,22 +1574,14 @@ const HeroStage = () => {
                   style={activeLayer === 'back' ? { zIndex: 3 } : undefined}
                 >
                   <div className="ea-name font-ea-display font-extrabold uppercase">
-                    <m.span className="ea-name-first" style={{ x: firstX, y: firstY, textShadow: 'none' }}>
+                    <m.span className="ea-name-first ea-ink-first" style={{ x: firstX, y: firstY }}>
                       <span
-                        className="relative inline-block origin-center"
+                        className="inline-block origin-center"
                         style={{
                           transform: `translate3d(${activeW1X * coordScale}px, ${activeW1Y * coordScale}px, 0) scale(${activeW1Z})`,
                         }}
                       >
-                        <span className="ea-ink-first">{NAME.first}</span>
-                        {!modelEditing && (
-                          <span
-                            aria-hidden
-                            className="font-script pointer-events-none absolute -top-[0.44em] right-[0.04em] z-10 -rotate-6 text-[0.34em] leading-none font-bold tracking-normal text-[#4c3473] normal-case select-none [text-shadow:0_2px_0_rgba(255,255,255,0.96),0_0_12px_rgba(255,255,255,0.92)] lg:top-auto lg:-bottom-[0.22em] lg:text-[0.23em]"
-                          >
-                            TAeOH テオ
-                          </span>
-                        )}
+                        {NAME.first}
                       </span>
                     </m.span>
                     <m.span className="ea-name-last ea-ink-last" style={{ x: lastX, y: lastY }}>
@@ -1931,30 +1907,6 @@ const HeroStage = () => {
             <SocialLinks />
           </m.div>
         </div>
-
-        {/* Minimal Music-Magazine Colophon Micro-Strip */}
-        <div
-          aria-hidden
-          className="relative z-10 border-t border-[#1d1d1f]/10 bg-white/55 backdrop-blur-md"
-        >
-          <div className="ea-wrap flex h-9 items-center justify-between gap-3 text-[10px] font-semibold tracking-[0.16em] text-[#6e6e73] uppercase select-none">
-            <div className="flex items-center gap-2">
-              <span className="rounded bg-[#1d1d1f] px-1.5 py-0.5 text-[9.5px] font-bold tracking-[0.14em] text-white">
-                TAeOH
-              </span>
-              <span className="truncate text-[#1d1d1f]/75">THE MUSIC ARCHIVE</span>
-            </div>
-
-            <div className="taeoh-colophon-ticks hidden h-2.5 flex-1 max-w-[320px] rounded-full sm:block" />
-
-            <div className="flex shrink-0 items-center gap-2 font-mono tabular-nums">
-              <span className="hidden text-[#6f5894] sm:inline">STARLIGHT</span>
-              <span className="rounded border border-[#a288c7]/45 bg-[#f2eef8] px-1.5 py-0.5 text-[9.5px] font-bold text-[#6f5894]">
-                VOL. 01
-              </span>
-            </div>
-          </div>
-        </div>
       </IntroContext.Provider>
     </section>
   )
@@ -1997,20 +1949,6 @@ const HERO_CSS = `
   container-type: inline-size;
   min-height: calc(100svh - var(--ea-nav-h));
   overflow: clip;
-  background:
-    radial-gradient(64% 58% at 50% 24%, rgba(162, 136, 199, 0.22) 0%, rgba(157, 168, 232, 0.14) 44%, rgba(245, 245, 247, 0) 76%),
-    linear-gradient(180deg, #eae4f6 0%, #f1edf9 38%, #f5f5f7 86%, #f5f5f7 100%);
-}
-.ea-hero::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  z-index: 0;
-  background-image: radial-gradient(rgba(111, 88, 148, 0.12) 1px, transparent 1.25px);
-  background-size: 18px 18px;
-  mask-image: radial-gradient(ellipse 72% 58% at 50% 22%, #000 0%, rgba(0, 0, 0, 0.45) 55%, transparent 100%);
-  -webkit-mask-image: radial-gradient(ellipse 72% 58% at 50% 22%, #000 0%, rgba(0, 0, 0, 0.45) 55%, transparent 100%);
 }
 @media (min-width: 640px) { .ea-hero { --ea-gutter: 24px; } }
 @media (min-width: 1024px) { .ea-hero { --ea-gutter: 40px; } }
@@ -2102,7 +2040,7 @@ const HERO_CSS = `
   .ea-cta:not(:disabled):hover .ea-cta-arrow-in { transform: translate(0, 0); }
 }
 
-.ea-stage { position: relative; z-index: 1; padding-block: 16px 44px; }
+.ea-stage { padding-block: 16px 44px; }
 .ea-canvas {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -2116,7 +2054,7 @@ const HERO_CSS = `
 .ea-ink-last { color: var(--color-ea-ink); }
 .ea-ink-portrait { filter: url(#ea-ink-duotone); }
 
-.ea-name { position: relative; display: flex; flex-direction: column; gap: 4px; line-height: 0.92; --ea-mask-top: 0.015em; --ea-mask-bottom: 0.015em; padding-top: 24px; }
+.ea-name { position: relative; display: flex; flex-direction: column; line-height: 0.9; --ea-mask-top: 0.015em; --ea-mask-bottom: 0.015em; padding-top: 8px; }
 .ea-name-first, .ea-name-last { letter-spacing: -0.025em; }
 .ea-letter-mask { clip-path: inset(var(--ea-mask-top) -0.25em var(--ea-mask-bottom) -0.25em); }
 
@@ -2127,11 +2065,10 @@ const HERO_CSS = `
   content: '';
   display: block;
   width: 100%;
-  height: 78cqw;
-  margin: 6cqw 0 0;
+  height: 76cqw;
+  margin: 4cqw 0 0;
   border-radius: 24px;
-  border-bottom: 1.5px solid rgba(162, 136, 199, 0.28);
-  background: radial-gradient(78% 72% at 50% 45%, rgba(255, 255, 255, 0.85) 0%, rgba(242, 238, 248, 0.45) 68%, rgba(242, 238, 248, 0) 100%);
+  background: linear-gradient(180deg, #f2eef8 0%, #e9e2f4 100%);
 }
 .ea-portrait {
   position: absolute;
@@ -2173,13 +2110,11 @@ const HERO_CSS = `
 .ea-letter-sheet {
   padding: 24px 22px 18px;
   border-radius: 10px;
-  background: linear-gradient(180deg, #ffffff 0%, #fcfbfe 100%);
+  background: #ffffff;
   border: 1.5px solid #1d1d1f;
-  border-top: 3.5px solid var(--color-ea-accent);
   box-shadow: 6px 6px 0px #1d1d1f, 0 18px 38px -18px rgba(29, 29, 31, 0.22);
 }
-.ea-letter-eyebrow { display: inline-flex; align-items: center; gap: 7px; padding-right: 64px; color: #6f5894; font-size: 11px; font-weight: 700; letter-spacing: 0.22em; text-transform: uppercase; }
-.ea-letter-eyebrow-dot { width: 6px; height: 6px; border-radius: 999px; background: var(--color-ea-accent); flex-shrink: 0; }
+.ea-letter-eyebrow { padding-right: 64px; color: var(--color-ea-muted); font-size: 11px; font-weight: 600; letter-spacing: 0.24em; text-transform: uppercase; }
 .ea-letter-stamp {
   position: absolute; top: 14px; right: 14px; display: grid; place-items: center;
   width: 76px; height: 76px; padding: 0 0 0 0.16em;
@@ -2191,12 +2126,7 @@ const HERO_CSS = `
 }
 .ea-letter-stamp.is-ready { opacity: 1; }
 .ea-letter-stamp.is-pressed { background: var(--color-ea-accent); color: var(--color-ea-page); transform: rotate(0deg) scale(0.86); }
-.ea-letter-greeting { display: block; margin-top: 18px; color: var(--color-ea-ink); font-family: var(--font-ea-mono); font-size: 16px; font-weight: 600; }
-.ea-letter-greeting-hl {
-  background: linear-gradient(transparent 60%, rgba(162, 136, 199, 0.24) 60% 94%, transparent 94%);
-  padding-inline: 2px;
-  border-radius: 2px;
-}
+.ea-letter-greeting { display: block; margin-top: 20px; color: var(--color-ea-ink); font-family: var(--font-ea-mono); font-size: 16px; }
 .ea-letter-field { flex: 1; width: 100%; min-height: 84px; margin-top: 6px; color: var(--color-ea-ink); font-family: var(--font-ea-mono); font-size: 15.5px; line-height: 1.65; }
 .ea-letter-read { white-space: pre-wrap; }
 .ea-letter-caret { display: inline-block; width: 0.55em; height: 1.1em; margin-left: 2px; background: var(--color-ea-accent); vertical-align: -0.2em; animation: ea-caret 1s steps(2, jump-none) infinite; }
@@ -2241,7 +2171,7 @@ const HERO_CSS = `
 .ea-postmark-date { font-family: var(--font-ea-mono); font-weight: 400; letter-spacing: 0.04em; }
 
 @media (min-width: 1024px) and (min-aspect-ratio: 5/4) {
-  .ea-hero { display: grid; grid-template-rows: 1fr auto; }
+  .ea-hero { display: grid; grid-template-rows: 1fr; }
   .ea-stage { position: relative; min-height: calc(var(--ea-w) * 621 / 1600 + 40px); padding: 0; }
   .ea-canvas {
     --ea-u: max(min(100cqw / 1280, (100cqh - 40px) / 621), 100cqw / 1600);
@@ -2267,7 +2197,7 @@ const HERO_CSS = `
     --ea-spot: radial-gradient(circle var(--ea-spot-r, 0px) at var(--ea-spot-x, 0px) var(--ea-spot-y, 0px), #000 calc(var(--ea-spot-r, 0px) + 1px), transparent calc(var(--ea-spot-r, 0px) + 2px));
     mask-image: var(--ea-spot); -webkit-mask-image: var(--ea-spot);
   }
-  .ea-name { --ea-mask-top: 0.115em; --ea-mask-bottom: 0.115em; position: static; display: block; gap: 0; padding-top: 0; line-height: 1; }
+  .ea-name { --ea-mask-top: 0.115em; --ea-mask-bottom: 0.115em; position: static; display: block; line-height: 1; }
   .ea-name-first, .ea-name-last { position: absolute; white-space: nowrap; }
   .ea-name-first { top: calc(var(--ea-top) - 0.06em); left: -0.02em; margin: 0; font-size: calc(166 * var(--ea-u)); letter-spacing: -0.035em; }
   .ea-name-last { top: calc(var(--ea-last-top) - 0.06em); right: calc(18 * var(--ea-u)); margin: 0; font-size: calc(150 * var(--ea-u)); letter-spacing: -0.03em; }
