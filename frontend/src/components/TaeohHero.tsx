@@ -1548,7 +1548,7 @@ const HeroStage = () => {
                           initial={{ opacity: 0, rotate: -10, y: 6 }}
                           animate={started ? { opacity: 1, rotate: -6, y: 0 } : undefined}
                           transition={reveal(reduceMotion, delays.first + 0.48, 0.7)}
-                          className="font-script pointer-events-none absolute right-[0.04em] -bottom-[0.22em] z-10 text-[0.23em] leading-none font-bold tracking-normal text-[#1d1d1f] normal-case select-none [text-shadow:0_2px_0_rgba(255,255,255,0.96),0_0_12px_rgba(255,255,255,0.92)]"
+                          className="font-script pointer-events-none absolute -top-[0.44em] right-[0.04em] z-10 text-[0.34em] leading-none font-bold tracking-normal text-[#1d1d1f] normal-case select-none [text-shadow:0_2px_0_rgba(255,255,255,0.96),0_0_12px_rgba(255,255,255,0.92)] lg:top-auto lg:-bottom-[0.22em] lg:text-[0.23em]"
                         >
                           TAeOH テオ
                         </m.span>
@@ -1601,7 +1601,7 @@ const HeroStage = () => {
                         {!modelEditing && (
                           <span
                             aria-hidden
-                            className="font-script pointer-events-none absolute right-[0.04em] -bottom-[0.22em] z-10 -rotate-6 text-[0.23em] leading-none font-bold tracking-normal text-[#4c3473] normal-case select-none [text-shadow:0_2px_0_rgba(255,255,255,0.96),0_0_12px_rgba(255,255,255,0.92)]"
+                            className="font-script pointer-events-none absolute -top-[0.44em] right-[0.04em] z-10 -rotate-6 text-[0.34em] leading-none font-bold tracking-normal text-[#4c3473] normal-case select-none [text-shadow:0_2px_0_rgba(255,255,255,0.96),0_0_12px_rgba(255,255,255,0.92)] lg:top-auto lg:-bottom-[0.22em] lg:text-[0.23em]"
                           >
                             TAeOH テオ
                           </span>
@@ -2116,7 +2116,7 @@ const HERO_CSS = `
 .ea-ink-last { color: var(--color-ea-ink); }
 .ea-ink-portrait { filter: url(#ea-ink-duotone); }
 
-.ea-name { position: relative; display: flex; flex-direction: column; line-height: 0.9; --ea-mask-top: 0.015em; --ea-mask-bottom: 0.015em; padding-top: 8px; }
+.ea-name { position: relative; display: flex; flex-direction: column; gap: 4px; line-height: 0.92; --ea-mask-top: 0.015em; --ea-mask-bottom: 0.015em; padding-top: 24px; }
 .ea-name-first, .ea-name-last { letter-spacing: -0.025em; }
 .ea-letter-mask { clip-path: inset(var(--ea-mask-top) -0.25em var(--ea-mask-bottom) -0.25em); }
 
@@ -2127,11 +2127,11 @@ const HERO_CSS = `
   content: '';
   display: block;
   width: 100%;
-  height: 76cqw;
-  margin: 4cqw 0 0;
+  height: 78cqw;
+  margin: 6cqw 0 0;
   border-radius: 24px;
-  border: 1px solid rgba(162, 136, 199, 0.24);
-  background: linear-gradient(180deg, #e5dcf5 0%, #efeaf9 56%, #f5f5f7 100%);
+  border-bottom: 1.5px solid rgba(162, 136, 199, 0.28);
+  background: radial-gradient(78% 72% at 50% 45%, rgba(255, 255, 255, 0.85) 0%, rgba(242, 238, 248, 0.45) 68%, rgba(242, 238, 248, 0) 100%);
 }
 .ea-portrait {
   position: absolute;
@@ -2267,7 +2267,7 @@ const HERO_CSS = `
     --ea-spot: radial-gradient(circle var(--ea-spot-r, 0px) at var(--ea-spot-x, 0px) var(--ea-spot-y, 0px), #000 calc(var(--ea-spot-r, 0px) + 1px), transparent calc(var(--ea-spot-r, 0px) + 2px));
     mask-image: var(--ea-spot); -webkit-mask-image: var(--ea-spot);
   }
-  .ea-name { --ea-mask-top: 0.115em; --ea-mask-bottom: 0.115em; position: static; display: block; line-height: 1; }
+  .ea-name { --ea-mask-top: 0.115em; --ea-mask-bottom: 0.115em; position: static; display: block; gap: 0; padding-top: 0; line-height: 1; }
   .ea-name-first, .ea-name-last { position: absolute; white-space: nowrap; }
   .ea-name-first { top: calc(var(--ea-top) - 0.06em); left: -0.02em; margin: 0; font-size: calc(166 * var(--ea-u)); letter-spacing: -0.035em; }
   .ea-name-last { top: calc(var(--ea-last-top) - 0.06em); right: calc(18 * var(--ea-u)); margin: 0; font-size: calc(150 * var(--ea-u)); letter-spacing: -0.03em; }
