@@ -210,16 +210,8 @@ export function SongsSection({
               <h2 className="font-impact text-[clamp(44px,7vw,92px)] leading-[0.9] tracking-[0.01em] uppercase [text-shadow:0.06em_0.06em_0_#1d1d1f,0_10px_22px_rgba(29,29,31,0.28)]">
                 {mode === 'home' ? siteCopy.homeSongsTitle : siteCopy.pageSongsTitle}
               </h2>
-              <span className="font-script relative inline-block rotate-0 pr-1 text-[23px] leading-tight font-bold select-none sm:-rotate-3 sm:text-[clamp(25px,3.6vw,35px)]">
-                <span
-                  aria-hidden="true"
-                  className="pointer-events-none absolute top-[1.5px] left-[1.5px] whitespace-nowrap text-[#1d1d1f]"
-                >
-                  Curated · {totalCount ?? songs.length} Tracks
-                </span>
-                <span className="script-prism-text-light relative whitespace-nowrap">
-                  Curated · {totalCount ?? songs.length} Tracks
-                </span>
+              <span className="font-script script-prism-text-light inline-block rotate-0 pr-1 text-[23px] leading-tight font-bold select-none sm:-rotate-3 sm:text-[clamp(25px,3.6vw,35px)]">
+                Curated · {totalCount ?? songs.length} Tracks
               </span>
             </div>
           </div>

@@ -115,21 +115,21 @@ a {
   animation: script-prism-flow 6.5s linear infinite;
 }
 
-/* Vivid flowing prism gradient typography for the #a288c7 Songs banner */
+/* Silky deep-jewel prism gradient typography for high contrast on the #a288c7 Songs banner */
 .script-prism-text-light {
   background-image: linear-gradient(
     90deg,
-    #ff5fa2 0%,
-    #fff2fb 24%,
-    #5cc4ff 52%,
-    #ffd6f0 78%,
-    #ff5fa2 100%
+    #1d1d1f 0%,
+    #35206b 28%,
+    #1b3b75 56%,
+    #631c55 82%,
+    #1d1d1f 100%
   );
   background-size: 200% 100%;
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
-  animation: script-prism-flow 5.5s linear infinite;
+  animation: script-prism-flow 6.5s linear infinite;
 }
 
 @media (prefers-reduced-motion: reduce) {
