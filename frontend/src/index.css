@@ -115,26 +115,8 @@ a {
   animation: script-prism-flow 6.5s linear infinite;
 }
 
-/* First Light (06:47) warm dawn flow for luminous temperature contrast on the #a288c7 Songs banner */
-.script-first-light {
-  background-image: linear-gradient(
-    90deg,
-    #fffbf5 0%,
-    #ffd3a5 28%,
-    #f6b8b0 54%,
-    #ffe8cc 78%,
-    #fffbf5 100%
-  );
-  background-size: 200% 100%;
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-  animation: script-prism-flow 6.5s linear infinite;
-}
-
 @media (prefers-reduced-motion: reduce) {
-  .script-prism-text,
-  .script-first-light {
+  .script-prism-text {
     animation: none;
   }
 }
