@@ -2447,7 +2447,11 @@ const HERO_CSS = `
     0.0125em 0.0125em 0 #16151a,
     0.015em 0.015em 0 #16151a,
     0.0175em 0.0175em 0 #16151a,
-    0.02em 0.02em 0 #16151a;
+    0.02em 0.02em 0 #16151a,
+    0.0225em 0.0225em 0 #16151a,
+    0.025em 0.025em 0 #16151a,
+    0.0275em 0.0275em 0 #16151a,
+    0.03em 0.03em 0 #16151a;
 }
 .ea-name-last {
   position: absolute;
@@ -2473,7 +2477,11 @@ const HERO_CSS = `
     0.015em 0.015em 0 #a288c7,
     0.018em 0.018em 0 #a288c7,
     0.021em 0.021em 0 #a288c7,
-    0.024em 0.024em 0 #a288c7;
+    0.024em 0.024em 0 #a288c7,
+    0.027em 0.027em 0 #a288c7,
+    0.03em 0.03em 0 #a288c7,
+    0.033em 0.033em 0 #a288c7,
+    0.036em 0.036em 0 #a288c7;
 }
 .ea-word-expressive { position: relative; }
 .ea-glyph { transform-origin: 50% 60%; }
@@ -2491,7 +2499,11 @@ const HERO_CSS = `
     0.0125em 0.0125em 0 #16151a,
     0.015em 0.015em 0 #16151a,
     0.0175em 0.0175em 0 #16151a,
-    0.02em 0.02em 0 #16151a;
+    0.02em 0.02em 0 #16151a,
+    0.0225em 0.0225em 0 #16151a,
+    0.025em 0.025em 0 #16151a,
+    0.0275em 0.0275em 0 #16151a,
+    0.03em 0.03em 0 #16151a;
   transform: translateY(-0.02em) rotate(-3.2deg);
 }
 .ea-glyph-tuck { margin-right: -0.09em; }
