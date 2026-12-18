@@ -362,10 +362,10 @@ const HangingEventCard = memo(function HangingEventCard({
 
   const widthClass =
     totalCount >= 4
-      ? 'w-[274px] sm:w-[280px] lg:w-[236px] xl:w-[272px]'
+      ? 'w-[274px] max-w-[calc(100vw-44px)] sm:w-[280px] lg:w-[236px] xl:w-[272px]'
       : totalCount === 3
-        ? 'w-[280px] sm:w-[292px] lg:w-[284px] xl:w-[300px]'
-        : 'w-[284px] sm:w-[306px]'
+        ? 'w-[280px] max-w-[calc(100vw-44px)] sm:w-[292px] lg:w-[284px] xl:w-[300px]'
+        : 'w-[284px] max-w-[calc(100vw-44px)] sm:w-[306px]'
 
   // Snap every 4th card on desktop so whole-row page slides align cleanly on 4-card boundaries
   const snapClass = index % 4 === 0 ? 'snap-center lg:snap-start' : 'snap-center lg:snap-none'
@@ -1068,6 +1068,8 @@ export function UpcomingEventsSection({
               ref={railRef}
               onScroll={syncCarouselMetrics}
               className={`flex snap-x snap-mandatory gap-4 overflow-x-auto scroll-smooth px-5 pt-0 pb-9 [scrollbar-width:none] sm:gap-5 sm:px-8 lg:gap-4 xl:gap-5 xl:px-7 [&::-webkit-scrollbar]:hidden ${
+                events.length <= 2 ? 'md:justify-center' : ''
+              } ${
                 events.length <= 4 ? 'lg:justify-center' : 'lg:justify-start'
               }`}
             >

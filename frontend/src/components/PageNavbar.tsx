@@ -144,7 +144,7 @@ export function PageNavbar({
                   animate={{ opacity: 1, y: 0, scale: 1 }}
                   exit={{ opacity: 0, y: -6, scale: 0.96 }}
                   transition={{ duration: 0.18, ease: EASE }}
-                  className="absolute right-0 z-50 mt-2.5 w-[262px] origin-top-right overflow-hidden rounded-2xl border-2 border-[#1d1d1f] bg-white p-2.5 text-[#1d1d1f] shadow-[6px_6px_0px_#1d1d1f,0_20px_42px_-12px_rgba(29,29,31,0.35)] sm:w-[278px]"
+                  className="absolute -right-14 z-50 mt-2.5 w-[min(262px,calc(100vw-32px))] origin-top-right overflow-hidden rounded-2xl border-2 border-[#1d1d1f] bg-white p-2.5 text-[#1d1d1f] shadow-[6px_6px_0px_#1d1d1f,0_20px_42px_-12px_rgba(29,29,31,0.35)] sm:right-0 sm:w-[278px]"
                 >
                   <p className="px-2 pt-0.5 pb-2 text-[11px] font-extrabold tracking-[0.12em] text-[#1d1d1f] uppercase not-italic">
                     Support TAeOH

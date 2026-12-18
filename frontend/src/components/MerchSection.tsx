@@ -165,7 +165,7 @@ function ShippingPostBoxButton({ className }: { className?: string }) {
         whileTap={prefersReduced ? undefined : { scale: 0.97 }}
         transition={{ type: 'spring', stiffness: 460, damping: 24 }}
         className={cn(
-          'group/post inline-flex h-[42px] w-full cursor-pointer items-center justify-center gap-2 rounded-full border-2 border-[#1d1d1f] px-4 text-xs font-bold tracking-[0.09em] uppercase not-italic transition-colors sm:w-auto sm:px-4.5',
+          'group/post inline-flex h-[42px] w-full cursor-pointer items-center justify-center gap-1.5 rounded-full border-2 border-[#1d1d1f] px-3 text-[11px] font-bold tracking-[0.07em] uppercase not-italic transition-colors sm:w-auto sm:gap-2 sm:px-4.5 sm:text-xs sm:tracking-[0.09em]',
           open
             ? 'bg-[#a288c7] text-white shadow-[2px_2px_0px_#1d1d1f]'
             : 'bg-white text-[#1d1d1f] shadow-[3px_3px_0px_#a288c7] hover:bg-[#f2eef8]'

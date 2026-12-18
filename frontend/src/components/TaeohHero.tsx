@@ -1244,8 +1244,7 @@ const HeroStage = () => {
   const finePointer = useMediaQuery(MEDIA.finePointer)
   const composition = useMediaQuery(MEDIA.composition)
   const isTabletUp = useMediaQuery('(min-width: 640px)')
-  const isDesktopUp = useMediaQuery('(min-width: 1024px)')
-  const coordScale = isDesktopUp ? 1 : isTabletUp ? 0.75 : 0.55
+  const coordScale = composition ? 1 : isTabletUp ? 0.75 : 0.55
   const mediaReduced = useMediaQuery(MEDIA.reducedMotion)
   const prefersReduced = REDUCED ?? mediaReduced
 
@@ -2146,7 +2145,8 @@ const HERO_CSS = `
     grid-template-areas: 'figure figure' 'intro book' 'pad pad' 'socials socials';
     column-gap: 32px;
   }
-  .ea-figure::after { height: 48cqw; }
+  .ea-figure::after { height: 56cqw; margin: 3cqw 0 0; }
+  .ea-portrait { height: 53cqw; }
 }
 
 .ea-pad { grid-area: pad; position: relative; }
