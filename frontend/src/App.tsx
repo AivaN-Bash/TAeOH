@@ -19,6 +19,7 @@ const AdminModal = lazy(() =>
 import { SEED_MERCH, SEED_SONGS } from '@/data/seed'
 import {
   DEFAULT_SITE_COPY,
+  getBangkokTodayKey,
   mergeSiteCopy,
   OUT_OF_DATE_MERCH_CATEGORY,
   parseMerchCategories,
@@ -33,7 +34,7 @@ import {
   createUpcomingEvent,
   deleteUpcomingEvent,
   fetchBootstrap,
-  getStoredToken,
+  hasValidStoredToken,
   readCachedSnapshot,
   reassignMerchCategory,
   saveSiteCopy,
@@ -45,9 +46,10 @@ import {
 import type { MerchItem, Song } from '@/types'
 
 function routeFromPath(pathname: string): PageRoute {
-  if (pathname === '/' || pathname === '') return 'home'
-  if (pathname === '/songs' || pathname.startsWith('/songs/')) return 'songs'
-  if (pathname === '/merch' || pathname.startsWith('/merch/')) return 'merch'
+  const lower = pathname.toLowerCase()
+  if (lower === '/' || lower === '' || lower === '/index.html') return 'home'
+  if (lower === '/songs' || lower.startsWith('/songs/')) return 'songs'
+  if (lower === '/merch' || lower.startsWith('/merch/')) return 'merch'
   return 'not-found'
 }
 
@@ -114,7 +116,7 @@ export function App() {
   }, [])
   const [songFilter, setSongFilter] = useState('all')
   const [adminOpen, setAdminOpen] = useState(false)
-  const [isAdminLoggedIn, setIsAdminLoggedIn] = useState(() => Boolean(getStoredToken()))
+  const [isAdminLoggedIn, setIsAdminLoggedIn] = useState(() => hasValidStoredToken())
   const [editMode, setEditMode] = useState(false)
   const [initialAdminTab, setInitialAdminTab] = useState<'songs' | 'merch' | 'copy' | null>(null)
   const [initialEditSongId, setInitialEditSongId] = useState<number | null>(null)
@@ -461,8 +463,7 @@ export function App() {
   const homeMerch = useMemo(() => merch.filter(m => m.featured ?? true), [merch])
 
   const nextCalendarStreamDate = useMemo(() => {
-    const now = new Date()
-    const todayKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
+    const todayKey = getBangkokTodayKey()
     const upcoming = parseScheduleEvents(siteCopy.scheduleEventsJson)
       .filter(evt => evt.date >= todayKey)
       .sort((a, b) => a.date.localeCompare(b.date) || a.time.localeCompare(b.time))

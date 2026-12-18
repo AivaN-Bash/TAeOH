@@ -15,6 +15,7 @@ import {
 import { Calendar } from '@/components/ui/calendar'
 import {
   DEFAULT_SITE_COPY,
+  getBangkokTodayKey,
   parseScheduleEvents,
   type ScheduleEvent,
   type SiteCopy,
@@ -75,16 +76,17 @@ export function LiveScheduleSection({
     [siteCopy.scheduleEventsJson]
   )
 
-  const todayKey = toDateKey(new Date())
+  const todayKey = getBangkokTodayKey()
   const upcomingEvents = useMemo(
     () => events.filter(e => e.date >= todayKey),
     [events, todayKey]
   )
 
-  // Default to the next upcoming live date if available, otherwise today
+  // Default to the next upcoming live date if available, otherwise today (Bangkok time)
   const [selectedDate, setSelectedDate] = useState<Date>(() =>
-    upcomingEvents[0] ? parseDateKey(upcomingEvents[0].date) : new Date()
+    upcomingEvents[0] ? parseDateKey(upcomingEvents[0].date) : parseDateKey(todayKey)
   )
+  const [displayMonth, setDisplayMonth] = useState<Date>(() => selectedDate)
 
   // Effortless inline calendar edit mode (admin only)
   const [calendarEditing, setCalendarEditing] = useState(false)
@@ -111,6 +113,11 @@ export function LiveScheduleSection({
   const liveDates = useMemo(
     () => Array.from(eventsByDate.keys()).map(parseDateKey),
     [eventsByDate]
+  )
+
+  const todayLiveDates = useMemo(
+    () => liveDates.filter(d => toDateKey(d) === todayKey),
+    [liveDates, todayKey]
   )
 
   const selectedEvents = eventsByDate.get(selectedKey) ?? []
@@ -249,13 +256,18 @@ export function LiveScheduleSection({
           <div className="flex flex-col items-center justify-center border-b border-[#1d1d1f]/10 bg-[#fbfafd] p-4 sm:p-6 md:border-r md:border-b-0">
             <Calendar
               mode="single"
+              month={displayMonth}
+              onMonthChange={setDisplayMonth}
               selected={selectedDate}
               onSelect={date => {
-                if (date) setSelectedDate(date)
+                if (date) {
+                  setSelectedDate(date)
+                  setDisplayMonth(date)
+                }
               }}
               modifiers={{
                 hasLive: liveDates,
-                todayLive: liveDates.filter(d => toDateKey(d) === todayKey),
+                todayLive: todayLiveDates,
               }}
               modifiersClassNames={{
                 hasLive:
@@ -485,7 +497,10 @@ export function LiveScheduleSection({
                       <button
                         key={evt.id}
                         type="button"
-                        onClick={() => setSelectedDate(d)}
+                        onClick={() => {
+                          setSelectedDate(d)
+                          setDisplayMonth(d)
+                        }}
                         className={`inline-flex max-w-full items-center gap-2 rounded-full px-3 py-1.5 text-[12px] font-semibold transition ${
                           isSelected
                             ? 'bg-[#1d1d1f] text-white'

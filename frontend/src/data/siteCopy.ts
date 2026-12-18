@@ -11,6 +11,26 @@ export interface ScheduleEvent {
   platform: 'YouTube' | 'Twitch'
 }
 
+/** Returns today's YYYY-MM-DD key in Asia/Bangkok (UTC+7), matching TAeOH's official schedule timezone. */
+export function getBangkokTodayKey(): string {
+  try {
+    const parts = new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Asia/Bangkok',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }).formatToParts(new Date())
+    const y = parts.find(p => p.type === 'year')?.value
+    const m = parts.find(p => p.type === 'month')?.value
+    const d = parts.find(p => p.type === 'day')?.value
+    if (y && m && d) return `${y}-${m}-${d}`
+  } catch {
+    // Fallback to local clock if Intl timeZone is unavailable
+  }
+  const now = new Date()
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
+}
+
 function formatOffsetDate(daysFromToday: number): string {
   const d = new Date()
   d.setDate(d.getDate() + daysFromToday)

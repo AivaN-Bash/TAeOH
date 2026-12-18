@@ -46,20 +46,17 @@ interface CountdownParts {
   isPast: boolean
 }
 
-/** Parses "YYYY-MM-DDTHH:mm" reliably into local epoch ms across Chrome, Safari, and iOS */
+/** Parses "YYYY-MM-DDTHH:mm" in Asia/Bangkok (+07:00) to match backend db.js across all viewer timezones. */
 function parseLocalDateTimeMs(targetIso: string): number {
-  const m = targetIso.trim().match(/^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})(?::(\d{2}))?$/)
-  if (m) {
-    return new Date(
-      Number(m[1]),
-      Number(m[2]) - 1,
-      Number(m[3]),
-      Number(m[4]),
-      Number(m[5]),
-      m[6] ? Number(m[6]) : 0
-    ).getTime()
+  const s = targetIso.trim()
+  if (!s) return NaN
+  if (s.endsWith('Z') || /[+-]\d{2}:?\d{2}$/.test(s)) {
+    return Date.parse(s)
   }
-  return new Date(targetIso).getTime()
+  const normalized = s.replace(' ', 'T')
+  const withSec = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(normalized) ? `${normalized}:00` : normalized
+  const bkk = Date.parse(`${withSec}+07:00`)
+  return Number.isFinite(bkk) ? bkk : Date.parse(normalized)
 }
 
 function getCountdown(targetIso: string, nowMs: number): CountdownParts {
@@ -84,11 +81,20 @@ function getCountdown(targetIso: string, nowMs: number): CountdownParts {
 function formatEventDate(targetIso: string): string {
   const ms = parseLocalDateTimeMs(targetIso)
   if (!Number.isFinite(ms)) return targetIso
-  return new Date(ms).toLocaleDateString('en-GB', {
-    day: '2-digit',
-    month: 'short',
-    year: 'numeric',
-  })
+  try {
+    return new Date(ms).toLocaleDateString('en-GB', {
+      day: '2-digit',
+      month: 'short',
+      year: 'numeric',
+      timeZone: 'Asia/Bangkok',
+    })
+  } catch {
+    return new Date(ms).toLocaleDateString('en-GB', {
+      day: '2-digit',
+      month: 'short',
+      year: 'numeric',
+    })
+  }
 }
 
 /** Smartly normalizes user-typed time strings ("20:00", "20.30", "8pm", "8:30 pm", "2000") into HH:mm */

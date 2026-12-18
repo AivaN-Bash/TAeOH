@@ -50,6 +50,49 @@ export function getStoredToken(): string | null {
   }
 }
 
+/**
+ * Checks whether a stored admin JWT exists and has not expired yet (client-side exp peek).
+ * Automatically clears expired tokens so stale sessions never trigger ghost 401 requests.
+ */
+export function hasValidStoredToken(): boolean {
+  const token = getStoredToken()
+  if (!token) return false
+  const parts = token.split('.')
+  if (parts.length !== 3) {
+    setStoredToken(null)
+    return false
+  }
+  try {
+    const b64 = parts[1].replace(/-/g, '+').replace(/_/g, '/')
+    const padded = b64 + '==='.slice((b64.length + 3) % 4)
+    const payload = JSON.parse(atob(padded)) as { exp?: number }
+    if (typeof payload.exp === 'number' && payload.exp * 1000 <= Date.now() + 5000) {
+      setStoredToken(null)
+      return false
+    }
+    return true
+  } catch {
+    setStoredToken(null)
+    return false
+  }
+}
+
+/**
+ * Cross-browser AbortController timeout compatible with iOS Safari 12-15 and in-app WebViews
+ * where AbortSignal.timeout() is not available.
+ */
+function createTimeoutController(timeoutMs: number): {
+  signal: AbortSignal
+  cancel: () => void
+} {
+  const controller = new AbortController()
+  const timerId = window.setTimeout(() => controller.abort(), timeoutMs)
+  return {
+    signal: controller.signal,
+    cancel: () => window.clearTimeout(timerId),
+  }
+}
+
 export function setStoredToken(token: string | null) {
   try {
     if (token) {
@@ -203,11 +246,12 @@ async function apiFetch<T>(
 
   let lastErr: unknown
   for (let attempt = 0; attempt <= maxRetries; attempt++) {
+    const timeout = init?.signal ? null : createTimeoutController(timeoutMs)
     try {
       const res = await fetch(`${base}${path}`, {
         ...init,
         headers,
-        signal: init?.signal ?? AbortSignal.timeout(timeoutMs),
+        signal: init?.signal ?? timeout?.signal,
       })
 
       if (!res.ok) {
@@ -243,17 +287,20 @@ async function apiFetch<T>(
         break
       }
       await sleep(1600 * (attempt + 1))
+    } finally {
+      timeout?.cancel()
     }
   }
 
   // Plan-C Safety Net: if same-origin gateway timed out and a legacy upstream URL exists, try once directly
   const isAuthError = lastErr instanceof Error && /^HTTP (401|403|400|429):/.test(lastErr.message)
   if (!isAuthError && base === '' && LEGACY_API_BASE) {
+    const fbTimeout = createTimeoutController(35000)
     try {
       const fallbackRes = await fetch(`${LEGACY_API_BASE}${path}`, {
         ...init,
         headers,
-        signal: AbortSignal.timeout(35000),
+        signal: fbTimeout.signal,
       })
       if (fallbackRes.ok) {
         if (fallbackRes.status === 204) return undefined as T
@@ -261,6 +308,8 @@ async function apiFetch<T>(
       }
     } catch {
       // Keep primary error
+    } finally {
+      fbTimeout.cancel()
     }
   }
 
@@ -669,9 +718,10 @@ export async function fetchYouTubeMeta(videoId: string): Promise<YouTubeMeta> {
     }
   } catch (primaryErr) {
     // Plan B: Client-side CORS oEmbed + deterministic ytimg thumbnail if backend is still cold-booting
+    const oeTimeout = createTimeoutController(5000)
     try {
       const url = `https://noembed.com/embed?url=${encodeURIComponent(`https://www.youtube.com/watch?v=${videoId}`)}`
-      const res = await fetch(url, { signal: AbortSignal.timeout(5000) })
+      const res = await fetch(url, { signal: oeTimeout.signal })
       if (res.ok) {
         const data = (await res.json()) as { title?: string; author_name?: string; thumbnail_url?: string }
         if (data?.title) {
@@ -689,6 +739,8 @@ export async function fetchYouTubeMeta(videoId: string): Promise<YouTubeMeta> {
       }
     } catch {
       // Ignore client oEmbed error and rethrow primary error
+    } finally {
+      oeTimeout.cancel()
     }
     throw primaryErr
   }
