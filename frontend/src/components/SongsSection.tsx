@@ -493,11 +493,15 @@ export function SongsSection({
                           decoding="async"
                           className="h-full w-full object-cover transition duration-500 group-hover:scale-105"
                         />
-                        <div className="absolute inset-0 bg-gradient-to-t from-[#1d1d1f]/80 via-transparent to-transparent opacity-70 transition group-hover:opacity-90" />
-                        <div className="absolute right-3.5 bottom-3 left-3.5 flex items-center justify-between gap-3 text-white">
-                          <p className="line-clamp-1 text-[17px] leading-snug font-bold tracking-[-0.015em] drop-shadow-[0_2px_6px_rgba(0,0,0,0.65)] sm:text-[18px] lg:text-[19px]">
-                            {song.title}
-                          </p>
+                        <div className="absolute inset-0 bg-gradient-to-t from-[#1d1d1f]/55 via-transparent to-transparent opacity-80 transition group-hover:opacity-95" />
+                        <div className="absolute right-3.5 bottom-3.5 left-3.5 flex items-center justify-between gap-3 text-white">
+                          <div className="min-w-0 flex-1 pr-2">
+                            <div className="p5-title-plate flex w-fit max-w-full min-w-0 items-center">
+                              <p className="relative z-10 min-w-0 truncate py-[3px] text-[17px] leading-[1.35] font-bold tracking-[-0.015em] text-white [text-shadow:0_1px_0_rgba(0,0,0,0.45)] sm:text-[18px] lg:text-[19px]">
+                                {song.title}
+                              </p>
+                            </div>
+                          </div>
                           <span
                             aria-hidden="true"
                             className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-white text-[#1d1d1f] shadow-[0_6px_16px_rgba(0,0,0,0.38)] transition-[transform,background-color,box-shadow] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:-translate-y-0.5 group-hover:scale-[1.06] group-hover:bg-[#cbb3f2] group-hover:shadow-[0_10px_22px_rgba(162,136,199,0.55),0_4px_10px_rgba(0,0,0,0.28)] group-active:scale-95 sm:h-9.5 sm:w-9.5"

@@ -391,6 +391,65 @@ a {
   .p5-prism-day[data-selected] > button:hover::after {
     background: #8d72b5;
   }
+
+  /* Persona 5-adapted 3-layer slanted ink plate for song card titles (text stays un-skewed for crisp Thai/JP/EN glyphs) */
+  .p5-title-plate {
+    position: relative;
+    isolation: isolate;
+    max-width: 100%;
+    min-width: 0;
+    padding: 3px 14px 3px 16px;
+    transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  @media (min-width: 640px) {
+    .p5-title-plate {
+      padding: 3px 16px 3px 18px;
+    }
+  }
+  .p5-title-plate::before,
+  .p5-title-plate::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: 6px;
+    pointer-events: none;
+  }
+  .p5-title-plate::before {
+    z-index: -2;
+    background-color: #a288c7;
+    box-shadow:
+      0 0 0 1.5px #1d1d1f,
+      0 8px 18px -4px rgba(10, 8, 18, 0.52);
+    transform: translate3d(4.5px, 4.5px, 0) skewX(-6deg) rotate(0.6deg);
+    transition:
+      transform 220ms cubic-bezier(0.22, 1, 0.36, 1),
+      background-color 200ms ease,
+      box-shadow 220ms ease;
+  }
+  .p5-title-plate::after {
+    z-index: -1;
+    background: #1d1d1f
+      linear-gradient(90deg, #c4b1e1 0, #c4b1e1 4px, #1d1d1f 4px, #1d1d1f 100%);
+    background-clip: padding-box;
+    border: 2px solid #ffffff;
+    box-shadow: 2px 2px 0 rgba(12, 10, 20, 0.92);
+    transform: skewX(-6deg);
+  }
+  @media (hover: hover) {
+    .group:hover .p5-title-plate {
+      transform: translate3d(-0.5px, -1px, 0);
+    }
+    .group:hover .p5-title-plate::before {
+      background-color: #cbb3f2;
+      box-shadow:
+        0 0 0 1.5px #1d1d1f,
+        0 10px 22px -4px rgba(10, 8, 18, 0.58);
+      transform: translate3d(6px, 5.5px, 0) skewX(-6deg) rotate(0.95deg);
+    }
+  }
+  .group:has(:focus-visible) .p5-title-plate::before {
+    background-color: #cbb3f2;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -461,5 +520,15 @@ a {
   .animate-wave-fast,
   .animate-prism {
     animation: none;
+  }
+  .p5-title-plate,
+  .p5-title-plate::before {
+    transition: none;
+  }
+  .group:hover .p5-title-plate {
+    transform: none;
+  }
+  .group:hover .p5-title-plate::before {
+    transform: translate3d(4.5px, 4.5px, 0) skewX(-6deg) rotate(0.6deg);
   }
 }
