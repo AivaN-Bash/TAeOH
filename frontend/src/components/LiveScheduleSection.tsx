@@ -203,7 +203,7 @@ export function LiveScheduleSection({
                   }}
                   title={hasTodayLive ? 'Jump to today — stream scheduled!' : 'Jump to today'}
                   aria-label={`Jump to today, ${todayMonthShort} ${todayDayNum}${hasTodayLive ? ' (stream today)' : ''}`}
-                  className={`group relative inline-flex h-10 w-10 shrink-0 cursor-pointer appearance-none rounded-[11px] border-0 bg-transparent p-0 select-none transition-[transform,box-shadow] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-0.5 active:translate-y-0 active:scale-95 focus-visible:ring-2 focus-visible:ring-[#6f5894] focus-visible:ring-offset-2 focus-visible:ring-offset-[#ede7f6] focus-visible:outline-none sm:h-[44px] sm:w-[46px] sm:rounded-[12px] ${
+                  className={`group relative inline-flex h-[42px] w-[42px] shrink-0 cursor-pointer appearance-none rounded-[11px] border-0 bg-transparent p-0 select-none transition-[transform,box-shadow] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-0.5 active:translate-y-0 active:scale-95 focus-visible:ring-2 focus-visible:ring-[#6f5894] focus-visible:ring-offset-2 focus-visible:ring-offset-[#ede7f6] focus-visible:outline-none sm:h-[46px] sm:w-[48px] sm:rounded-[12px] ${
                     hasTodayLive
                       ? 'shadow-[2.5px_2.5px_0px_#1d1d1f,0_6px_14px_-4px_rgba(141,114,181,0.42)] hover:shadow-[3.5px_3.5px_0px_#1d1d1f,0_8px_18px_-4px_rgba(141,114,181,0.5)]'
                       : 'shadow-[2.5px_2.5px_0px_#a288c7] hover:shadow-[3.5px_3.5px_0px_#a288c7]'
@@ -223,10 +223,10 @@ export function LiveScheduleSection({
                           : 'rounded-[11px] sm:rounded-[12px]'
                       }`}
                     >
-                      <span className="flex h-[14px] w-full items-center justify-center bg-[#6f5894] pl-[0.08em] text-[7.5px] leading-none font-extrabold tracking-[0.08em] whitespace-nowrap text-white uppercase transition-colors duration-200 group-hover:bg-[#8468b0] sm:h-[15px] sm:text-[8.5px]">
+                      <span className="flex h-[16px] w-full items-center justify-center bg-[#5a4280] pl-[0.05em] text-[10px] leading-none font-bold tracking-[0.05em] whitespace-nowrap text-white uppercase transition-colors duration-200 group-hover:bg-[#6f549b] sm:h-[18px] sm:text-[11px]">
                         {todayMonthShort}
                       </span>
-                      <span className="flex w-full flex-1 items-center justify-center text-[14.5px] leading-none font-extrabold tracking-[-0.02em] whitespace-nowrap text-white tabular-nums sm:text-[16.5px]">
+                      <span className="flex w-full flex-1 items-center justify-center text-[15px] leading-none font-extrabold tracking-[-0.02em] whitespace-nowrap text-white tabular-nums sm:text-[17px]">
                         {todayDayNum}
                       </span>
                     </span>
