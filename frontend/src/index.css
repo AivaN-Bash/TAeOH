@@ -236,9 +236,11 @@ a {
     padding: 5px;
     border-radius: 28px;
     box-shadow:
-      0 24px 50px -12px rgba(124, 77, 255, 0.55),
-      0 0 28px -2px rgba(213, 155, 246, 0.65),
-      0 0 46px -10px rgba(130, 177, 255, 0.42);
+      0 0 0 1px rgba(162, 136, 199, 0.18),
+      0 0 14px -4px rgba(182, 146, 224, 0.34),
+      0 6px 20px -10px rgba(162, 136, 199, 0.22),
+      0 10px 20px -12px rgba(29, 29, 31, 0.22),
+      0 22px 42px -18px rgba(29, 29, 31, 0.46);
   }
   .p5-prism-pass::before {
     background: conic-gradient(

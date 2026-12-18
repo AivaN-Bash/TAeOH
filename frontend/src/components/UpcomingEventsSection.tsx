@@ -1073,7 +1073,7 @@ export function UpcomingEventsSection({
             <div
               ref={railRef}
               onScroll={syncCarouselMetrics}
-              className={`flex snap-x snap-mandatory gap-4 overflow-x-auto scroll-smooth px-5 pt-0 pb-9 [scrollbar-width:none] sm:gap-5 sm:px-8 lg:gap-4 xl:gap-5 xl:px-7 [&::-webkit-scrollbar]:hidden ${
+              className={`flex snap-x snap-mandatory gap-4 overflow-x-auto scroll-smooth px-5 pt-0 pb-12 [scrollbar-width:none] sm:gap-5 sm:px-8 lg:gap-4 xl:gap-5 xl:px-7 [&::-webkit-scrollbar]:hidden ${
                 events.length <= 2 ? 'md:justify-center' : ''
               } ${
                 events.length <= 4 ? 'lg:justify-center' : 'lg:justify-start'
@@ -1099,7 +1099,7 @@ export function UpcomingEventsSection({
         {/* Theme-Matched Carousel Bar — Visible on Mobile (2+ cards) & Desktop (5+ cards) */}
         {events.length > 1 && showCarouselControls && (
           <div
-            className={`mt-1 flex flex-col items-center gap-2 px-4 ${
+            className={`relative z-10 -mt-1 flex flex-col items-center gap-2 px-4 ${
               events.length <= 4 ? 'lg:hidden' : ''
             }`}
           >
