@@ -1029,7 +1029,7 @@ const StarlightLetter = () => {
         <button
           type="button"
           onClick={() => onEditSection('letter')}
-          className="absolute top-2 right-3 z-20 inline-flex items-center gap-1.5 rounded-full border border-[#a288c7] bg-white/95 px-2.5 py-1 text-[10.5px] font-semibold text-[#6f5894] shadow-sm transition hover:bg-[#a288c7] hover:text-white"
+          className="absolute right-6 bottom-3 z-20 inline-flex items-center gap-1.5 rounded-full border border-[#a288c7] bg-white/95 px-2.5 py-1 text-[10.5px] font-semibold text-[#6f5894] shadow-sm transition hover:bg-[#a288c7] hover:text-white"
         >
           <PencilIcon className="h-3 w-3" />
           Edit Note
@@ -1048,7 +1048,8 @@ const StarlightLetter = () => {
             >
               <p className="ea-letter-eyebrow">{LETTER.eyebrow}</p>
               <span className={cn('ea-letter-stamp', finished && 'is-ready', stage === 'pressing' && 'is-pressed')}>
-                {LETTER.stamp}
+                <span className="ea-letter-stamp-dot" aria-hidden />
+                <span className="ea-letter-stamp-text">{LETTER.stamp}</span>
               </span>
               <p className="ea-letter-greeting">{LETTER.greeting}</p>
               <p className="ea-letter-field ea-letter-read">
@@ -2319,18 +2320,51 @@ const HERO_CSS = `
   border: 1.5px solid #1d1d1f;
   box-shadow: 6px 6px 0px #1d1d1f, 0 18px 38px -18px rgba(29, 29, 31, 0.22);
 }
-.ea-letter-eyebrow { padding-right: 64px; color: var(--color-ea-muted); font-size: 11px; font-weight: 600; letter-spacing: 0.24em; text-transform: uppercase; }
+.ea-letter-eyebrow { padding-right: 104px; color: var(--color-ea-muted); font-size: 11px; font-weight: 600; letter-spacing: 0.24em; text-transform: uppercase; }
 .ea-letter-stamp {
-  position: absolute; top: 14px; right: 14px; display: grid; place-items: center;
-  width: 76px; height: 76px; padding: 0 0 0 0.16em;
-  border: 2px solid var(--color-ea-accent); border-radius: 50%;
-  color: var(--color-ea-accent); font-size: 10px; font-weight: 700; line-height: 1.3;
-  text-align: center; letter-spacing: 0.16em; text-transform: uppercase;
-  transform: rotate(12deg); opacity: 0.35;
-  transition: transform 0.45s cubic-bezier(0.16, 1, 0.3, 1), background-color 0.3s, color 0.3s, opacity 0.4s;
+  position: absolute; top: 14px; right: 14px;
+  display: inline-flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+  max-width: 96px; padding: 6px 11px 6px;
+  border: 1.5px solid #6f5894; border-radius: 5px;
+  background: #f5f0fc; color: #4f3a73;
+  box-shadow: 2px 2px 0px rgba(162, 136, 199, 0.35);
+  transform: rotate(4.5deg); opacity: 0.72;
+  pointer-events: none; user-select: none;
+  transition:
+    transform 0.32s cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 0.24s ease,
+    border-color 0.24s ease,
+    color 0.24s ease,
+    box-shadow 0.24s ease,
+    opacity 0.28s ease;
 }
-.ea-letter-stamp.is-ready { opacity: 1; }
-.ea-letter-stamp.is-pressed { background: var(--color-ea-accent); color: var(--color-ea-page); transform: rotate(0deg) scale(0.86); }
+.ea-letter-stamp::before {
+  content: ''; position: absolute; inset: 2.5px; border-radius: 2.5px;
+  border: 1px dashed rgba(111, 88, 148, 0.48);
+  pointer-events: none; transition: border-color 0.24s ease;
+}
+.ea-letter-stamp-dot {
+  width: 4px; height: 4px; background: #a288c7;
+  transform: rotate(45deg); transition: background-color 0.24s ease;
+}
+.ea-letter-stamp-text {
+  display: block; padding-left: 0.12em;
+  font-size: 9.5px; font-weight: 700; line-height: 1.15;
+  text-align: center; letter-spacing: 0.12em; text-transform: uppercase;
+  white-space: pre-line;
+}
+.ea-letter-stamp.is-ready {
+  opacity: 1; border-color: #16151a; background: #f3ecfb; color: #16151a;
+  box-shadow: 2.5px 2.5px 0px #a288c7; transform: rotate(3.5deg);
+}
+.ea-letter-stamp.is-ready::before { border-color: rgba(22, 21, 26, 0.34); }
+.ea-letter-stamp.is-ready .ea-letter-stamp-dot { background: #6f5894; }
+.ea-letter-stamp.is-pressed {
+  opacity: 1; border-color: #16151a; background: #16151a; color: #ffffff;
+  box-shadow: 0 0 0 #a288c7; transform: rotate(0deg) translate(2px, 2px) scale(0.94);
+}
+.ea-letter-stamp.is-pressed::before { border-color: rgba(203, 179, 242, 0.55); }
+.ea-letter-stamp.is-pressed .ea-letter-stamp-dot { background: #cbb3f2; }
 .ea-letter-greeting { display: block; margin-top: 20px; color: var(--color-ea-ink); font-family: var(--font-ea-mono); font-size: 16px; }
 .ea-letter-field { flex: 1; width: 100%; min-height: 84px; margin-top: 6px; color: var(--color-ea-ink); font-family: var(--font-ea-mono); font-size: 15.5px; line-height: 1.65; }
 .ea-letter-read { white-space: pre-wrap; }
@@ -2475,7 +2509,8 @@ const HERO_CSS = `
   }
   .ea-letter-sheet { padding: calc(24 * var(--ea-u)) calc(26 * var(--ea-u)) calc(18 * var(--ea-u)); border-radius: 8px 8px 0 0; }
   .ea-letter-eyebrow, .ea-letter-meta { font-size: max(10px, 11 * var(--ea-u)); }
-  .ea-letter-stamp { top: calc(16 * var(--ea-u)); right: calc(18 * var(--ea-u)); width: max(64px, 76 * var(--ea-u)); height: max(64px, 76 * var(--ea-u)); font-size: max(9px, 10 * var(--ea-u)); }
+  .ea-letter-stamp { top: calc(16 * var(--ea-u)); right: calc(18 * var(--ea-u)); padding: 6px 12px 6px; }
+  .ea-letter-stamp-text { font-size: max(9.5px, 10 * var(--ea-u)); }
   .ea-letter-greeting { margin-top: calc(20 * var(--ea-u)); font-size: max(14px, 16 * var(--ea-u)); }
   .ea-letter-field { min-height: 0; font-size: max(13.5px, 16 * var(--ea-u)); }
   .ea-envelope { width: min(94%, 304 * var(--ea-u)); }
@@ -2548,6 +2583,7 @@ const HERO_CSS = `
 }
 @media (prefers-reduced-motion: reduce) {
   .ea-nav-status-dot::after, .ea-letter-caret { animation: none; }
+  .ea-letter-stamp, .ea-letter-stamp::before, .ea-letter-stamp-dot { transition: none; }
 }
 `
 
