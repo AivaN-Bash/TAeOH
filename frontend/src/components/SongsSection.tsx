@@ -6,7 +6,6 @@ import {
   CheckIcon,
   ChevronDownIcon,
   PencilIcon,
-  PlayIcon,
   SearchIcon,
   XIcon,
 } from 'lucide-react'
@@ -470,12 +469,21 @@ export function SongsSection({
                           className="h-full w-full object-cover transition duration-500 group-hover:scale-105"
                         />
                         <div className="absolute inset-0 bg-gradient-to-t from-[#1d1d1f]/80 via-transparent to-transparent opacity-70 transition group-hover:opacity-90" />
-                        <div className="absolute right-3.5 bottom-3 left-3.5 flex items-end justify-between gap-2.5 text-white">
+                        <div className="absolute right-3.5 bottom-3 left-3.5 flex items-center justify-between gap-3 text-white">
                           <p className="line-clamp-1 text-[17px] leading-snug font-bold tracking-[-0.015em] drop-shadow-[0_2px_6px_rgba(0,0,0,0.65)] sm:text-[18px] lg:text-[19px]">
                             {song.title}
                           </p>
-                          <span className="grid h-8.5 w-8.5 shrink-0 place-items-center rounded-full border border-white/25 bg-[#a288c7] text-white shadow-md transition group-hover:scale-110">
-                            <PlayIcon className="h-3.5 w-3.5 fill-current" />
+                          <span
+                            aria-hidden="true"
+                            className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-white text-[#1d1d1f] shadow-[0_6px_16px_rgba(0,0,0,0.38)] transition-[transform,background-color,box-shadow] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:-translate-y-0.5 group-hover:scale-[1.06] group-hover:bg-[#cbb3f2] group-hover:shadow-[0_10px_22px_rgba(162,136,199,0.55),0_4px_10px_rgba(0,0,0,0.28)] group-active:scale-95 sm:h-9.5 sm:w-9.5"
+                          >
+                            <svg
+                              viewBox="0 0 24 24"
+                              className="h-4 w-4 translate-x-[0.5px] fill-current"
+                              aria-hidden="true"
+                            >
+                              <path d="M7.5 6.2A1.4 1.4 0 0 1 9.6 5l9.4 5.8a1.4 1.4 0 0 1 0 2.4L9.6 19a1.4 1.4 0 0 1-2.1-1.2V6.2Z" />
+                            </svg>
                           </span>
                         </div>
                       </div>
