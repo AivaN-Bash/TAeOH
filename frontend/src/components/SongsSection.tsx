@@ -479,8 +479,12 @@ export function SongsSection({
                             </button>
                           )}
                         </div>
-                        <span className="min-w-0 truncate text-[12px] font-medium tracking-[-0.01em] text-[#6e6e73] tabular-nums">
-                          {song.duration} · {song.artist}
+                        <span className="min-w-0 truncate text-[12.5px] font-semibold tracking-[-0.01em] text-[#3a3a40] tabular-nums sm:text-[13px]">
+                          {song.duration}
+                          <span className="mx-1 text-[#9a86ba]" aria-hidden="true">
+                            ·
+                          </span>
+                          {song.artist}
                         </span>
                       </div>
 

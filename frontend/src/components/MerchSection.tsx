@@ -293,7 +293,7 @@ const STATUS_VISUAL: Record<
     imgClass: 'scale-[1.01] grayscale opacity-40 brightness-90',
     scrimClass: 'bg-[#16151a]/48',
     frameClass: 'border-white/90 bg-[#1d1d1f]/92 text-white shadow-[4px_4px_0px_#a288c7]',
-    pillClass: 'bg-[#1d1d1f]/8 text-[#6e6e73]',
+    pillClass: 'border border-[#c8c8ce] bg-[#e8e8ec] text-[#3a3a40]',
   },
   COMING_SOON: {
     stamp: 'COMING SOON',
@@ -301,7 +301,7 @@ const STATUS_VISUAL: Record<
     imgClass: 'scale-[1.02] opacity-55 saturate-75',
     scrimClass: 'bg-[#2a2138]/44',
     frameClass: 'border-[#d4c4ec] bg-[#1d1d1f]/92 text-[#f2eef8] shadow-[4px_4px_0px_#9da8e8]',
-    pillClass: 'bg-[#ece9f9] text-[#5c64b0]',
+    pillClass: 'border border-[#b8c0ea] bg-[#e5e8fa] text-[#39418a]',
   },
   PRE_ORDER: {
     stamp: 'PRE-ORDER',
@@ -309,7 +309,7 @@ const STATUS_VISUAL: Record<
     imgClass: 'group-hover:scale-105',
     scrimClass: 'bg-gradient-to-br from-[#a288c7]/22 via-transparent to-[#1d1d1f]/55',
     frameClass: 'border-white/90 bg-[#a288c7]/95 text-white shadow-[3px_3px_0px_#1d1d1f]',
-    pillClass: 'bg-[#f2eef8] text-[#6f5894]',
+    pillClass: 'border border-[#c4b1e1] bg-[#ece4f7] text-[#4e3874]',
   },
   LIMITED: {
     stamp: 'LIMITED',
@@ -327,7 +327,7 @@ const STATUS_VISUAL: Record<
     imgClass: 'group-hover:scale-105',
     scrimClass: 'bg-gradient-to-t from-[#1d1d1f]/55 via-transparent to-transparent',
     frameClass: 'border-[#1d1d1f] bg-white/95 text-[#1d1d1f] shadow-[3px_3px_0px_#a288c7]',
-    pillClass: 'bg-[#eef6f1] text-[#2b6a46]',
+    pillClass: 'border border-[#8dc9a5] bg-[#e2f4e9] text-[#175032]',
   },
 }
 
@@ -1010,10 +1010,10 @@ export function MerchSection({
                             <span
                               key={cat}
                               className={cn(
-                                'rounded-full px-2.5 py-1 text-[10.5px] font-semibold not-italic',
+                                'rounded-full px-2.5 py-1 text-[11.5px] leading-[1.15] font-semibold not-italic sm:text-[12px]',
                                 isOutOfDateCat
-                                  ? 'border border-amber-300 bg-amber-50 text-amber-800'
-                                  : 'bg-[#f5f5f7] text-[#6e6e73]'
+                                  ? 'border border-amber-400/85 bg-amber-50 text-amber-900'
+                                  : 'border border-[#d8d3e2] bg-[#f2eef8]/80 text-[#3a3545]'
                               )}
                             >
                               {cat}
@@ -1025,7 +1025,7 @@ export function MerchSection({
                         {itemStatuses.map(st =>
                           st === 'LIMITED' ? (
                             <span key={st} className="p5-prism-pill inline-flex shrink-0">
-                              <span className="rounded-full bg-gradient-to-r from-[#FDF1F6] via-[#F3EAF9] to-[#EDF4FC] px-3 py-1 text-[11px] leading-none font-semibold text-[#2A1E35]">
+                              <span className="rounded-full bg-gradient-to-r from-[#FDF1F6] via-[#F3EAF9] to-[#EDF4FC] px-3 py-1 text-[11.5px] leading-[1.15] font-bold text-[#2A1E35] sm:text-[12px]">
                                 {STATUS_BADGE[st]}
                               </span>
                             </span>
@@ -1033,7 +1033,7 @@ export function MerchSection({
                             <span
                               key={st}
                               className={cn(
-                                'shrink-0 rounded-full px-3 py-1 text-[11px] font-semibold',
+                                'shrink-0 rounded-full px-2.5 py-1 text-[11.5px] leading-[1.15] font-semibold sm:px-3 sm:text-[12px]',
                                 STATUS_VISUAL[st].pillClass
                               )}
                             >
