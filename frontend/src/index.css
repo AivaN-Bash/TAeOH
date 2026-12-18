@@ -331,15 +331,15 @@ a {
     );
     animation: p5-spin 3.8s linear infinite;
   }
-  /* Orbiting prism light border for Today when it is a Live Stream day in the Calendar (GPU-composited) */
+  /* Sleek symmetrical 2px orbiting prism ring for Today when it is a Live Stream day (GPU-composited) */
   .p5-prism-day > button {
     position: relative;
     overflow: hidden;
     isolation: isolate;
     background: transparent !important;
     color: #ffffff !important;
-    font-weight: 800;
-    box-shadow: 0 0 16px -1px rgba(141, 114, 181, 0.78), 2px 2px 0px #1d1d1f !important;
+    font-weight: 700;
+    box-shadow: 0 4px 14px -2px rgba(141, 114, 181, 0.55) !important;
   }
   .p5-prism-day > button::before {
     content: "";
@@ -351,24 +351,23 @@ a {
     z-index: -2;
     pointer-events: none;
     background: conic-gradient(
-      #1d1d1f 0deg,
-      #8d72b5 55deg,
-      #d4c4ec 115deg,
-      #ff9fd2 160deg,
-      #ffffff 195deg,
-      #8b9ae8 245deg,
-      #1d1d1f 310deg,
-      #1d1d1f 360deg
+      #8d72b5 0deg,
+      #d4c4ec 75deg,
+      #f2b6dc 145deg,
+      #ffffff 190deg,
+      #8b9ae8 255deg,
+      #6f5894 315deg,
+      #8d72b5 360deg
     );
     transform: translate(-50%, -50%) rotate(0deg);
     will-change: transform;
-    animation: p5-spin 3.2s linear infinite;
+    animation: p5-spin 3.6s linear infinite;
   }
   .p5-prism-day > button::after {
     content: "";
     position: absolute;
-    inset: 2.5px;
-    border-radius: 9.5px;
+    inset: 2px;
+    border-radius: 10px;
     z-index: -1;
     pointer-events: none;
     background: #1d1d1f;
@@ -378,7 +377,7 @@ a {
     background: #2c2a33;
   }
   .p5-prism-day[data-selected] > button {
-    box-shadow: 0 0 20px 0px rgba(162, 136, 199, 0.92), 2.5px 2.5px 0px #1d1d1f !important;
+    box-shadow: 0 0 16px -1px rgba(162, 136, 199, 0.78) !important;
   }
   .p5-prism-day[data-selected] > button::after {
     background: #a288c7;
