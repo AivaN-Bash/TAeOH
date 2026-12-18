@@ -2063,16 +2063,21 @@ const HeroStage = () => {
                   <div aria-hidden className="ea-cheki-scrim">
                     <div className="ea-cheki-date">
                       <span className="ea-cheki-date-line">
-                        <span>{`テオ · ${chekiDate}`}</span>
+                        <span>{chekiDate}</span>
                         <span className="ea-cheki-date-role">{` · ${cardRolePrimary}`}</span>
                       </span>
                       <span className="ea-cheki-date-rule" />
                     </div>
                   </div>
-                  <div aria-hidden className="ea-cheki-frame" />
+                  <div aria-hidden className="ea-cheki-mask">
+                    <div className="ea-cheki-frame" />
+                  </div>
                   <div aria-hidden className="ea-cheki-chin">
                     <div className="ea-cheki-imprint">
-                      <span className="ea-cheki-imprint-name">TAeOH テオ</span>
+                      <span className="ea-cheki-imprint-name">
+                        <span>TAeOH</span>
+                        <span className="ea-cheki-imprint-jp">テオ</span>
+                      </span>
                       <span className="ea-cheki-imprint-meta">
                         {`FRAME 05 · ${chekiLabel}`}
                         <span className="ea-cheki-imprint-wide"> ARCHIVE</span>
@@ -2083,7 +2088,7 @@ const HeroStage = () => {
                       reduceMotion={Boolean(reduceMotion)}
                       duration={1.55}
                       delay={0.9}
-                      strokeWidth={3.6}
+                      strokeWidth={3.8}
                       className="ea-cheki-sig"
                     />
                   </div>
@@ -2501,7 +2506,7 @@ const HERO_CSS = `
 
 .ea-cheki-bg {
   position: absolute;
-  inset: 3.1cqw 3.1cqw 19cqw 3.1cqw;
+  inset: 3.1cqw 3.1cqw 18.5cqw 3.1cqw;
   z-index: 1;
   overflow: hidden;
   border-radius: 10px;
@@ -2568,7 +2573,7 @@ const HERO_CSS = `
 .ea-cheki-iso { color: rgba(240, 216, 154, 0.94); }
 .ea-cheki-scrim {
   position: absolute;
-  inset: auto 3.1cqw 19cqw 3.1cqw;
+  inset: auto 3.1cqw 18.5cqw 3.1cqw;
   height: 31cqw;
   z-index: 5;
   display: flex;
@@ -2597,57 +2602,79 @@ const HERO_CSS = `
   text-shadow: 0 1px 4px rgba(10, 8, 16, 0.78);
 }
 .ea-cheki-date-role, .ea-cheki-date-rule { display: none; text-transform: uppercase; }
+.ea-cheki-mask {
+  position: absolute;
+  inset: 0;
+  z-index: 7;
+  border-radius: 18px;
+  border-style: solid;
+  border-color: #16151a;
+  border-width: 3.1cqw 3.1cqw 18.5cqw 3.1cqw;
+  overflow: hidden;
+  clip-path: inset(0 round 18px);
+  pointer-events: none;
+}
 .ea-cheki-frame {
   position: absolute;
-  inset: 3.1cqw 3.1cqw 19cqw 3.1cqw;
-  z-index: 7;
+  inset: 0;
   border-radius: 10px;
   border: 1px solid rgba(255, 255, 255, 0.14);
-  box-shadow: inset 0 2px 8px rgba(0, 0, 0, 0.36), 0 0 0 44cqw #16151a;
+  box-shadow: inset 0 2px 8px rgba(0, 0, 0, 0.36), 0 0 0 14px #16151a;
   pointer-events: none;
 }
 .ea-cheki-chin {
   position: absolute;
   inset: auto 0 0 0;
-  height: 19cqw;
+  height: 18.5cqw;
   z-index: 8;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 3cqw;
-  padding-inline: 4.8cqw;
+  padding-inline: 3.4cqw;
   pointer-events: none;
 }
 .ea-cheki-sig {
   display: block;
-  width: 34cqw;
-  max-width: 150px;
-  max-height: 78%;
+  width: 32cqw;
   height: auto;
-  color: #f2eef8;
+  color: #f5f2fa;
   flex-shrink: 0;
 }
 .ea-cheki-imprint {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 0.8cqw;
+  gap: 0.55cqw;
   min-width: 0;
+  border-left: 2px solid #a288c7;
+  padding: 0.3cqw 0 0.3cqw 2.4cqw;
   text-align: left;
   line-height: 1.15;
 }
 .ea-cheki-imprint-name {
-  color: rgba(238, 233, 248, 0.94);
-  font-size: clamp(9.5px, 2.75cqw, 12px);
-  font-weight: 700;
-  letter-spacing: 0.08em;
+  display: inline-flex;
+  align-items: baseline;
+  gap: 1.2cqw;
+  color: #ffffff;
+  font-family: 'Kanit', 'Noto Sans Thai', ui-sans-serif, system-ui, sans-serif;
+  font-size: clamp(11.5px, 3.4cqw, 15px);
+  font-weight: 600;
+  font-style: normal;
+  letter-spacing: 0.04em;
   white-space: nowrap;
 }
+.ea-cheki-imprint-jp {
+  color: #cbb3f2;
+  font-size: 0.84em;
+  font-weight: 500;
+  letter-spacing: 0.06em;
+}
 .ea-cheki-imprint-meta {
-  color: rgba(182, 162, 214, 0.86);
+  color: rgba(255, 255, 255, 0.58);
   font-family: var(--font-ea-mono);
-  font-size: clamp(7.5px, 2.05cqw, 9.5px);
-  letter-spacing: 0.11em;
+  font-size: clamp(7.5px, 2cqw, 9.5px);
+  letter-spacing: 0.12em;
   text-transform: uppercase;
   white-space: nowrap;
 }
@@ -2680,7 +2707,7 @@ const HERO_CSS = `
 }
 .ea-name-last {
   position: absolute;
-  bottom: 23.2cqw;
+  bottom: 22.8cqw;
   right: 7.8cqw;
   z-index: 6;
   display: flex;
@@ -2764,8 +2791,10 @@ const HERO_CSS = `
     border-radius: 22px;
     box-shadow: 6px 6px 0px #a288c7, 0 22px 42px -20px rgba(22, 21, 26, 0.34);
   }
-  .ea-admin-stage-btn { bottom: 12.2cqw; left: 3.4cqw; }
-  .ea-cheki-bg, .ea-cheki-frame { inset: 2cqw 2cqw 10.5cqw 2cqw; border-radius: 12px; }
+  .ea-admin-stage-btn { bottom: 12.6cqw; left: 3.4cqw; }
+  .ea-cheki-bg { inset: 2cqw 2cqw 11cqw 2cqw; border-radius: 12px; }
+  .ea-cheki-mask { border-radius: 20px; border-width: 2cqw 2cqw 11cqw 2cqw; clip-path: inset(0 round 20px); }
+  .ea-cheki-frame { border-radius: 12px; }
   .ea-cheki-bg {
     background:
       url('/images/film-grain.png') 0 0 / 96px 96px repeat,
@@ -2781,7 +2810,7 @@ const HERO_CSS = `
   .ea-cheki-corner { width: 2cqw; height: 2cqw; }
   .ea-cheki-vf-top { padding: 0.9cqw 1.3cqw 0; font-size: clamp(8.5px, 1.25cqw, 10.5px); }
   .ea-cheki-scrim {
-    inset: auto 2cqw 10.5cqw 2cqw;
+    inset: auto 2cqw 11cqw 2cqw;
     height: 17cqw;
     justify-content: flex-end;
     align-items: flex-start;
@@ -2802,10 +2831,10 @@ const HERO_CSS = `
   }
   .ea-cheki-date-role { display: inline; color: rgba(242, 236, 252, 0.9); }
   .ea-cheki-date-rule { display: block; width: 29cqw; height: 1px; background: rgba(255, 255, 255, 0.5); }
-  .ea-cheki-chin { height: 10.5cqw; padding-inline: 3.2cqw; }
-  .ea-cheki-sig { width: 19cqw; max-width: 185px; }
-  .ea-cheki-imprint { gap: 0.35cqw; }
-  .ea-cheki-imprint-name { font-size: clamp(11px, 1.55cqw, 13.5px); }
+  .ea-cheki-chin { height: 11cqw; padding-inline: 2.3cqw; }
+  .ea-cheki-sig { width: 19cqw; }
+  .ea-cheki-imprint { gap: 0.3cqw; padding: 0.15cqw 0 0.15cqw 1.3cqw; }
+  .ea-cheki-imprint-name { font-size: clamp(12.5px, 1.85cqw, 16px); gap: 0.65cqw; }
   .ea-cheki-imprint-meta { font-size: clamp(8.5px, 1.15cqw, 10px); }
   .ea-cheki-imprint-wide { display: inline; }
   .ea-name-first {
@@ -3050,7 +3079,7 @@ const HERO_CSS = `
     position: absolute; inset: 0; display: block; container-type: size;
   }
   .ea-figure { display: contents; margin: 0; aspect-ratio: auto; border: 0; border-radius: 0; background: none; box-shadow: none; overflow: visible; isolation: auto; }
-  .ea-cheki-bg, .ea-cheki-scrim, .ea-cheki-frame, .ea-cheki-chin { display: none; }
+  .ea-cheki-bg, .ea-cheki-scrim, .ea-cheki-mask, .ea-cheki-frame, .ea-cheki-chin { display: none; }
   .ea-admin-stage-btn { bottom: 16px; left: max(248px, calc(100cqw - 1030 * var(--ea-u))); }
   .ea-portrait-wrap, .ea-figure[data-layer='back'] .ea-portrait-wrap { z-index: auto; }
   .ea-layer { position: absolute; inset: 0; display: block; pointer-events: none; }
