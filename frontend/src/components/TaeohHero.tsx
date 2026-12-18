@@ -1,4 +1,4 @@
-import { createContext, Fragment, useCallback, useContext, useEffect, useId, useRef, useState, useSyncExternalStore } from 'react'
+import { createContext, Fragment, useCallback, useContext, useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
 import type { PointerEvent as ReactPointerEvent, SVGProps } from 'react'
 import {
   animate,
@@ -312,8 +312,8 @@ const PurpleInkFilters = (props: SVGProps<SVGSVGElement>) => {
         </feComponentTransfer>
       </filter>
 
-      <filter id="ea-ink-outline">
-        <feMorphology in="SourceAlpha" operator="erode" radius="2" result="inside" />
+      <filter id="ea-ink-outline" x="-15%" y="-25%" width="130%" height="150%">
+        <feMorphology in="SourceAlpha" operator="erode" radius="1.8" result="inside" />
         <feComposite in="SourceGraphic" in2="inside" operator="out" />
       </filter>
     </svg>
@@ -325,6 +325,7 @@ type MaskedWordProps = {
   delay: number
   from: 'below' | 'above'
   reverse?: boolean
+  staticRender?: boolean
 }
 
 const measureKerning = (element: HTMLElement, text: string) => {
@@ -332,7 +333,7 @@ const measureKerning = (element: HTMLElement, text: string) => {
   if (!context) return []
   const style = getComputedStyle(element)
   const shown = style.textTransform === 'uppercase' ? text.toUpperCase() : text
-  context.font = `${style.fontWeight} 100px ${style.fontFamily}`
+  context.font = `${style.fontStyle} ${style.fontWeight} 100px ${style.fontFamily}`
   const width = (value: string) => context.measureText(value).width
 
   return [...shown].map((letter, index) => {
@@ -341,7 +342,7 @@ const measureKerning = (element: HTMLElement, text: string) => {
   })
 }
 
-const MaskedWord = ({ text, delay, from, reverse = false }: MaskedWordProps) => {
+const MaskedWord = ({ text, delay, from, reverse = false, staticRender = false }: MaskedWordProps) => {
   const { MOTION } = useHeroCtx()
   const [kerning, setKerning] = useState<number[]>([])
   const wordRef = useRef<HTMLSpanElement>(null)
@@ -349,13 +350,15 @@ const MaskedWord = ({ text, delay, from, reverse = false }: MaskedWordProps) => 
   const started = useIntroStarted()
 
   const letters = [...text]
-  const offset = from === 'below' ? '105%' : '-105%'
+  const offset = from === 'below' ? '138%' : '-138%'
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     let active = true
-    document.fonts.ready.then(() => {
+    const apply = () => {
       if (active && wordRef.current) setKerning(measureKerning(wordRef.current, text))
-    })
+    }
+    if (document.fonts.status === 'loaded') apply()
+    document.fonts.ready.then(apply)
     return () => {
       active = false
     }
@@ -365,12 +368,16 @@ const MaskedWord = ({ text, delay, from, reverse = false }: MaskedWordProps) => 
     <span ref={wordRef} aria-hidden className="inline-block whitespace-nowrap">
       {letters.map((letter, index) => {
         const order = reverse ? letters.length - 1 - index : index
+        const kernStyle = kerning[index] ? { marginRight: `${kerning[index]}em` } : undefined
+        if (staticRender) {
+          return (
+            <span key={`${letter}-${index}`} className="inline-block" style={kernStyle}>
+              {letter}
+            </span>
+          )
+        }
         return (
-          <span
-            key={`${letter}-${index}`}
-            className="ea-letter-mask inline-block"
-            style={kerning[index] ? { marginRight: `${kerning[index]}em` } : undefined}
-          >
+          <span key={`${letter}-${index}`} className="ea-letter-mask inline-block" style={kernStyle}>
             <m.span
               className="inline-block"
               initial={{ transform: `translateY(${offset})` }}
@@ -604,14 +611,14 @@ const InkSplash = ({ onOpen }: { onOpen: () => void }) => {
       </div>
 
       <div className="pointer-events-none absolute inset-0 flex items-center justify-center px-5">
-        <svg viewBox="0 0 1280 440" className="ea-splash-name font-ea-display font-extrabold">
+        <svg viewBox="0 0 1280 460" className="ea-splash-name">
           <defs>
             <clipPath id={wipeId}>
               <m.rect
-                x={0}
-                y={0}
-                width={1280}
-                height={440}
+                x={-80}
+                y={-60}
+                width={1440}
+                height={580}
                 style={{ originX: 0 }}
                 initial={{ scaleX: 0 }}
                 animate={tracing ? { scaleX: 1 } : undefined}
@@ -621,7 +628,7 @@ const InkSplash = ({ onOpen }: { onOpen: () => void }) => {
             <clipPath id={clipId}>
               <m.circle
                 cx={0}
-                cy={230}
+                cy={235}
                 r={FLOOD.fromRadius}
                 initial={{ x: -260, scale: 1 }}
                 animate={tracing ? { x: 640, scale: (FLOOD.toRadius * 1.2) / FLOOD.fromRadius } : undefined}
@@ -631,19 +638,19 @@ const InkSplash = ({ onOpen }: { onOpen: () => void }) => {
           </defs>
 
           <g clipPath={`url(#${wipeId})`} filter="url(#ea-ink-outline)" textAnchor="middle">
-            <text x={640} y={230} fontSize={190} letterSpacing="-0.02em" fill="var(--color-ea-accent)">
+            <text x={640} y={216} fontSize={188} letterSpacing="0.015em" fill="var(--color-ea-accent)" className="ea-splash-first">
               {NAME.first.toUpperCase()}
             </text>
-            <text x={640} y={390} fontSize={145} letterSpacing="-0.02em" fill="var(--color-ea-page)">
+            <text x={640} y={394} fontSize={154} letterSpacing="0.03em" fill="var(--color-ea-page)" className="ea-splash-last">
               {NAME.last.toUpperCase()}
             </text>
           </g>
 
           <g clipPath={`url(#${clipId})`} textAnchor="middle">
-            <text x={640} y={230} fontSize={190} letterSpacing="-0.02em" fill="var(--color-ea-accent)">
+            <text x={640} y={216} fontSize={188} letterSpacing="0.015em" fill="var(--color-ea-accent)" className="ea-splash-first">
               {NAME.first.toUpperCase()}
             </text>
-            <text x={640} y={390} fontSize={145} letterSpacing="-0.02em" fill="var(--color-ea-page)">
+            <text x={640} y={394} fontSize={154} letterSpacing="0.03em" fill="var(--color-ea-page)" className="ea-splash-last">
               {NAME.last.toUpperCase()}
             </text>
           </g>
@@ -1802,7 +1809,7 @@ const HeroStage = () => {
                 style={activeLayer === 'back' ? { zIndex: 3 } : undefined}
               >
                 <h1
-                  className="ea-name font-ea-display font-extrabold uppercase"
+                  className="ea-name uppercase"
                   style={activeLayer === 'back' ? { zIndex: 3 } : undefined}
                 >
                   <span className="sr-only">{`${NAME.first} ${NAME.last}`}</span>
@@ -1865,7 +1872,7 @@ const HeroStage = () => {
                   className="ea-layer ea-layer-name ea-layer-ink"
                   style={activeLayer === 'back' ? { zIndex: 3 } : undefined}
                 >
-                  <div className="ea-name font-ea-display font-extrabold uppercase">
+                  <div className="ea-name uppercase">
                     <m.span className="ea-name-first ea-ink-first" style={{ x: firstX, y: firstY }}>
                       <span
                         className="inline-block origin-center"
@@ -1873,7 +1880,7 @@ const HeroStage = () => {
                           transform: `translate3d(${activeW1X * coordScale}px, ${activeW1Y * coordScale}px, 0) scale(${activeW1Z})`,
                         }}
                       >
-                        {NAME.first}
+                        <MaskedWord text={NAME.first} delay={0} from="below" staticRender />
                       </span>
                     </m.span>
                     <m.span className="ea-name-last ea-ink-last" style={{ x: lastX, y: lastY }}>
@@ -1883,7 +1890,7 @@ const HeroStage = () => {
                           transform: `translate3d(${activeW2X * coordScale}px, ${activeW2Y * coordScale}px, 0) scale(${activeW2Z})`,
                         }}
                       >
-                        {NAME.last}
+                        <MaskedWord text={NAME.last} delay={0} from="above" staticRender />
                       </span>
                     </m.span>
                   </div>
@@ -2216,6 +2223,8 @@ const HERO_CSS = `
   --color-ea-paper: #f2eef8;
 
   --font-ea-display: 'Syne', 'Anton', ui-sans-serif, system-ui, sans-serif;
+  --font-ea-hero-first: 'Cinzel Decorative', 'Cinzel', 'Kanit', Georgia, serif;
+  --font-ea-hero-last: 'Bodoni Moda', 'Instrument Serif', 'Kanit', Georgia, serif;
   --font-ea-sans: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Noto Sans Thai', 'Helvetica Neue', sans-serif;
   --font-ea-mono: 'IBM Plex Mono', ui-monospace, monospace;
 }
@@ -2346,12 +2355,34 @@ const HERO_CSS = `
 .ea-ink-last { color: var(--color-ea-ink); }
 .ea-ink-portrait { filter: url(#ea-ink-duotone); }
 
-.ea-name { position: relative; display: flex; flex-direction: column; gap: 3px; line-height: 0.92; --ea-mask-top: 0.015em; --ea-mask-bottom: 0.015em; padding-top: 8px; }
-.ea-name-first, .ea-name-last { letter-spacing: -0.025em; }
-.ea-letter-mask { clip-path: inset(var(--ea-mask-top) -0.25em var(--ea-mask-bottom) -0.25em); }
+.ea-name { position: relative; display: flex; flex-direction: column; gap: 0.14em; line-height: 0.96; --ea-mask-top: -0.22em; --ea-mask-bottom: -0.26em; padding-top: 0.2em; }
+.ea-letter-mask { clip-path: inset(var(--ea-mask-top) -0.35em var(--ea-mask-bottom) -0.35em); }
 
-.ea-name-first { font-size: 15.2cqw; margin-left: 0; text-shadow: 0.028em 0.028em 0 #1d1d1f; }
-.ea-name-last { align-self: flex-end; font-size: 12.8cqw; margin-right: 0; text-shadow: 0.028em 0.028em 0 #a288c7; }
+.ea-name-first {
+  font-family: var(--font-ea-hero-first);
+  font-weight: 900;
+  font-style: normal;
+  font-optical-sizing: auto;
+  font-size: 17.6cqw;
+  letter-spacing: 0.015em;
+  margin-left: 0.04em;
+  text-shadow: 0.026em 0.026em 0 #1d1d1f;
+}
+.ea-name-last {
+  align-self: flex-end;
+  font-family: var(--font-ea-hero-last);
+  font-weight: 800;
+  font-style: italic;
+  font-optical-sizing: auto;
+  font-size: 15.6cqw;
+  letter-spacing: 0.025em;
+  padding-right: 0.1em;
+  --ea-mask-top: -0.08em;
+  --ea-mask-bottom: -0.08em;
+  text-shadow: 0.026em 0.026em 0 #a288c7;
+}
+.ea-splash-first { font-family: var(--font-ea-hero-first); font-weight: 900; font-style: normal; font-optical-sizing: auto; }
+.ea-splash-last { font-family: var(--font-ea-hero-last); font-weight: 800; font-style: italic; font-optical-sizing: auto; }
 
 .ea-figure::after {
   content: '';
@@ -2621,10 +2652,10 @@ const HERO_CSS = `
     --ea-spot: radial-gradient(circle var(--ea-spot-r, 0px) at var(--ea-spot-x, 0px) var(--ea-spot-y, 0px), #000 calc(var(--ea-spot-r, 0px) + 1px), transparent calc(var(--ea-spot-r, 0px) + 2px));
     mask-image: var(--ea-spot); -webkit-mask-image: var(--ea-spot);
   }
-  .ea-name { --ea-mask-top: 0.115em; --ea-mask-bottom: 0.115em; position: static; display: block; line-height: 1; }
+  .ea-name { position: static; display: block; line-height: 1; padding-top: 0; }
   .ea-name-first, .ea-name-last { position: absolute; white-space: nowrap; }
-  .ea-name-first { top: calc(var(--ea-top) - 0.06em); left: -0.02em; margin: 0; font-size: calc(166 * var(--ea-u)); letter-spacing: -0.035em; }
-  .ea-name-last { top: calc(var(--ea-last-top) - 0.06em); right: calc(18 * var(--ea-u)); margin: 0; font-size: calc(150 * var(--ea-u)); letter-spacing: -0.03em; }
+  .ea-name-first { top: calc(var(--ea-top) + 0.01em); left: 0.01em; margin: 0; font-size: calc(192 * var(--ea-u)); letter-spacing: 0.015em; }
+  .ea-name-last { top: calc(var(--ea-last-top) - 0.04em); right: calc(18 * var(--ea-u)); margin: 0; padding-right: 0.08em; font-size: calc(184 * var(--ea-u)); letter-spacing: 0.055em; }
   .ea-figure::after { display: none; }
 
   .ea-pad {
