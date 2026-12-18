@@ -1831,9 +1831,36 @@ const HeroStage = () => {
     })
   }
 
+  const [todayKey, setTodayKey] = useState(() => getBangkokTodayKey())
+
+  useEffect(() => {
+    if (composition) return
+    let timer = 0
+    const syncAndSchedule = () => {
+      const next = getBangkokTodayKey()
+      setTodayKey(prev => (prev === next ? prev : next))
+      // Asia/Bangkok is fixed UTC+7 (no DST); wake once at 00:00:01 BKK.
+      const bkkOffsetMs = 7 * 60 * 60 * 1000
+      const msIntoDay = (Date.now() + bkkOffsetMs) % 86_400_000
+      timer = window.setTimeout(syncAndSchedule, 86_400_000 - msIntoDay + 1000)
+    }
+    const onVisibility = () => {
+      if (!document.hidden) {
+        window.clearTimeout(timer)
+        syncAndSchedule()
+      }
+    }
+    syncAndSchedule()
+    document.addEventListener('visibilitychange', onVisibility)
+    return () => {
+      window.clearTimeout(timer)
+      document.removeEventListener('visibilitychange', onVisibility)
+    }
+  }, [composition])
+
   const cardRolePrimary = (INTRO.roles[1] ?? 'VOCALIST').trim()
   const chekiLabel = NAV_STATUS.detail.replace(/\s+ARCHIVE$/i, '').trim() || 'STARLIGHT'
-  const chekiDate = getBangkokTodayKey().replace(/-/g, '.')
+  const chekiDate = todayKey.replace(/-/g, '.')
 
   return (
     <section
@@ -2044,6 +2071,13 @@ const HeroStage = () => {
                   </div>
                   <div aria-hidden className="ea-cheki-frame" />
                   <div aria-hidden className="ea-cheki-chin">
+                    <div className="ea-cheki-imprint">
+                      <span className="ea-cheki-imprint-name">TAeOH テオ</span>
+                      <span className="ea-cheki-imprint-meta">
+                        {`FRAME 05 · ${chekiLabel}`}
+                        <span className="ea-cheki-imprint-wide"> ARCHIVE</span>
+                      </span>
+                    </div>
                     <TaeohSignature
                       active={started}
                       reduceMotion={Boolean(reduceMotion)}
@@ -2052,13 +2086,6 @@ const HeroStage = () => {
                       strokeWidth={3.6}
                       className="ea-cheki-sig"
                     />
-                    <div className="ea-cheki-imprint">
-                      <span className="ea-cheki-imprint-name">TAeOH テオ</span>
-                      <span className="ea-cheki-imprint-meta">
-                        {`FRAME 05 · ${chekiLabel}`}
-                        <span className="ea-cheki-imprint-wide"> ARCHIVE</span>
-                      </span>
-                    </div>
                   </div>
                 </>
               )}
@@ -2603,10 +2630,10 @@ const HERO_CSS = `
 .ea-cheki-imprint {
   display: flex;
   flex-direction: column;
-  align-items: flex-end;
+  align-items: flex-start;
   gap: 0.8cqw;
   min-width: 0;
-  text-align: right;
+  text-align: left;
   line-height: 1.15;
 }
 .ea-cheki-imprint-name {
