@@ -278,19 +278,31 @@ export function SongsSection({
                 {FILTERS.map(chip => {
                   const active = activeFilter === chip.id
                   return (
-                    <button
+                    <m.button
                       key={chip.id}
                       type="button"
                       onClick={() => onFilterChange(chip.id)}
+                      whileHover={prefersReduced ? undefined : { y: -1.5 }}
+                      whileTap={prefersReduced ? undefined : { scale: 0.96 }}
+                      transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
                       className={cn(
-                        'min-h-[36px] cursor-pointer rounded-full px-4 py-1.5 text-[11.5px] font-bold tracking-[0.08em] uppercase transition-colors duration-150',
+                        'relative isolate min-h-[36px] cursor-pointer rounded-full bg-white/95 px-4 py-1.5 text-[11.5px] font-bold tracking-[0.08em] uppercase shadow-[0_2px_8px_-2px_rgba(29,29,31,0.14)] transition-colors duration-200',
                         active
-                          ? 'bg-[#1d1d1f] text-white shadow-[3px_3px_0px_rgba(255,255,255,0.88)]'
-                          : 'bg-white/95 text-[#1d1d1f] shadow-[0_2px_8px_-2px_rgba(29,29,31,0.14)] hover:bg-white hover:text-[#6f5894]'
+                          ? 'text-white'
+                          : 'text-[#1d1d1f] hover:bg-white hover:text-[#6f5894]'
                       )}
                     >
-                      {chip.label}
-                    </button>
+                      {active && (
+                          <m.span
+                          layoutId={prefersReduced ? undefined : 'songs-filter-pill'}
+                          aria-hidden="true"
+                          style={{ borderRadius: 9999 }}
+                          transition={{ type: 'spring', stiffness: 460, damping: 34, mass: 0.85 }}
+                          className="pointer-events-none absolute inset-0 z-0 rounded-full bg-[#1d1d1f] shadow-[3px_3px_0px_rgba(255,255,255,0.88)]"
+                        />
+                      )}
+                      <span className="relative z-10">{chip.label}</span>
+                    </m.button>
                   )
                 })}
               </div>
