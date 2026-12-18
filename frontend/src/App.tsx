@@ -418,9 +418,9 @@ export function App() {
       for (const waitMs of delays) {
         await new Promise(resolve => window.setTimeout(resolve, waitMs))
         if (state?.cancelled || mutationVersionRef.current !== startVersion) return
-        const direct = await fetchBootstrap({ directOnly: true, timeoutMs: 20000 })
+        const direct = await fetchBootstrap({ timeoutMs: 20000 })
         if (state?.cancelled || mutationVersionRef.current !== startVersion) return
-        if (direct.source === 'api') {
+        if (direct.source === 'api' || direct.source === 'edge') {
           setSongs(sortByDisplayOrder(direct.data.songs))
           setMerch(sortByDisplayOrder(direct.data.merch))
           const mergedCopy = mergeSiteCopy(direct.data.siteCopy)
@@ -448,9 +448,9 @@ export function App() {
     }
   }, [loadCatalog])
 
-  // Persist every admin edit (song, merch, schedule, events, text) into localStorage immediately
+  // Persist admin edits into localStorage (initial load is already cached inside fetchBootstrap)
   useEffect(() => {
-    if (!hasRealSnapshot) return
+    if (!hasRealSnapshot || mutationVersionRef.current === 0) return
     writeCachedSnapshot({
       songs,
       merch,

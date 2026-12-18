@@ -322,7 +322,11 @@ export async function loadActiveUpcomingEvents(sql) {
   }
 
   if (expiredIds.length > 0) {
-    sql`DELETE FROM public.upcoming_events WHERE id = ANY(${expiredIds}::bigint[])`.catch(() => {})
+    try {
+      await sql`DELETE FROM public.upcoming_events WHERE id = ANY(${expiredIds}::bigint[])`
+    } catch {
+      // Non-blocking cleanup; expired rows are already filtered out above
+    }
   }
 
   return active

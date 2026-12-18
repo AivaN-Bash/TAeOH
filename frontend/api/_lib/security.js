@@ -93,6 +93,10 @@ export function requireAdmin(req, res) {
 }
 
 export function getClientIp(req) {
+  const realIp = req.headers?.['x-real-ip'] || req.headers?.['x-vercel-forwarded-for']
+  if (typeof realIp === 'string' && realIp.trim()) {
+    return realIp.split(',')[0].trim()
+  }
   const xff = req.headers?.['x-forwarded-for']
   if (typeof xff === 'string' && xff.trim()) {
     return xff.split(',')[0].trim()
@@ -196,5 +200,9 @@ export function isSafeImageUri(raw) {
     return false
   }
   const lower = trimmed.toLowerCase()
-  return lower.startsWith('/') || lower.startsWith('https://') || lower.startsWith('http://')
+  return (
+    (lower.startsWith('/') && !lower.startsWith('//')) ||
+    lower.startsWith('https://') ||
+    lower.startsWith('http://')
+  )
 }

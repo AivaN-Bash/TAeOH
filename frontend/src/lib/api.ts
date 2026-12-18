@@ -135,7 +135,12 @@ export function writeCachedSnapshot(partial: {
   upcomingEvents?: UpcomingEvent[]
   siteCopy?: Record<string, string>
 }) {
-  const prev = readCachedSnapshot()
+  const hasAll =
+    partial.songs !== undefined &&
+    partial.merch !== undefined &&
+    partial.upcomingEvents !== undefined &&
+    partial.siteCopy !== undefined
+  const prev = hasAll ? null : readCachedSnapshot()
   const resolvedUpcoming = partial.upcomingEvents !== undefined ? partial.upcomingEvents : prev?.upcomingEvents
   const next: CatalogSnapshot = {
     songs: partial.songs ?? prev?.songs ?? SEED_SONGS,
@@ -235,12 +240,14 @@ async function apiFetch<T>(
   const maxRetries = options?.retriesOnWake ?? 1
   const token = getStoredToken()
 
+  const isAdminPath = path.startsWith('/api/admin/')
+  const isSameOriginOrPrimary = base === '' || base === PRIMARY_API_BASE
   const headers: Record<string, string> = {
     Accept: 'application/json',
     ...(init?.body ? { 'Content-Type': 'application/json' } : {}),
     ...(init?.headers as Record<string, string>),
   }
-  if (token && (base === '' || base === PRIMARY_API_BASE || base === LEGACY_API_BASE)) {
+  if (token && isSameOriginOrPrimary && isAdminPath) {
     headers.Authorization = `Bearer ${token}`
   }
 
@@ -292,9 +299,10 @@ async function apiFetch<T>(
     }
   }
 
-  // Plan-C Safety Net: if same-origin gateway timed out and a legacy upstream URL exists, try once directly
-  const isAuthError = lastErr instanceof Error && /^HTTP (401|403|400|429):/.test(lastErr.message)
-  if (!isAuthError && base === '' && LEGACY_API_BASE) {
+  // Plan-C Safety Net: for public GET reads only, try legacy upstream once if same-origin fails
+  const method = (init?.method || 'GET').toUpperCase()
+  const isAuthError = lastErr instanceof Error && /^HTTP (401|403|400|404|429):/.test(lastErr.message)
+  if (!isAuthError && !isAdminPath && method === 'GET' && base === '' && LEGACY_API_BASE) {
     const fbTimeout = createTimeoutController(35000)
     try {
       const fallbackRes = await fetch(`${LEGACY_API_BASE}${path}`, {
@@ -484,7 +492,7 @@ export async function createSong(payload: CreateSongPayload): Promise<Song> {
       method: 'POST',
       body: JSON.stringify(payload),
     },
-    { timeoutMs: 45000, retriesOnWake: 1 }
+    { timeoutMs: 45000, retriesOnWake: 0 }
   )
   scheduleEdgeCacheRefresh()
   return created
@@ -547,7 +555,7 @@ export async function createMerch(payload: CreateMerchPayload): Promise<MerchIte
       method: 'POST',
       body: JSON.stringify(payload),
     },
-    { timeoutMs: 45000, retriesOnWake: 1 }
+    { timeoutMs: 45000, retriesOnWake: 0 }
   )
   scheduleEdgeCacheRefresh()
   return created
@@ -652,7 +660,7 @@ export async function createUpcomingEvent(payload: UpcomingEventPayload): Promis
       method: 'POST',
       body: JSON.stringify(payload),
     },
-    { timeoutMs: 45000, retriesOnWake: 1 }
+    { timeoutMs: 45000, retriesOnWake: 0 }
   )
   scheduleEdgeCacheRefresh()
   return { ...created, id: String(created.id) }

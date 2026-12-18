@@ -158,9 +158,12 @@ export default async function handler(req, res) {
         })
       }
       const body = parseJsonBody(req)
-      const username = String(body?.username || '').trim()
-      const password = String(body?.password || '')
-      if (!username || !password) {
+      if (!body || typeof body !== 'object') {
+        return res.status(400).json({ error: 'Invalid request body' })
+      }
+      const username = typeof body.username === 'string' ? body.username.trim() : ''
+      const password = typeof body.password === 'string' ? body.password : ''
+      if (!username || !password || username.length > 120 || password.length > 200) {
         return res.status(400).json({ error: 'Username and password are required' })
       }
       await ensureSchema(sql)
@@ -294,9 +297,12 @@ export default async function handler(req, res) {
         return res.status(201).json(mapSong(saved))
       }
 
-      const songIdMatch = /^\/api\/admin\/songs\/(\d+)(?:\/(featured|order))?$/.exec(pathname)
+      const songIdMatch = /^\/api\/admin\/songs\/(\d{1,15})(?:\/(featured|order))?$/.exec(pathname)
       if (songIdMatch) {
         const id = Number(songIdMatch[1])
+        if (!Number.isSafeInteger(id) || id <= 0) {
+          return res.status(400).json({ error: 'Invalid song ID' })
+        }
         const subAction = songIdMatch[2] || ''
 
         if (!subAction && method === 'PUT') {
@@ -494,9 +500,12 @@ export default async function handler(req, res) {
         return res.status(201).json(mapMerch(saved))
       }
 
-      const merchIdMatch = /^\/api\/admin\/merch\/(\d+)(?:\/(featured|order))?$/.exec(pathname)
+      const merchIdMatch = /^\/api\/admin\/merch\/(\d{1,15})(?:\/(featured|order))?$/.exec(pathname)
       if (merchIdMatch) {
         const id = Number(merchIdMatch[1])
+        if (!Number.isSafeInteger(id) || id <= 0) {
+          return res.status(400).json({ error: 'Invalid merch ID' })
+        }
         const subAction = merchIdMatch[2] || ''
 
         if (!subAction && method === 'PUT') {
@@ -641,9 +650,12 @@ export default async function handler(req, res) {
         return res.status(201).json(mapUpcomingEvent(inserted[0]))
       }
 
-      const upcomingIdMatch = /^\/api\/admin\/upcoming-events\/(\d+)$/.exec(pathname)
+      const upcomingIdMatch = /^\/api\/admin\/upcoming-events\/(\d{1,15})$/.exec(pathname)
       if (upcomingIdMatch) {
         const id = Number(upcomingIdMatch[1])
+        if (!Number.isSafeInteger(id) || id <= 0) {
+          return res.status(400).json({ error: 'Invalid event ID' })
+        }
         if (method === 'PUT') {
           const b = parseJsonBody(req)
           const vErr = validateUpcomingEventBody(b)
@@ -690,7 +702,14 @@ export default async function handler(req, res) {
         const response = {}
         for (const [key, val] of entries) {
           if (key === 'nearestUpcomingEventId') continue
-          if (!key || key.length > 120 || !/^[a-zA-Z0-9_.-]+$/.test(key)) {
+          if (
+            key === '__proto__' ||
+            key === 'constructor' ||
+            key === 'prototype' ||
+            !key ||
+            key.length > 120 ||
+            !/^[a-zA-Z0-9_.-]+$/.test(key)
+          ) {
             return res.status(400).json({ error: 'Invalid setting key' })
           }
           if (typeof val !== 'string') {
@@ -699,6 +718,13 @@ export default async function handler(req, res) {
           const maxLen = key.endsWith('ImageUrl') ? 850_000 : key.endsWith('Json') ? 6_000_000 : 2000
           if (val.length > maxLen) {
             return res.status(400).json({ error: 'Setting value too long' })
+          }
+          if (key.endsWith('Json') && val.trim()) {
+            try {
+              JSON.parse(val)
+            } catch {
+              return res.status(400).json({ error: 'Invalid JSON setting value' })
+            }
           }
           if (key.endsWith('ImageUrl') && val.trim() && !isSafeImageUri(val)) {
             return res.status(400).json({ error: 'Invalid or unsafe image URL' })
@@ -722,11 +748,19 @@ export default async function handler(req, res) {
       }
     }
 
-    return res.status(404).json({ error: `API route not found: ${method} ${pathname}` })
+    res.setHeader('Cache-Control', 'no-store')
+    return res.status(404).json({ error: 'API route not found' })
   } catch (err) {
-    return res.status(500).json({
-      error: err instanceof Error ? err.message.slice(0, 180) : 'Internal server error',
-    })
+    res.setHeader('Cache-Control', 'no-store')
+    const pgCode = String(err?.code || '')
+    console.error('[api/router]', method, pathname, pgCode || '', err instanceof Error ? err.message : err)
+    if (pgCode === '23505') {
+      return res.status(409).json({ error: 'A duplicate record already exists' })
+    }
+    if (pgCode === '22P02' || pgCode === '22001' || pgCode === '23502' || pgCode === '23514') {
+      return res.status(400).json({ error: 'Invalid or out-of-range field value' })
+    }
+    return res.status(500).json({ error: 'Internal server error' })
   }
 }
 
@@ -816,7 +850,14 @@ function validateMerchBody(b) {
   if (!isSafeImageUri(b.imageUrl)) {
     return 'imageUrl must be a safe /path, http(s) URL, or data:image base64 URI'
   }
-  if (!b.googleFormUrl || !/^\s*https?:\/\/\S+\s*$/.test(String(b.googleFormUrl))) {
+  if (b.editionLabel && String(b.editionLabel).length > 120) {
+    return 'Edition label is too long'
+  }
+  if (
+    !b.googleFormUrl ||
+    String(b.googleFormUrl).trim().length > 1000 ||
+    !/^\s*https?:\/\/\S+\s*$/.test(String(b.googleFormUrl))
+  ) {
     return 'googleFormUrl must be a valid http(s) URL'
   }
   return null
@@ -833,7 +874,17 @@ function validateUpcomingEventBody(b) {
   if (!isSafeImageUri(b.imageUrl)) {
     return 'imageUrl must be a safe /path, http(s) URL, or data:image base64 URI'
   }
-  if (!b.ctaUrl || !/^\s*(?:https?:\/\/\S+|\/\S*)\s*$/.test(String(b.ctaUrl))) {
+  if (b.subtitle && String(b.subtitle).length > 200) {
+    return 'Subtitle is too long'
+  }
+  if (b.ctaLabel && String(b.ctaLabel).length > 80) {
+    return 'Button label is too long'
+  }
+  if (
+    !b.ctaUrl ||
+    String(b.ctaUrl).trim().length > 1000 ||
+    !/^\s*(?:https?:\/\/\S+|\/(?:[^/\s]\S*)?)\s*$/.test(String(b.ctaUrl))
+  ) {
     return 'ctaUrl must be a valid http(s) URL or /path'
   }
   return null
