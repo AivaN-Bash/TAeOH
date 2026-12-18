@@ -79,7 +79,7 @@ const PLATFORMS = [
 
 export function BrandStrip({ onNavigate }: BrandStripProps) {
   return (
-    <footer className="relative overflow-hidden bg-[#0b0b0c] text-[#f5f5f7]">
+    <footer className="relative z-[2] overflow-hidden bg-[#0b0b0c] text-[#f5f5f7]">
       {/* Sleek flowing prism glow edge along the top of the footer (GPU-composited) */}
       <div aria-hidden="true" className="pointer-events-none relative w-full overflow-hidden">
         <div className="animate-prism h-[2px] w-[200%] bg-[linear-gradient(90deg,#a288c7,#9da8e8,#d4c4ec,#e5b8dc,#a288c7,#9da8e8,#d4c4ec,#e5b8dc,#a288c7)]" />

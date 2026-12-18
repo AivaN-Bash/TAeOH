@@ -1,5 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { domAnimation, LazyMotion } from 'motion/react'
+import { domMax, LazyMotion } from 'motion/react'
 import { PencilIcon } from 'lucide-react'
 import { TaeohHero, type TaeohShowcaseDisc } from '@/components/TaeohHero'
 import { UpcomingEventsSection } from '@/components/UpcomingEventsSection'
@@ -505,7 +505,7 @@ export function App() {
   }, [homeSongs, songs])
 
   return (
-    <LazyMotion features={domAnimation}>
+    <LazyMotion features={domMax}>
       <div className="min-h-screen bg-[#f5f5f7] text-[#1d1d1f]">
         {/* One unified, crystal-clear Apple navbar on EVERY page (Home, Songs, Merch) */}
         <PageNavbar

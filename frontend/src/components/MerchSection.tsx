@@ -362,6 +362,7 @@ export function MerchSection({
   const [savingTypes, setSavingTypes] = useState(false)
   const [typeNotice, setTypeNotice] = useState<string | null>(null)
   const [typeError, setTypeError] = useState<string | null>(null)
+  const prefersReduced = useReducedMotion()
 
   useEffect(() => {
     if (!sortOpen) return
@@ -916,39 +917,57 @@ export function MerchSection({
             </button>
           </div>
         ) : (
-          <div className="grid grid-cols-1 gap-8 lg:grid-cols-2">
-            {displayedItems.map((item, idx) => {
-              const num = String(idx + 1).padStart(2, '0')
-              const itemStatuses = resolveMerchStatuses(item)
-              const isSoldOut = itemStatuses.includes('SOLD_OUT')
-              const isComingSoon = !isSoldOut && itemStatuses.includes('COMING_SOON')
-              const isLimited = itemStatuses.includes('LIMITED')
-              const primaryVisualKey: MerchStatus = isSoldOut
-                ? 'SOLD_OUT'
-                : isComingSoon
-                  ? 'COMING_SOON'
-                  : isLimited
-                    ? 'LIMITED'
-                    : itemStatuses.includes('PRE_ORDER')
-                      ? 'PRE_ORDER'
-                      : 'AVAILABLE'
-              const visual = STATUS_VISUAL[primaryVisualKey] ?? STATUS_VISUAL.PRE_ORDER
-              const itemCategories = resolveMerchCategories(item, activeMerchCategories)
-              return (
-                <article
-                  key={item.id}
-                  className={cn(
-                    'group flex flex-col transition duration-300',
-                    isLimited
-                      ? 'p5-prism-card hover:-translate-y-1.5'
-                      : cn(
-                          'overflow-hidden rounded-3xl border-2 border-[#1d1d1f] bg-white shadow-[6px_6px_0px_#1d1d1f]',
-                          isSoldOut
-                            ? 'opacity-95'
-                            : 'hover:-translate-y-1.5 hover:shadow-[10px_10px_0px_#a288c7]'
-                        )
-                  )}
-                >
+          <div className="relative grid grid-cols-1 gap-8 lg:grid-cols-2">
+            <AnimatePresence mode="popLayout" initial={false}>
+              {displayedItems.map((item, idx) => {
+                const num = String(idx + 1).padStart(2, '0')
+                const animateShuffle = mode === 'page' && !prefersReduced
+                const itemStatuses = resolveMerchStatuses(item)
+                const isSoldOut = itemStatuses.includes('SOLD_OUT')
+                const isComingSoon = !isSoldOut && itemStatuses.includes('COMING_SOON')
+                const isLimited = itemStatuses.includes('LIMITED')
+                const primaryVisualKey: MerchStatus = isSoldOut
+                  ? 'SOLD_OUT'
+                  : isComingSoon
+                    ? 'COMING_SOON'
+                    : isLimited
+                      ? 'LIMITED'
+                      : itemStatuses.includes('PRE_ORDER')
+                        ? 'PRE_ORDER'
+                        : 'AVAILABLE'
+                const visual = STATUS_VISUAL[primaryVisualKey] ?? STATUS_VISUAL.PRE_ORDER
+                const itemCategories = resolveMerchCategories(item, activeMerchCategories)
+                return (
+                  <m.div
+                    key={item.id}
+                    layout={animateShuffle ? 'position' : false}
+                    initial={animateShuffle ? { opacity: 0, scale: 0.88 } : false}
+                    animate={{ opacity: 1, scale: 1 }}
+                    exit={animateShuffle ? { opacity: 0, scale: 0.86, zIndex: 0 } : undefined}
+                    transition={
+                      prefersReduced
+                        ? { duration: 0 }
+                        : {
+                            layout: { duration: 0.54, ease: [0.22, 1, 0.36, 1] },
+                            opacity: { duration: 0.26, ease: 'easeOut' },
+                            scale: { duration: 0.38, ease: [0.22, 1, 0.36, 1] },
+                          }
+                    }
+                    className="relative z-[1] flex flex-col"
+                  >
+                    <article
+                      className={cn(
+                        'group flex flex-1 flex-col transition duration-300',
+                        isLimited
+                          ? 'p5-prism-card hover:-translate-y-1.5'
+                          : cn(
+                              'overflow-hidden rounded-3xl border-2 border-[#1d1d1f] bg-white shadow-[6px_6px_0px_#1d1d1f]',
+                              isSoldOut
+                                ? 'opacity-95'
+                                : 'hover:-translate-y-1.5 hover:shadow-[10px_10px_0px_#a288c7]'
+                            )
+                      )}
+                    >
                   <div
                     className={cn(
                       'flex flex-1 flex-col',
@@ -1134,15 +1153,17 @@ export function MerchSection({
                       </div>
                     </div>
                   </div>
-                </article>
-              )
-            })}
+                    </article>
+                  </m.div>
+                )
+              })}
+            </AnimatePresence>
           </div>
         )}
 
         {/* Compact Modern Drop Alerts Card on Merch Page */}
         {mode === 'page' && (
-          <div className="mx-auto mt-14 flex max-w-3xl flex-col items-start justify-between gap-6 rounded-[24px] border-2 border-[#1d1d1f] bg-[#16151a] px-6 py-6 text-white shadow-[5px_5px_0px_#a288c7] sm:flex-row sm:items-center sm:px-8 sm:py-7">
+          <div className="relative z-[2] mx-auto mt-14 flex max-w-3xl flex-col items-start justify-between gap-6 rounded-[24px] border-2 border-[#1d1d1f] bg-[#16151a] px-6 py-6 text-white shadow-[5px_5px_0px_#a288c7] sm:flex-row sm:items-center sm:px-8 sm:py-7">
             <div className="min-w-0 space-y-1.5">
               <h3 className="text-[19px] leading-snug font-bold tracking-[-0.02em] text-white sm:text-[22px]">
                 {siteCopy.dropAlertTitle}

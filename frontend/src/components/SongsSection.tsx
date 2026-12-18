@@ -397,25 +397,30 @@ export function SongsSection({
             )}
           </div>
         ) : (
-          <div
-            key={mode === 'page' ? `${activeFilter}-${sortBy}` : 'home-songs'}
-            className="grid grid-cols-1 items-stretch gap-6 md:grid-cols-2 xl:grid-cols-3"
-          >
-            {filtered.map((song, idx) => {
-              const num = String(idx + 1).padStart(2, '0')
+          <div className="relative grid grid-cols-1 items-stretch gap-6 md:grid-cols-2 xl:grid-cols-3">
+            <AnimatePresence mode="popLayout" initial={false}>
+              {filtered.map((song, idx) => {
+                const num = String(idx + 1).padStart(2, '0')
+                const animateShuffle = mode === 'page' && !prefersReduced
 
-              return (
-                <m.article
-                  key={song.id}
-                  initial={prefersReduced ? false : { opacity: 0, y: 12 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{
-                    duration: 0.28,
-                    delay: prefersReduced ? 0 : Math.min(idx * 0.03, 0.22),
-                    ease: [0.22, 1, 0.36, 1],
-                  }}
-                  className="group flex flex-col"
-                >
+                return (
+                  <m.article
+                    key={song.id}
+                    layout={animateShuffle ? 'position' : false}
+                    initial={animateShuffle ? { opacity: 0, scale: 0.88 } : false}
+                    animate={{ opacity: 1, scale: 1 }}
+                    exit={animateShuffle ? { opacity: 0, scale: 0.86, zIndex: 0 } : undefined}
+                    transition={
+                      prefersReduced
+                        ? { duration: 0 }
+                        : {
+                            layout: { duration: 0.52, ease: [0.22, 1, 0.36, 1] },
+                            opacity: { duration: 0.26, ease: 'easeOut' },
+                            scale: { duration: 0.36, ease: [0.22, 1, 0.36, 1] },
+                          }
+                    }
+                    className="group relative z-[1] flex flex-col"
+                  >
                   {/* Unified TRACK card with Persona 5 Royal-inspired crisp ink border + kinetic offset shadow */}
                   <div
                     role="link"
@@ -476,9 +481,10 @@ export function SongsSection({
                       </div>
                     </div>
                   </div>
-                </m.article>
-              )
-            })}
+                  </m.article>
+                )
+              })}
+            </AnimatePresence>
           </div>
         )}
       </div>
