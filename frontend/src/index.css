@@ -27,7 +27,12 @@
   --font-mono: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Kanit', 'Noto Sans Thai', system-ui, sans-serif;
 }
 
+:root {
+  color-scheme: only light;
+}
+
 html {
+  color-scheme: only light;
   scroll-behavior: smooth;
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
@@ -40,6 +45,7 @@ html {
 }
 
 body {
+  color-scheme: only light;
   background-color: var(--color-apple-bg);
   color: var(--color-apple-ink);
   overflow-x: clip;
