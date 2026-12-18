@@ -158,7 +158,8 @@ a {
   .p5-prism-badge,
   .p5-prism-pill,
   .p5-prism-donate,
-  .p5-prism-yt {
+  .p5-prism-yt,
+  .p5-prism-tile {
     position: relative;
     overflow: hidden;
     isolation: isolate;
@@ -170,7 +171,8 @@ a {
   .p5-prism-badge::before,
   .p5-prism-pill::before,
   .p5-prism-donate::before,
-  .p5-prism-yt::before {
+  .p5-prism-yt::before,
+  .p5-prism-tile::before {
     content: "";
     position: absolute;
     top: 50%;
@@ -393,6 +395,25 @@ a {
   .p5-prism-day[data-selected] > button:hover::after {
     background: #8d72b5;
   }
+
+  /* Slim 2px orbiting prism light border for the schedule header date tile on live stream days */
+  .p5-prism-tile {
+    padding: 2px;
+    background: #1d1d1f;
+  }
+  .p5-prism-tile::before {
+    background: conic-gradient(
+      #1d1d1f 0deg,
+      #8d72b5 65deg,
+      #d4c4ec 120deg,
+      #f5eefc 150deg,
+      #e5b8dc 178deg,
+      #9da8e8 220deg,
+      #1d1d1f 285deg,
+      #1d1d1f 360deg
+    );
+    animation: p5-spin 4s linear infinite;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -404,6 +425,7 @@ a {
   .p5-prism-pill::before,
   .p5-prism-donate::before,
   .p5-prism-yt::before,
+  .p5-prism-tile::before,
   .p5-prism-day > button::before {
     animation: none;
   }

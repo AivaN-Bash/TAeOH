@@ -194,7 +194,7 @@ export function LiveScheduleSection({
               </button>
             )}
             <div className="flex flex-col items-start gap-1.5 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-2.5 sm:gap-y-1">
-              <div className="flex items-center gap-3.5">
+              <div className="flex items-center gap-3">
                 <button
                   type="button"
                   onClick={() => {
@@ -203,22 +203,34 @@ export function LiveScheduleSection({
                   }}
                   title={hasTodayLive ? 'Jump to today — stream scheduled!' : 'Jump to today'}
                   aria-label={`Jump to today, ${todayMonthShort} ${todayDayNum}${hasTodayLive ? ' (stream today)' : ''}`}
-                  className="group relative inline-flex h-10 w-10 shrink-0 cursor-pointer appearance-none rounded-[10px] border-0 bg-transparent p-0 select-none shadow-[2.5px_2.5px_0px_#a288c7] transition-[transform,box-shadow] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-0.5 hover:shadow-[3.5px_3.5px_0px_#a288c7] active:translate-y-0 active:scale-95 focus-visible:ring-2 focus-visible:ring-[#6f5894] focus-visible:ring-offset-2 focus-visible:ring-offset-[#ede7f6] focus-visible:outline-none sm:h-[44px] sm:w-[46px] sm:rounded-[11px]"
+                  className={`group relative inline-flex h-10 w-10 shrink-0 cursor-pointer appearance-none rounded-[11px] border-0 bg-transparent p-0 select-none transition-[transform,box-shadow] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-0.5 active:translate-y-0 active:scale-95 focus-visible:ring-2 focus-visible:ring-[#6f5894] focus-visible:ring-offset-2 focus-visible:ring-offset-[#ede7f6] focus-visible:outline-none sm:h-[44px] sm:w-[46px] sm:rounded-[12px] ${
+                    hasTodayLive
+                      ? 'shadow-[2.5px_2.5px_0px_#1d1d1f,0_6px_14px_-4px_rgba(141,114,181,0.42)] hover:shadow-[3.5px_3.5px_0px_#1d1d1f,0_8px_18px_-4px_rgba(141,114,181,0.5)]'
+                      : 'shadow-[2.5px_2.5px_0px_#a288c7] hover:shadow-[3.5px_3.5px_0px_#a288c7]'
+                  }`}
                 >
-                  <span className="isolate flex h-full w-full flex-col overflow-hidden rounded-[10px] bg-[#1d1d1f] sm:rounded-[11px]">
-                    <span className="flex h-[15px] w-full items-center justify-center bg-[#6f5894] pl-[0.08em] text-[8px] leading-none font-extrabold tracking-[0.08em] whitespace-nowrap text-white uppercase transition-colors duration-200 group-hover:bg-[#8468b0] sm:h-[16px] sm:text-[9px]">
-                      {todayMonthShort}
-                    </span>
-                    <span className="flex w-full flex-1 items-center justify-center text-[15px] leading-none font-extrabold tracking-[-0.02em] whitespace-nowrap text-white tabular-nums sm:text-[17px]">
-                      {todayDayNum}
+                  <span
+                    className={
+                      hasTodayLive
+                        ? 'p5-prism-tile flex h-full w-full rounded-[11px] sm:rounded-[12px]'
+                        : 'flex h-full w-full'
+                    }
+                  >
+                    <span
+                      className={`isolate flex h-full w-full flex-col overflow-hidden bg-[#1d1d1f] ${
+                        hasTodayLive
+                          ? 'rounded-[9px] sm:rounded-[10px]'
+                          : 'rounded-[11px] sm:rounded-[12px]'
+                      }`}
+                    >
+                      <span className="flex h-[14px] w-full items-center justify-center bg-[#6f5894] pl-[0.08em] text-[7.5px] leading-none font-extrabold tracking-[0.08em] whitespace-nowrap text-white uppercase transition-colors duration-200 group-hover:bg-[#8468b0] sm:h-[15px] sm:text-[8.5px]">
+                        {todayMonthShort}
+                      </span>
+                      <span className="flex w-full flex-1 items-center justify-center text-[14.5px] leading-none font-extrabold tracking-[-0.02em] whitespace-nowrap text-white tabular-nums sm:text-[16.5px]">
+                        {todayDayNum}
+                      </span>
                     </span>
                   </span>
-                  {hasTodayLive && (
-                    <span
-                      aria-hidden="true"
-                      className="pointer-events-none absolute -top-1 -right-1 h-2 w-2 rounded-full bg-[#ec72a8] ring-2 ring-[#ede7f6]"
-                    />
-                  )}
                 </button>
                 <h2 className="font-impact text-[clamp(32px,5vw,50px)] leading-none tracking-[0.015em] text-[#1d1d1f] uppercase [text-shadow:0.04em_0.04em_0_#a288c7]">
                   {siteCopy.scheduleTitle}
