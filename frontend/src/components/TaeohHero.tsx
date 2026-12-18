@@ -2244,6 +2244,8 @@ const HeroStage = () => {
                       reduceMotion={Boolean(reduceMotion)}
                       duration={1.35}
                       delay={0.42}
+                      loopDelay={7}
+                      paused={!onScreen}
                       strokeWidth={3.8}
                       className="ea-cheki-sig"
                     />
