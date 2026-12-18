@@ -1476,19 +1476,6 @@ const FeaturedDiscShowcase = () => {
   )
 }
 
-const SSR_RAYS = Array.from({ length: 24 }, (_, i) => {
-  const rad = (i * 15 * Math.PI) / 180
-  const major = i % 2 === 0
-  const r0 = major ? 54 : 74
-  const r1 = major ? 196 : 148
-  return {
-    x1: (200 + Math.cos(rad) * r0).toFixed(1),
-    y1: (200 + Math.sin(rad) * r0).toFixed(1),
-    x2: (200 + Math.cos(rad) * r1).toFixed(1),
-    y2: (200 + Math.sin(rad) * r1).toFixed(1),
-  }
-})
-
 const extrudeShadow = (stepEm: number, steps: number, color: string) =>
   Array.from({ length: steps }, (_, i) => {
     const d = `${Number(((i + 1) * stepEm).toFixed(4))}em`
@@ -1843,10 +1830,8 @@ const HeroStage = () => {
     })
   }
 
-  const rawCardDuration = DISCS[0]?.topics.find(t => /^\d{1,2}:\d{2}$/.test(t.trim()))?.trim()
-  const cardDuration = rawCardDuration ? (rawCardDuration.length === 4 ? `0${rawCardDuration}` : rawCardDuration) : '03:06'
   const cardRolePrimary = (INTRO.roles[1] ?? 'VOCALIST').trim()
-  const cardRoleSecondary = (INTRO.roles[2] ?? 'ARCHIVE').trim()
+  const chekiLabel = NAV_STATUS.detail.replace(/\s+ARCHIVE$/i, '').trim() || 'STARLIGHT'
 
   return (
     <section
@@ -1865,46 +1850,29 @@ const HeroStage = () => {
         <div className="ea-wrap ea-stage">
           <m.div ref={canvasRef} className="ea-canvas" style={spotStyle}>
             <div className="ea-figure" data-layer={activeLayer}>
-              {/* Mobile/tablet collectible SSR archive chrome & celestial geometry (hidden on desktop) */}
-              <div aria-hidden className="ea-ssr-topbar">
-                <span className="ea-ssr-dots">
-                  <span style={{ background: '#cbb3f2' }} />
-                  <span style={{ background: '#f2b6dc' }} />
-                  <span style={{ background: '#9da8e8' }} />
-                </span>
-                <span className="ea-ssr-title truncate">{NAV_STATUS.detail}</span>
-                <span className="ea-ssr-badge">SSR·05</span>
-              </div>
-
-              <div aria-hidden className="ea-ssr-bg">
-                <svg viewBox="0 0 400 400" className="ea-ssr-compass" fill="none">
-                  <g stroke="#ffffff" strokeOpacity="0.22" strokeWidth="1.2">
-                    {SSR_RAYS.map((r, i) => (
-                      <line key={i} x1={r.x1} y1={r.y1} x2={r.x2} y2={r.y2} />
-                    ))}
-                  </g>
-                  <circle cx="200" cy="200" r="88" stroke="#ffffff" strokeOpacity="0.52" strokeWidth="1.4" />
-                  <circle cx="200" cy="200" r="106" stroke="#eed698" strokeOpacity="0.65" strokeWidth="1.3" />
-                  <circle cx="200" cy="200" r="144" stroke="#ffffff" strokeOpacity="0.44" strokeWidth="1.15" strokeDasharray="3.5 6" />
-                </svg>
-                <div className="ea-ssr-inner">
-                  <svg viewBox="0 0 12 12" className="ea-ssr-spark ea-ssr-spark-tl" fill="#ffffff">
-                    <path d="M6 0 L7.4 4.6 L12 6 L7.4 7.4 L6 12 L4.6 7.4 L0 6 L4.6 4.6 Z" />
+              {/* Mobile/tablet signed Polaroid black-frame cheki & studio viewfinder (not mounted on desktop) */}
+              {!composition && (
+                <div aria-hidden className="ea-cheki-bg">
+                  <svg viewBox="0 0 240 240" className="ea-cheki-focus" fill="none">
+                    <path d="M38 56 A104 104 0 0 0 38 184" stroke="#ffffff" strokeOpacity="0.28" strokeWidth="1.15" />
+                    <path d="M202 56 A104 104 0 0 1 202 184" stroke="#ffffff" strokeOpacity="0.28" strokeWidth="1.15" />
+                    <line x1="10" y1="120" x2="20" y2="120" stroke="#ffffff" strokeOpacity="0.36" strokeWidth="1.15" />
+                    <line x1="220" y1="120" x2="230" y2="120" stroke="#ffffff" strokeOpacity="0.36" strokeWidth="1.15" />
                   </svg>
-                  <svg viewBox="0 0 12 12" className="ea-ssr-spark ea-ssr-spark-tr" fill="#f0d89a">
-                    <path d="M6 0 L7.4 4.6 L12 6 L7.4 7.4 L6 12 L4.6 7.4 L0 6 L4.6 4.6 Z" />
-                  </svg>
-                  <svg viewBox="0 0 12 12" className="ea-ssr-spark ea-ssr-spark-mr" fill="#ffffff">
-                    <path d="M6 0 L7.4 4.6 L12 6 L7.4 7.4 L6 12 L4.6 7.4 L0 6 L4.6 4.6 Z" />
-                  </svg>
-                  <span className="ea-ssr-diamond ea-ssr-diamond-l" />
-                  <span className="ea-ssr-diamond ea-ssr-diamond-r" />
-                  <span className="ea-ssr-square ea-ssr-square-l" />
-                  <span className="ea-ssr-square ea-ssr-square-r" />
-                  <span className="ea-ssr-vert ea-ssr-vert-l">{`${cardRolePrimary} // テオ`}</span>
-                  <span className="ea-ssr-vert ea-ssr-vert-r">{`${cardRoleSecondary} // TAeOH`}</span>
+                  <div className="ea-cheki-vf">
+                    <span className="ea-cheki-corner ea-cheki-corner-tl" />
+                    <span className="ea-cheki-corner ea-cheki-corner-tr" />
+                    <span className="ea-cheki-corner ea-cheki-corner-bl" />
+                    <span className="ea-cheki-corner ea-cheki-corner-br" />
+                    <span className="ea-cheki-tick ea-cheki-tick-l" />
+                    <span className="ea-cheki-tick ea-cheki-tick-r" />
+                    <div className="ea-cheki-vf-top">
+                      <span>AF-S · 50MM F1.4</span>
+                      <span className="ea-cheki-iso">ISO 400</span>
+                    </div>
+                  </div>
                 </div>
-              </div>
+              )}
               <div
                 className={cn('ea-layer ea-layer-name', spotActive && 'ea-layer-base')}
                 style={activeLayer === 'back' ? { zIndex: 3 } : undefined}
@@ -2060,34 +2028,38 @@ const HeroStage = () => {
                 </div>
               )}
 
-              {/* Seamless dark bottom fade + metadata + slim audio-player dock (mobile/tablet only) */}
-              <div aria-hidden className="ea-ssr-scrim">
-                <div className="ea-ssr-meta">
-                  <span className="ea-ssr-meta-text">
-                    <span>テオ · 03.06</span>
-                    <span className="ea-ssr-meta-role">{` · ${cardRolePrimary}`}</span>
-                  </span>
-                  <span className="ea-ssr-meta-rule" />
-                </div>
-              </div>
-
-              <div aria-hidden className="ea-ssr-botbar">
-                <span className="ea-ssr-swatches">
-                  <span style={{ background: '#cbb3f2' }} />
-                  <span style={{ background: '#f2b6dc' }} />
-                  <span style={{ background: '#9da8e8' }} />
-                </span>
-                <span className="ea-ssr-time">00:00</span>
-                <span className="ea-ssr-track">
-                  <span className="ea-ssr-track-fill">
-                    <svg viewBox="0 0 12 12" className="ea-ssr-playhead" fill="#ffffff">
-                      <path d="M6 0 L7.4 4.6 L12 6 L7.4 7.4 L6 12 L4.6 7.4 L0 6 L4.6 4.6 Z" />
-                    </svg>
-                  </span>
-                </span>
-                <span className="ea-ssr-time">{cardDuration}</span>
-                <span className="ea-ssr-code">TA·05</span>
-              </div>
+              {/* Soft lower photo fade, recessed Polaroid frame mat, and signed bottom chin (mobile/tablet only) */}
+              {!composition && (
+                <>
+                  <div aria-hidden className="ea-cheki-scrim">
+                    <div className="ea-cheki-date">
+                      <span className="ea-cheki-date-line">
+                        <span>テオ · 03.06</span>
+                        <span className="ea-cheki-date-role">{` · ${cardRolePrimary}`}</span>
+                      </span>
+                      <span className="ea-cheki-date-rule" />
+                    </div>
+                  </div>
+                  <div aria-hidden className="ea-cheki-frame" />
+                  <div aria-hidden className="ea-cheki-chin">
+                    <TaeohSignature
+                      active={started}
+                      reduceMotion={Boolean(reduceMotion)}
+                      duration={1.55}
+                      delay={0.9}
+                      strokeWidth={3.6}
+                      className="ea-cheki-sig"
+                    />
+                    <div className="ea-cheki-imprint">
+                      <span className="ea-cheki-imprint-name">TAeOH テオ</span>
+                      <span className="ea-cheki-imprint-meta">
+                        {`FRAME 05 · ${chekiLabel}`}
+                        <span className="ea-cheki-imprint-wide"> ARCHIVE</span>
+                      </span>
+                    </div>
+                  </div>
+                </>
+              )}
 
               {/* Direct On-Stage Admin Trigger & Interactive Drag/Zoom Gizmo */}
               {isAdminLoggedIn && IMAGES.portrait && onSaveHeroModel && !modelEditing && (
@@ -2095,7 +2067,7 @@ const HeroStage = () => {
                   <button
                     type="button"
                     onClick={startModelEditing}
-                    className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full border border-[#a288c7]/80 bg-white/92 px-3.5 text-[11px] font-bold tracking-[0.05em] text-[#6f5894] uppercase not-italic shadow-[3px_3px_0px_#1d1d1f] backdrop-blur-md transition hover:-translate-y-0.5 hover:bg-[#a288c7] hover:text-white"
+                    className="inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-full border border-[#a288c7]/80 bg-white/92 px-2.5 text-[10px] font-bold tracking-[0.05em] text-[#6f5894] uppercase not-italic shadow-[3px_3px_0px_#1d1d1f] backdrop-blur-md transition hover:-translate-y-0.5 hover:bg-[#a288c7] hover:text-white sm:h-8 sm:px-3.5 sm:text-[11px]"
                   >
                     <MoveIcon className="h-3.5 w-3.5" />
                     <span>Move Stage / Boxes</span>
@@ -2483,204 +2455,173 @@ const HERO_CSS = `
   position: relative;
   isolation: isolate;
   container-type: inline-size;
-  aspect-ratio: 100 / 134;
+  aspect-ratio: 100 / 136;
   margin-right: 5px;
   margin-bottom: 5px;
   overflow: hidden;
-  border-radius: 22px;
+  border-radius: 20px;
   border: 2px solid #16151a;
-  background:
-    linear-gradient(126deg, transparent 0%, rgba(255, 255, 255, 0.16) 26%, rgba(157, 168, 232, 0.12) 35%, transparent 56%, rgba(242, 182, 220, 0.12) 74%, transparent 100%),
-    radial-gradient(ellipse 56% 36% at 50% 42%, rgba(250, 247, 255, 0.68) 0%, rgba(250, 247, 255, 0) 74%),
-    radial-gradient(rgba(255, 255, 255, 0.16) 1px, transparent 1px) 0 0 / 14px 14px,
-    linear-gradient(180deg, #cec0eb 0%, #b6a0dc 34%, #987dc6 72%, #765aa6 100%);
-  box-shadow: 5px 5px 0px #a288c7, 0 18px 34px -16px rgba(22, 21, 26, 0.28);
+  background: #16151a;
+  box-shadow: 5px 5px 0px #a288c7, 0 20px 38px -18px rgba(22, 21, 26, 0.34);
 }
 .ea-layer { display: contents; }
 .ea-portrait-wrap { z-index: 3; }
 .ea-figure[data-layer='back'] .ea-portrait-wrap { z-index: 2; }
 .ea-figure[data-layer='back'] .ea-name-first { z-index: 4; }
-.ea-admin-stage-btn { bottom: calc(11cqw + 46px); left: 12px; }
+.ea-admin-stage-btn { bottom: 36cqw; left: 5.5cqw; }
 
-.ea-ssr-topbar {
+.ea-cheki-bg {
   position: absolute;
-  inset: 0 0 auto 0;
-  height: 8.4cqw;
-  z-index: 7;
-  display: flex;
-  align-items: center;
-  gap: 2.2cqw;
-  padding-inline: 3.8cqw;
-  background: #16151a;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.12);
-  pointer-events: none;
-}
-.ea-ssr-dots { display: inline-flex; align-items: center; gap: 1.3cqw; flex-shrink: 0; }
-.ea-ssr-dots > span { width: 1.75cqw; height: 1.75cqw; min-width: 5px; min-height: 5px; border-radius: 999px; }
-.ea-ssr-title {
-  margin-right: auto;
-  color: rgba(236, 231, 248, 0.9);
-  font-family: var(--font-ea-mono);
-  font-size: clamp(7.5px, 2.25cqw, 10px);
-  font-weight: 500;
-  letter-spacing: 0.13em;
-  text-transform: uppercase;
-}
-.ea-ssr-badge {
-  flex-shrink: 0;
-  padding: 0.45cqw 2cqw;
-  border-radius: 999px;
-  border: 1px solid rgba(203, 179, 242, 0.72);
-  color: #cbb3f2;
-  font-family: var(--font-ea-mono);
-  font-size: clamp(7px, 2cqw, 9px);
-  font-weight: 500;
-  letter-spacing: 0.08em;
-  line-height: 1.25;
-}
-.ea-ssr-bg {
-  position: absolute;
-  inset: 8.4cqw 0 11cqw 0;
+  inset: 3.1cqw 3.1cqw 19cqw 3.1cqw;
   z-index: 1;
   overflow: hidden;
+  border-radius: 10px;
+  background:
+    url('/images/film-grain.png') 0 0 / 96px 96px repeat,
+    linear-gradient(124deg, transparent 14%, rgba(255, 255, 255, 0.1) 27%, transparent 40%),
+    radial-gradient(ellipse 68% 48% at 48% 36%, rgba(248, 244, 255, 0.48) 0%, transparent 72%),
+    radial-gradient(ellipse 52% 32% at 6% 4%, rgba(248, 224, 186, 0.24) 0%, transparent 72%),
+    radial-gradient(ellipse 52% 44% at 92% 84%, rgba(138, 162, 232, 0.22) 0%, transparent 70%),
+    radial-gradient(ellipse 108% 108% at 50% 48%, transparent 48%, rgba(22, 16, 36, 0.38) 100%),
+    linear-gradient(184deg, #ccbbea 0%, #b49edb 36%, #9479c4 72%, #7055a0 100%);
   pointer-events: none;
 }
-.ea-ssr-compass {
+.ea-cheki-focus {
   position: absolute;
-  top: 44%;
+  top: 46%;
   left: 50%;
-  width: 112%;
+  width: 68%;
   aspect-ratio: 1;
   transform: translate(-50%, -50%);
 }
-.ea-ssr-inner {
+.ea-cheki-vf {
   position: absolute;
-  inset: 2.6cqw;
-  border-radius: 13px;
-  border: 1.25px solid rgba(255, 255, 255, 0.62);
+  inset: 3.4cqw;
 }
-.ea-ssr-spark { position: absolute; width: 3.1cqw; height: 3.1cqw; min-width: 9px; min-height: 9px; }
-.ea-ssr-spark-tl { top: 2cqw; left: 2cqw; opacity: 0.92; }
-.ea-ssr-spark-tr { top: 2cqw; right: 2cqw; opacity: 0.92; }
-.ea-ssr-spark-mr { top: 53%; right: 6cqw; width: 3.2cqw; height: 3.2cqw; opacity: 0.85; }
-.ea-ssr-diamond {
+.ea-cheki-corner {
   position: absolute;
-  transform: rotate(45deg);
-  border: 1px solid rgba(255, 255, 255, 0.82);
+  width: 3.6cqw;
+  height: 3.6cqw;
+  min-width: 10px;
+  min-height: 10px;
+  border-color: rgba(255, 255, 255, 0.58);
+  border-style: solid;
+  border-width: 0;
 }
-.ea-ssr-diamond-l { top: 41%; left: 6.6cqw; width: 2.2cqw; height: 2.2cqw; background: rgba(240, 216, 154, 0.72); }
-.ea-ssr-diamond-r { top: 64%; right: 8cqw; width: 1.8cqw; height: 1.8cqw; background: rgba(157, 168, 232, 0.72); }
-.ea-ssr-square { position: absolute; border: 1px solid rgba(255, 255, 255, 0.56); }
-.ea-ssr-square-l { top: 55%; left: 5.8cqw; width: 3.2cqw; height: 3.2cqw; }
-.ea-ssr-square-r { top: 37%; right: 6.4cqw; width: 3.6cqw; height: 3.6cqw; }
-.ea-ssr-vert {
+.ea-cheki-corner-tl { top: 0; left: 0; border-top-width: 1.25px; border-left-width: 1.25px; }
+.ea-cheki-corner-tr { top: 0; right: 0; border-top-width: 1.25px; border-right-width: 1.25px; }
+.ea-cheki-corner-bl { bottom: 0; left: 0; border-bottom-width: 1.25px; border-left-width: 1.25px; }
+.ea-cheki-corner-br { bottom: 0; right: 0; border-bottom-width: 1.25px; border-right-width: 1.25px; }
+.ea-cheki-tick {
   position: absolute;
-  top: 28%;
-  color: rgba(255, 255, 255, 0.58);
-  font-family: var(--font-ea-mono);
-  font-size: clamp(6.5px, 1.85cqw, 8.5px);
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
-  writing-mode: vertical-rl;
-  white-space: nowrap;
+  top: 50%;
+  width: 1.8cqw;
+  min-width: 5px;
+  height: 1px;
+  background: rgba(255, 255, 255, 0.3);
+  transform: translateY(-50%);
 }
-.ea-ssr-vert-l { left: 1.9cqw; }
-.ea-ssr-vert-r { right: 1.9cqw; }
-.ea-ssr-scrim {
-  position: absolute;
-  inset: auto 0 11cqw 0;
-  height: 36cqw;
-  z-index: 5;
+.ea-cheki-tick-l { left: 0; }
+.ea-cheki-tick-r { right: 0; }
+.ea-cheki-vf-top {
   display: flex;
-  align-items: flex-end;
-  padding: 0 5.2cqw 3.8cqw;
-  background: linear-gradient(
-    to bottom,
-    rgba(22, 21, 26, 0) 0%,
-    rgba(22, 21, 26, 0.08) 26%,
-    rgba(22, 21, 26, 0.36) 54%,
-    rgba(22, 21, 26, 0.78) 82%,
-    rgba(22, 21, 26, 0.96) 100%
-  );
-  pointer-events: none;
-}
-.ea-ssr-meta { display: flex; flex-direction: column; gap: 1.4cqw; }
-.ea-ssr-meta-text {
-  color: rgba(218, 200, 246, 0.94);
+  align-items: center;
+  justify-content: space-between;
+  padding: 1.5cqw 2cqw 0;
+  color: rgba(255, 255, 255, 0.84);
   font-family: var(--font-ea-mono);
-  font-size: clamp(8.5px, 2.55cqw, 11px);
+  font-size: clamp(7px, 2cqw, 9px);
   font-weight: 500;
   letter-spacing: 0.1em;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
-.ea-ssr-meta-role { display: none; text-transform: uppercase; }
-.ea-ssr-meta-rule { display: block; width: 21cqw; height: 1px; background: rgba(203, 179, 242, 0.52); }
-.ea-ssr-botbar {
+.ea-cheki-iso { color: rgba(240, 216, 154, 0.94); }
+.ea-cheki-scrim {
   position: absolute;
-  inset: auto 0 0 0;
-  height: 11cqw;
-  z-index: 7;
+  inset: auto 3.1cqw 19cqw 3.1cqw;
+  height: 31cqw;
+  z-index: 5;
   display: flex;
-  align-items: center;
-  gap: 2cqw;
-  padding-inline: 3.8cqw;
-  background: #16151a;
+  align-items: flex-end;
+  padding: 0 4.5cqw 3.2cqw;
+  background: linear-gradient(
+    to bottom,
+    rgba(22, 21, 26, 0) 0%,
+    rgba(22, 21, 26, 0.08) 28%,
+    rgba(22, 21, 26, 0.38) 58%,
+    rgba(22, 21, 26, 0.78) 86%,
+    rgba(22, 21, 26, 0.94) 100%
+  );
   pointer-events: none;
 }
-.ea-ssr-botbar::before {
-  content: '';
-  position: absolute;
-  inset: 0 3.6cqw auto;
-  height: 1px;
-  background: rgba(255, 255, 255, 0.22);
-}
-.ea-ssr-swatches { display: inline-flex; align-items: center; gap: 0.7cqw; flex-shrink: 0; }
-.ea-ssr-swatches > span { width: 1.9cqw; height: 1cqw; min-width: 5px; min-height: 3px; border-radius: 1px; }
-.ea-ssr-time {
-  flex-shrink: 0;
-  color: rgba(242, 238, 250, 0.88);
+.ea-cheki-date {
+  display: flex;
+  align-items: center;
+  color: rgba(240, 216, 154, 0.9);
   font-family: var(--font-ea-mono);
-  font-size: clamp(7.5px, 2.15cqw, 9.5px);
+  font-size: clamp(8px, 2.25cqw, 10px);
+  font-weight: 500;
+  letter-spacing: 0.12em;
   font-variant-numeric: tabular-nums;
-  letter-spacing: 0.04em;
+  white-space: nowrap;
 }
-.ea-ssr-track {
-  position: relative;
-  flex: 1;
-  min-width: 0;
-  height: 2px;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.24);
-}
-.ea-ssr-track-fill {
-  position: relative;
-  display: block;
-  width: 68%;
-  height: 100%;
-  border-radius: 999px;
-  background: #cbb3f2;
-}
-.ea-ssr-playhead {
+.ea-cheki-date-role, .ea-cheki-date-rule { display: none; text-transform: uppercase; }
+.ea-cheki-frame {
   position: absolute;
-  top: 50%;
-  right: 0;
-  width: 3cqw;
-  height: 3cqw;
-  min-width: 9px;
-  min-height: 9px;
-  transform: translate(50%, -50%);
+  inset: 3.1cqw 3.1cqw 19cqw 3.1cqw;
+  z-index: 7;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: inset 0 2px 8px rgba(0, 0, 0, 0.36), 0 0 0 44cqw #16151a;
+  pointer-events: none;
 }
-.ea-ssr-code {
+.ea-cheki-chin {
+  position: absolute;
+  inset: auto 0 0 0;
+  height: 19cqw;
+  z-index: 8;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 3cqw;
+  padding-inline: 4.8cqw;
+  pointer-events: none;
+}
+.ea-cheki-sig {
+  display: block;
+  width: 34cqw;
+  max-width: 150px;
+  max-height: 78%;
+  height: auto;
+  color: #f2eef8;
   flex-shrink: 0;
-  color: #cbb3f2;
-  font-family: var(--font-ea-mono);
-  font-size: clamp(7.5px, 2.15cqw, 9.5px);
+}
+.ea-cheki-imprint {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.8cqw;
+  min-width: 0;
+  text-align: right;
+  line-height: 1.15;
+}
+.ea-cheki-imprint-name {
+  color: rgba(238, 233, 248, 0.94);
+  font-size: clamp(9.5px, 2.75cqw, 12px);
+  font-weight: 700;
   letter-spacing: 0.08em;
+  white-space: nowrap;
 }
-@container (max-width: 295px) {
-  .ea-ssr-swatches, .ea-ssr-code, .ea-ssr-vert { display: none; }
+.ea-cheki-imprint-meta {
+  color: rgba(182, 162, 214, 0.86);
+  font-family: var(--font-ea-mono);
+  font-size: clamp(7.5px, 2.05cqw, 9.5px);
+  letter-spacing: 0.11em;
+  text-transform: uppercase;
+  white-space: nowrap;
 }
+.ea-cheki-imprint-wide { display: none; }
 
 .ea-ink-first, .ea-ink-last { color: var(--color-ea-accent); filter: url(#ea-ink-outline); text-shadow: none !important; }
 .ea-ink-last { color: var(--color-ea-ink); }
@@ -2692,7 +2633,7 @@ const HERO_CSS = `
 
 .ea-name-first {
   position: absolute;
-  top: clamp(10.5cqw, calc(14cqw - 10px), 14.5cqw);
+  top: clamp(9cqw, calc(12.2cqw - 10px), 12.6cqw);
   left: 0;
   right: 0;
   z-index: 2;
@@ -2702,15 +2643,15 @@ const HERO_CSS = `
   font-family: var(--font-ea-hero-first);
   font-weight: 900;
   font-style: normal;
-  font-size: 20.5cqw;
+  font-size: 19.6cqw;
   line-height: 0.92;
   letter-spacing: 0.035em;
   text-shadow: ${extrudeShadow(0.0025, 12, '#16151a')};
 }
 .ea-name-last {
   position: absolute;
-  bottom: 13.8cqw;
-  right: 4.2cqw;
+  bottom: 21.8cqw;
+  right: 7.2cqw;
   z-index: 6;
   display: flex;
   align-items: center;
@@ -2719,7 +2660,7 @@ const HERO_CSS = `
   font-family: var(--font-ea-hero-last);
   font-weight: 800;
   font-style: italic;
-  font-size: 15.8cqw;
+  font-size: 14.8cqw;
   line-height: 0.88;
   letter-spacing: 0.03em;
   padding-right: 0.24em;
@@ -2757,11 +2698,11 @@ const HERO_CSS = `
 .ea-portrait {
   position: absolute;
   z-index: 3;
-  bottom: -10cqw;
+  bottom: 1cqw;
   left: 0;
   right: 0;
   margin-inline: auto;
-  height: 118cqw;
+  height: 112cqw;
   width: auto;
   max-width: none;
   object-fit: contain;
@@ -2787,41 +2728,34 @@ const HERO_CSS = `
     row-gap: 28px;
   }
   .ea-figure {
-    aspect-ratio: 100 / 60;
+    aspect-ratio: 100 / 64;
     margin-right: 6px;
     margin-bottom: 6px;
-    border-radius: 24px;
-    box-shadow: 6px 6px 0px #a288c7, 0 20px 38px -18px rgba(22, 21, 26, 0.28);
-    background:
-      linear-gradient(126deg, transparent 0%, rgba(255, 255, 255, 0.16) 26%, rgba(157, 168, 232, 0.12) 35%, transparent 56%, rgba(242, 182, 220, 0.12) 74%, transparent 100%),
-      radial-gradient(ellipse 38% 60% at 31% 48%, rgba(250, 247, 255, 0.68) 0%, rgba(250, 247, 255, 0) 74%),
-      radial-gradient(rgba(255, 255, 255, 0.15) 1px, transparent 1px) 0 0 / 16px 16px,
-      linear-gradient(180deg, #cec0eb 0%, #b6a0dc 34%, #987dc6 72%, #765aa6 100%);
+    border-radius: 22px;
+    box-shadow: 6px 6px 0px #a288c7, 0 22px 42px -20px rgba(22, 21, 26, 0.34);
   }
-  .ea-admin-stage-btn { bottom: calc(6.2cqw + 10px); left: 12px; }
-  .ea-ssr-topbar { height: 5.2cqw; gap: 1.4cqw; padding-inline: 2.2cqw; }
-  .ea-ssr-dots { gap: 0.75cqw; }
-  .ea-ssr-dots > span { width: 1.05cqw; height: 1.05cqw; }
-  .ea-ssr-title { font-size: clamp(9px, 1.35cqw, 11.5px); }
-  .ea-ssr-badge { padding: 0.25cqw 1.2cqw; font-size: clamp(8px, 1.15cqw, 10px); }
-  .ea-ssr-bg { inset: 5.2cqw 0 6.2cqw 0; }
-  .ea-ssr-compass { top: 49%; left: 31%; width: 64%; }
-  .ea-ssr-inner { inset: 1.5cqw; border-radius: 14px; }
-  .ea-ssr-spark { width: 1.8cqw; height: 1.8cqw; }
-  .ea-ssr-spark-tl { top: 1.2cqw; left: 1.2cqw; }
-  .ea-ssr-spark-tr { top: 1.2cqw; right: 1.2cqw; }
-  .ea-ssr-spark-mr { top: 52%; right: 2.4cqw; width: 1.9cqw; height: 1.9cqw; }
-  .ea-ssr-diamond-l { top: 45%; left: 2.4cqw; width: 1.3cqw; height: 1.3cqw; }
-  .ea-ssr-diamond-r { display: none; }
-  .ea-ssr-square-l { display: none; }
-  .ea-ssr-square-r { top: 28%; right: 3.4cqw; width: 2.2cqw; height: 2.2cqw; }
-  .ea-ssr-vert { display: none; }
-  .ea-ssr-scrim {
-    inset: auto 0 6.2cqw 0;
-    height: 18cqw;
+  .ea-admin-stage-btn { bottom: 12.2cqw; left: 3.4cqw; }
+  .ea-cheki-bg, .ea-cheki-frame { inset: 2cqw 2cqw 10.5cqw 2cqw; border-radius: 12px; }
+  .ea-cheki-bg {
+    background:
+      url('/images/film-grain.png') 0 0 / 96px 96px repeat,
+      linear-gradient(124deg, transparent 14%, rgba(255, 255, 255, 0.1) 26%, transparent 38%),
+      radial-gradient(ellipse 40% 62% at 31% 42%, rgba(248, 244, 255, 0.48) 0%, transparent 72%),
+      radial-gradient(ellipse 36% 42% at 4% 6%, rgba(248, 224, 186, 0.22) 0%, transparent 72%),
+      radial-gradient(ellipse 44% 58% at 92% 84%, rgba(138, 162, 232, 0.22) 0%, transparent 70%),
+      radial-gradient(ellipse 106% 114% at 46% 48%, transparent 48%, rgba(22, 16, 36, 0.38) 100%),
+      linear-gradient(184deg, #ccbbea 0%, #b49edb 36%, #9479c4 72%, #7055a0 100%);
+  }
+  .ea-cheki-focus { top: 48%; left: 31%; width: 32%; }
+  .ea-cheki-vf { inset: 2cqw; }
+  .ea-cheki-corner { width: 2cqw; height: 2cqw; }
+  .ea-cheki-vf-top { padding: 0.9cqw 1.3cqw 0; font-size: clamp(8.5px, 1.25cqw, 10.5px); }
+  .ea-cheki-scrim {
+    inset: auto 2cqw 10.5cqw 2cqw;
+    height: 17cqw;
     justify-content: flex-end;
     align-items: flex-start;
-    padding: 0 5cqw 0;
+    padding: 0 5.4cqw;
     background: linear-gradient(
       to bottom,
       rgba(22, 21, 26, 0) 0%,
@@ -2829,28 +2763,33 @@ const HERO_CSS = `
       rgba(22, 21, 26, 0.88) 100%
     );
   }
-  .ea-ssr-meta { align-items: flex-end; transform: translateY(-1.8cqw); gap: 0.9cqw; }
-  .ea-ssr-meta-text { font-size: clamp(9.5px, 1.4cqw, 12px); color: rgba(242, 236, 252, 0.95); }
-  .ea-ssr-meta-role { display: inline; }
-  .ea-ssr-meta-rule { width: 28cqw; background: rgba(255, 255, 255, 0.62); }
-  .ea-ssr-botbar { height: 6.2cqw; gap: 1.3cqw; padding-inline: 2.2cqw; }
-  .ea-ssr-botbar::before { inset: 0 2.2cqw auto; }
-  .ea-ssr-swatches { gap: 0.45cqw; }
-  .ea-ssr-swatches > span { width: 1.2cqw; height: 0.65cqw; }
-  .ea-ssr-time, .ea-ssr-code { font-size: clamp(8.5px, 1.25cqw, 10.5px); }
-  .ea-ssr-playhead { width: 1.75cqw; height: 1.75cqw; }
+  .ea-cheki-date {
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 0.7cqw;
+    transform: translateY(-1.8cqw);
+    font-size: clamp(9px, 1.3cqw, 11px);
+  }
+  .ea-cheki-date-role { display: inline; color: rgba(242, 236, 252, 0.9); }
+  .ea-cheki-date-rule { display: block; width: 26cqw; height: 1px; background: rgba(255, 255, 255, 0.5); }
+  .ea-cheki-chin { height: 10.5cqw; padding-inline: 3.2cqw; }
+  .ea-cheki-sig { width: 19cqw; max-width: 185px; }
+  .ea-cheki-imprint { gap: 0.35cqw; }
+  .ea-cheki-imprint-name { font-size: clamp(11px, 1.55cqw, 13.5px); }
+  .ea-cheki-imprint-meta { font-size: clamp(8.5px, 1.15cqw, 10px); }
+  .ea-cheki-imprint-wide { display: inline; }
   .ea-name-first {
-    top: clamp(5cqw, calc(8.2cqw - 14px), 8.8cqw);
-    left: 4.5cqw;
+    top: clamp(4.2cqw, calc(7.2cqw - 14px), 7.8cqw);
+    left: 5.2cqw;
     right: auto;
     text-align: left;
-    font-size: 14.8cqw;
+    font-size: 14.5cqw;
     letter-spacing: 0.045em;
   }
   .ea-name-last {
-    bottom: 11.2cqw;
-    right: 4.8cqw;
-    font-size: 11.4cqw;
+    bottom: 14.8cqw;
+    right: 5.4cqw;
+    font-size: 11cqw;
     text-shadow: ${extrudeShadow(0.003, 12, '#5a4280')};
   }
   .ea-glyph-accent {
@@ -2858,7 +2797,7 @@ const HERO_CSS = `
     text-shadow: ${extrudeShadow(0.0025, 12, '#2d1f47')};
   }
   .ea-portrait {
-    bottom: -9.5cqw;
+    bottom: -2.5cqw;
     left: 6.5cqw;
     right: auto;
     margin-inline: 0;
@@ -3081,7 +3020,7 @@ const HERO_CSS = `
     position: absolute; inset: 0; display: block; container-type: size;
   }
   .ea-figure { display: contents; margin: 0; aspect-ratio: auto; border: 0; border-radius: 0; background: none; box-shadow: none; overflow: visible; isolation: auto; }
-  .ea-ssr-topbar, .ea-ssr-bg, .ea-ssr-scrim, .ea-ssr-botbar { display: none; }
+  .ea-cheki-bg, .ea-cheki-scrim, .ea-cheki-frame, .ea-cheki-chin { display: none; }
   .ea-admin-stage-btn { bottom: 16px; left: max(248px, calc(100cqw - 1030 * var(--ea-u))); }
   .ea-portrait-wrap, .ea-figure[data-layer='back'] .ea-portrait-wrap { z-index: auto; }
   .ea-layer { position: absolute; inset: 0; display: block; pointer-events: none; }
