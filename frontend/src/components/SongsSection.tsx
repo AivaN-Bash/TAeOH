@@ -110,6 +110,18 @@ export function SongsSection({
   const [sortOpen, setSortOpen] = useState(false)
   const sortRef = useRef<HTMLDivElement>(null)
   const prefersReduced = useReducedMotion()
+  const [filterPulse, setFilterPulse] = useState(0)
+  const didMountFilterRef = useRef(false)
+
+  useEffect(() => {
+    if (!didMountFilterRef.current) {
+      didMountFilterRef.current = true
+      return
+    }
+    if (mode === 'page' && !prefersReduced) {
+      setFilterPulse(n => n + 1)
+    }
+  }, [activeFilter, sortBy, mode, prefersReduced])
 
   useEffect(() => {
     if (!sortOpen) return
@@ -278,31 +290,19 @@ export function SongsSection({
                 {FILTERS.map(chip => {
                   const active = activeFilter === chip.id
                   return (
-                    <m.button
+                    <button
                       key={chip.id}
                       type="button"
                       onClick={() => onFilterChange(chip.id)}
-                      whileHover={prefersReduced ? undefined : { y: -1.5 }}
-                      whileTap={prefersReduced ? undefined : { scale: 0.96 }}
-                      transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
                       className={cn(
-                        'relative isolate min-h-[36px] cursor-pointer rounded-full bg-white/95 px-4 py-1.5 text-[11.5px] font-bold tracking-[0.08em] uppercase shadow-[0_2px_8px_-2px_rgba(29,29,31,0.14)] transition-colors duration-200',
+                        'min-h-[36px] cursor-pointer rounded-full px-4 py-1.5 text-[11.5px] font-bold tracking-[0.08em] uppercase transition-colors duration-150',
                         active
-                          ? 'text-white'
-                          : 'text-[#1d1d1f] hover:bg-white hover:text-[#6f5894]'
+                          ? 'bg-[#1d1d1f] text-white shadow-[3px_3px_0px_rgba(255,255,255,0.88)]'
+                          : 'bg-white/95 text-[#1d1d1f] shadow-[0_2px_8px_-2px_rgba(29,29,31,0.14)] hover:bg-white hover:text-[#6f5894]'
                       )}
                     >
-                      {active && (
-                          <m.span
-                          layoutId={prefersReduced ? undefined : 'songs-filter-pill'}
-                          aria-hidden="true"
-                          style={{ borderRadius: 9999 }}
-                          transition={{ type: 'spring', stiffness: 460, damping: 34, mass: 0.85 }}
-                          className="pointer-events-none absolute inset-0 z-0 rounded-full bg-[#1d1d1f] shadow-[3px_3px_0px_rgba(255,255,255,0.88)]"
-                        />
-                      )}
-                      <span className="relative z-10">{chip.label}</span>
-                    </m.button>
+                      {chip.label}
+                    </button>
                   )
                 })}
               </div>
@@ -432,6 +432,19 @@ export function SongsSection({
                     }
                     className="group relative z-[1] flex flex-col"
                   >
+                  <div
+                    className={cn(
+                      'flex flex-1 flex-col',
+                      animateShuffle &&
+                        filterPulse > 0 &&
+                        (filterPulse % 2 === 1 ? 'animate-card-settle-a' : 'animate-card-settle-b')
+                    )}
+                    style={
+                      animateShuffle && filterPulse > 0
+                        ? { animationDelay: `${Math.min(idx * 24, 180)}ms` }
+                        : undefined
+                    }
+                  >
                   {/* Unified TRACK card with Persona 5 Royal-inspired crisp ink border + kinetic offset shadow */}
                   <div
                     role="link"
@@ -500,6 +513,7 @@ export function SongsSection({
                         </div>
                       </div>
                     </div>
+                  </div>
                   </div>
                   </m.article>
                 )

@@ -363,6 +363,18 @@ export function MerchSection({
   const [typeNotice, setTypeNotice] = useState<string | null>(null)
   const [typeError, setTypeError] = useState<string | null>(null)
   const prefersReduced = useReducedMotion()
+  const [filterPulse, setFilterPulse] = useState(0)
+  const didMountFilterRef = useRef(false)
+
+  useEffect(() => {
+    if (!didMountFilterRef.current) {
+      didMountFilterRef.current = true
+      return
+    }
+    if (mode === 'page' && !prefersReduced) {
+      setFilterPulse(n => n + 1)
+    }
+  }, [statusFilter, categoryFilter, sortBy, mode, prefersReduced])
 
   useEffect(() => {
     if (!sortOpen) return
@@ -608,39 +620,29 @@ export function MerchSection({
                       ? items.length
                       : items.filter(m => resolveMerchStatuses(m).includes(tid)).length
                   return (
-                    <m.button
+                    <button
                       key={tab.id}
                       type="button"
                       role="tab"
                       aria-selected={active}
                       onClick={() => setStatusFilter(tab.id)}
-                      whileTap={prefersReduced ? undefined : { scale: 0.96 }}
                       className={cn(
-                        'relative isolate inline-flex h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-xl px-3.5 text-[11.5px] font-bold tracking-[0.04em] whitespace-nowrap not-italic transition-colors duration-200 sm:rounded-full',
+                        'inline-flex h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-xl px-3.5 text-[11.5px] font-bold tracking-[0.04em] whitespace-nowrap not-italic transition-colors duration-150 sm:rounded-full',
                         active
-                          ? 'text-white'
+                          ? 'bg-[#1d1d1f] text-white shadow-[2px_2px_0px_#a288c7]'
                           : statusCount === 0
                             ? 'text-[#6e6e73]/55 hover:bg-[#f5f5f7] hover:text-[#1d1d1f]'
                             : 'text-[#1d1d1f]/80 hover:bg-[#f2eef8] hover:text-[#6f5894]'
                       )}
                     >
-                      {active && (
-                        <m.span
-                          layoutId={prefersReduced ? undefined : 'merch-status-pill'}
-                          aria-hidden="true"
-                          style={{ borderRadius: 9999 }}
-                          transition={{ type: 'spring', stiffness: 460, damping: 34, mass: 0.85 }}
-                          className="pointer-events-none absolute inset-0 z-0 rounded-full bg-[#1d1d1f] shadow-[2px_2px_0px_#a288c7]"
-                        />
-                      )}
                       <Icon
                         className={cn(
-                          'relative z-10 h-3.5 w-3.5 shrink-0 transition-colors duration-200',
+                          'h-3.5 w-3.5 shrink-0',
                           active ? 'text-[#d4c4ec]' : 'text-[#8d72b5]'
                         )}
                       />
-                      <span className="relative z-10">{tab.label}</span>
-                    </m.button>
+                      <span>{tab.label}</span>
+                    </button>
                   )
                 })}
               </div>
@@ -708,31 +710,20 @@ export function MerchSection({
 
             {/* Row 2: Category Chips with Live Item Counts */}
             <div className="flex flex-wrap items-center gap-2">
-              <m.button
+              <button
                 type="button"
                 onClick={() => setCategoryFilter('ALL')}
-                whileHover={prefersReduced ? undefined : { y: -1 }}
-                whileTap={prefersReduced ? undefined : { scale: 0.96 }}
                 className={cn(
-                  'relative isolate inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full border bg-white px-3.5 text-[11.5px] font-bold not-italic transition-colors duration-200',
+                  'inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full px-3.5 text-[11.5px] font-bold not-italic transition-colors duration-150',
                   categoryFilter === 'ALL'
-                    ? 'border-transparent bg-transparent text-white'
-                    : 'border-[#1d1d1f]/15 bg-white text-[#1d1d1f] hover:border-[#a288c7] hover:text-[#6f5894]'
+                    ? 'border border-[#1d1d1f] bg-[#a288c7] text-white shadow-[2px_2px_0px_#1d1d1f]'
+                    : 'border border-[#1d1d1f]/15 bg-white text-[#1d1d1f] hover:border-[#a288c7] hover:text-[#6f5894]'
                 )}
               >
-                {categoryFilter === 'ALL' && (
-                  <m.span
-                    layoutId={prefersReduced ? undefined : 'merch-category-pill'}
-                    aria-hidden="true"
-                    style={{ borderRadius: 9999 }}
-                    transition={{ type: 'spring', stiffness: 460, damping: 34, mass: 0.85 }}
-                    className="pointer-events-none absolute -inset-px z-0 rounded-full border border-[#1d1d1f] bg-[#a288c7] shadow-[2px_2px_0px_#1d1d1f]"
-                  />
-                )}
-                <span className="relative z-10">All</span>
+                <span>All</span>
                 <span
                   className={cn(
-                    'relative z-10 rounded-full px-1.5 py-0.5 text-[10px] leading-none font-extrabold tabular-nums transition-colors duration-200',
+                    'rounded-full px-1.5 py-0.5 text-[10px] leading-none font-extrabold tabular-nums',
                     categoryFilter === 'ALL'
                       ? 'bg-[#1d1d1f]/25 text-white'
                       : 'bg-[#f2eef8] text-[#6f5894]'
@@ -740,46 +731,34 @@ export function MerchSection({
                 >
                   {statusScopedItems.length}
                 </span>
-              </m.button>
+              </button>
 
               {visibleCategories.map(cat => {
                 const count = categoryCounts.get(cat) ?? 0
                 const active = categoryFilter === cat
                 const isOutOfDate = cat === OUT_OF_DATE_MERCH_CATEGORY
                 return (
-                  <m.button
+                  <button
                     key={cat}
                     type="button"
                     onClick={() => setCategoryFilter(cat)}
-                    whileHover={prefersReduced ? undefined : { y: -1 }}
-                    whileTap={prefersReduced ? undefined : { scale: 0.96 }}
                     className={cn(
-                      'relative isolate inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full border px-3.5 text-[11.5px] font-bold not-italic transition-colors duration-200',
+                      'inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full px-3.5 text-[11.5px] font-bold not-italic transition-colors duration-150',
                       active
-                        ? 'border-transparent bg-transparent text-white'
+                        ? isOutOfDate
+                          ? 'border border-[#1d1d1f] bg-amber-500 text-white shadow-[2px_2px_0px_#1d1d1f]'
+                          : 'border border-[#1d1d1f] bg-[#a288c7] text-white shadow-[2px_2px_0px_#1d1d1f]'
                         : isOutOfDate
-                          ? 'border-amber-300 bg-amber-50 text-amber-800 hover:border-amber-500'
+                          ? 'border border-amber-300 bg-amber-50 text-amber-800 hover:border-amber-500'
                           : count === 0
-                            ? 'border-[#1d1d1f]/10 bg-white/70 text-[#6e6e73]/65 hover:border-[#a288c7]'
-                            : 'border-[#1d1d1f]/15 bg-white text-[#1d1d1f] hover:border-[#a288c7] hover:text-[#6f5894]'
+                            ? 'border border-[#1d1d1f]/10 bg-white/70 text-[#6e6e73]/65 hover:border-[#a288c7]'
+                            : 'border border-[#1d1d1f]/15 bg-white text-[#1d1d1f] hover:border-[#a288c7] hover:text-[#6f5894]'
                     )}
                   >
-                    {active && (
-                      <m.span
-                        layoutId={prefersReduced ? undefined : 'merch-category-pill'}
-                        aria-hidden="true"
-                        style={{ borderRadius: 9999 }}
-                        transition={{ type: 'spring', stiffness: 460, damping: 34, mass: 0.85 }}
-                        className={cn(
-                          'pointer-events-none absolute -inset-px z-0 rounded-full border border-[#1d1d1f] shadow-[2px_2px_0px_#1d1d1f]',
-                          isOutOfDate ? 'bg-amber-500' : 'bg-[#a288c7]'
-                        )}
-                      />
-                    )}
-                    <span className="relative z-10">{cat}</span>
+                    <span>{cat}</span>
                     <span
                       className={cn(
-                        'relative z-10 rounded-full px-1.5 py-0.5 text-[10px] leading-none font-extrabold tabular-nums transition-colors duration-200',
+                        'rounded-full px-1.5 py-0.5 text-[10px] leading-none font-extrabold tabular-nums',
                         active
                           ? 'bg-[#1d1d1f]/25 text-white'
                           : isOutOfDate
@@ -789,7 +768,7 @@ export function MerchSection({
                     >
                       {count}
                     </span>
-                  </m.button>
+                  </button>
                 )
               })}
 
@@ -988,6 +967,19 @@ export function MerchSection({
                     }
                     className="relative z-[1] flex flex-col"
                   >
+                    <div
+                      className={cn(
+                        'flex flex-1 flex-col',
+                        animateShuffle &&
+                          filterPulse > 0 &&
+                          (filterPulse % 2 === 1 ? 'animate-card-settle-a' : 'animate-card-settle-b')
+                      )}
+                      style={
+                        animateShuffle && filterPulse > 0
+                          ? { animationDelay: `${Math.min(idx * 28, 180)}ms` }
+                          : undefined
+                      }
+                    >
                     <article
                       className={cn(
                         'group flex flex-1 flex-col transition duration-300',
@@ -1187,6 +1179,7 @@ export function MerchSection({
                     </div>
                   </div>
                     </article>
+                    </div>
                   </m.div>
                 )
               })}

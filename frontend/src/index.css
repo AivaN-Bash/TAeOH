@@ -424,7 +424,39 @@ a {
   animation: wave-drift 11s linear infinite reverse;
 }
 
+@keyframes card-settle-a {
+  0% {
+    opacity: 0.68;
+    transform: translate3d(0, 12px, 0) scale(0.965);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes card-settle-b {
+  0% {
+    opacity: 0.68;
+    transform: translate3d(0, 12px, 0) scale(0.965);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+.animate-card-settle-a {
+  animation: card-settle-a 0.34s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+
+.animate-card-settle-b {
+  animation: card-settle-b 0.34s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .animate-card-settle-a,
+  .animate-card-settle-b,
   .animate-wave-slow,
   .animate-wave-fast,
   .animate-prism {
