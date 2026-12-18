@@ -87,8 +87,30 @@ export function getSql() {
 }
 
 /**
+ * Retries a read/idempotent Neon query once on transient cold-wake or network blips.
+ * Never retries schema/constraint SQL errors (42xxx, 23xxx, 22xxx).
+ */
+export async function withDbRetry(fn, retries = 1) {
+  let lastErr
+  for (let attempt = 0; attempt <= retries; attempt++) {
+    try {
+      return await fn()
+    } catch (err) {
+      lastErr = err
+      const code = String(err?.code || '')
+      if (/^(?:42|23|22)/.test(code) || attempt >= retries) {
+        throw err
+      }
+      await new Promise(resolve => setTimeout(resolve, 350 * (attempt + 1)))
+    }
+  }
+  throw lastErr
+}
+
+/**
  * Idempotent one-time schema check per warm serverless container.
- * Uses IF NOT EXISTS everywhere — never drops or overwrites existing rows!
+ * Fast-paths in 1 lightweight query (~30ms) when schema is already migrated,
+ * and never drops or overwrites existing rows.
  */
 export async function ensureSchema(sql) {
   if (!sql) return
@@ -96,6 +118,22 @@ export async function ensureSchema(sql) {
 
   schemaReadyPromise = (async () => {
     try {
+      const check = await sql`
+        SELECT
+          to_regclass('public.upcoming_events') IS NOT NULL AS has_upcoming,
+          EXISTS (
+            SELECT 1 FROM information_schema.columns
+            WHERE table_schema = 'public' AND table_name = 'merch_items' AND column_name = 'statuses'
+          ) AS has_merch_statuses,
+          EXISTS (
+            SELECT 1 FROM information_schema.columns
+            WHERE table_schema = 'public' AND table_name = 'songs' AND column_name = 'release_date'
+          ) AS has_song_release_date
+      `
+      const row = check[0]
+      if (row?.has_upcoming && row?.has_merch_statuses && row?.has_song_release_date) {
+        return
+      }
       await sql`
         CREATE TABLE IF NOT EXISTS public.admin_users (
           id BIGSERIAL PRIMARY KEY,

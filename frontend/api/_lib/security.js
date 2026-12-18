@@ -3,7 +3,8 @@ import bcrypt from 'bcryptjs'
 import { resolveDatabaseUrl } from './db.js'
 
 const JWT_TTL_MS = Number(process.env.JWT_EXPIRATION_MS) || 86_400_000 // 24h
-const DUMMY_BCRYPT_HASH = bcrypt.hashSync('taeoh-constant-time-guard', 10)
+// Pre-computed bcrypt cost-10 dummy hash so cold starts never block CPU with bcrypt.hashSync()
+const DUMMY_BCRYPT_HASH = '$2a$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy'
 
 // Per-container failed login rate-limit window (matches AuthController.java)
 const MAX_FAILED_ATTEMPTS = 8

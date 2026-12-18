@@ -295,7 +295,7 @@ export async function fetchBootstrap(options?: {
 }> {
   const timeoutMs = options?.timeoutMs ?? 12000
   const lastWriteAt = getLastAdminWriteAt()
-  const recentAdminWrite = Date.now() - lastWriteAt < 30_000
+  const recentAdminWrite = Date.now() - lastWriteAt < 45_000
   const bypassEdgeCache = Boolean(options?.directOnly) || recentAdminWrite
   const bootstrapPath = bypassEdgeCache ? `/api/bootstrap?_t=${Date.now()}` : '/api/bootstrap'
 

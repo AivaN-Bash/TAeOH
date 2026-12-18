@@ -7,6 +7,7 @@ import {
   mapMerch,
   mapSong,
   mapUpcomingEvent,
+  withDbRetry,
 } from './_lib/db.js'
 import {
   checkLoginRateLimit,
@@ -24,6 +25,8 @@ import { resolveYouTubeMeta } from './_lib/youtube.js'
 export const maxDuration = 30
 
 const HIDDEN_ORDER = 9999
+const PUBLIC_READ_CACHE_CONTROL =
+  'public, max-age=5, s-maxage=15, stale-while-revalidate=300, stale-if-error=3600'
 const VALID_MERCH_STATUS = new Set([
   'AVAILABLE',
   'PRE_ORDER',
@@ -123,7 +126,9 @@ export default async function handler(req, res) {
   if (pathname === '/api/health' && method === 'GET') {
     if (hasDatabaseConfig()) {
       const sql = getSql()
-      await sql`SELECT 1`.catch(() => {})
+      await withDbRetry(() => sql`SELECT 1`).catch(() => {})
+      res.setHeader('Cache-Control', 'no-store')
+      res.setHeader('X-TAeOH-Engine', 'vercel-sin1-neon')
       return res.status(200).json({
         status: 'UP',
         engine: 'vercel-sin1-neon',
@@ -140,10 +145,12 @@ export default async function handler(req, res) {
 
   res.setHeader('X-TAeOH-Engine', 'vercel-sin1-neon')
   const sql = getSql()
+  const isCacheBust = searchParams.has('_t')
 
   try {
     // 1. AUTH LOGIN
     if (pathname === '/api/auth/login' && method === 'POST') {
+      res.setHeader('Cache-Control', 'no-store')
       const ip = getClientIp(req)
       if (!checkLoginRateLimit(ip)) {
         return res.status(429).json({
@@ -175,51 +182,63 @@ export default async function handler(req, res) {
     if (pathname === '/api/songs' && method === 'GET') {
       const q = (searchParams.get('q') || '').trim()
       const cat = (searchParams.get('category') || '').trim().toLowerCase()
-      let rows
-      if (q) {
-        const pattern = `%${escapeLike(q)}%`
-        rows = await sql`
-          SELECT * FROM public.songs
-          WHERE title ILIKE ${pattern} OR artist ILIKE ${pattern}
-          ORDER BY display_order ASC, id ASC
-        `
-      } else {
-        rows = await sql`SELECT * FROM public.songs ORDER BY display_order ASC, id ASC`
-      }
+      const rows = await withDbRetry(() => {
+        if (q) {
+          const pattern = `%${escapeLike(q)}%`
+          return sql`
+            SELECT * FROM public.songs
+            WHERE title ILIKE ${pattern} OR artist ILIKE ${pattern}
+            ORDER BY display_order ASC, id ASC
+          `
+        }
+        return sql`SELECT * FROM public.songs ORDER BY display_order ASC, id ASC`
+      })
       let songs = rows.map(mapSong)
       if (cat && cat !== 'all') {
         songs = songs.filter(s => s.categories.some(c => String(c).toLowerCase() === cat))
       }
+      res.setHeader('Cache-Control', isCacheBust ? 'no-store' : PUBLIC_READ_CACHE_CONTROL)
       return res.status(200).json(songs)
     }
 
     // 3. PUBLIC MERCH LIST
     if (pathname === '/api/merch' && method === 'GET') {
-      const rows = await sql`SELECT * FROM public.merch_items ORDER BY display_order ASC, id ASC`
+      const rows = await withDbRetry(
+        () => sql`SELECT * FROM public.merch_items ORDER BY display_order ASC, id ASC`
+      )
+      res.setHeader('Cache-Control', isCacheBust ? 'no-store' : PUBLIC_READ_CACHE_CONTROL)
       return res.status(200).json(rows.map(mapMerch))
     }
 
     // 4. PUBLIC UPCOMING EVENTS LIST
     if (pathname === '/api/upcoming-events' && method === 'GET') {
-      const events = await loadActiveUpcomingEvents(sql)
+      const events = await withDbRetry(() => loadActiveUpcomingEvents(sql))
+      res.setHeader('Cache-Control', isCacheBust ? 'no-store' : PUBLIC_READ_CACHE_CONTROL)
       return res.status(200).json(events)
     }
 
     // 5. PUBLIC SITE COPY
     if (pathname === '/api/site-copy' && method === 'GET') {
-      const [settingRows, upcomingEvents] = await Promise.all([
-        sql`SELECT setting_key, setting_value FROM public.site_settings`,
-        loadActiveUpcomingEvents(sql),
-      ])
+      const [settingRows, upcomingEvents] = await withDbRetry(() =>
+        Promise.all([
+          sql`SELECT setting_key, setting_value FROM public.site_settings`,
+          loadActiveUpcomingEvents(sql),
+        ])
+      )
       const copy = {}
       for (const r of settingRows) copy[r.setting_key] = r.setting_value
       const nearestId = computeNearestUpcomingEventId(upcomingEvents, copy.upcomingEventsJson)
       if (nearestId) copy.nearestUpcomingEventId = nearestId
+      if (upcomingEvents.length > 0 || copy.upcomingEventsTableSeeded === 'true') {
+        delete copy.upcomingEventsJson
+      }
+      res.setHeader('Cache-Control', isCacheBust ? 'no-store' : PUBLIC_READ_CACHE_CONTROL)
       return res.status(200).json(copy)
     }
 
     // --- ALL /api/admin/** ROUTES REQUIRE VALID ADMIN JWT ---
     if (pathname.startsWith('/api/admin/')) {
+      res.setHeader('Cache-Control', 'no-store')
       const claims = requireAdmin(req, res)
       if (!claims) return
       await ensureSchema(sql)

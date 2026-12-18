@@ -6,16 +6,18 @@ import {
   loadActiveUpcomingEvents,
   mapMerch,
   mapSong,
+  withDbRetry,
 } from './_lib/db.js'
 
 export const maxDuration = 30
 
 const DEFAULT_UPSTREAM = 'https://taeoh-spring-api.onrender.com'
 const EDGE_CACHE_CONTROL =
-  'public, max-age=0, s-maxage=1, stale-while-revalidate=604800, stale-if-error=604800'
+  'public, max-age=10, s-maxage=30, stale-while-revalidate=604800, stale-if-error=604800'
 
 let seededCheckDone = false
 let ytBackfillDone = false
+let lastGoodBootstrapJson = null
 
 function sleep(ms) {
   return new Promise(resolve => setTimeout(resolve, ms))
@@ -85,6 +87,11 @@ async function queryBootstrapFromNeon(sql) {
   const nearestId = computeNearestUpcomingEventId(finalUpcoming, siteCopy.upcomingEventsJson)
   if (nearestId) {
     siteCopy.nearestUpcomingEventId = nearestId
+  }
+
+  // Strip redundant legacy upcomingEventsJson blob (~137KB) once dedicated upcoming_events table is active
+  if (finalUpcoming.length > 0 || siteCopy.upcomingEventsTableSeeded === 'true') {
+    delete siteCopy.upcomingEventsJson
   }
 
   // Optional one-time YouTube release_date backfill per container if YOUTUBE_API_KEY is present
@@ -166,7 +173,7 @@ export default async function handler(req, res) {
     try {
       let payload
       try {
-        payload = await queryBootstrapFromNeon(sql)
+        payload = await withDbRetry(() => queryBootstrapFromNeon(sql))
       } catch (dbErr) {
         const code = dbErr?.code || ''
         if (code === '42P01' || code === '42703') {
@@ -176,12 +183,20 @@ export default async function handler(req, res) {
           throw dbErr
         }
       }
+      const jsonStr = JSON.stringify(payload)
+      lastGoodBootstrapJson = jsonStr
       const isCacheBust = typeof req.url === 'string' && req.url.includes('_t=')
       res.setHeader('Cache-Control', isCacheBust ? 'no-store' : EDGE_CACHE_CONTROL)
       res.setHeader('Content-Type', 'application/json; charset=utf-8')
       res.setHeader('X-TAeOH-Engine', 'vercel-sin1-neon')
-      return res.status(200).send(JSON.stringify(payload))
+      return res.status(200).send(jsonStr)
     } catch {
+      if (lastGoodBootstrapJson) {
+        res.setHeader('Cache-Control', 'public, max-age=5, s-maxage=10, stale-while-revalidate=604800')
+        res.setHeader('Content-Type', 'application/json; charset=utf-8')
+        res.setHeader('X-TAeOH-Engine', 'vercel-sin1-neon-stale')
+        return res.status(200).send(lastGoodBootstrapJson)
+      }
       res.setHeader('Cache-Control', 'no-store')
       return res.status(503).json({ error: 'Database waking up' })
     }
