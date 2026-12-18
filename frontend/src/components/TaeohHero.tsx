@@ -326,9 +326,10 @@ type MaskedWordProps = {
   from: 'below' | 'above'
   reverse?: boolean
   staticRender?: boolean
+  expressive?: boolean
 }
 
-const measureKerning = (element: HTMLElement, text: string) => {
+const measureKerning = (element: HTMLElement, text: string, skipFirstPair = false) => {
   const context = document.createElement('canvas').getContext('2d')
   if (!context) return []
   const style = getComputedStyle(element)
@@ -337,12 +338,13 @@ const measureKerning = (element: HTMLElement, text: string) => {
   const width = (value: string) => context.measureText(value).width
 
   return [...shown].map((letter, index) => {
+    if (skipFirstPair && index === 0) return 0
     const next = shown[index + 1]
     return next ? (width(letter + next) - width(letter) - width(next)) / 100 : 0
   })
 }
 
-const MaskedWord = ({ text, delay, from, reverse = false, staticRender = false }: MaskedWordProps) => {
+const MaskedWord = ({ text, delay, from, reverse = false, staticRender = false, expressive = false }: MaskedWordProps) => {
   const { MOTION } = useHeroCtx()
   const [kerning, setKerning] = useState<number[]>([])
   const wordRef = useRef<HTMLSpanElement>(null)
@@ -355,24 +357,31 @@ const MaskedWord = ({ text, delay, from, reverse = false, staticRender = false }
   useLayoutEffect(() => {
     let active = true
     const apply = () => {
-      if (active && wordRef.current) setKerning(measureKerning(wordRef.current, text))
+      if (active && wordRef.current) setKerning(measureKerning(wordRef.current, text, expressive))
     }
     if (document.fonts.status === 'loaded') apply()
     document.fonts.ready.then(apply)
     return () => {
       active = false
     }
-  }, [text])
+  }, [text, expressive])
+
+  const glyphClassFor = (letter: string, index: number) => {
+    if (!expressive) return undefined
+    if (index === 0) return cn('ea-glyph ea-glyph-accent', /^[VTWY]$/i.test(letter) && 'ea-glyph-tuck')
+    return `ea-glyph ea-glyph-step-${(index - 1) % 5}`
+  }
 
   return (
-    <span ref={wordRef} aria-hidden className="inline-block whitespace-nowrap">
+    <span ref={wordRef} aria-hidden className={cn('inline-block whitespace-nowrap', expressive && 'ea-word-expressive')}>
       {letters.map((letter, index) => {
         const order = reverse ? letters.length - 1 - index : index
         const kernStyle = kerning[index] ? { marginRight: `${kerning[index]}em` } : undefined
+        const gClass = glyphClassFor(letter, index)
         if (staticRender) {
           return (
             <span key={`${letter}-${index}`} className="inline-block" style={kernStyle}>
-              {letter}
+              <span className={cn('inline-block', gClass)}>{letter}</span>
             </span>
           )
         }
@@ -384,11 +393,25 @@ const MaskedWord = ({ text, delay, from, reverse = false, staticRender = false }
               animate={started ? { transform: 'translateY(0%)' } : undefined}
               transition={reveal(reduceMotion, delay + order * MOTION.letterStagger, 1.05)}
             >
-              {letter}
+              <span className={cn('inline-block', gClass)}>{letter}</span>
             </m.span>
           </span>
         )
       })}
+      {expressive && (
+        <m.span
+          aria-hidden
+          className="ea-word-sparks"
+          initial={staticRender ? false : { opacity: 0, scale: 0.25, rotate: -30 }}
+          animate={staticRender || started ? { opacity: 1, scale: 1, rotate: 0 } : undefined}
+          transition={staticRender ? { duration: 0 } : reveal(reduceMotion, delay + letters.length * MOTION.letterStagger + 0.12, 0.55)}
+        >
+          <svg viewBox="0 0 28 34" className="h-full w-full overflow-visible" fill="none">
+            <path d="M12 0 L14.8 9.2 L24 12 L14.8 14.8 L12 24 L9.2 14.8 L0 12 L9.2 9.2 Z" fill="#a288c7" />
+            <path d="M22 22 L23.4 26.6 L28 28 L23.4 29.4 L22 34 L20.6 29.4 L16 28 L20.6 26.6 Z" fill="#16151a" />
+          </svg>
+        </m.span>
+      )}
     </span>
   )
 }
@@ -637,23 +660,35 @@ const InkSplash = ({ onOpen }: { onOpen: () => void }) => {
             </clipPath>
           </defs>
 
-          <g clipPath={`url(#${wipeId})`} filter="url(#ea-ink-outline)" textAnchor="middle">
-            <text x={640} y={222} fontSize={228} letterSpacing="0.055em" fill="var(--color-ea-accent)" className="ea-splash-first">
-              {NAME.first.toUpperCase()}
-            </text>
-            <text x={640} y={386} fontSize={138} letterSpacing="0.04em" fill="var(--color-ea-page)" className="ea-splash-last">
-              {NAME.last.toUpperCase()}
-            </text>
-          </g>
-
-          <g clipPath={`url(#${clipId})`} textAnchor="middle">
-            <text x={640} y={222} fontSize={228} letterSpacing="0.055em" fill="var(--color-ea-accent)" className="ea-splash-first">
-              {NAME.first.toUpperCase()}
-            </text>
-            <text x={640} y={386} fontSize={138} letterSpacing="0.04em" fill="var(--color-ea-page)" className="ea-splash-last">
-              {NAME.last.toUpperCase()}
-            </text>
-          </g>
+          {(() => {
+            const lastUpper = NAME.last.toUpperCase()
+            const lead = lastUpper.slice(0, 1)
+            const rest = lastUpper.slice(1)
+            const tuck = /^[VTWY]$/.test(lead) ? '-0.06em' : undefined
+            const renderLines = () => (
+              <>
+                <text x={640} y={210} fontSize={196} letterSpacing="0.045em" fill="var(--color-ea-accent)" className="ea-splash-first">
+                  {NAME.first.toUpperCase()}
+                </text>
+                <text x={640} y={386} fontSize={164} letterSpacing="0.03em" fill="var(--color-ea-page)" className="ea-splash-last">
+                  <tspan className="ea-splash-first" fill="var(--color-ea-accent)" letterSpacing={tuck}>
+                    {lead}
+                  </tspan>
+                  {rest}
+                </text>
+              </>
+            )
+            return (
+              <>
+                <g clipPath={`url(#${wipeId})`} filter="url(#ea-ink-outline)" textAnchor="middle">
+                  {renderLines()}
+                </g>
+                <g clipPath={`url(#${clipId})`} textAnchor="middle">
+                  {renderLines()}
+                </g>
+              </>
+            )
+          })()}
         </svg>
       </div>
 
@@ -1861,7 +1896,7 @@ const HeroStage = () => {
                           BOX 2 · {NAME.last}
                         </span>
                       )}
-                      <MaskedWord text={NAME.last} delay={delays.last} from="above" reverse />
+                      <MaskedWord text={NAME.last} delay={delays.last} from="above" reverse expressive />
                     </span>
                   </m.span>
                 </h1>
@@ -1891,7 +1926,7 @@ const HeroStage = () => {
                           transform: `translate3d(${activeW2X * coordScale}px, ${activeW2Y * coordScale}px, 0) scale(${activeW2Z})`,
                         }}
                       >
-                        <MaskedWord text={NAME.last} delay={0} from="above" staticRender />
+                        <MaskedWord text={NAME.last} delay={0} from="above" staticRender expressive />
                       </span>
                     </m.span>
                   </div>
@@ -2234,8 +2269,8 @@ const HERO_CSS = `
   --color-ea-paper: #f2eef8;
 
   --font-ea-display: 'Syne', 'Anton', ui-sans-serif, system-ui, sans-serif;
-  --font-ea-hero-first: 'Amarante', 'Kanit', Georgia, serif;
-  --font-ea-hero-last: 'Amarante', 'Kanit', Georgia, serif;
+  --font-ea-hero-first: 'Cinzel', 'Kanit', Georgia, serif;
+  --font-ea-hero-last: 'Barlow Condensed', 'Anton', 'Kanit', ui-sans-serif, sans-serif;
   --font-ea-sans: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Noto Sans Thai', 'Helvetica Neue', sans-serif;
   --font-ea-mono: 'IBM Plex Mono', ui-monospace, monospace;
 }
@@ -2382,48 +2417,75 @@ const HERO_CSS = `
 .ea-figure[data-layer='back'] .ea-portrait-wrap { z-index: 1; }
 .ea-figure[data-layer='back'] .ea-name-first { z-index: 2; }
 
-.ea-ink-first, .ea-ink-last { color: #9476c0; filter: url(#ea-ink-outline); }
-.ea-ink-last { color: #16151a; }
+.ea-ink-first, .ea-ink-last { color: var(--color-ea-accent); filter: url(#ea-ink-outline); text-shadow: none !important; }
+.ea-ink-last { color: var(--color-ea-ink); }
+.ea-ink-last .ea-glyph-accent { color: var(--color-ea-accent); text-shadow: none !important; }
 .ea-ink-portrait { filter: url(#ea-ink-duotone); }
 
-.ea-name { position: static; margin: 0; line-height: 0.9; --ea-mask-top: -0.1em; --ea-mask-bottom: -0.1em; }
+.ea-name { position: static; margin: 0; line-height: 0.9; --ea-mask-top: -0.14em; --ea-mask-bottom: -0.14em; }
 .ea-letter-mask { clip-path: inset(var(--ea-mask-top) -0.35em var(--ea-mask-bottom) -0.35em); }
 
 .ea-name-first {
   position: absolute;
-  top: clamp(1cqw, calc(4.5cqw - 10px), 5.5cqw);
+  top: clamp(3.5cqw, calc(7.5cqw - 10px), 8cqw);
   left: 0;
   right: 0;
   z-index: 1;
   text-align: center;
   white-space: nowrap;
-  color: #8b6eb8;
   font-family: var(--font-ea-hero-first);
-  font-weight: 400;
+  font-weight: 900;
   font-style: normal;
-  font-size: 25.5cqw;
+  font-size: 21.5cqw;
   line-height: 0.92;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.035em;
+  text-shadow: 0.024em 0.024em 0 #16151a;
 }
 .ea-name-last {
   position: absolute;
   bottom: 0;
-  right: 4cqw;
+  right: 3.5cqw;
   height: 19cqw;
   z-index: 4;
   display: flex;
   align-items: center;
   white-space: nowrap;
-  color: #16151a;
   font-family: var(--font-ea-hero-last);
-  font-weight: 400;
-  font-style: normal;
-  font-size: 11.2cqw;
+  font-weight: 800;
+  font-style: italic;
+  font-size: 12.6cqw;
   line-height: 0.88;
-  letter-spacing: 0.035em;
+  letter-spacing: 0.03em;
+  padding-right: 0.24em;
+  text-shadow: 0.028em 0.028em 0 #a288c7;
 }
-.ea-splash-first { font-family: var(--font-ea-hero-first); font-weight: 400; font-style: normal; }
-.ea-splash-last { font-family: var(--font-ea-hero-last); font-weight: 400; font-style: normal; }
+.ea-word-expressive { position: relative; }
+.ea-glyph { transform-origin: 50% 60%; }
+.ea-glyph-accent {
+  font-family: var(--font-ea-hero-first);
+  font-weight: 900;
+  font-style: normal;
+  font-size: 1.02em;
+  color: var(--color-ea-accent);
+  text-shadow: 0.024em 0.024em 0 #16151a;
+  transform: translateY(-0.02em) rotate(-3.2deg);
+}
+.ea-glyph-tuck { margin-right: -0.09em; }
+.ea-glyph-step-0 { transform: translateY(0.02em) rotate(1.1deg) scale(0.98); }
+.ea-glyph-step-1 { transform: translateY(-0.02em) rotate(-1.2deg) scale(1.02); }
+.ea-glyph-step-2 { transform: translateY(0.024em) rotate(1.5deg) scale(0.99); }
+.ea-glyph-step-3 { transform: translateY(-0.018em) rotate(-1.3deg) scale(1.01); }
+.ea-glyph-step-4 { transform: translateY(0.01em) rotate(2deg) scale(1.04); }
+.ea-word-sparks {
+  position: absolute;
+  top: -0.02em;
+  right: -0.24em;
+  width: 0.22em;
+  height: 0.27em;
+  pointer-events: none;
+}
+.ea-splash-first { font-family: var(--font-ea-hero-first); font-weight: 900; font-style: normal; }
+.ea-splash-last { font-family: var(--font-ea-hero-last); font-weight: 800; font-style: italic; }
 
 .ea-mobile-strip {
   position: absolute;
@@ -2493,18 +2555,19 @@ const HERO_CSS = `
   }
   .ea-mobile-strip { display: none; }
   .ea-name-first {
-    top: clamp(1cqw, calc(4.5cqw - 14px), 5cqw);
+    top: clamp(2cqw, calc(5cqw - 14px), 5.5cqw);
     left: 4cqw;
     right: auto;
     text-align: left;
-    font-size: 21cqw;
-    letter-spacing: 0.055em;
+    font-size: 16cqw;
+    letter-spacing: 0.045em;
   }
   .ea-name-last {
     bottom: 9cqw;
     right: 4.5cqw;
     height: auto;
-    font-size: 11.2cqw;
+    font-size: 11.8cqw;
+    padding-right: 0.24em;
   }
   .ea-portrait {
     bottom: -6cqw;
@@ -2746,20 +2809,20 @@ const HERO_CSS = `
   .ea-name { position: static; display: block; line-height: 1; padding-top: 0; }
   .ea-name-first, .ea-name-last { position: absolute; z-index: auto; white-space: nowrap; }
   .ea-figure[data-layer='back'] .ea-name-first { z-index: auto; }
-  .ea-name-first { top: calc(var(--ea-top) - 0.13em); left: 0.01em; right: auto; bottom: auto; margin: 0; text-align: left; color: #9476c0; font-size: calc(278 * var(--ea-u)); line-height: 1; letter-spacing: 0.06em; }
+  .ea-name-first { top: calc(var(--ea-top) - 0.06em); left: 0.01em; right: auto; bottom: auto; margin: 0; text-align: left; font-size: calc(224 * var(--ea-u)); line-height: 1; letter-spacing: 0.048em; }
   .ea-name-last {
     top: calc(var(--ea-last-top) + 14 * var(--ea-u));
     bottom: auto;
-    right: calc(14 * var(--ea-u));
+    right: calc(10 * var(--ea-u));
     left: auto;
     height: calc(148 * var(--ea-u));
     display: flex;
     align-items: center;
     margin: 0;
-    color: #16151a;
-    font-size: clamp(40px, min(136 * var(--ea-u), var(--ea-right-open) / 3.66), 160px);
+    padding-right: 0.24em;
+    font-size: clamp(44px, min(152 * var(--ea-u), var(--ea-right-open) / 3.28), 182px);
     line-height: 0.92;
-    letter-spacing: 0.04em;
+    letter-spacing: 0.03em;
   }
 
   .ea-pad {
