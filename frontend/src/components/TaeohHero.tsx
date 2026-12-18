@@ -397,6 +397,7 @@ const modeFor = (target: EventTarget | null): CursorMode => {
 
 const InkCursor = () => {
   const [mode, setMode] = useState<CursorMode>('dot')
+  const [pressed, setPressed] = useState(false)
   const rootRef = useRef<HTMLDivElement>(null)
   const modeRef = useRef<CursorMode>('dot')
 
@@ -407,7 +408,7 @@ const InkCursor = () => {
   const trailY = useSpring(y, TRAIL_SPRING)
 
   const { MOTION } = useHeroCtx()
-  const { dot, ring, disc, readLabel } = MOTION.cursor
+  const { dot, ring, readLabel } = MOTION.cursor
 
   useEffect(() => {
     const hero = rootRef.current?.parentElement
@@ -433,19 +434,34 @@ const InkCursor = () => {
       }
     }
 
+    const handleDown = () => {
+      if (modeRef.current === 'read') setPressed(true)
+    }
+
+    const handleUp = () => {
+      setPressed(prev => (prev ? false : prev))
+    }
+
     const handleLeave = () => {
       visible.set(0)
       cachedRect = null
+      setPressed(prev => (prev ? false : prev))
     }
 
     hero.addEventListener('pointerenter', refreshRect, { passive: true })
     hero.addEventListener('pointermove', handleMove, { passive: true })
+    hero.addEventListener('pointerdown', handleDown, { passive: true })
+    hero.addEventListener('pointerup', handleUp, { passive: true })
+    hero.addEventListener('pointercancel', handleUp, { passive: true })
     hero.addEventListener('pointerleave', handleLeave)
     window.addEventListener('scroll', clearRect, { passive: true })
     window.addEventListener('resize', clearRect, { passive: true })
     return () => {
       hero.removeEventListener('pointerenter', refreshRect)
       hero.removeEventListener('pointermove', handleMove)
+      hero.removeEventListener('pointerdown', handleDown)
+      hero.removeEventListener('pointerup', handleUp)
+      hero.removeEventListener('pointercancel', handleUp)
       hero.removeEventListener('pointerleave', handleLeave)
       window.removeEventListener('scroll', clearRect)
       window.removeEventListener('resize', clearRect)
@@ -462,15 +478,36 @@ const InkCursor = () => {
           animate={mode === 'link' ? { transform: 'scale(1)', opacity: 1 } : { transform: 'scale(0.2)', opacity: 0 }}
           transition={{ duration: 0.35, ease: EASE }}
         />
-        <m.div
-          className="bg-ea-accent text-ea-page absolute grid place-items-center rounded-full text-[11px] font-medium tracking-[0.18em] uppercase"
-          style={{ width: disc, height: disc, left: -disc / 2, top: -disc / 2 }}
-          initial={{ transform: 'scale(0)', opacity: 0 }}
-          animate={mode === 'read' ? { transform: 'scale(1)', opacity: 1 } : { transform: 'scale(0)', opacity: 0 }}
-          transition={{ duration: 0.4, ease: EASE }}
-        >
-          {readLabel}
-        </m.div>
+        <div className="absolute top-0 left-0 -translate-x-1/2 -translate-y-1/2">
+          <m.div
+            className="inline-flex h-[34px] items-center gap-1.5 rounded-full bg-[#18171c] pr-2.5 pl-3.5 text-[11px] leading-none font-bold tracking-[0.11em] whitespace-nowrap text-white uppercase ring-1 ring-white/25 shadow-[inset_0_1px_0_rgba(255,255,255,0.16),0_12px_28px_-6px_rgba(16,14,22,0.55),0_3px_10px_rgba(16,14,22,0.3)]"
+            initial={false}
+            animate={
+              mode === 'read'
+                ? { scale: pressed ? 0.9 : 1, opacity: 1 }
+                : { scale: 0.72, opacity: 0 }
+            }
+            transition={{ duration: pressed ? 0.09 : 0.22, ease: [0.22, 1, 0.36, 1] }}
+          >
+            <span>{readLabel}</span>
+            <svg
+              viewBox="0 0 16 16"
+              className={cn(
+                'h-3.5 w-3.5 shrink-0 text-[#cbb3f2] transition-transform duration-150',
+                pressed && 'translate-x-0.5'
+              )}
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2.2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M3.5 8h9" />
+              <path d="M8.5 4l4 4-4 4" />
+            </svg>
+          </m.div>
+        </div>
       </m.div>
 
       <m.div className="absolute top-0 left-0" style={{ x, y, opacity: visible }}>
