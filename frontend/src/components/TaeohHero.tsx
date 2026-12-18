@@ -901,9 +901,6 @@ const VtuberIntro = ({ compact }: { compact: boolean }) => {
               </span>
             )}
           </div>
-          <span aria-hidden className="ea-intro-frame-no">
-            NO.05
-          </span>
         </m.div>
       )}
 
@@ -3012,16 +3009,6 @@ const HERO_CSS = `
   color: #5a4280;
 }
 .ea-intro-role-sep { color: #a288c7; }
-.ea-intro-frame-no {
-  flex-shrink: 0;
-  color: #7c768a;
-  font-family: var(--font-ea-mono);
-  font-size: clamp(9.5px, 2.8cqw, 10.5px);
-  font-weight: 600;
-  font-style: normal;
-  letter-spacing: 0.14em;
-  white-space: nowrap;
-}
 .ea-intro-headline {
   margin: 0;
   font-family: var(--font-ea-serif);
