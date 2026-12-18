@@ -159,10 +159,10 @@ export function PageNavbar({
                         role="menuitem"
                         onClick={() => setDonateOpen(false)}
                         className={cn(
-                          'group flex items-center justify-between gap-2.5 rounded-xl px-3.5 py-3 transition duration-150',
+                          'group flex items-center justify-between gap-2.5 rounded-xl px-3.5 py-3 transition-[transform,box-shadow,border-color] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] active:translate-y-0',
                           link.primary
-                            ? 'border-2 border-[#1d1d1f] bg-gradient-to-r from-[#F9CCE2] via-[#E4C9F5] to-[#CBE2FA] shadow-[3px_3px_0px_#1d1d1f] hover:-translate-y-0.5'
-                            : 'border border-[#1d1d1f]/22 bg-[#f5f5f7] hover:border-[#a288c7] hover:bg-[#f2eef8]'
+                            ? 'border-2 border-[#1d1d1f] bg-gradient-to-r from-[#F9CCE2] via-[#E4C9F5] to-[#CBE2FA] shadow-[3px_3px_0px_#1d1d1f] hover:-translate-y-0.5 hover:shadow-[4px_4px_0px_#1d1d1f]'
+                            : 'border-[1.5px] border-[#6f5894]/45 bg-gradient-to-r from-[#D2E8FA] via-[#DFD8F7] to-[#D1EFE6] shadow-[2px_2px_0px_rgba(111,88,148,0.3)] hover:-translate-y-0.5 hover:border-[#1d1d1f]/85 hover:shadow-[3px_3px_0px_#1d1d1f]'
                         )}
                       >
                         <div className="min-w-0">
@@ -175,7 +175,7 @@ export function PageNavbar({
                                 'rounded-full px-2 py-0.5 text-[10px] font-extrabold tracking-[0.07em] uppercase not-italic',
                                 link.primary
                                   ? 'bg-[#1d1d1f] text-white'
-                                  : 'border border-[#1d1d1f]/20 bg-white text-[#1d1d1f]'
+                                  : 'border border-[#5c4a7d]/30 bg-white/85 text-[#2d2440]'
                               )}
                             >
                               {link.tag}
@@ -184,7 +184,7 @@ export function PageNavbar({
                           <p
                             className={cn(
                               'mt-0.5 truncate text-[11.5px] font-semibold not-italic',
-                              link.primary ? 'text-[#2A1E35]/85' : 'text-[#3f3f46]'
+                              link.primary ? 'text-[#2A1E35]/85' : 'text-[#1f2937]/85'
                             )}
                           >
                             {link.subtitle}
@@ -192,10 +192,10 @@ export function PageNavbar({
                         </div>
                         <span
                           className={cn(
-                            'grid h-7 w-7 shrink-0 place-items-center rounded-full transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5',
+                            'grid h-7 w-7 shrink-0 place-items-center rounded-full transition-[transform,background-color,color] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:translate-x-0.5 group-hover:-translate-y-0.5',
                             link.primary
                               ? 'bg-[#1d1d1f] text-white'
-                              : 'bg-white text-[#1d1d1f] ring-1 ring-[#1d1d1f]/15'
+                              : 'bg-white/90 text-[#1d1d1f] ring-1 ring-[#1d1d1f]/20 group-hover:bg-[#1d1d1f] group-hover:text-white'
                           )}
                         >
                           <ArrowUpRightIcon className="h-3.5 w-3.5" />
@@ -313,10 +313,10 @@ export function PageNavbar({
                     rel="noopener noreferrer"
                     onClick={() => setMobileOpen(false)}
                     className={cn(
-                      'flex h-11 items-center justify-center gap-1.5 rounded-full text-[13px] font-bold not-italic transition',
+                      'flex h-11 items-center justify-center gap-1.5 rounded-full text-[13px] font-bold not-italic transition-[transform,box-shadow] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.98]',
                       link.primary
                         ? 'p5-prism-donate'
-                        : 'border border-[#1d1d1f]/12 bg-[#f5f5f7] text-[#1d1d1f]'
+                        : 'border-[1.5px] border-[#6f5894]/40 bg-gradient-to-r from-[#D6EAFA] via-[#E2DCF8] to-[#D4F0E8] text-[#1d2433] shadow-[0_2px_8px_-3px_rgba(111,88,148,0.28)]'
                     )}
                   >
                     {link.primary ? (
@@ -327,7 +327,7 @@ export function PageNavbar({
                     ) : (
                       <>
                         <span>{link.name}</span>
-                        <ArrowUpRightIcon className="h-3.5 w-3.5 text-[#6f5894]" />
+                        <ArrowUpRightIcon className="h-3.5 w-3.5 text-[#4e3d6b]" />
                       </>
                     )}
                   </a>
