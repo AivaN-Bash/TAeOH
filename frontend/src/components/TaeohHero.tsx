@@ -26,6 +26,7 @@ import {
   XIcon,
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import { TaeohSignature } from '@/components/TaeohSignature'
 import { encodeTransparentCanvasSafe } from '@/lib/imageUtils'
 
 /* ------------------------------ Props ------------------------------ */
@@ -159,7 +160,7 @@ const DEFAULT_MOTION: TaeohMotion = {
   delays: { nav: 0, first: 0.1, last: 0.25, portrait: 0.4, book: 0.6, pad: 0.7, intro: 0.8, socials: 1.15 },
   letterStagger: 0.055,
   depth: { portrait: 14, first: 6, last: 9 },
-  letter: { perCharacter: 0.065, pauseAfterPunctuation: 0.32, beforeSeal: 1.4, press: 0.8, sealHold: 4.5 },
+  letter: { perCharacter: 0.065, pauseAfterPunctuation: 0.32, beforeSeal: 2.2, press: 0.8, sealHold: 4.5 },
   bookTilt: 14,
   bookOpen: 34,
   bookCycle: 3.6,
@@ -1115,30 +1116,32 @@ const StarlightLetter = () => {
             >
               <div className="ea-letter-head">
                 <p className="ea-letter-eyebrow">{LETTER.eyebrow}</p>
+                <span className={cn('ea-letter-stamp', finished && 'is-ready', stage === 'pressing' && 'is-pressed')}>
+                  <span className="ea-letter-stamp-text">{LETTER.stamp}</span>
+                </span>
               </div>
-              <span className={cn('ea-letter-stamp', finished && 'is-ready', stage === 'pressing' && 'is-pressed')}>
-                <span className="ea-letter-stamp-text">{LETTER.stamp}</span>
-              </span>
               <p className="ea-letter-greeting">{LETTER.greeting}</p>
               <p className="ea-letter-field ea-letter-read">
                 {shown}
                 {stage === 'typing' && !reduceMotion && <span className="ea-letter-caret" />}
               </p>
               <div className={cn('ea-letter-footer', finished && 'is-signed')}>
-                <div className="ea-letter-dots" aria-hidden>
-                  {LETTER.messages.map((_, i) => (
-                    <span key={i} className={cn('ea-letter-dot', i === index && 'is-active')} />
-                  ))}
-                </div>
+                {!((isAdminLoggedIn || editMode) && onEditSection) && (
+                  <div className="ea-letter-dots" aria-hidden>
+                    {LETTER.messages.map((_, i) => (
+                      <span key={i} className={cn('ea-letter-dot', i === index && 'is-active')} />
+                    ))}
+                  </div>
+                )}
                 <div className="ea-letter-signoff">
                   <span className="ea-letter-signoff-label">With starlight,</span>
-                  <img
-                    src="/images/taeoh-signature.png"
-                    alt="TAeOH signature"
-                    width={489}
-                    height={233}
-                    decoding="async"
-                    className="ea-letter-sig-img"
+                  <TaeohSignature
+                    active={finished}
+                    reduceMotion={Boolean(reduceMotion)}
+                    duration={1.4}
+                    delay={0.1}
+                    strokeWidth={3.2}
+                    className="ea-letter-sig-svg"
                   />
                   <span className="ea-letter-sig-rule" aria-hidden />
                 </div>
@@ -2395,38 +2398,33 @@ const HERO_CSS = `
 }
 
 .ea-pad { grid-area: pad; position: relative; }
-.ea-edit-note-btn { left: 16px; bottom: 12px; }
-.ea-pad-inner { display: flex; flex-direction: column; height: 100%; min-height: 332px; }
+.ea-edit-note-btn { left: 18px; bottom: 14px; }
+.ea-pad-inner { display: flex; flex-direction: column; height: 100%; min-height: 360px; }
 .ea-letter-sheet, .ea-letter-envelope-view { position: relative; display: flex; flex: 1; flex-direction: column; }
 .ea-letter-sheet {
-  overflow: hidden;
-  padding: 22px 22px 16px;
+  padding: 20px 22px 20px;
   border-radius: 10px;
-  background:
-    repeating-radial-gradient(circle at 0% 100%, transparent 0 18px, rgba(162, 136, 199, 0.055) 18px 26px) 0 100% / 130px 130px no-repeat,
-    #ffffff;
+  background: #ffffff;
   border: 2px solid #16151a;
-  box-shadow: 6px 6px 0px #16151a, 0 18px 38px -18px rgba(29, 29, 31, 0.22);
-}
-.ea-letter-sheet::before {
-  content: ''; position: absolute; inset: 0 0 auto; height: 4px; pointer-events: none;
-  background: linear-gradient(90deg, #16151a 0 68%, #a288c7 68% 90%, #cbb3f2 90% 100%);
+  box-shadow: 6px 6px 0px #16151a, 0 18px 36px -18px rgba(29, 29, 31, 0.22);
 }
 .ea-letter-head {
-  position: relative; padding-bottom: 8px;
-  border-bottom: 1px solid rgba(22, 21, 26, 0.14);
+  position: relative;
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding-bottom: 12px;
+  border-bottom: 1.5px solid rgba(22, 21, 26, 0.14);
 }
 .ea-letter-head::after {
-  content: ''; position: absolute; left: 0; bottom: -1px; width: 34px; height: 2px;
+  content: ''; position: absolute; left: 0; bottom: -1.5px; width: 40px; height: 2px;
   background: #a288c7;
 }
-.ea-letter-eyebrow { padding-right: 108px; color: #5a4280; font-size: 10.5px; font-weight: 700; letter-spacing: 0.2em; text-transform: uppercase; }
+.ea-letter-eyebrow { min-width: 0; color: #5a4280; font-size: 10.5px; font-weight: 700; letter-spacing: 0.2em; text-transform: uppercase; }
 .ea-letter-stamp {
-  position: absolute; top: 14px; right: 16px; isolation: isolate;
+  position: relative; flex-shrink: 0; margin-right: 4px; isolation: isolate;
   display: inline-flex; align-items: center; justify-content: center;
-  max-width: 98px; padding: 5px 11px 5px 14px;
-  color: #16151a; opacity: 0.72;
-  transform: rotate(-2.5deg);
+  max-width: 100px; padding: 5px 11px;
+  color: #16151a; opacity: 0.78;
+  transform: rotate(-2deg);
   pointer-events: none; user-select: none;
   transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), color 0.2s ease, opacity 0.24s ease;
 }
@@ -2437,13 +2435,12 @@ const HERO_CSS = `
 }
 .ea-letter-stamp::before {
   z-index: -2; background: #a288c7; border: 1.5px solid #16151a;
-  opacity: 0.65;
-  transform: translate(3px, 3px) skewX(-10deg) rotate(1.6deg);
+  opacity: 0.75;
+  transform: translate(3px, 3px) skewX(-10deg) rotate(1.5deg);
 }
 .ea-letter-stamp::after {
   z-index: -1;
-  background: #ffffff linear-gradient(90deg, #a288c7 0, #a288c7 3.5px, #ffffff 3.5px, #ffffff 100%);
-  background-clip: padding-box;
+  background: #ffffff;
   border: 2px solid #16151a;
   transform: skewX(-10deg);
 }
@@ -2454,42 +2451,42 @@ const HERO_CSS = `
   white-space: pre-line;
 }
 .ea-letter-stamp.is-ready {
-  opacity: 1; color: #ffffff; transform: rotate(-3deg);
+  opacity: 1; color: #ffffff; padding-left: 14px; transform: rotate(-2.5deg);
 }
 .ea-letter-stamp.is-ready::before {
   opacity: 1; background: #a288c7;
-  transform: translate(4px, 4px) skewX(-10deg) rotate(2deg);
+  transform: translate(3.5px, 3.5px) skewX(-10deg) rotate(1.8deg);
 }
 .ea-letter-stamp.is-ready::after {
-  background: #16151a linear-gradient(90deg, #cbb3f2 0, #cbb3f2 4px, #16151a 4px, #16151a 100%);
+  background: #16151a linear-gradient(90deg, #cbb3f2 0, #cbb3f2 3.5px, #16151a 3.5px, #16151a 100%);
   background-clip: padding-box;
   border: 1.5px solid #ffffff;
   box-shadow: 0 0 0 1.5px #16151a;
 }
 .ea-letter-stamp.is-pressed {
-  opacity: 1; color: #ffffff; transform: translate(3px, 3px) rotate(0deg) scale(0.92);
+  opacity: 1; color: #ffffff; padding-left: 14px; transform: translate(3px, 3px) rotate(0deg) scale(0.92);
 }
 .ea-letter-stamp.is-pressed::before {
   opacity: 1; background: #cbb3f2;
   transform: translate(0.5px, 0.5px) skewX(-10deg) rotate(0deg);
 }
 .ea-letter-stamp.is-pressed::after {
-  background: #16151a linear-gradient(90deg, #ffffff 0, #ffffff 4px, #16151a 4px, #16151a 100%);
+  background: #16151a linear-gradient(90deg, #ffffff 0, #ffffff 3.5px, #16151a 3.5px, #16151a 100%);
   background-clip: padding-box;
   border: 1.5px solid #cbb3f2;
   box-shadow: 0 0 0 1.5px #16151a;
 }
-.ea-letter-greeting { display: block; margin-top: 14px; color: #16151a; font-family: var(--font-ea-mono); font-size: 15px; font-weight: 600; }
-.ea-letter-field { flex: 1; width: 100%; min-height: 60px; margin-top: 6px; color: #26252b; font-family: var(--font-ea-mono); font-size: 14.5px; line-height: 1.58; }
+.ea-letter-greeting { display: block; margin-top: 16px; color: #16151a; font-family: var(--font-ea-mono); font-size: 16px; font-weight: 700; }
+.ea-letter-field { flex: 1; width: 100%; min-height: 68px; margin-top: 8px; color: #1d1d1f; font-family: var(--font-ea-mono); font-size: 15px; line-height: 1.65; }
 .ea-letter-read { white-space: pre-wrap; }
 .ea-letter-caret { display: inline-block; width: 0.55em; height: 1.1em; margin-left: 2px; background: var(--color-ea-accent); vertical-align: -0.2em; animation: ea-caret 1s steps(2, jump-none) infinite; }
 @keyframes ea-caret { 50% { opacity: 0; } }
 .ea-letter-footer {
-  margin-top: auto; padding-top: 8px;
+  margin-top: auto; padding-top: 10px;
   display: flex; align-items: flex-end; justify-content: space-between; gap: 12px;
 }
 .ea-letter-dots {
-  display: inline-flex; align-items: center; gap: 5px; padding-bottom: 4px;
+  display: inline-flex; align-items: center; gap: 5px; padding-bottom: 5px; flex-shrink: 0;
 }
 .ea-letter-dot {
   display: block; width: 12px; height: 3px; border-radius: 1px;
@@ -2498,28 +2495,28 @@ const HERO_CSS = `
 }
 .ea-letter-dot.is-active { width: 22px; background: #16151a; }
 .ea-letter-signoff {
-  display: flex; flex-direction: column; align-items: flex-end; min-width: 0; max-width: 62%;
+  margin-left: auto;
+  display: flex; flex-direction: column; align-items: flex-end;
+  width: clamp(160px, 60%, 225px); max-width: 78%;
 }
 .ea-letter-signoff-label {
   color: #5a4280; font-family: var(--font-serif-editorial); font-style: italic;
-  font-size: 13px; line-height: 1; letter-spacing: 0.01em;
+  font-size: 14px; line-height: 1; letter-spacing: 0.01em;
   opacity: 0; transform: translateY(3px);
-  transition: opacity 0.32s ease, transform 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+  transition: opacity 0.3s ease, transform 0.3s cubic-bezier(0.22, 1, 0.36, 1);
 }
-.ea-letter-sig-img {
-  display: block; height: 52px; width: auto; max-width: 100%;
-  margin: -6px -2px -4px; object-fit: contain; pointer-events: none; user-select: none;
-  clip-path: inset(0 100% 0 0); opacity: 0.01;
-  transition: clip-path 0.85s cubic-bezier(0.22, 1, 0.36, 1) 0.1s, opacity 0.2s ease 0.1s;
+.ea-letter-sig-svg {
+  display: block; width: 100%; height: auto;
+  margin: -6px 0 -4px; color: #1f172e;
+  pointer-events: none; user-select: none;
 }
 .ea-letter-sig-rule {
-  display: block; width: 100%; min-width: 96px; height: 1.5px;
-  background: linear-gradient(90deg, #16151a 0 76%, #a288c7 76% 100%);
+  display: block; width: 100%; min-width: 120px; height: 1.5px;
+  background: linear-gradient(90deg, #16151a 0 74%, #a288c7 74% 100%);
   transform-origin: left center; transform: scaleX(0); opacity: 0;
-  transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1) 0.2s, opacity 0.2s ease 0.2s;
+  transition: transform 0.5s cubic-bezier(0.22, 1, 0.36, 1) 0.15s, opacity 0.2s ease 0.15s;
 }
-.ea-letter-footer.is-signed .ea-letter-signoff-label { opacity: 0.9; transform: translateY(0); }
-.ea-letter-footer.is-signed .ea-letter-sig-img { clip-path: inset(0 0% 0 0); opacity: 1; }
+.ea-letter-footer.is-signed .ea-letter-signoff-label { opacity: 0.92; transform: translateY(0); }
 .ea-letter-footer.is-signed .ea-letter-sig-rule { transform: scaleX(1); opacity: 0.85; }
 
 .ea-letter-envelope-view { align-items: center; justify-content: center; gap: 14px; padding-bottom: 14px; text-align: center; }
@@ -2641,15 +2638,16 @@ const HERO_CSS = `
     min-height: 0;
     padding: calc(14 * var(--ea-u)) calc(18 * var(--ea-u)) 0 max(120 * var(--ea-u), 150 * var(--ea-u));
   }
-  .ea-edit-note-btn { left: calc(max(120 * var(--ea-u), 150 * var(--ea-u)) + 20 * var(--ea-u)); bottom: calc(10 * var(--ea-u)); }
-  .ea-letter-sheet { padding: calc(20 * var(--ea-u)) calc(26 * var(--ea-u)) calc(14 * var(--ea-u)); border-radius: 8px 8px 0 0; }
-  .ea-letter-eyebrow { font-size: max(9.5px, 10.5 * var(--ea-u)); }
-  .ea-letter-stamp { top: calc(14 * var(--ea-u)); right: calc(20 * var(--ea-u)); padding: 5.5px 12px 5.5px 15px; }
+  .ea-edit-note-btn { left: calc(max(120 * var(--ea-u), 150 * var(--ea-u)) + 24 * var(--ea-u)); bottom: calc(20 * var(--ea-u)); }
+  .ea-letter-sheet { padding: calc(20 * var(--ea-u)) calc(28 * var(--ea-u)) calc(22 * var(--ea-u)); border-radius: 8px 8px 0 0; }
+  .ea-letter-eyebrow { font-size: max(10px, 11 * var(--ea-u)); }
+  .ea-letter-stamp { padding: 5.5px 12px; }
   .ea-letter-stamp-text { font-size: max(9.5px, 10.5 * var(--ea-u)); }
-  .ea-letter-greeting { margin-top: calc(12 * var(--ea-u)); font-size: max(13.5px, 15 * var(--ea-u)); }
-  .ea-letter-field { min-height: 0; font-size: max(13px, 14.5 * var(--ea-u)); }
-  .ea-letter-signoff-label { font-size: max(12px, 13.5 * var(--ea-u)); }
-  .ea-letter-sig-img { height: max(46px, 56 * var(--ea-u)); margin: -8px -2px -4px; }
+  .ea-letter-greeting { margin-top: calc(16 * var(--ea-u)); font-size: max(14px, 16.5 * var(--ea-u)); }
+  .ea-letter-field { min-height: 0; font-size: max(13.5px, 15.5 * var(--ea-u)); }
+  .ea-letter-signoff { width: clamp(175px, 25cqh, 260px); max-width: 68%; }
+  .ea-letter-signoff-label { font-size: max(13px, 15 * var(--ea-u)); }
+  .ea-letter-sig-svg { margin: -8px 0 -4px; }
   .ea-envelope { width: min(94%, 304 * var(--ea-u)); }
 
   .ea-portrait { z-index: 2; top: calc(100% - var(--ea-portrait-h)); bottom: auto; left: var(--ea-portrait-left); right: auto; margin-inline: 0; height: var(--ea-portrait-h); max-width: none; }
@@ -2721,7 +2719,7 @@ const HERO_CSS = `
 @media (prefers-reduced-motion: reduce) {
   .ea-nav-status-dot::after, .ea-letter-caret { animation: none; }
   .ea-letter-stamp, .ea-letter-stamp::before, .ea-letter-stamp::after,
-  .ea-letter-dot, .ea-letter-signoff-label, .ea-letter-sig-img, .ea-letter-sig-rule { transition: none; }
+  .ea-letter-dot, .ea-letter-signoff-label, .ea-letter-sig-rule { transition: none; }
 }
 `
 
