@@ -804,44 +804,161 @@ const pad = (value: number) => String(value).padStart(2, '0')
 const Envelope = ({ date }: { date: string }) => {
   const { LETTER } = useHeroCtx()
   const reduceMotion = useReduce()
+  const uid = useId().replace(/:/g, '')
+  const pocketClip = `ea-pocket-${uid}`
+  const leftClip = `ea-left-${uid}`
+  const rightClip = `ea-right-${uid}`
+  const bottomClip = `ea-bottom-${uid}`
+  const flapClip = `ea-flap-${uid}`
   const timing = (delay: number, duration: number) =>
     reduceMotion ? { duration: 0 } : { delay, duration, ease: EASE }
 
+  const ringRadii = [30, 58, 86, 114, 142, 170, 198]
+
   return (
     <span aria-hidden className="ea-envelope">
+      {/* Inner dark calling-card sleeve backing (visible through open V before flap closes) */}
+      <span className="ea-envelope-cavity" />
+
+      {/* Sliding note card gliding cleanly into the open sleeve */}
       <m.span
         className="ea-envelope-letter"
         initial={{ transform: 'translateY(-78%)' }}
-        animate={{ transform: 'translateY(6%)' }}
-        transition={timing(0.2, 1.05)}
-      />
-      <span className="ea-envelope-side ea-envelope-left" />
-      <span className="ea-envelope-side ea-envelope-right" />
-      <span className="ea-envelope-bottom" />
-      <m.span
-        className="ea-envelope-flap"
-        initial={{ transform: 'rotateX(180deg)', opacity: 0 }}
-        animate={{ transform: 'rotateX(0deg)', opacity: 1 }}
-        transition={timing(1.2, 0.95)}
+        animate={{ transform: 'translateY(8%)' }}
+        transition={timing(0.2, 1.0)}
       >
-        <span className="ea-envelope-flap-shape" />
+        <span className="ea-envelope-letter-bar" />
       </m.span>
-      <m.span
-        className="ea-wax-seal font-ea-display"
-        initial={{ transform: 'scale(2.2)', opacity: 0 }}
-        animate={{ transform: 'scale(1)', opacity: 1 }}
-        transition={timing(2.25, 0.55)}
+
+      {/* Crisp single-SVG front pocket with P5-adapted concentric TAeOH lavender/ink rings */}
+      <svg
+        viewBox="0 0 324 200"
+        className="ea-envelope-pocket"
+        fill="none"
+        xmlns="http://www.w3.org/2000/svg"
       >
-        {LETTER.seal}
+        <defs>
+          <clipPath id={pocketClip}>
+            <rect x="0" y="0" width="324" height="200" rx="9" />
+          </clipPath>
+          <clipPath id={leftClip}>
+            <polygon points="0,0 162,116 0,200" />
+          </clipPath>
+          <clipPath id={rightClip}>
+            <polygon points="324,0 162,116 324,200" />
+          </clipPath>
+          <clipPath id={bottomClip}>
+            <polygon points="0,200 162,96 324,200" />
+          </clipPath>
+        </defs>
+
+        <g clipPath={`url(#${pocketClip})`}>
+          {/* Left fold — shaded concentric rings */}
+          <g clipPath={`url(#${leftClip})`}>
+            <rect x="0" y="0" width="324" height="200" fill="#16151a" />
+            {ringRadii.map(r => (
+              <circle key={`l-${r}`} cx="162" cy="112" r={r} stroke="#8f73ba" strokeWidth="14" />
+            ))}
+          </g>
+
+          {/* Right fold — shaded concentric rings */}
+          <g clipPath={`url(#${rightClip})`}>
+            <rect x="0" y="0" width="324" height="200" fill="#16151a" />
+            {ringRadii.map(r => (
+              <circle key={`r-${r}`} cx="162" cy="112" r={r} stroke="#8f73ba" strokeWidth="14" />
+            ))}
+          </g>
+
+          {/* Bottom fold — brighter lit concentric rings */}
+          <g clipPath={`url(#${bottomClip})`}>
+            <rect x="0" y="0" width="324" height="200" fill="#16151a" />
+            {ringRadii.map(r => (
+              <circle key={`b-${r}`} cx="162" cy="112" r={r} stroke="#b69be0" strokeWidth="14" />
+            ))}
+            {/* Crisp white inner highlight along bottom-fold crease */}
+            <polyline points="0,202 162,99 324,202" stroke="#ffffff" strokeOpacity="0.45" strokeWidth="1.5" />
+          </g>
+
+          {/* Razor-sharp graphic crease lines */}
+          <polyline points="0,0 162,116 324,0" stroke="#16151a" strokeWidth="3.5" strokeLinejoin="round" />
+          <polyline points="0,200 162,96 324,200" stroke="#16151a" strokeWidth="3.5" strokeLinejoin="round" />
+
+          {/* Subtle starlight diamond accents balancing opposite folds */}
+          <path d="M26 170 L28.5 174.5 L33 177 L28.5 179.5 L26 184 L23.5 179.5 L19 177 L23.5 174.5 Z" fill="#ffffff" fillOpacity="0.92" />
+          <path d="M298 68 L299.8 71.2 L303 73 L299.8 74.8 L298 78 L296.2 74.8 L293 73 L296.2 71.2 Z" fill="#ffffff" fillOpacity="0.82" />
+        </g>
+
+        {/* Crisp outer ink frame on left, bottom, and right (top stays open for sliding card) */}
+        <path
+          d="M1.25 9 V191 A7.75 7.75 0 0 0 9 198.75 H315 A7.75 7.75 0 0 0 322.75 191 V9"
+          stroke="#16151a"
+          strokeWidth="2.5"
+        />
+      </svg>
+
+      {/* Isolated 3D perspective stage so Safari/Firefox never z-fight the folding top flap */}
+      <span className="ea-envelope-flap-stage">
+        <m.span
+          className="ea-envelope-flap"
+          initial={{ transform: 'rotateX(176deg)', opacity: 0 }}
+          animate={{ transform: 'rotateX(0deg)', opacity: 1 }}
+          transition={timing(1.18, 0.9)}
+        >
+          <svg
+            viewBox="0 0 324 124"
+            className="ea-envelope-flap-svg"
+            fill="none"
+            xmlns="http://www.w3.org/2000/svg"
+          >
+            <defs>
+              <clipPath id={flapClip}>
+                <path d="M0 9 A9 9 0 0 1 9 0 H315 A9 9 0 0 1 324 9 V12 L162 118 L0 12 Z" />
+              </clipPath>
+            </defs>
+            {/* Flat vector drop shadow below the flap tip (zero filter: drop-shadow lag) */}
+            <polygon points="0,12 324,12 162,123" fill="#0d0b12" fillOpacity="0.58" />
+            <g clipPath={`url(#${flapClip})`}>
+              <rect x="0" y="0" width="324" height="124" fill="#16151a" />
+              {/* Faint ghost rings tying the obsidian flap into the bullseye below */}
+              <circle cx="162" cy="112" r="58" stroke="#cbb3f2" strokeOpacity="0.12" strokeWidth="14" />
+              <circle cx="162" cy="112" r="114" stroke="#cbb3f2" strokeOpacity="0.1" strokeWidth="14" />
+              {/* Crisp white inner calling-card V-trim */}
+              <polyline points="14,9 310,9 162,107 14,9" stroke="#ffffff" strokeWidth="2.2" strokeLinejoin="miter" />
+              <polyline points="28,15 296,15 162,99 28,15" stroke="#cbb3f2" strokeOpacity="0.45" strokeWidth="1" />
+              {/* Tiny centered starlight crest on upper flap */}
+              <path d="M162 29 L164.5 34.5 L170 37 L164.5 39.5 L162 45 L159.5 39.5 L154 37 L159.5 34.5 Z" fill="#cbb3f2" />
+            </g>
+            {/* Top outer ink border joining cleanly once folded shut */}
+            <path d="M1.25 12 V9 A7.75 7.75 0 0 1 9 1.25 H315 A7.75 7.75 0 0 1 322.75 9 V12 L162 117.5 Z" stroke="#16151a" strokeWidth="2.5" strokeLinejoin="round" />
+          </svg>
+        </m.span>
+      </span>
+
+      {/* Die-cut P5-inspired center enamel crest seal */}
+      <m.span
+        className="ea-wax-seal"
+        initial={{ transform: 'scale(2.1) rotate(-18deg)', opacity: 0 }}
+        animate={{ transform: 'scale(1) rotate(-5deg)', opacity: 1 }}
+        transition={timing(2.15, 0.48)}
+      >
+        <span className="ea-wax-seal-core font-ea-display">
+          <span className="ea-wax-seal-spark ea-wax-seal-spark-top" />
+          <span className="ea-wax-seal-glyph">{LETTER.seal}</span>
+          <span className="ea-wax-seal-spark ea-wax-seal-spark-bot" />
+        </span>
       </m.span>
+
+      {/* Slanted high-contrast calling-card date ribbon (text stays un-skewed for crispness) */}
       <m.span
         className="ea-postmark"
-        initial={{ transform: 'scale(1.7) rotate(-34deg)', opacity: 0 }}
-        animate={{ transform: 'scale(1) rotate(-12deg)', opacity: 1 }}
-        transition={timing(2.75, 0.55)}
+        initial={{ transform: 'scale(1.55) rotate(-16deg)', opacity: 0 }}
+        animate={{ transform: 'scale(1) rotate(-5.5deg)', opacity: 1 }}
+        transition={timing(2.6, 0.46)}
       >
-        <span>{LETTER.postmark}</span>
-        <span className="ea-postmark-date">{date}</span>
+        <span className="ea-postmark-inner">
+          <span className="ea-postmark-brand">{LETTER.postmark}</span>
+          <span className="ea-postmark-date">{date}</span>
+        </span>
       </m.span>
     </span>
   )
@@ -956,8 +1073,14 @@ const StarlightLetter = () => {
                 const markDate = LETTER.postmarkDate ?? (sealDate || 'REST WELL')
                 return (
                   <>
-                    <p className="ea-letter-eyebrow">
-                      {sealDate ? `${LETTER.sealing} · ${sealDate}` : LETTER.sealing}
+                    <p className="ea-letter-eyebrow ea-seal-eyebrow">
+                      <span>{LETTER.sealing}</span>
+                      {sealDate && (
+                        <>
+                          <span className="ea-seal-dot" aria-hidden>·</span>
+                          <span className="ea-seal-date">{sealDate}</span>
+                        </>
+                      )}
                     </p>
                     <Envelope date={markDate} />
                   </>
@@ -2215,42 +2338,96 @@ const HERO_CSS = `
 @keyframes ea-caret { 50% { opacity: 0; } }
 .ea-letter-meta { margin-top: auto; color: var(--color-ea-muted); font-size: 11px; font-weight: 500; letter-spacing: 0.18em; text-transform: uppercase; }
 
-.ea-letter-envelope-view { align-items: center; justify-content: center; gap: 18px; text-align: center; }
+.ea-letter-envelope-view { align-items: center; justify-content: center; gap: 14px; padding-bottom: 14px; text-align: center; }
 .ea-letter-envelope-view .ea-letter-eyebrow { padding-right: 0; }
+.ea-seal-eyebrow {
+  display: inline-flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0 6px;
+  color: #1d1d1f; font-weight: 700; letter-spacing: 0.16em;
+}
+.ea-seal-dot { color: #a288c7; font-weight: 900; }
+.ea-seal-date { color: #5a4280; font-weight: 800; }
 .ea-envelope {
-  position: relative; display: block; width: min(100%, 320px); aspect-ratio: 1.62;
-  border-radius: 6px; background: #dfd5eb;
-  box-shadow: 0 22px 40px -22px rgba(29, 29, 31, 0.45), 0 2px 6px -2px rgba(29, 29, 31, 0.15);
-  container-type: inline-size; perspective: 900px;
+  position: relative; display: block; width: min(90%, 306px); aspect-ratio: 324 / 200;
+  border-radius: 9px; background: #121017;
+  transform: rotate(-1.8deg);
+  box-shadow: 6px 6px 0px #a288c7, 0 20px 36px -18px rgba(29, 29, 31, 0.36);
+  container-type: inline-size;
 }
-.ea-envelope > span { position: absolute; }
+.ea-envelope > span, .ea-envelope > svg { position: absolute; }
+.ea-envelope-cavity {
+  inset: 0; z-index: 1; border-radius: 9px; overflow: hidden;
+  background: repeating-linear-gradient(-38deg, #16151a 0 6px, #241c33 6px 12px);
+}
 .ea-envelope-letter {
-  inset: 6% 7% auto; height: 86%; border-radius: 3px;
-  background: repeating-linear-gradient(to bottom, transparent 0 9cqw, rgba(29, 29, 31, 0.18) 9cqw 9.6cqw) 12% 22% / 62% 40% no-repeat, #ffffff;
-  box-shadow: 0 2px 6px rgba(29, 29, 31, 0.12);
+  inset: 6% 7% auto; z-index: 2; height: 84%; border-radius: 5px; overflow: hidden;
+  border: 2px solid #16151a;
+  background:
+    repeating-linear-gradient(to bottom, transparent 0 8.5cqw, rgba(29, 29, 31, 0.24) 8.5cqw 9.4cqw) 12% 38% / 68% 42% no-repeat,
+    #ffffff;
+  box-shadow: 0 4px 10px rgba(16, 14, 22, 0.26);
 }
-.ea-envelope-side { inset: 0; border-radius: 6px; background: #e8dff2; }
-.ea-envelope-left { clip-path: polygon(0 0, 52% 56%, 0 100%); }
-.ea-envelope-right { clip-path: polygon(100% 0, 48% 56%, 100% 100%); }
-.ea-envelope-bottom { inset: 0; border-radius: 6px; background: #f2ecf9; clip-path: polygon(0 100%, 50% 47%, 100% 100%); }
-.ea-envelope-flap { inset: 0 0 auto; height: 60%; filter: drop-shadow(0 3px 3px rgba(29, 29, 31, 0.16)); transform-origin: top center; }
-.ea-envelope-flap-shape { position: absolute; inset: 0; border-radius: 6px 6px 0 0; background: linear-gradient(to bottom, #d4c4e8, #dfd2ef); clip-path: polygon(0 0, 100% 0, 50% 100%); }
+.ea-envelope-letter-bar {
+  position: absolute; inset: 0 0 auto; height: 14%;
+  background: linear-gradient(90deg, #16151a 0 72%, #a288c7 72% 100%);
+}
+.ea-envelope-pocket {
+  inset: 0; z-index: 3; width: 100%; height: 100%; display: block;
+  border-radius: 9px; pointer-events: none;
+}
+.ea-envelope-flap-stage {
+  inset: 0 0 auto; z-index: 4; width: 100%; aspect-ratio: 324 / 124;
+  perspective: 900px; pointer-events: none;
+}
+.ea-envelope-flap {
+  position: absolute; inset: 0; display: block; transform-origin: top center;
+}
+.ea-envelope-flap-svg { width: 100%; height: 100%; display: block; }
 .ea-wax-seal {
-  top: 60%; left: 50%; display: grid; place-items: center; width: 17cqw; aspect-ratio: 1;
-  margin: -8.5cqw 0 0 -8.5cqw; border-radius: 50%;
-  background: radial-gradient(circle at 35% 30%, #d4c4ec, var(--color-ea-accent) 55%, #6f5894);
-  box-shadow: 0 3px 6px rgba(29, 29, 31, 0.3), inset 0 0 0 0.9cqw rgba(255, 255, 255, 0.18);
-  color: rgba(245, 245, 247, 0.95); font-size: 7.5cqw; font-weight: 800; line-height: 1;
+  top: 58%; left: 50%; z-index: 5; display: grid; place-items: center;
+  width: 21cqw; aspect-ratio: 1; margin: -10.5cqw 0 0 -10.5cqw;
+  border-radius: 50%; background: #ffffff;
+  border: 0.75cqw solid #16151a;
+  padding: 1.5cqw;
+  box-shadow: 1.2cqw 1.5cqw 0px #16151a;
 }
+.ea-wax-seal-core {
+  position: relative; display: grid; place-items: center; width: 100%; height: 100%;
+  border-radius: 50%; background: #16151a;
+  box-shadow: inset 0 0 0 0.55cqw #cbb3f2;
+  color: #ffffff;
+}
+.ea-wax-seal-glyph { font-size: 7.4cqw; font-weight: 800; line-height: 1; letter-spacing: 0; }
+.ea-wax-seal-spark {
+  position: absolute; left: 50%; width: 2.1cqw; height: 2.1cqw;
+  background: #cbb3f2;
+  transform: translateX(-50%) rotate(45deg);
+}
+.ea-wax-seal-spark-top { top: 1.1cqw; }
+.ea-wax-seal-spark-bot { bottom: 1.1cqw; }
 .ea-postmark {
-  right: 7%; bottom: 9%; display: grid; place-items: center; align-content: center;
-  width: 23cqw; aspect-ratio: 1; border: 0.5cqw solid var(--color-ea-accent); border-radius: 50%;
-  color: var(--color-ea-accent); font-size: 2.5cqw; font-weight: 700; line-height: 1.35;
-  letter-spacing: 0.14em; text-transform: uppercase; opacity: 0.88;
+  right: 4.5%; bottom: 9.5%; z-index: 6; isolation: isolate;
+  padding: 1.8cqw 3.8cqw 1.8cqw 4.4cqw;
 }
-.ea-postmark::before { content: ''; position: absolute; inset: 7%; border: 0.25cqw solid currentColor; border-radius: 50%; }
-.ea-postmark::after { content: ''; position: absolute; top: 30%; right: 100%; width: 26cqw; height: 40%; background: repeating-linear-gradient(to bottom, currentColor 0 0.4cqw, transparent 0.4cqw 2.2cqw); opacity: 0.7; }
-.ea-postmark-date { font-family: var(--font-ea-mono); font-weight: 400; letter-spacing: 0.04em; }
+.ea-postmark::before {
+  content: ''; position: absolute; inset: 0; z-index: -1; border-radius: 1.4cqw;
+  background: #16151a linear-gradient(90deg, #cbb3f2 0, #cbb3f2 1.2cqw, #16151a 1.2cqw, #16151a 100%);
+  background-clip: padding-box;
+  border: 0.7cqw solid #ffffff;
+  box-shadow: 1.1cqw 1.2cqw 0px #16151a;
+  transform: skewX(-8deg);
+}
+.ea-postmark-inner {
+  position: relative; z-index: 1; display: flex; flex-direction: column; align-items: center;
+  line-height: 1.12; white-space: nowrap;
+}
+.ea-postmark-brand {
+  color: #d8c6f7; font-size: max(9px, 3cqw); font-weight: 700; letter-spacing: 0.14em;
+  padding-left: 0.14em; text-transform: uppercase;
+}
+.ea-postmark-date {
+  color: #ffffff; font-size: max(11px, 4.2cqw); font-weight: 800; letter-spacing: 0.05em;
+  padding-left: 0.05em; text-transform: uppercase; font-variant-numeric: tabular-nums;
+}
 
 @media (min-width: 1024px) and (min-aspect-ratio: 5/4) {
   .ea-hero { display: grid; grid-template-rows: 1fr; }
@@ -2301,7 +2478,7 @@ const HERO_CSS = `
   .ea-letter-stamp { top: calc(16 * var(--ea-u)); right: calc(18 * var(--ea-u)); width: max(64px, 76 * var(--ea-u)); height: max(64px, 76 * var(--ea-u)); font-size: max(9px, 10 * var(--ea-u)); }
   .ea-letter-greeting { margin-top: calc(20 * var(--ea-u)); font-size: max(14px, 16 * var(--ea-u)); }
   .ea-letter-field { min-height: 0; font-size: max(13.5px, 16 * var(--ea-u)); }
-  .ea-envelope { width: min(100%, 330 * var(--ea-u)); }
+  .ea-envelope { width: min(94%, 304 * var(--ea-u)); }
 
   .ea-portrait { z-index: 2; top: calc(100% - var(--ea-portrait-h)); bottom: auto; left: var(--ea-portrait-left); right: auto; margin-inline: 0; height: var(--ea-portrait-h); max-width: none; }
 
