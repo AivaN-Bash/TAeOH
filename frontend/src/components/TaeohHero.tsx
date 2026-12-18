@@ -2507,7 +2507,7 @@ const HERO_CSS = `
 }
 .ea-letter-sig-svg {
   display: block; width: 100%; height: auto;
-  margin: -6px 0 -4px; color: #1f172e;
+  margin: 6px 0 4px; color: #1f172e;
   pointer-events: none; user-select: none;
 }
 .ea-letter-sig-rule {
@@ -2645,9 +2645,9 @@ const HERO_CSS = `
   .ea-letter-stamp-text { font-size: max(9.5px, 10.5 * var(--ea-u)); }
   .ea-letter-greeting { margin-top: calc(16 * var(--ea-u)); font-size: max(14px, 16.5 * var(--ea-u)); }
   .ea-letter-field { min-height: 0; font-size: max(13.5px, 15.5 * var(--ea-u)); }
-  .ea-letter-signoff { width: clamp(175px, 25cqh, 260px); max-width: 68%; }
+  .ea-letter-signoff { width: clamp(175px, 24cqh, 255px); max-width: 68%; }
   .ea-letter-signoff-label { font-size: max(13px, 15 * var(--ea-u)); }
-  .ea-letter-sig-svg { margin: -8px 0 -4px; }
+  .ea-letter-sig-svg { margin: 8px 0 4px; }
   .ea-envelope { width: min(94%, 304 * var(--ea-u)); }
 
   .ea-portrait { z-index: 2; top: calc(100% - var(--ea-portrait-h)); bottom: auto; left: var(--ea-portrait-left); right: auto; margin-inline: 0; height: var(--ea-portrait-h); max-width: none; }
