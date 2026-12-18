@@ -46,10 +46,13 @@ export interface TaeohShowcaseDisc {
   youtubeId?: string
 }
 
+export type TaeohStampVariant = 'live' | 'upcoming' | 'rest'
+
 export interface TaeohLetter {
   eyebrow: string
   greeting: string
   stamp: string
+  stampVariant?: TaeohStampVariant
   postmark: string
   seal: string
   sealing: string
@@ -1261,9 +1264,38 @@ const StarlightLetter = () => {
             >
               <div className="ea-letter-head">
                 <p className="ea-letter-eyebrow">{LETTER.eyebrow}</p>
-                <span className={cn('ea-letter-stamp', finished && 'is-ready', stage === 'pressing' && 'is-pressed')}>
-                  <span className="ea-letter-stamp-text">{LETTER.stamp}</span>
-                </span>
+                {(() => {
+                  const variant = LETTER.stampVariant ?? 'live'
+                  const lines = LETTER.stamp.split('\n').filter(Boolean)
+                  return (
+                    <span
+                      className={cn(
+                        'ea-letter-stamp',
+                        `is-${variant}`,
+                        finished && 'is-ready',
+                        stage === 'pressing' && 'is-pressed'
+                      )}
+                    >
+                      {variant === 'upcoming' && finished && stage !== 'pressing' && (
+                        <span aria-hidden className="ea-letter-stamp-sheen" />
+                      )}
+                      <span className="ea-letter-stamp-text">
+                        {lines.length > 1 ? (
+                          <>
+                            <span className="ea-letter-stamp-top">
+                              {variant === 'live' && finished && <span aria-hidden className="ea-letter-live-dot" />}
+                              {variant !== 'live' && <StarMark className="ea-letter-stamp-star" />}
+                              <span>{lines[0]}</span>
+                            </span>
+                            <span className="ea-letter-stamp-main">{lines.slice(1).join(' ')}</span>
+                          </>
+                        ) : (
+                          LETTER.stamp
+                        )}
+                      </span>
+                    </span>
+                  )
+                })()}
               </div>
               <p className="ea-letter-greeting">{LETTER.greeting}</p>
               <p className="ea-letter-field ea-letter-read">
@@ -3148,11 +3180,11 @@ const HERO_CSS = `
 .ea-letter-stamp {
   position: relative; flex-shrink: 0; margin-right: 4px; isolation: isolate;
   display: inline-flex; align-items: center; justify-content: center;
-  max-width: 100px; padding: 5px 11px;
+  max-width: 126px; padding: 5px 11px;
   color: #16151a; opacity: 0.78;
   transform: rotate(-2deg);
   pointer-events: none; user-select: none;
-  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), color 0.2s ease, opacity 0.24s ease;
+  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), color 0.2s ease, opacity 0.24s ease, padding-left 0.22s ease;
 }
 .ea-letter-stamp::before,
 .ea-letter-stamp::after {
@@ -3171,36 +3203,151 @@ const HERO_CSS = `
   transform: skewX(-10deg);
 }
 .ea-letter-stamp-text {
-  position: relative; z-index: 1; display: block; padding-left: 0.1em;
-  font-size: 9.5px; font-weight: 800; line-height: 1.12;
+  position: relative; z-index: 2; display: flex; flex-direction: column; align-items: center; gap: 1px;
+  padding-left: 0.08em;
+  font-size: 9.5px; font-weight: 800; line-height: 1.1;
   text-align: center; letter-spacing: 0.1em; text-transform: uppercase;
-  white-space: pre-line;
+  white-space: nowrap;
 }
-.ea-letter-stamp.is-ready {
+.ea-letter-stamp-top {
+  display: inline-flex; align-items: center; justify-content: center; gap: 4px;
+}
+.ea-letter-stamp-main { display: block; }
+.ea-letter-stamp-star { width: 7.5px; height: 7.5px; flex-shrink: 0; color: #8d72b5; }
+
+/* Live today: bold dark Persona calling-card stamp + pulsing broadcast dot */
+.ea-letter-live-dot {
+  position: relative; width: 5.5px; height: 5.5px; flex-shrink: 0;
+  border-radius: 50%; background: #ff4d6d;
+}
+.ea-letter-live-dot::after {
+  content: ''; position: absolute; inset: 0; border-radius: 50%;
+  background: #ff4d6d;
+  animation: ea-breathe 1.8s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+}
+.ea-letter-stamp.is-live.is-ready {
   opacity: 1; color: #ffffff; padding-left: 14px; transform: rotate(-2.5deg);
 }
-.ea-letter-stamp.is-ready::before {
+.ea-letter-stamp.is-live.is-ready::before {
   opacity: 1; background: #a288c7;
   transform: translate(3.5px, 3.5px) skewX(-10deg) rotate(1.8deg);
 }
-.ea-letter-stamp.is-ready::after {
+.ea-letter-stamp.is-live.is-ready::after {
   background: #16151a linear-gradient(90deg, #cbb3f2 0, #cbb3f2 3.5px, #16151a 3.5px, #16151a 100%);
   background-clip: padding-box;
   border: 1.5px solid #ffffff;
-  box-shadow: 0 0 0 1.5px #16151a;
+  box-shadow: 0 0 0 1.5px #16151a, 0 6px 16px -4px rgba(162, 136, 199, 0.55);
 }
-.ea-letter-stamp.is-pressed {
+.ea-letter-stamp.is-live.is-pressed {
   opacity: 1; color: #ffffff; padding-left: 14px; transform: translate(3px, 3px) rotate(0deg) scale(0.92);
 }
-.ea-letter-stamp.is-pressed::before {
+.ea-letter-stamp.is-live.is-pressed::before {
   opacity: 1; background: #cbb3f2;
   transform: translate(0.5px, 0.5px) skewX(-10deg) rotate(0deg);
 }
-.ea-letter-stamp.is-pressed::after {
+.ea-letter-stamp.is-live.is-pressed::after {
   background: #16151a linear-gradient(90deg, #ffffff 0, #ffffff 3.5px, #16151a 3.5px, #16151a 100%);
   background-clip: padding-box;
   border: 1.5px solid #cbb3f2;
   box-shadow: 0 0 0 1.5px #16151a;
+}
+
+/* Upcoming stream (no live today): soft starlight lavender-periwinkle save-the-date ticket + gentle sheen */
+@keyframes ea-stamp-sheen {
+  0%, 58% { transform: translate3d(-150%, 0, 0) skewX(-18deg); }
+  100% { transform: translate3d(260%, 0, 0) skewX(-18deg); }
+}
+.ea-letter-stamp-sheen {
+  position: absolute; inset: 1.5px; z-index: 1; border-radius: 2px;
+  overflow: hidden; transform: skewX(-10deg); pointer-events: none;
+}
+.ea-letter-stamp-sheen::before {
+  content: ''; position: absolute; top: -20%; left: 0; width: 46%; height: 140%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.72), transparent);
+  transform: translate3d(-150%, 0, 0) skewX(-18deg);
+  animation: ea-stamp-sheen 4.4s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+  will-change: transform;
+}
+.ea-letter-stamp.is-upcoming {
+  color: #5a4280; transform: rotate(1deg);
+}
+.ea-letter-stamp.is-upcoming::before {
+  background: #d8cce9; border: 1.25px solid rgba(111, 88, 148, 0.35);
+  opacity: 0.7; transform: translate(2.5px, 2.5px) skewX(-10deg) rotate(-1deg);
+}
+.ea-letter-stamp.is-upcoming::after {
+  background: #faf7fe; border: 1.5px dashed rgba(111, 88, 148, 0.55);
+}
+.ea-letter-stamp.is-upcoming .ea-letter-stamp-text {
+  font-family: var(--font-ea-mono); font-style: normal; font-weight: 600; gap: 1.5px;
+}
+.ea-letter-stamp.is-upcoming .ea-letter-stamp-top {
+  font-size: 7.5px; letter-spacing: 0.14em; color: #6f5894;
+}
+.ea-letter-stamp.is-upcoming .ea-letter-stamp-main {
+  font-size: 10.5px; letter-spacing: 0.1em; color: #261b3d; font-variant-numeric: tabular-nums;
+}
+.ea-letter-stamp.is-upcoming.is-ready {
+  opacity: 1; padding-left: 14px; transform: rotate(1.2deg);
+}
+.ea-letter-stamp.is-upcoming.is-ready::before {
+  opacity: 1; background: linear-gradient(135deg, #c4b1e1, #9da8e8);
+  border-color: rgba(90, 66, 128, 0.45);
+  transform: translate(3px, 3px) skewX(-10deg) rotate(-1.2deg);
+}
+.ea-letter-stamp.is-upcoming.is-ready::after {
+  background:
+    linear-gradient(180deg, #9da8e8 0%, #8d72b5 100%) 0 0 / 3.5px 100% no-repeat,
+    linear-gradient(135deg, #f6f2fc 0%, #eae3f7 100%);
+  background-clip: padding-box;
+  border: 1.5px solid #6f5894;
+  box-shadow: 0 4px 12px -4px rgba(111, 88, 148, 0.34);
+}
+.ea-letter-stamp.is-upcoming.is-pressed {
+  opacity: 1; padding-left: 14px; transform: translate(2.5px, 2.5px) rotate(0deg) scale(0.94);
+}
+.ea-letter-stamp.is-upcoming.is-pressed::before {
+  transform: translate(0.5px, 0.5px) skewX(-10deg);
+}
+.ea-letter-stamp.is-upcoming.is-pressed::after {
+  background: linear-gradient(90deg, #6f5894 0 3.5px, #e5daf5 3.5px 100%);
+  background-clip: padding-box;
+  border-color: #5a4280;
+}
+
+/* No upcoming stream scheduled: calm warm champagne-mist rest note */
+@keyframes ea-stamp-rest-glow {
+  0%, 100% { opacity: 0.86; }
+  50% { opacity: 1; }
+}
+.ea-letter-stamp.is-rest {
+  color: #6b562d; transform: rotate(0.8deg);
+}
+.ea-letter-stamp.is-rest .ea-letter-stamp-star { color: #c4a052; }
+.ea-letter-stamp.is-rest::before {
+  background: #efe4cc; border: 1.25px solid rgba(168, 134, 62, 0.35);
+  opacity: 0.75; transform: translate(2px, 2px) skewX(-10deg);
+}
+.ea-letter-stamp.is-rest::after {
+  background: #fcf9f2; border: 1.5px solid rgba(168, 134, 62, 0.55);
+}
+.ea-letter-stamp.is-rest .ea-letter-stamp-text {
+  font-family: var(--font-ea-mono); font-style: normal; font-weight: 600; gap: 1.5px;
+}
+.ea-letter-stamp.is-rest .ea-letter-stamp-top { font-size: 7.5px; letter-spacing: 0.14em; color: #8c7036; }
+.ea-letter-stamp.is-rest .ea-letter-stamp-main { font-size: 10px; letter-spacing: 0.12em; color: #54421f; }
+.ea-letter-stamp.is-rest.is-ready {
+  opacity: 1; padding-left: 14px; animation: ea-stamp-rest-glow 3.8s ease-in-out infinite;
+}
+.ea-letter-stamp.is-rest.is-ready::after {
+  background: linear-gradient(90deg, #d8b566 0 3.5px, #faf4e6 3.5px 100%);
+  background-clip: padding-box;
+  border-color: #b89548;
+  box-shadow: 0 4px 12px -5px rgba(184, 149, 72, 0.32);
+}
+.ea-letter-stamp.is-rest.is-pressed {
+  opacity: 1; padding-left: 14px; transform: translate(2px, 2px) rotate(0deg) scale(0.95);
+  animation: none;
 }
 .ea-letter-greeting { display: block; margin-top: 16px; color: #16151a; font-family: var(--font-ea-mono); font-size: 16px; font-weight: 700; }
 .ea-letter-field { flex: 1; width: 100%; min-height: 68px; margin-top: 8px; color: #1d1d1f; font-family: var(--font-ea-mono); font-size: 15px; line-height: 1.65; }
@@ -3399,8 +3546,13 @@ const HERO_CSS = `
   .ea-edit-note-btn { left: calc(max(120 * var(--ea-u), 150 * var(--ea-u)) + 24 * var(--ea-u)); bottom: calc(20 * var(--ea-u)); }
   .ea-letter-sheet { padding: calc(20 * var(--ea-u)) calc(28 * var(--ea-u)) calc(22 * var(--ea-u)); border-radius: 8px 8px 0 0; }
   .ea-letter-eyebrow { font-size: max(10px, 11 * var(--ea-u)); }
-  .ea-letter-stamp { padding: 5.5px 12px; }
+  .ea-letter-stamp { max-width: 140px; padding: 5.5px 12px; }
+  .ea-letter-stamp.is-ready, .ea-letter-stamp.is-pressed { padding-left: 15px; }
   .ea-letter-stamp-text { font-size: max(9.5px, 10.5 * var(--ea-u)); }
+  .ea-letter-stamp.is-upcoming .ea-letter-stamp-top,
+  .ea-letter-stamp.is-rest .ea-letter-stamp-top { font-size: max(7.5px, 8 * var(--ea-u)); }
+  .ea-letter-stamp.is-upcoming .ea-letter-stamp-main { font-size: max(10.5px, 11.5 * var(--ea-u)); }
+  .ea-letter-stamp.is-rest .ea-letter-stamp-main { font-size: max(10px, 11 * var(--ea-u)); }
   .ea-letter-greeting { margin-top: calc(16 * var(--ea-u)); font-size: max(14px, 16.5 * var(--ea-u)); }
   .ea-letter-field { min-height: 0; font-size: max(13.5px, 15.5 * var(--ea-u)); }
   .ea-letter-signoff { width: clamp(175px, 24cqh, 255px); max-width: 68%; }
@@ -3963,7 +4115,9 @@ const HERO_CSS = `
   70%, 100% { opacity: 0; transform: scale(3); }
 }
 @media (prefers-reduced-motion: reduce) {
-  .ea-nav-status-dot::after, .ea-letter-caret { animation: none; }
+  .ea-nav-status-dot::after, .ea-letter-caret,
+  .ea-letter-live-dot::after, .ea-letter-stamp-sheen::before,
+  .ea-letter-stamp.is-rest.is-ready { animation: none; }
   .ea-letter-stamp, .ea-letter-stamp::before, .ea-letter-stamp::after,
   .ea-letter-dot, .ea-letter-signoff-label, .ea-letter-sig-rule { transition: none; }
 }

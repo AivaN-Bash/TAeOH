@@ -462,18 +462,57 @@ export function App() {
   const homeSongs = useMemo(() => songs.filter(s => Boolean(s.featured)), [songs])
   const homeMerch = useMemo(() => merch.filter(m => m.featured ?? true), [merch])
 
-  const nextCalendarStreamDate = useMemo(() => {
-    const todayKey = getBangkokTodayKey()
+  const [bkkTodayKey, setBkkTodayKey] = useState(() => getBangkokTodayKey())
+
+  useEffect(() => {
+    let timer = 0
+    const syncAndSchedule = () => {
+      const next = getBangkokTodayKey()
+      setBkkTodayKey(prev => (prev === next ? prev : next))
+      // Asia/Bangkok is fixed UTC+7 (no DST); refresh once at 00:00:01 BKK.
+      const bkkOffsetMs = 7 * 60 * 60 * 1000
+      const msIntoDay = (Date.now() + bkkOffsetMs) % 86_400_000
+      timer = window.setTimeout(syncAndSchedule, 86_400_000 - msIntoDay + 1000)
+    }
+    const onVisibility = () => {
+      if (!document.hidden) {
+        window.clearTimeout(timer)
+        syncAndSchedule()
+      }
+    }
+    syncAndSchedule()
+    document.addEventListener('visibilitychange', onVisibility)
+    return () => {
+      window.clearTimeout(timer)
+      document.removeEventListener('visibilitychange', onVisibility)
+    }
+  }, [])
+
+  const calendarStamp = useMemo(() => {
     const upcoming = parseScheduleEvents(siteCopy.scheduleEventsJson)
-      .filter(evt => evt.date >= todayKey)
+      .filter(evt => evt.date >= bkkTodayKey)
       .sort((a, b) => a.date.localeCompare(b.date) || a.time.localeCompare(b.time))
     const next = upcoming[0]
-    if (!next) return null
+    if (!next) {
+      return { variant: 'rest' as const, nextDate: null, label: 'SEE YOU\nSOON' }
+    }
     const [y, m, d] = next.date.split('-').map(Number)
-    const parsed = new Date(y, (m || 1) - 1, d || 1)
-    if (Number.isNaN(parsed.getTime())) return null
-    return parsed.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }).toUpperCase()
-  }, [siteCopy.scheduleEventsJson])
+    const parsed = new Date(Date.UTC(y || 0, (m || 1) - 1, d || 1))
+    const formatted = Number.isNaN(parsed.getTime())
+      ? null
+      : parsed.toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' }).toUpperCase()
+    if (next.date === bkkTodayKey) {
+      const custom = siteCopy.letterStamp.trim()
+      const label = custom && !/^live\s*(tonight|today)$/i.test(custom) ? custom : 'LIVE\nTODAY'
+      return { variant: 'live' as const, nextDate: formatted, label }
+    }
+    return {
+      variant: 'upcoming' as const,
+      nextDate: formatted,
+      label: formatted ? `SEE YOU ON\n${formatted}` : 'SEE YOU\nSOON',
+    }
+  }, [siteCopy.scheduleEventsJson, siteCopy.letterStamp, bkkTodayKey])
+  const nextCalendarStreamDate = calendarStamp.nextDate
 
   const showcaseDiscs = useMemo<TaeohShowcaseDisc[]>(() => {
     const pool = homeSongs.length > 0 ? homeSongs : songs
@@ -578,7 +617,8 @@ export function App() {
               letter={{
                 eyebrow: siteCopy.letterEyebrow,
                 greeting: siteCopy.letterGreeting,
-                stamp: siteCopy.letterStamp,
+                stamp: calendarStamp.label,
+                stampVariant: calendarStamp.variant,
                 postmark: 'TAEOH',
                 seal: 'T',
                 sealing: nextCalendarStreamDate ? 'Sealing for next stream' : 'Hope you rest well ✨',
