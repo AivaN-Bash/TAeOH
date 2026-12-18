@@ -14,7 +14,6 @@ import {
 } from 'motion/react'
 import type { MotionStyle, Transition } from 'motion/react'
 import {
-  ArrowRightIcon,
   ArrowUpRightIcon,
   CheckIcon,
   ImagePlusIcon,
@@ -171,13 +170,13 @@ const DEFAULT_MOTION: TaeohMotion = {
 }
 
 const DEFAULT_SPLASH: TaeohSplash = {
-  drawAt: 0.02,
-  drawDuration: 0.34,
+  drawAt: 0.04,
+  drawDuration: 0.3,
   floodAt: 0.06,
-  floodDuration: 0.62,
-  openAt: 0.62,
+  floodDuration: 0.68,
+  openAt: 0.68,
   openDuration: 0.42,
-  fontTimeout: 0.28,
+  fontTimeout: 0.32,
 }
 
 const MEDIA = {
@@ -231,7 +230,6 @@ interface HeroContextValue {
   DISCS: TaeohShowcaseDisc[]
   DISC_CARD: { href: string; open: string; close: string; folio: string }
   LETTER: TaeohLetter
-  SOCIAL_LINKS: TaeohSocialLink[]
   MOTION: TaeohMotion
   SPLASH: TaeohSplash
   REDUCED: boolean | undefined
@@ -555,7 +553,6 @@ const InkCursor = () => {
   )
 }
 
-const SWEEP_EASE = [0.76, 0, 0.24, 1] as const
 let hasSplashPlayed = false
 
 const clearBootingClass = () => {
@@ -570,13 +567,29 @@ const StarMark = ({ className }: { className?: string }) => (
   </svg>
 )
 
+const TEO_KATAKANA_PATH =
+  'M47.6 47.8L112 43.8L108.6 58L44.2 61.8ZM112.6 60.6L109 75.7L95.8 76.5L85.9 87.8L74 96.5L59.1 102.6L41 106.5L39.3 97.5L36.1 88.8L48.2 87.6L58.4 85.4L66.7 82.2L73.5 77.8L35.5 80.1L39.1 65ZM83.5 124.3L79.3 142.2L73.5 142.6L68 165.8L66.1 171.1L63.3 174.7L59.3 177.4L53.3 179.1L44.8 180.4L32.7 181.5L32.9 174L32.1 167.9L18.9 176L4.5 183.4L3.2 173L-0.2 163.4L10.8 160.2L20 156.2L36.3 144.7L7 146.4L11.3 128.8L57.4 126L58.4 121.3L79.1 120.1L77.8 124.7ZM41.7 144.5L51.2 151.7L53.1 143.7ZM37.2 164.3L42.5 164.3L46.3 163.4L48.5 161.3L49.9 157L51 152.6L44.8 158.3L37.2 164.3Z'
+
+const TORN_TOP_WHITE =
+  'M0 0H1200V18L1162 20L1144 13L1128 24L1096 22L1068 17L1052 29L1038 19L1012 16L964 19L938 12L918 28L902 18L874 21L824 15L796 24L782 14L758 19L712 16L678 27L664 15L642 33L626 19L592 17L546 22L518 12L498 29L482 18L448 20L398 14L366 25L348 16L312 19L268 15L242 31L226 18L192 21L148 14L118 26L98 17L58 20L26 15L0 21Z'
+const TORN_TOP_INK =
+  'M0 0H1200V13L1160 16L1144 9L1126 17L1094 17L1068 12L1052 20L1036 14L1010 12L964 15L938 8L918 19L900 13L872 16L824 11L796 17L782 10L758 14L712 12L678 19L664 10L642 22L624 14L592 13L546 17L518 8L498 20L480 13L448 15L398 10L366 18L348 11L312 14L268 11L242 21L224 13L192 16L148 10L118 18L98 12L58 15L26 11L0 15Z'
+const TORN_BOT_WHITE =
+  'M0 40H1200V21L1170 25L1140 14L1118 22L1076 19L1044 26L1016 11L998 21L956 18L912 24L884 15L862 23L818 19L776 25L752 9L734 21L696 18L648 23L614 14L592 22L548 19L504 26L478 10L460 21L422 18L374 24L344 15L322 22L278 19L236 25L208 12L188 21L148 18L104 24L74 14L48 22L18 19L0 23Z'
+const TORN_BOT_INK =
+  'M0 40H1200V26L1170 29L1140 21L1118 27L1076 24L1044 30L1016 19L998 26L956 23L912 28L884 22L862 28L818 24L776 29L752 18L734 26L696 23L648 27L614 21L592 27L548 24L504 30L478 19L460 26L422 23L374 28L344 22L322 27L278 24L236 29L208 20L188 26L148 23L104 28L74 21L48 27L18 24L0 28Z'
+
 const InkSplash = ({ onOpen }: { onOpen: () => void }) => {
-  const { NAME, NAV_STATUS, SPLASH } = useHeroCtx()
-  const [ready, setReady] = useState(false)
+  const { IMAGES, NAME, NAV_STATUS, SPLASH } = useHeroCtx()
+  const [slit, setSlit] = useState(false)
   const [opening, setOpening] = useState(false)
   const [done, setDone] = useState(false)
   const openedRef = useRef(false)
   const doneTimerRef = useRef<number | null>(null)
+
+  const portraitSrc = IMAGES.portrait?.src ?? '/images/vtuber-model-hd.png'
+  const isDefaultPortrait = portraitSrc === '/images/vtuber-model-hd.png'
+  const cutinSrc = isDefaultPortrait ? '/images/taeoh-eye-cutin.jpg' : portraitSrc
 
   const open = useCallback(() => {
     if (openedRef.current) return
@@ -590,6 +603,8 @@ const InkSplash = ({ onOpen }: { onOpen: () => void }) => {
 
   useEffect(() => {
     let active = true
+    let raf1 = 0
+    let raf2 = 0
     const sampleFirst = NAME.first.toUpperCase() || 'TAEOH'
     const sampleLast = NAME.last.toUpperCase() || 'VTUBER'
     const fontLoad =
@@ -599,25 +614,40 @@ const InkSplash = ({ onOpen }: { onOpen: () => void }) => {
             document.fonts.load('italic 800 48px "Barlow Condensed"', sampleLast),
           ])
         : Promise.resolve()
-    // Warm up the hero headline serif without delaying the splash cut-in.
+    // Warm up the hero headline serif without delaying the cut-in slit.
     if (typeof document !== 'undefined' && typeof document.fonts?.load === 'function') {
       void document.fonts.load('800 36px "Playfair Display"', 'Songs')
       void document.fonts.load('italic 800 36px "Playfair Display"', 'lavender')
     }
-    const timeout = new Promise(resolve => window.setTimeout(resolve, SPLASH.fontTimeout * 1000))
-    Promise.race([fontLoad, timeout]).then(() => {
-      if (active) setReady(true)
+    const imgLoad = new Promise<void>(resolve => {
+      const img = new Image()
+      img.onload = () => resolve()
+      img.onerror = () => resolve()
+      img.src = cutinSrc
+      if (img.complete) resolve()
+    })
+    const timeout = new Promise<void>(resolve => window.setTimeout(resolve, SPLASH.fontTimeout * 1000))
+    Promise.race([Promise.all([fontLoad, imgLoad]), timeout]).then(() => {
+      if (!active) return
+      // Double-rAF guarantees the closed blades commit before snapping open into the cut-in slit.
+      raf1 = window.requestAnimationFrame(() => {
+        raf2 = window.requestAnimationFrame(() => {
+          if (active) setSlit(true)
+        })
+      })
     })
     return () => {
       active = false
+      window.cancelAnimationFrame(raf1)
+      window.cancelAnimationFrame(raf2)
     }
-  }, [NAME.first, NAME.last, SPLASH.fontTimeout])
+  }, [NAME.first, NAME.last, SPLASH.fontTimeout, cutinSrc])
 
   useEffect(() => {
-    if (!ready) return
+    if (!slit) return
     const timer = window.setTimeout(open, SPLASH.openAt * 1000)
     return () => window.clearTimeout(timer)
-  }, [ready, open, SPLASH.openAt])
+  }, [slit, open, SPLASH.openAt])
 
   useEffect(() => {
     window.addEventListener('keydown', open)
@@ -638,64 +668,57 @@ const InkSplash = ({ onOpen }: { onOpen: () => void }) => {
   const rest = lastUpper.slice(1)
   const tuck = /^[VTWY]$/.test(lead)
   const kicker = NAV_STATUS.detail.trim() || 'STARLIGHT ARCHIVE'
-  const bladeTransition = opening
-    ? { duration: SPLASH.openDuration, delay: 0.04, ease: SWEEP_EASE }
-    : { duration: 0 }
+  const archiveShort = kicker.replace(/\s+ARCHIVE$/i, '').trim() || 'STARLIGHT'
 
   return (
     <div
       aria-hidden
-      className={cn('ea-splash', opening && 'is-opening')}
+      className={cn('ea-splash', slit && 'is-slit', opening && 'is-opening')}
       onPointerDown={open}
     >
-      {/* Persona-inspired diagonal split shutter blades (100% GPU transform, unified -5deg) */}
+      {/* Rotated -5.5deg Persona eye cut-in stage: eye slit sits behind two torn-edge GPU blades */}
       <div className="ea-splash-stage">
-        <m.div
-          className="ea-splash-blade ea-splash-blade-top"
-          initial={false}
-          animate={opening ? { y: '-114%' } : { y: '0%' }}
-          transition={bladeTransition}
-        />
-        <m.div
-          className="ea-splash-blade ea-splash-blade-bottom"
-          initial={false}
-          animate={opening ? { y: '114%' } : { y: '0%' }}
-          transition={bladeTransition}
-        />
-        <m.div
-          className="ea-splash-band"
-          initial={{ scaleX: 0, opacity: 0.9 }}
-          animate={opening ? { opacity: 0, scaleX: 1 } : { scaleX: 1, opacity: 1 }}
-          transition={opening ? { duration: 0.14 } : { duration: 0.28, ease: EASE }}
-        />
+        <div className="ea-splash-slit">
+          <div className="ea-splash-speedlines ea-splash-speedlines-l" />
+          <div className="ea-splash-speedlines ea-splash-speedlines-r" />
+          <div className={cn('ea-splash-eye-wrap', !isDefaultPortrait && 'is-custom')}>
+            <img
+              src={cutinSrc}
+              alt=""
+              width={isDefaultPortrait ? 1160 : undefined}
+              height={isDefaultPortrait ? 320 : undefined}
+              decoding="sync"
+              fetchPriority="high"
+              className={cn('ea-splash-eye', !isDefaultPortrait && 'is-custom')}
+            />
+            {isDefaultPortrait && <span className="ea-splash-eye-fade" />}
+          </div>
+        </div>
+
+        <div className="ea-splash-blade ea-splash-blade-top">
+          <svg viewBox="0 0 1200 40" preserveAspectRatio="none" className="ea-splash-tear ea-splash-tear-top">
+            <path d={TORN_TOP_WHITE} fill="#f5f5f7" />
+            <path d={TORN_TOP_INK} fill="#16151a" />
+          </svg>
+        </div>
+
+        <div className="ea-splash-blade ea-splash-blade-bottom">
+          <svg viewBox="0 0 1200 40" preserveAspectRatio="none" className="ea-splash-tear ea-splash-tear-bot">
+            <path d={TORN_BOT_WHITE} fill="#f5f5f7" />
+            <path d={TORN_BOT_INK} fill="#16151a" />
+          </svg>
+        </div>
       </div>
 
-      <m.div
-        className="ea-splash-glow"
-        initial={false}
-        animate={{ opacity: opening ? 0 : 1 }}
-        transition={{ duration: 0.14 }}
-      />
-
-      {/* Camera viewfinder corner brackets linking the Persona slash to TAeOH's Polaroid hero */}
-      <m.div
-        className="ea-splash-vf"
-        initial={false}
-        animate={{ opacity: opening ? 0 : 1 }}
-        transition={{ duration: 0.12 }}
-      >
+      {/* Camera viewfinder corner brackets */}
+      <div className="ea-splash-vf">
         <span className="ea-splash-corner ea-splash-corner-tl" />
         <span className="ea-splash-corner ea-splash-corner-tr" />
         <span className="ea-splash-corner ea-splash-corner-bl" />
         <span className="ea-splash-corner ea-splash-corner-br" />
-      </m.div>
+      </div>
 
-      <m.div
-        className="ea-splash-top"
-        initial={false}
-        animate={{ opacity: opening ? 0 : 1 }}
-        transition={{ duration: 0.14 }}
-      >
+      <div className="ea-splash-top">
         <span className="ea-splash-kicker">
           <StarMark className="h-2.5 w-2.5 shrink-0 text-[#cbb3f2]" />
           <span>{kicker}</span>
@@ -704,43 +727,74 @@ const InkSplash = ({ onOpen }: { onOpen: () => void }) => {
           <span className="hidden sm:inline">AF-S · 50MM</span>
           <span className="ea-splash-iso">ISO 400</span>
         </span>
-      </m.div>
+      </div>
 
-      <m.div
-        className="ea-splash-center"
-        initial={false}
-        animate={opening ? { opacity: 0, scale: 1.05 } : { opacity: 1, scale: 1 }}
-        transition={{ duration: 0.16, ease: EASE }}
-      >
-        <div className="ea-splash-lockup">
-          <div className="ea-splash-mask">
-            <m.span
-              className="ea-splash-first"
-              initial={{ opacity: 0, y: '104%' }}
-              animate={ready ? { opacity: 1, y: '0%' } : undefined}
-              transition={{ delay: SPLASH.drawAt, duration: SPLASH.drawDuration, ease: EASE }}
-            >
-              {firstUpper}
-            </m.span>
+      {/* Parallel -5.5deg title overlay locked mathematically to --ea-slit above & below the torn edges */}
+      <div className="ea-splash-overlay-wrap">
+        <div className="ea-splash-overlay">
+          <div className="ea-splash-meta-top">
+            <div className="ea-splash-title-group">
+              <div className="ea-splash-mask">
+                <m.span
+                  className="ea-splash-first"
+                  initial={{ opacity: 0, y: '104%' }}
+                  animate={slit ? { opacity: 1, y: '0%' } : undefined}
+                  transition={{ delay: SPLASH.drawAt, duration: SPLASH.drawDuration, ease: EASE }}
+                >
+                  {firstUpper}
+                </m.span>
+              </div>
+              <m.span
+                className="ea-splash-sparks"
+                initial={{ opacity: 0, scale: 0.2, rotate: -32 }}
+                animate={slit ? { opacity: 1, scale: 1, rotate: 0 } : undefined}
+                transition={{ delay: SPLASH.drawAt + 0.12, duration: 0.22, ease: EASE }}
+              >
+                <svg viewBox="0 0 28 34" className="h-full w-full overflow-visible" fill="none">
+                  <path d="M12 0L14.8 9.2L24 12L14.8 14.8L12 24L9.2 14.8L0 12L9.2 9.2Z" fill="#cbb3f2" />
+                  <path d="M22 22L23.4 26.6L28 28L23.4 29.4L22 34L20.6 29.4L16 28L20.6 26.6Z" fill="#f5f5f7" />
+                </svg>
+              </m.span>
+            </div>
           </div>
 
-          <div className="ea-splash-subrow">
+          {/* Bold stylized テオ comic katakana SFX in the open right lavender wing (desktop/wide tablet only) */}
+          <m.div
+            className="ea-splash-sfx"
+            initial={{ opacity: 0, x: 24, scale: 0.86 }}
+            animate={slit ? { opacity: 1, x: 0, scale: 1 } : undefined}
+            transition={{ delay: SPLASH.drawAt + 0.08, duration: 0.26, ease: EASE }}
+          >
+            <svg viewBox="-14 30 140 168" className="h-full w-full overflow-visible">
+              <path
+                d={TEO_KATAKANA_PATH}
+                fill="none"
+                stroke="#16151a"
+                strokeWidth="15"
+                strokeLinejoin="round"
+                fillRule="evenodd"
+              />
+              <path d={TEO_KATAKANA_PATH} fill="#f5f5f7" fillRule="evenodd" />
+            </svg>
+          </m.div>
+
+          <div className="ea-splash-meta-bot">
             <m.span
               className="ea-splash-rec"
-              initial={{ opacity: 0, x: -10 }}
-              animate={ready ? { opacity: 1, x: 0 } : undefined}
-              transition={{ delay: SPLASH.drawAt + 0.1, duration: 0.28, ease: EASE }}
+              initial={{ opacity: 0, x: -12 }}
+              animate={slit ? { opacity: 1, x: 0 } : undefined}
+              transition={{ delay: SPLASH.drawAt + 0.09, duration: 0.26, ease: EASE }}
             >
               <span className="ea-splash-rec-dot" />
-              <span className="hidden sm:inline">FRAME 05 · テオ</span>
+              <span className="hidden sm:inline">{`FRAME 05 · ${archiveShort}`}</span>
               <span className="sm:hidden">テオ · 05</span>
             </m.span>
 
             <m.div
               className="ea-splash-ribbon"
               initial={{ opacity: 0, x: 18, scale: 0.94 }}
-              animate={ready ? { opacity: 1, x: 0, scale: 1 } : undefined}
-              transition={{ delay: SPLASH.drawAt + 0.055, duration: 0.3, ease: EASE }}
+              animate={slit ? { opacity: 1, x: 0, scale: 1 } : undefined}
+              transition={{ delay: SPLASH.drawAt + 0.06, duration: 0.28, ease: EASE }}
             >
               <span className="ea-splash-last">
                 <span className={cn('ea-splash-last-lead', tuck && 'ea-splash-last-tuck')}>{lead}</span>
@@ -748,27 +802,10 @@ const InkSplash = ({ onOpen }: { onOpen: () => void }) => {
               </span>
             </m.div>
           </div>
-
-          <m.span
-            className="ea-splash-sparks"
-            initial={{ opacity: 0, scale: 0.2, rotate: -32 }}
-            animate={ready ? { opacity: 1, scale: 1, rotate: 0 } : undefined}
-            transition={{ delay: SPLASH.drawAt + 0.13, duration: 0.24, ease: EASE }}
-          >
-            <svg viewBox="0 0 28 34" className="h-full w-full overflow-visible" fill="none">
-              <path d="M12 0L14.8 9.2L24 12L14.8 14.8L12 24L9.2 14.8L0 12L9.2 9.2Z" fill="#cbb3f2" />
-              <path d="M22 22L23.4 26.6L28 28L23.4 29.4L22 34L20.6 29.4L16 28L20.6 26.6Z" fill="#f5f5f7" />
-            </svg>
-          </m.span>
         </div>
-      </m.div>
+      </div>
 
-      <m.div
-        className="ea-splash-bottom"
-        initial={false}
-        animate={{ opacity: opening ? 0 : 1 }}
-        transition={{ duration: 0.14 }}
-      >
+      <div className="ea-splash-bottom">
         <span className="ea-splash-hint">
           <span className="sm:hidden">Tap to skip</span>
           <span className="hidden sm:inline">Click or press any key</span>
@@ -780,11 +817,11 @@ const InkSplash = ({ onOpen }: { onOpen: () => void }) => {
               <m.span
                 className="ea-splash-rail-fill"
                 initial={{ scaleX: 0.14 }}
-                animate={{ scaleX: opening ? 1 : ready ? 0.94 : 0.45 }}
+                animate={{ scaleX: opening ? 1 : slit ? 0.95 : 0.45 }}
                 transition={
                   opening
                     ? { duration: 0.14, ease: EASE }
-                    : ready
+                    : slit
                       ? { duration: SPLASH.openAt, ease: [0.22, 1, 0.36, 1] }
                       : { duration: SPLASH.fontTimeout + 0.1, ease: 'easeOut' }
                 }
@@ -795,7 +832,7 @@ const InkSplash = ({ onOpen }: { onOpen: () => void }) => {
             <StarMark className="ea-splash-crest-star" />
           </span>
         </div>
-      </m.div>
+      </div>
     </div>
   )
 }
@@ -894,71 +931,6 @@ const VtuberIntro = ({ compact }: { compact: boolean }) => {
         )}
       </m.p>
     </div>
-  )
-}
-
-const SocialLinks = ({ compact }: { compact: boolean }) => {
-  const { MOTION, SOCIAL_LINKS, onNavigate } = useHeroCtx()
-  const reduceMotion = useReduce()
-  const started = useIntroStarted()
-  const base = compact ? 0.34 : MOTION.delays.socials - 0.1
-  const enter = (step: number) => reveal(reduceMotion, base + step * 0.055, compact ? 0.52 : 0.68)
-
-  return (
-    <ul aria-label="Social links" className="ea-socials">
-      {SOCIAL_LINKS.map((link, index) => {
-        const isExternal = /^https?:\/\//i.test(link.href)
-        const isPrimary = index === 0
-        const internalPage =
-          link.href === '/songs' ? 'songs' : link.href === '/merch' ? 'merch' : link.href === '/' ? 'home' : null
-        const rowIndex = String(index + 1).padStart(2, '0')
-        const rowMeta = isExternal
-          ? 'Channel'
-          : internalPage === 'songs'
-            ? 'Archive'
-            : internalPage === 'merch'
-              ? 'Limited'
-              : null
-
-        return (
-          <m.li
-            key={link.label}
-            className="ea-social-item"
-            initial={{ opacity: 0, y: 8 }}
-            animate={started ? { opacity: 1, y: 0 } : undefined}
-            transition={enter(index)}
-          >
-            <a
-              href={link.href}
-              target={isExternal ? '_blank' : undefined}
-              rel={isExternal ? 'noopener noreferrer' : undefined}
-              onClick={
-                internalPage && onNavigate
-                  ? e => {
-                      e.preventDefault()
-                      onNavigate(internalPage)
-                    }
-                  : undefined
-              }
-              className={cn('ea-social-row', isPrimary && 'is-primary')}
-            >
-              <span aria-hidden className="ea-social-num">
-                {rowIndex}
-              </span>
-              <span className="ea-social-label">{link.label}</span>
-              <span className="ea-social-right">
-                {rowMeta && <span className="ea-social-meta">{rowMeta}</span>}
-                {isExternal ? (
-                  <ArrowUpRightIcon aria-hidden className="ea-social-arrow is-ext" />
-                ) : (
-                  <ArrowRightIcon aria-hidden className="ea-social-arrow" />
-                )}
-              </span>
-            </a>
-          </m.li>
-        )
-      })}
-    </ul>
   )
 }
 
@@ -2485,7 +2457,6 @@ const HeroStage = () => {
 
             <div className="ea-intro-col">
               <VtuberIntro compact={!composition} />
-              <SocialLinks compact={!composition} />
             </div>
             <OnScreenContext.Provider value={onScreen}>
               {letter.messages.length > 0 && <StarlightLetter />}
@@ -2922,7 +2893,7 @@ const HERO_CSS = `
   grid-area: intro;
   container-type: inline-size;
   min-width: 0;
-  padding-top: 2px;
+  padding: 4px 2px 4px;
 }
 .ea-intro-edit-btn { font-family: var(--font-ea-body); font-style: normal; }
 .ea-intro-head {
@@ -3059,105 +3030,14 @@ const HERO_CSS = `
 .ea-book { grid-area: book; }
 .ea-book-frame { position: relative; aspect-ratio: 324 / 207; border-radius: 12px; background: var(--color-ea-paper); container-type: size; }
 .ea-book-caption { margin-top: 12px; }
-/* Persona × camera-roll full-width indexed link strip (100% flush with header & copy) */
-.ea-socials {
-  display: flex;
-  flex-direction: column;
-  width: 100%;
-  margin: clamp(20px, 6cqw, 26px) 0 0;
-  padding: 0;
-  list-style: none;
-}
-.ea-social-item { width: 100%; }
-.ea-social-row {
-  position: relative;
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  width: 100%;
-  min-height: 44px;
-  padding: 0 10px 0 8px;
-  border-bottom: 1.25px solid rgba(22, 21, 26, 0.16);
-  color: #16151a;
-  font-family: var(--font-ea-mono);
-  font-size: 12px;
-  font-weight: 600;
-  font-style: normal;
-  letter-spacing: 0.11em;
-  text-transform: uppercase;
-  transition:
-    transform 0.18s cubic-bezier(0.16, 1, 0.3, 1),
-    background-color 0.18s ease,
-    border-color 0.18s ease,
-    box-shadow 0.18s cubic-bezier(0.16, 1, 0.3, 1),
-    padding-left 0.18s cubic-bezier(0.16, 1, 0.3, 1);
-}
-.ea-social-row:not(.is-primary):active {
-  background: #f2eef8;
-  border-bottom-color: #a288c7;
-}
-.ea-social-row.is-primary {
-  min-height: 46px;
-  margin-bottom: 6px;
-  padding: 0 14px 0 16px;
-  border: 1.5px solid #16151a;
-  border-radius: 6px;
-  background: #16151a;
-  color: #ffffff;
-  box-shadow: 3.5px 3.5px 0 #a288c7;
-}
-.ea-social-row.is-primary::before {
-  content: '';
-  position: absolute;
-  left: 0;
-  top: 7px;
-  bottom: 7px;
-  width: 3.5px;
-  border-radius: 0 2px 2px 0;
-  background: #cbb3f2;
-  pointer-events: none;
-}
-.ea-social-row.is-primary:active {
-  transform: translate(2px, 2px);
-  box-shadow: 1px 1px 0 #a288c7;
-}
-.ea-social-num {
-  flex-shrink: 0;
-  color: #a288c7;
-  font-size: 10.5px;
-  letter-spacing: 0.08em;
-  font-variant-numeric: tabular-nums;
-}
-.ea-social-row.is-primary .ea-social-num { color: #cbb3f2; }
-.ea-social-label { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.ea-social-right {
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-  flex-shrink: 0;
-}
-.ea-social-meta {
-  color: #7c768a;
-  font-size: 10px;
-  letter-spacing: 0.14em;
-}
-.ea-social-row.is-primary .ea-social-meta { color: rgba(245, 245, 247, 0.6); }
-.ea-social-arrow {
-  width: 14px;
-  height: 14px;
-  flex-shrink: 0;
-  color: #16151a;
-  transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1), color 0.18s ease;
-}
-.ea-social-row.is-primary .ea-social-arrow { color: #cbb3f2; }
 
 @media (min-width: 640px) {
   .ea-canvas {
-    grid-template-columns: minmax(0, 1.06fr) minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1.08fr) minmax(0, 1fr);
     grid-template-areas: 'figure figure' 'intro book' 'pad pad';
     align-items: center;
-    column-gap: 32px;
-    row-gap: 28px;
+    column-gap: 36px;
+    row-gap: 30px;
   }
   .ea-intro-headline { font-size: clamp(31px, 11.2cqw, 44px); }
   .ea-figure {
@@ -3531,22 +3411,19 @@ const HERO_CSS = `
     position: absolute;
     z-index: 3;
     top: calc(var(--ea-top) + max(220 * var(--ea-u), 206 * var(--ea-u) + 16px));
-    bottom: calc(18 * var(--ea-u));
+    bottom: calc(36 * var(--ea-u));
     left: 0;
     width: var(--ea-left-open);
-    padding-top: 0;
+    padding: 0;
     display: flex;
     flex-direction: column;
     justify-content: center;
     container-type: inline-size;
   }
-  .ea-intro-head { padding-bottom: 10px; margin-bottom: calc(15 * var(--ea-u)); }
-  .ea-intro-headline { font-size: clamp(31px, 11.4cqw, 44px); line-height: 1.03; }
-  .ea-intro-description { margin-top: calc(15 * var(--ea-u)); font-size: clamp(14.5px, 4.5cqw, 16px); line-height: 1.5; }
-  .ea-intro-desc-lead { font-size: clamp(15.5px, 4.9cqw, 17px); margin-bottom: 6px; }
-  .ea-socials { margin-top: calc(19 * var(--ea-u)); }
-  .ea-social-row { min-height: clamp(38px, calc(41 * var(--ea-u)), 44px); font-size: clamp(11px, 3.4cqw, 12px); }
-  .ea-social-row.is-primary { min-height: clamp(42px, calc(44 * var(--ea-u)), 46px); margin-bottom: 5px; }
+  .ea-intro-head { padding-bottom: 11px; margin-bottom: calc(18 * var(--ea-u)); }
+  .ea-intro-headline { font-size: clamp(32px, 11.6cqw, 46px); line-height: 1.03; }
+  .ea-intro-description { margin-top: calc(18 * var(--ea-u)); font-size: clamp(14.5px, 4.6cqw, 16px); line-height: 1.54; }
+  .ea-intro-desc-lead { font-size: clamp(16px, 5cqw, 17.5px); margin-bottom: 7px; }
 
   .ea-book { position: absolute; z-index: 1; top: var(--ea-top); right: 0; width: calc(320 * var(--ea-u)); }
   .ea-book-frame { border-radius: calc(14 * var(--ea-u)); height: calc(200 * var(--ea-u)); aspect-ratio: auto; }
@@ -3564,21 +3441,6 @@ const HERO_CSS = `
     transition: transform 0.45s cubic-bezier(0.16, 1, 0.3, 1);
   }
   .ea-link:hover::after { transform: scaleX(1); transform-origin: left; }
-  .ea-social-row:not(.is-primary):hover {
-    background: #ffffff;
-    border-bottom-color: #16151a;
-    padding-left: 14px;
-    box-shadow: inset 3.5px 0 0 #a288c7;
-  }
-  .ea-social-row:not(.is-primary):hover .ea-social-arrow {
-    color: #5f448a;
-    transform: translateX(3px);
-  }
-  .ea-social-row.is-primary:hover {
-    transform: translate(-1.5px, -1.5px);
-    box-shadow: 5px 5px 0 #a288c7;
-  }
-  .ea-social-row.is-primary:hover .ea-social-arrow.is-ext { transform: translate(2px, -2px); }
   .ea-book:hover .ea-book-arrow .ea-cta-arrow-out { transform: translate(160%, -160%); }
   .ea-book:hover .ea-book-arrow .ea-cta-arrow-in { transform: translate(0, 0); }
 }
@@ -3588,6 +3450,7 @@ const HERO_CSS = `
 }
 
 .ea-splash {
+  --ea-slit: clamp(128px, min(25svh, 38vw), 200px);
   position: fixed;
   inset: 0;
   z-index: 50;
@@ -3603,63 +3466,134 @@ const HERO_CSS = `
   overflow: hidden;
 }
 .ea-splash.is-opening { pointer-events: none; }
+@media (max-height: 480px) {
+  .ea-splash { --ea-slit: clamp(92px, 28svh, 136px); }
+}
+@media (min-width: 640px) and (min-height: 481px) {
+  .ea-splash { --ea-slit: clamp(160px, 24svh, 224px); }
+}
+@media (min-width: 900px) and (min-height: 481px) {
+  .ea-splash { --ea-slit: clamp(168px, min(30svh, 22vw), 276px); }
+}
+
 .ea-splash-stage {
   position: absolute;
   z-index: 1;
-  inset: -34% -24%;
-  transform: rotate(-5deg);
+  inset: -36% -26%;
+  transform: rotate(-5.5deg);
   pointer-events: none;
 }
-.ea-splash-blade {
+.ea-splash-slit {
   position: absolute;
-  left: 0;
-  right: 0;
-  height: 50.6%;
-  background: #16151a;
-  will-change: transform;
-}
-.ea-splash-blade-top { top: 0; z-index: 2; }
-.ea-splash-blade-bottom { bottom: 0; z-index: 1; }
-.ea-splash-blade::after {
-  content: '';
-  position: absolute;
-  left: 0;
-  right: 0;
-  height: 18px;
-  opacity: 0;
-  pointer-events: none;
-}
-.ea-splash.is-opening .ea-splash-blade::after { opacity: 1; }
-.ea-splash-blade-top::after {
-  top: 100%;
-  background: linear-gradient(to bottom, #a288c7 0 9px, #16151a 9px 13px, #cbb3f2 13px 18px);
-}
-.ea-splash-blade-bottom::after {
-  bottom: 100%;
-  background: linear-gradient(to top, #cbb3f2 0 9px, #16151a 9px 13px, #a288c7 13px 18px);
-}
-.ea-splash-band {
-  position: absolute;
-  z-index: 3;
+  z-index: 1;
   left: 0;
   right: 0;
   top: 50%;
-  height: clamp(172px, min(42svh, 66vw), 340px);
-  margin-top: calc(clamp(172px, min(42svh, 66vw), 340px) / -2);
-  background: rgba(162, 136, 199, 0.11);
-  border-top: 1.5px solid rgba(255, 255, 255, 0.1);
-  border-bottom: 2.5px solid rgba(203, 179, 242, 0.72);
-  transform-origin: center center;
-  will-change: transform, opacity;
-}
-.ea-splash-glow {
-  position: absolute;
-  z-index: 1;
-  inset: 0;
-  pointer-events: none;
-  background: radial-gradient(ellipse 70% 42% at 50% 48%, rgba(162, 136, 199, 0.16) 0%, transparent 72%);
+  height: calc(var(--ea-slit) * 1.12 + 48px);
+  margin-top: calc((var(--ea-slit) * 1.12 + 48px) / -2);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #8566b8;
+  overflow: hidden;
+  opacity: 0;
   will-change: opacity;
 }
+.ea-splash.is-slit .ea-splash-slit {
+  opacity: 1;
+  transition: opacity 0.05s linear;
+}
+.ea-splash-speedlines {
+  position: absolute;
+  z-index: 1;
+  top: 0;
+  bottom: 0;
+  width: 34%;
+  pointer-events: none;
+}
+.ea-splash-speedlines-l {
+  left: 0;
+  background:
+    linear-gradient(90deg, rgba(133, 102, 184, 0) 0%, #8566b8 100%),
+    repeating-linear-gradient(to bottom, transparent 0 18px, rgba(255, 255, 255, 0.11) 18px 20px, transparent 20px 44px, rgba(22, 21, 26, 0.09) 44px 46px);
+}
+.ea-splash-speedlines-r {
+  right: 0;
+  background:
+    linear-gradient(270deg, rgba(133, 102, 184, 0) 0%, #8566b8 100%),
+    repeating-linear-gradient(to bottom, transparent 0 18px, rgba(255, 255, 255, 0.11) 18px 20px, transparent 20px 44px, rgba(22, 21, 26, 0.09) 44px 46px);
+}
+.ea-splash-eye-wrap {
+  position: relative;
+  z-index: 2;
+  height: calc(var(--ea-slit) * 1.06);
+  aspect-ratio: 1160 / 320;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transform: translate3d(42px, 0, 0) scale(1.07);
+  will-change: transform;
+}
+.ea-splash-eye-wrap.is-custom {
+  width: 100vw;
+  height: 100%;
+  aspect-ratio: auto;
+}
+.ea-splash.is-slit .ea-splash-eye-wrap {
+  transform: translate3d(0, 0, 0) scale(1);
+  transition: transform 0.38s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.ea-splash-eye {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.ea-splash-eye.is-custom {
+  object-position: 50% 21%;
+}
+.ea-splash-eye-fade {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(90deg, #8566b8 0%, transparent 12%, transparent 88%, #8566b8 100%);
+}
+
+.ea-splash-blade {
+  position: absolute;
+  z-index: 2;
+  left: 0;
+  right: 0;
+  height: 50.8%;
+  background: #16151a;
+  transform: translate3d(0, 0, 0);
+  will-change: transform;
+}
+.ea-splash-blade-top { top: 0; }
+.ea-splash-blade-bottom { bottom: 0; }
+.ea-splash-tear {
+  position: absolute;
+  left: 0;
+  width: 100%;
+  height: clamp(20px, 3.2svh, 34px);
+  display: block;
+  opacity: 0;
+  transition: opacity 0.05s linear;
+  pointer-events: none;
+}
+.ea-splash-tear-top { top: calc(100% - 2px); }
+.ea-splash-tear-bot { bottom: calc(100% - 2px); }
+.ea-splash.is-slit .ea-splash-tear { opacity: 1; }
+.ea-splash.is-slit .ea-splash-blade-top {
+  transform: translate3d(0, calc(var(--ea-slit) * -0.52), 0);
+  transition: transform 0.26s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.ea-splash.is-slit .ea-splash-blade-bottom {
+  transform: translate3d(0, calc(var(--ea-slit) * 0.52), 0);
+  transition: transform 0.26s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
 .ea-splash-vf {
   position: absolute;
   z-index: 2;
@@ -3669,6 +3603,7 @@ const HERO_CSS = `
     calc(env(safe-area-inset-bottom, 0px) + 14px)
     calc(env(safe-area-inset-left, 0px) + 16px);
   pointer-events: none;
+  transition: opacity 0.12s ease-out;
 }
 .ea-splash-corner {
   position: absolute;
@@ -3682,15 +3617,17 @@ const HERO_CSS = `
 .ea-splash-corner-tr { top: 0; right: 0; border-top-width: 1.25px; border-right-width: 1.25px; }
 .ea-splash-corner-bl { bottom: 0; left: 0; border-bottom-width: 1.25px; border-left-width: 1.25px; }
 .ea-splash-corner-br { bottom: 0; right: 0; border-bottom-width: 1.25px; border-right-width: 1.25px; }
+
 .ea-splash-top {
   position: relative;
-  z-index: 3;
+  z-index: 4;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 14px;
   padding: 26px 28px 0;
   pointer-events: none;
+  transition: opacity 0.12s ease-out;
 }
 .ea-splash-kicker {
   display: inline-flex;
@@ -3719,28 +3656,41 @@ const HERO_CSS = `
   white-space: nowrap;
 }
 .ea-splash-iso { color: #f0d89a; }
-.ea-splash-center {
-  position: relative;
+
+.ea-splash-overlay-wrap {
+  position: absolute;
   z-index: 3;
-  flex: 1;
+  inset: 0;
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 0 24px;
   pointer-events: none;
-  will-change: transform, opacity;
+  transition: opacity 0.14s ease-out, transform 0.18s cubic-bezier(0.16, 1, 0.3, 1);
+  will-change: opacity, transform;
 }
-.ea-splash-lockup {
+.ea-splash-overlay {
+  position: relative;
+  width: min(82vw, 350px);
+  height: 100%;
+  transform: rotate(-5.5deg);
+}
+.ea-splash-meta-top {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: calc(50% + var(--ea-slit) * 0.5 + clamp(16px, 2.6svh, 28px));
+  display: flex;
+  justify-content: center;
+}
+.ea-splash-title-group {
   position: relative;
   display: inline-flex;
-  flex-direction: column;
-  align-items: stretch;
-  transform: rotate(-5deg);
+  align-items: flex-start;
 }
 .ea-splash-mask {
   overflow: hidden;
   padding: 12px 16px 16px;
-  margin: -12px -16px -8px;
+  margin: -12px -16px -12px;
 }
 .ea-splash-first {
   display: block;
@@ -3748,7 +3698,7 @@ const HERO_CSS = `
   font-family: var(--font-ea-hero-first);
   font-weight: 900;
   font-style: normal;
-  font-size: clamp(44px, min(14.5vw, 15svh), 120px);
+  font-size: clamp(40px, min(14vw, 13.5svh), 108px);
   line-height: 0.92;
   letter-spacing: 0.055em;
   padding-left: 0.055em;
@@ -3756,21 +3706,37 @@ const HERO_CSS = `
   text-shadow: 2px 2px 0 #16151a, 5px 5px 0 #a288c7;
   will-change: transform, opacity;
 }
-.ea-splash-subrow {
+.ea-splash-sparks {
+  position: absolute;
+  top: clamp(-14px, -2vw, -6px);
+  right: clamp(-28px, -4.2vw, -16px);
+  width: clamp(20px, 4vw, 36px);
+  height: clamp(24px, 4.8vw, 44px);
+  pointer-events: none;
+  will-change: transform, opacity;
+}
+.ea-splash-sfx {
+  display: none;
+  pointer-events: none;
+  will-change: transform, opacity;
+}
+.ea-splash-meta-bot {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(50% + var(--ea-slit) * 0.5 + clamp(16px, 2.6svh, 28px));
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: clamp(12px, 3vw, 28px);
-  width: 100%;
-  margin-top: clamp(8px, 1.5svh, 16px);
+  gap: 12px;
 }
 .ea-splash-rec {
   display: inline-flex;
   align-items: center;
   gap: 7px;
-  color: rgba(245, 245, 247, 0.82);
+  color: rgba(245, 245, 247, 0.84);
   font-family: var(--font-ea-body);
-  font-size: clamp(10px, min(2.9vw, 2svh), 13px);
+  font-size: clamp(10px, min(2.9vw, 1.9svh), 13px);
   font-weight: 500;
   font-style: normal;
   letter-spacing: 0.14em;
@@ -3792,7 +3758,7 @@ const HERO_CSS = `
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  padding: clamp(5px, 0.9svh, 8px) clamp(16px, 3.8vw, 30px) clamp(5px, 0.9svh, 8px) clamp(22px, 4.6vw, 38px);
+  padding: clamp(5px, 0.85svh, 8px) clamp(15px, 3.6vw, 28px) clamp(5px, 0.85svh, 8px) clamp(20px, 4.4vw, 35px);
   margin-right: 4px;
   will-change: transform, opacity;
 }
@@ -3825,7 +3791,7 @@ const HERO_CSS = `
   font-family: var(--font-ea-hero-last);
   font-weight: 800;
   font-style: italic;
-  font-size: clamp(20px, min(6.2vw, 5.4svh), 46px);
+  font-size: clamp(19px, min(5.8vw, 5svh), 42px);
   line-height: 1;
   letter-spacing: 0.04em;
   white-space: nowrap;
@@ -3840,24 +3806,18 @@ const HERO_CSS = `
   transform: translateY(-0.02em);
 }
 .ea-splash-last-tuck { margin-right: -0.04em; }
-.ea-splash-sparks {
-  position: absolute;
-  top: clamp(-14px, -2vw, -6px);
-  right: clamp(-26px, -4vw, -16px);
-  width: clamp(22px, 4.4vw, 38px);
-  height: clamp(26px, 5.2vw, 46px);
-  pointer-events: none;
-  will-change: transform, opacity;
-}
+
 .ea-splash-bottom {
   position: relative;
-  z-index: 3;
+  z-index: 4;
+  margin-top: auto;
   display: flex;
   align-items: flex-end;
   justify-content: space-between;
   gap: 14px;
   padding: 0 28px 26px;
   pointer-events: none;
+  transition: opacity 0.12s ease-out;
 }
 .ea-splash-hint {
   color: rgba(245, 245, 247, 0.54);
@@ -3921,6 +3881,7 @@ const HERO_CSS = `
   animation: ea-crest-spin 1.8s linear infinite;
   will-change: transform;
 }
+
 @media (min-width: 640px) {
   .ea-splash-vf {
     inset:
@@ -3932,9 +3893,46 @@ const HERO_CSS = `
   .ea-splash-corner { width: 18px; height: 18px; }
   .ea-splash-top { padding: 38px 46px 0; }
   .ea-splash-bottom { padding: 0 46px 38px; }
+  .ea-splash-overlay { width: min(84vw, 680px); }
   .ea-splash-kicker, .ea-splash-cam, .ea-splash-hint, .ea-splash-status-label { font-size: 10.5px; }
   .ea-splash-crest { width: 32px; height: 32px; }
   .ea-splash-crest-star { width: 20px; height: 20px; }
+}
+@media (min-width: 900px) {
+  .ea-splash-overlay { width: min(84vw, 1020px); }
+  .ea-splash-meta-top { justify-content: flex-start; }
+  .ea-splash.is-slit .ea-splash-eye-wrap { transform: translate3d(-3vw, 0, 0) scale(1); }
+  .ea-splash-sfx {
+    display: block;
+    position: absolute;
+    top: 50%;
+    right: clamp(4px, 2vw, 24px);
+    height: calc(var(--ea-slit) * 0.86);
+    aspect-ratio: 140 / 168;
+    margin-top: calc(var(--ea-slit) * -0.43);
+  }
+}
+
+/* Exit state placed after .is-slit & breakpoints so the torn blades always rip cleanly open */
+.ea-splash.is-opening .ea-splash-vf,
+.ea-splash.is-opening .ea-splash-top,
+.ea-splash.is-opening .ea-splash-bottom,
+.ea-splash.is-opening .ea-splash-slit {
+  opacity: 0;
+  transition: opacity 0.14s ease-out;
+}
+.ea-splash.is-opening .ea-splash-overlay-wrap {
+  opacity: 0;
+  transform: scale(1.04);
+}
+.ea-splash.is-opening .ea-splash-tear { opacity: 1; }
+.ea-splash.is-opening .ea-splash-blade-top {
+  transform: translate3d(0, -118%, 0);
+  transition: transform 0.42s cubic-bezier(0.76, 0, 0.24, 1) 0.04s;
+}
+.ea-splash.is-opening .ea-splash-blade-bottom {
+  transform: translate3d(0, 118%, 0);
+  transition: transform 0.42s cubic-bezier(0.76, 0, 0.24, 1) 0.04s;
 }
 @media (prefers-reduced-motion: reduce) {
   .ea-splash { display: none; }
@@ -3987,7 +3985,6 @@ export function TaeohHero({
   discs = [],
   discCard = { href: '#songs', open: 'Open', close: 'Close and show next release', folio: '01' },
   letter,
-  socialLinks = [],
   onSelectSongFilter,
   onNavigate,
   onOpenAdmin,
@@ -4008,7 +4005,6 @@ export function TaeohHero({
     DISCS: discs,
     DISC_CARD: discCard,
     LETTER: letter ?? EMPTY_LETTER,
-    SOCIAL_LINKS: socialLinks,
     MOTION: DEFAULT_MOTION,
     SPLASH: DEFAULT_SPLASH,
     REDUCED: reducedMotion,

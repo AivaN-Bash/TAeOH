@@ -587,11 +587,6 @@ export function App() {
                 counter: 'Note',
                 messages: [siteCopy.letterMessage1, siteCopy.letterMessage2, siteCopy.letterMessage3],
               }}
-              socialLinks={[
-                { label: 'YouTube', href: 'https://www.youtube.com/c/TAeOH' },
-                { label: 'Songs', href: '/songs' },
-                { label: 'Merch', href: '/merch' },
-              ]}
               onSelectSongFilter={setSongFilter}
               onNavigate={navigate}
               onOpenAdmin={() => setAdminOpen(true)}
