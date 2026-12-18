@@ -27,6 +27,7 @@ import {
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { TaeohSignature } from '@/components/TaeohSignature'
+import { getBangkokTodayKey } from '@/data/siteCopy'
 import { encodeTransparentCanvasSafe } from '@/lib/imageUtils'
 
 /* ------------------------------ Props ------------------------------ */
@@ -1832,6 +1833,7 @@ const HeroStage = () => {
 
   const cardRolePrimary = (INTRO.roles[1] ?? 'VOCALIST').trim()
   const chekiLabel = NAV_STATUS.detail.replace(/\s+ARCHIVE$/i, '').trim() || 'STARLIGHT'
+  const chekiDate = getBangkokTodayKey().replace(/-/g, '.')
 
   return (
     <section
@@ -2034,7 +2036,7 @@ const HeroStage = () => {
                   <div aria-hidden className="ea-cheki-scrim">
                     <div className="ea-cheki-date">
                       <span className="ea-cheki-date-line">
-                        <span>テオ · 03.06</span>
+                        <span>{`テオ · ${chekiDate}`}</span>
                         <span className="ea-cheki-date-role">{` · ${cardRolePrimary}`}</span>
                       </span>
                       <span className="ea-cheki-date-rule" />
@@ -2496,7 +2498,7 @@ const HERO_CSS = `
 }
 .ea-cheki-vf {
   position: absolute;
-  inset: 3.4cqw;
+  inset: 2.8cqw;
 }
 .ea-cheki-corner {
   position: absolute;
@@ -2527,7 +2529,7 @@ const HERO_CSS = `
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 1.5cqw 2cqw 0;
+  padding: 1.8cqw 2.6cqw 0;
   color: rgba(255, 255, 255, 0.84);
   font-family: var(--font-ea-mono);
   font-size: clamp(7px, 2cqw, 9px);
@@ -2544,7 +2546,7 @@ const HERO_CSS = `
   z-index: 5;
   display: flex;
   align-items: flex-end;
-  padding: 0 4.5cqw 3.2cqw;
+  padding: 0 5.6cqw 4.8cqw;
   background: linear-gradient(
     to bottom,
     rgba(22, 21, 26, 0) 0%,
@@ -2560,11 +2562,12 @@ const HERO_CSS = `
   align-items: center;
   color: rgba(240, 216, 154, 0.9);
   font-family: var(--font-ea-mono);
-  font-size: clamp(8px, 2.25cqw, 10px);
+  font-size: clamp(7.5px, 2.1cqw, 9.5px);
   font-weight: 500;
-  letter-spacing: 0.12em;
+  letter-spacing: 0.08em;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
+  text-shadow: 0 1px 4px rgba(10, 8, 16, 0.78);
 }
 .ea-cheki-date-role, .ea-cheki-date-rule { display: none; text-transform: uppercase; }
 .ea-cheki-frame {
@@ -2650,8 +2653,8 @@ const HERO_CSS = `
 }
 .ea-name-last {
   position: absolute;
-  bottom: 21.8cqw;
-  right: 7.2cqw;
+  bottom: 23.2cqw;
+  right: 7.8cqw;
   z-index: 6;
   display: flex;
   align-items: center;
@@ -2660,7 +2663,7 @@ const HERO_CSS = `
   font-family: var(--font-ea-hero-last);
   font-weight: 800;
   font-style: italic;
-  font-size: 14.8cqw;
+  font-size: 14.6cqw;
   line-height: 0.88;
   letter-spacing: 0.03em;
   padding-right: 0.24em;
@@ -2771,7 +2774,7 @@ const HERO_CSS = `
     font-size: clamp(9px, 1.3cqw, 11px);
   }
   .ea-cheki-date-role { display: inline; color: rgba(242, 236, 252, 0.9); }
-  .ea-cheki-date-rule { display: block; width: 26cqw; height: 1px; background: rgba(255, 255, 255, 0.5); }
+  .ea-cheki-date-rule { display: block; width: 29cqw; height: 1px; background: rgba(255, 255, 255, 0.5); }
   .ea-cheki-chin { height: 10.5cqw; padding-inline: 3.2cqw; }
   .ea-cheki-sig { width: 19cqw; max-width: 185px; }
   .ea-cheki-imprint { gap: 0.35cqw; }
