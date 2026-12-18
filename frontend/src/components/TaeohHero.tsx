@@ -567,15 +567,15 @@ const StarMark = ({ className }: { className?: string }) => (
   </svg>
 )
 
-const TEO_KATAKANA_PATH =
-  'M47.6 47.8L112 43.8L108.6 58L44.2 61.8ZM112.6 60.6L109 75.7L95.8 76.5L85.9 87.8L74 96.5L59.1 102.6L41 106.5L39.3 97.5L36.1 88.8L48.2 87.6L58.4 85.4L66.7 82.2L73.5 77.8L35.5 80.1L39.1 65ZM83.5 124.3L79.3 142.2L73.5 142.6L68 165.8L66.1 171.1L63.3 174.7L59.3 177.4L53.3 179.1L44.8 180.4L32.7 181.5L32.9 174L32.1 167.9L18.9 176L4.5 183.4L3.2 173L-0.2 163.4L10.8 160.2L20 156.2L36.3 144.7L7 146.4L11.3 128.8L57.4 126L58.4 121.3L79.1 120.1L77.8 124.7ZM41.7 144.5L51.2 151.7L53.1 143.7ZM37.2 164.3L42.5 164.3L46.3 163.4L48.5 161.3L49.9 157L51 152.6L44.8 158.3L37.2 164.3Z'
+const SNAP_SFX_PATH =
+  'M31.3 112.9L22.2 112.5L16.8 109.2L14.7 102.6L15.8 92.6L17.5 84.9L33.1 83.1L31 92.9L30.8 97.1L33.4 98.3L36.8 96.8L38.5 92.6L39 86.6L37.6 82.2L33.8 77.5L28.2 71.6L24 64.2L24 55.3L27.1 46.4L32 39.4L38.7 34.8L46.9 32.6L55.8 33.1L61.1 36.8L62.8 43.6L61.6 53.7L45.7 55.5L46.7 50.1L46.4 47.8L44.1 47.1L41.1 48.5L39.7 51.3L39.7 54.8L42.4 58.8L49.5 66.5L53.4 71.6L55.5 77.9L55.7 82.1L55 87.1L51.6 97.1L46.9 105L40.3 110.4L31.3 112.9ZM55.1 109.6L72.5 30.5L88.7 28.7L87.7 65.8L96.1 27.8L111.3 26.3L93.8 105.2L78.4 106.9L79.3 68.2L70.5 107.8ZM98.7 104.7L123.7 24.9L150.5 21.9L140.7 100.1L125.7 101.7L127.4 89.1L118 90.1L114.1 103.1ZM121.8 77.4L129 76.6L134.4 36.8L133.7 36.9ZM145.6 99.6L162.9 20.5L183.8 18.2L189.5 18.4L193.6 20L196 23.1L197.2 27.7L197.2 33.4L196.2 40.4L192 53L189 57.9L185.2 61.8L180.4 64.6L174.5 65.8L168 66.5L161.2 97.8ZM171.2 52.3L172 52.3L175.7 51.3L178 49.2L180.6 41.8L181.1 35L179.9 33.3L177.1 33.1L175.4 33.3ZM195.8 73L205.3 15.9L221.4 14L205.6 71.9ZM188 94.8L190.9 81.6L207 79.8L204.1 93.1Z'
 
 const TORN_TOP_WHITE =
-  'M0 0H1200V18L1162 20L1144 13L1128 24L1096 22L1068 17L1052 29L1038 19L1012 16L964 19L938 12L918 28L902 18L874 21L824 15L796 24L782 14L758 19L712 16L678 27L664 15L642 33L626 19L592 17L546 22L518 12L498 29L482 18L448 20L398 14L366 25L348 16L312 19L268 15L242 31L226 18L192 21L148 14L118 26L98 17L58 20L26 15L0 21Z'
+  'M0 6H1200V18L1162 20L1144 13L1128 24L1096 22L1068 17L1052 29L1038 19L1012 16L964 19L938 12L918 28L902 18L874 21L824 15L796 24L782 14L758 19L712 16L678 27L664 15L642 33L626 19L592 17L546 22L518 12L498 29L482 18L448 20L398 14L366 25L348 16L312 19L268 15L242 31L226 18L192 21L148 14L118 26L98 17L58 20L26 15L0 21Z'
 const TORN_TOP_INK =
   'M0 0H1200V13L1160 16L1144 9L1126 17L1094 17L1068 12L1052 20L1036 14L1010 12L964 15L938 8L918 19L900 13L872 16L824 11L796 17L782 10L758 14L712 12L678 19L664 10L642 22L624 14L592 13L546 17L518 8L498 20L480 13L448 15L398 10L366 18L348 11L312 14L268 11L242 21L224 13L192 16L148 10L118 18L98 12L58 15L26 11L0 15Z'
 const TORN_BOT_WHITE =
-  'M0 40H1200V21L1170 25L1140 14L1118 22L1076 19L1044 26L1016 11L998 21L956 18L912 24L884 15L862 23L818 19L776 25L752 9L734 21L696 18L648 23L614 14L592 22L548 19L504 26L478 10L460 21L422 18L374 24L344 15L322 22L278 19L236 25L208 12L188 21L148 18L104 24L74 14L48 22L18 19L0 23Z'
+  'M0 34H1200V21L1170 25L1140 14L1118 22L1076 19L1044 26L1016 11L998 21L956 18L912 24L884 15L862 23L818 19L776 25L752 9L734 21L696 18L648 23L614 14L592 22L548 19L504 26L478 10L460 21L422 18L374 24L344 15L322 22L278 19L236 25L208 12L188 21L148 18L104 24L74 14L48 22L18 19L0 23Z'
 const TORN_BOT_INK =
   'M0 40H1200V26L1170 29L1140 21L1118 27L1076 24L1044 30L1016 19L998 26L956 23L912 28L884 22L862 28L818 24L776 29L752 18L734 26L696 23L648 27L614 21L592 27L548 24L504 30L478 19L460 26L422 23L374 28L344 22L322 27L278 24L236 29L208 20L188 26L148 23L104 28L74 21L48 27L18 24L0 28Z'
 
@@ -664,9 +664,6 @@ const InkSplash = ({ onOpen }: { onOpen: () => void }) => {
 
   const firstUpper = NAME.first.toUpperCase()
   const lastUpper = NAME.last.toUpperCase()
-  const lead = lastUpper.slice(0, 1)
-  const rest = lastUpper.slice(1)
-  const tuck = /^[VTWY]$/.test(lead)
   const kicker = NAV_STATUS.detail.trim() || 'STARLIGHT ARCHIVE'
   const archiveShort = kicker.replace(/\s+ARCHIVE$/i, '').trim() || 'STARLIGHT'
 
@@ -758,23 +755,32 @@ const InkSplash = ({ onOpen }: { onOpen: () => void }) => {
             </div>
           </div>
 
-          {/* Bold stylized テオ comic katakana SFX in the open right lavender wing (desktop/wide tablet only) */}
+          {/* Bold "SNAP!" camera-shutter comic SFX in the open right lavender wing (desktop/wide tablet only) */}
           <m.div
             className="ea-splash-sfx"
-            initial={{ opacity: 0, x: 24, scale: 0.86 }}
+            initial={{ opacity: 0, x: 26, scale: 0.84 }}
             animate={slit ? { opacity: 1, x: 0, scale: 1 } : undefined}
             transition={{ delay: SPLASH.drawAt + 0.08, duration: 0.26, ease: EASE }}
           >
-            <svg viewBox="-14 30 140 168" className="h-full w-full overflow-visible">
+            <svg viewBox="0 0 242 133" className="h-full w-full overflow-visible">
               <path
-                d={TEO_KATAKANA_PATH}
-                fill="none"
+                d={SNAP_SFX_PATH}
+                transform="translate(5 6)"
+                fill="#16151a"
                 stroke="#16151a"
-                strokeWidth="15"
+                strokeWidth="16"
                 strokeLinejoin="round"
                 fillRule="evenodd"
               />
-              <path d={TEO_KATAKANA_PATH} fill="#f5f5f7" fillRule="evenodd" />
+              <path
+                d={SNAP_SFX_PATH}
+                fill="none"
+                stroke="#16151a"
+                strokeWidth="16"
+                strokeLinejoin="round"
+                fillRule="evenodd"
+              />
+              <path d={SNAP_SFX_PATH} fill="#f5f5f7" fillRule="evenodd" />
             </svg>
           </m.div>
 
@@ -787,7 +793,7 @@ const InkSplash = ({ onOpen }: { onOpen: () => void }) => {
             >
               <span className="ea-splash-rec-dot" />
               <span className="hidden sm:inline">{`FRAME 05 · ${archiveShort}`}</span>
-              <span className="sm:hidden">テオ · 05</span>
+              <span className="sm:hidden">FRAME 05</span>
             </m.span>
 
             <m.div
@@ -796,10 +802,7 @@ const InkSplash = ({ onOpen }: { onOpen: () => void }) => {
               animate={slit ? { opacity: 1, x: 0, scale: 1 } : undefined}
               transition={{ delay: SPLASH.drawAt + 0.06, duration: 0.28, ease: EASE }}
             >
-              <span className="ea-splash-last">
-                <span className={cn('ea-splash-last-lead', tuck && 'ea-splash-last-tuck')}>{lead}</span>
-                <span>{rest}</span>
-              </span>
+              <span className="ea-splash-last">{lastUpper}</span>
             </m.div>
           </div>
         </div>
@@ -3758,7 +3761,7 @@ const HERO_CSS = `
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  padding: clamp(5px, 0.85svh, 8px) clamp(15px, 3.6vw, 28px) clamp(5px, 0.85svh, 8px) clamp(20px, 4.4vw, 35px);
+  padding: clamp(6px, 0.9svh, 9px) clamp(18px, 3.6vw, 30px) clamp(6px, 0.9svh, 9px) clamp(20px, 3.8vw, 32px);
   margin-right: 4px;
   will-change: transform, opacity;
 }
@@ -3785,27 +3788,16 @@ const HERO_CSS = `
 .ea-splash-last {
   position: relative;
   z-index: 1;
-  display: inline-flex;
-  align-items: center;
+  display: block;
   color: #16151a;
   font-family: var(--font-ea-hero-last);
   font-weight: 800;
   font-style: italic;
-  font-size: clamp(19px, min(5.8vw, 5svh), 42px);
-  line-height: 1;
-  letter-spacing: 0.04em;
+  font-size: clamp(20px, min(6vw, 5.2svh), 44px);
+  line-height: 0.96;
+  letter-spacing: 0.06em;
   white-space: nowrap;
 }
-.ea-splash-last-lead {
-  display: inline-block;
-  color: #16151a;
-  font-family: var(--font-ea-hero-first);
-  font-weight: 900;
-  font-style: normal;
-  font-size: 0.94em;
-  transform: translateY(-0.02em);
-}
-.ea-splash-last-tuck { margin-right: -0.04em; }
 
 .ea-splash-bottom {
   position: relative;
@@ -3899,17 +3891,19 @@ const HERO_CSS = `
   .ea-splash-crest-star { width: 20px; height: 20px; }
 }
 @media (min-width: 900px) {
-  .ea-splash-overlay { width: min(84vw, 1020px); }
+  .ea-splash-overlay { width: min(88vw, 1280px); }
   .ea-splash-meta-top { justify-content: flex-start; }
   .ea-splash.is-slit .ea-splash-eye-wrap { transform: translate3d(-3vw, 0, 0) scale(1); }
+}
+@media (min-width: 960px) {
   .ea-splash-sfx {
     display: block;
     position: absolute;
     top: 50%;
-    right: clamp(4px, 2vw, 24px);
-    height: calc(var(--ea-slit) * 0.86);
-    aspect-ratio: 140 / 168;
-    margin-top: calc(var(--ea-slit) * -0.43);
+    right: clamp(-6px, 0.8vw, 14px);
+    width: clamp(138px, 16vw, 240px);
+    aspect-ratio: 242 / 133;
+    margin-top: calc(clamp(138px, 16vw, 240px) * -0.275);
   }
 }
 
