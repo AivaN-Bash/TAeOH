@@ -170,13 +170,13 @@ const DEFAULT_MOTION: TaeohMotion = {
 }
 
 const DEFAULT_SPLASH: TaeohSplash = {
-  drawAt: 0.08,
-  drawDuration: 0.65,
-  floodAt: 0.6,
-  floodDuration: 0.55,
-  openAt: 1.2,
-  openDuration: 0.75,
-  fontTimeout: 1.0,
+  drawAt: 0.04,
+  drawDuration: 0.56,
+  floodAt: 0.08,
+  floodDuration: 0.9,
+  openAt: 0.92,
+  openDuration: 0.56,
+  fontTimeout: 0.42,
 }
 
 const MEDIA = {
@@ -555,164 +555,208 @@ const InkCursor = () => {
 }
 
 const SWEEP_EASE = [0.76, 0, 0.24, 1] as const
-const FLOOD = { fromRadius: 70, toRadius: 760 }
+let hasSplashPlayed = false
+
+const clearBootingClass = () => {
+  if (typeof document !== 'undefined') {
+    document.documentElement.classList.remove('ea-booting')
+  }
+}
+
+const StarMark = ({ className }: { className?: string }) => (
+  <svg viewBox="0 0 12 12" aria-hidden className={className} fill="currentColor">
+    <path d="M6 0L7.45 4.55L12 6L7.45 7.45L6 12L4.55 7.45L0 6L4.55 4.55Z" />
+  </svg>
+)
 
 const InkSplash = ({ onOpen }: { onOpen: () => void }) => {
-  const { INTRO, NAME, SPLASH } = useHeroCtx()
-  const [tracing, setTracing] = useState(false)
+  const { INTRO, NAME, NAV_STATUS, SPLASH } = useHeroCtx()
+  const [ready, setReady] = useState(false)
+  const [opening, setOpening] = useState(false)
   const [done, setDone] = useState(false)
   const openedRef = useRef(false)
-
-  const clipId = useId()
-  const wipeId = useId()
-  const hole = useMotionValue(0)
-  const holeEdge = useTransform(hole, value => value - 1)
-  const maskImage = useMotionTemplate`radial-gradient(circle ${hole}px at 50% 50%, transparent ${holeEdge}px, #000 ${hole}px)`
+  const doneTimerRef = useRef<number | null>(null)
 
   const open = useCallback(() => {
     if (openedRef.current) return
     openedRef.current = true
+    hasSplashPlayed = true
+    clearBootingClass()
+    setOpening(true)
     onOpen()
-    const radius = Math.hypot(window.innerWidth, window.innerHeight) / 2 + 24
-    animate(hole, radius, { duration: SPLASH.openDuration, ease: SWEEP_EASE }).then(() => setDone(true))
-  }, [hole, onOpen, SPLASH.openDuration])
+    doneTimerRef.current = window.setTimeout(() => setDone(true), Math.round((SPLASH.openDuration + 0.16) * 1000))
+  }, [onOpen, SPLASH.openDuration])
 
   useEffect(() => {
     let active = true
+    const sampleFirst = NAME.first.toUpperCase() || 'TAEOH'
+    const sampleLast = NAME.last.toUpperCase() || 'VTUBER'
+    const fontLoad =
+      typeof document !== 'undefined' && typeof document.fonts?.load === 'function'
+        ? Promise.allSettled([
+            document.fonts.load('900 48px "Cinzel"', sampleFirst),
+            document.fonts.load('italic 800 48px "Barlow Condensed"', sampleLast),
+          ])
+        : Promise.resolve()
     const timeout = new Promise(resolve => window.setTimeout(resolve, SPLASH.fontTimeout * 1000))
-    Promise.race([document.fonts.ready, timeout]).then(() => {
-      if (active) setTracing(true)
+    Promise.race([fontLoad, timeout]).then(() => {
+      if (active) setReady(true)
     })
     return () => {
       active = false
     }
-  }, [SPLASH.fontTimeout])
+  }, [NAME.first, NAME.last, SPLASH.fontTimeout])
 
   useEffect(() => {
-    if (!tracing) return
+    if (!ready) return
     const timer = window.setTimeout(open, SPLASH.openAt * 1000)
     return () => window.clearTimeout(timer)
-  }, [tracing, open, SPLASH.openAt])
+  }, [ready, open, SPLASH.openAt])
 
   useEffect(() => {
-    if (done) return
-    const root = document.documentElement
-    const previous = root.style.overflow
-    root.style.overflow = 'hidden'
     window.addEventListener('keydown', open)
     return () => {
-      root.style.overflow = previous
       window.removeEventListener('keydown', open)
+      clearBootingClass()
+      if (doneTimerRef.current !== null) {
+        window.clearTimeout(doneTimerRef.current)
+      }
     }
-  }, [done, open])
+  }, [open])
 
   if (done) return null
+
+  const firstUpper = NAME.first.toUpperCase()
+  const lastUpper = NAME.last.toUpperCase()
+  const lead = lastUpper.slice(0, 1)
+  const rest = lastUpper.slice(1)
+  const tuck = /^[VTWY]$/.test(lead)
+  const kicker = NAV_STATUS.detail.trim() || 'STARLIGHT ARCHIVE'
 
   return (
     <m.div
       aria-hidden
-      className="ea-splash bg-ea-ink fixed top-0 left-0 z-50 flex h-svh w-full flex-col"
-      style={{ maskImage, WebkitMaskImage: maskImage }}
+      className={cn('ea-splash', opening && 'is-opening')}
+      initial={false}
+      animate={opening ? { y: '-102%' } : { y: '0%' }}
+      transition={opening ? { duration: SPLASH.openDuration, delay: 0.05, ease: SWEEP_EASE } : { duration: 0 }}
       onPointerDown={open}
     >
-      <div className="ea-wrap flex h-19 shrink-0 items-center justify-center sm:justify-between">
+      <div className="ea-splash-frame">
+        <span className="ea-splash-corner ea-splash-corner-tl" />
+        <span className="ea-splash-corner ea-splash-corner-tr" />
+        <span className="ea-splash-corner ea-splash-corner-bl" />
+        <span className="ea-splash-corner ea-splash-corner-br" />
+      </div>
+
+      <div className="ea-splash-top">
         <m.p
-          className="text-ea-page/70 flex gap-[0.6em] text-[10px] font-medium tracking-[0.18em] uppercase sm:text-[11px] sm:tracking-[0.2em]"
+          className="ea-splash-roles"
           initial={{ opacity: 0 }}
-          animate={tracing ? { opacity: 1 } : undefined}
-          transition={{ delay: 0.15, duration: 0.7 }}
+          animate={{ opacity: opening ? 0 : 1 }}
+          transition={opening ? { duration: 0.2 } : { duration: 0.45, ease: EASE }}
         >
           {INTRO.roles.map((role, index) => (
-            <Fragment key={role}>
+            <Fragment key={`${index}-${role}`}>
               {index > 0 && <span className="text-ea-accent">/</span>}
               <span>{role}</span>
             </Fragment>
           ))}
         </m.p>
-        <span className="hidden text-[11px] font-medium tracking-[0.16em] text-[#f5f5f7]/50 uppercase sm:inline">
-          Click or press any key
-        </span>
+        <span className="ea-splash-hint hidden sm:inline">Click or press any key</span>
       </div>
 
-      <div className="pointer-events-none absolute inset-0 flex items-center justify-center px-5">
-        <svg viewBox="0 0 1280 460" className="ea-splash-name">
-          <defs>
-            <clipPath id={wipeId}>
-              <m.rect
-                x={-80}
-                y={-60}
-                width={1440}
-                height={580}
-                style={{ originX: 0 }}
-                initial={{ scaleX: 0 }}
-                animate={tracing ? { scaleX: 1 } : undefined}
-                transition={{ delay: SPLASH.drawAt, duration: SPLASH.drawDuration, ease: EASE }}
-              />
-            </clipPath>
-            <clipPath id={clipId}>
-              <m.circle
-                cx={0}
-                cy={235}
-                r={FLOOD.fromRadius}
-                initial={{ x: -260, scale: 1 }}
-                animate={tracing ? { x: 640, scale: (FLOOD.toRadius * 1.2) / FLOOD.fromRadius } : undefined}
-                transition={{ delay: SPLASH.floodAt, duration: SPLASH.floodDuration, ease: SWEEP_EASE }}
-              />
-            </clipPath>
-          </defs>
+      <m.div
+        className="ea-splash-center"
+        initial={false}
+        animate={opening ? { opacity: 0, y: -20, scale: 0.97 } : { opacity: 1, y: 0, scale: 1 }}
+        transition={{ duration: 0.3, ease: EASE }}
+      >
+        <m.span
+          className="ea-splash-kicker"
+          initial={{ opacity: 0, y: 8 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.45, ease: EASE }}
+        >
+          <StarMark className="h-2.5 w-2.5 shrink-0 text-[#cbb3f2]" />
+          <span>{kicker}</span>
+        </m.span>
 
-          {(() => {
-            const lastUpper = NAME.last.toUpperCase()
-            const lead = lastUpper.slice(0, 1)
-            const rest = lastUpper.slice(1)
-            const tuck = /^[VTWY]$/.test(lead) ? '-0.06em' : undefined
-            const renderLines = () => (
-              <>
-                <text x={640} y={210} fontSize={196} letterSpacing="0.045em" fill="var(--color-ea-accent)" className="ea-splash-first">
-                  {NAME.first.toUpperCase()}
-                </text>
-                <text x={640} y={386} fontSize={164} letterSpacing="0.03em" fill="var(--color-ea-page)" className="ea-splash-last">
-                  <tspan className="ea-splash-first" fill="var(--color-ea-accent)" letterSpacing={tuck}>
-                    {lead}
-                  </tspan>
-                  {rest}
-                </text>
-              </>
-            )
-            return (
-              <>
-                <g clipPath={`url(#${wipeId})`} filter="url(#ea-ink-outline)" textAnchor="middle">
-                  {renderLines()}
-                </g>
-                <g clipPath={`url(#${clipId})`} textAnchor="middle">
-                  {renderLines()}
-                </g>
-              </>
-            )
-          })()}
-        </svg>
-      </div>
+        <div className="ea-splash-mask">
+          <m.span
+            className="ea-splash-first"
+            initial={{ opacity: 0, y: '106%' }}
+            animate={ready ? { opacity: 1, y: '0%' } : undefined}
+            transition={{ delay: SPLASH.drawAt, duration: SPLASH.drawDuration, ease: EASE }}
+          >
+            {firstUpper}
+          </m.span>
+        </div>
 
-      {/* Mobile-friendly bottom hint */}
-      <div className="pointer-events-none mt-auto pb-8 text-center sm:hidden">
-        <span className="text-[11px] font-medium tracking-[0.18em] text-[#f5f5f7]/45 uppercase">
-          Tap anywhere to skip
-        </span>
+        <div className="ea-splash-subrow">
+          <m.span
+            className="ea-splash-rule"
+            style={{ transformOrigin: 'right center' }}
+            initial={{ scaleX: 0, opacity: 0 }}
+            animate={ready ? { scaleX: 1, opacity: 1 } : undefined}
+            transition={{ delay: SPLASH.drawAt + 0.14, duration: 0.48, ease: EASE }}
+          />
+          <div className="ea-splash-mask">
+            <m.span
+              className="ea-splash-last"
+              initial={{ opacity: 0, y: '108%' }}
+              animate={ready ? { opacity: 1, y: '0%' } : undefined}
+              transition={{ delay: SPLASH.drawAt + 0.075, duration: SPLASH.drawDuration, ease: EASE }}
+            >
+              <span className={cn('ea-splash-last-lead', tuck && 'ea-splash-last-tuck')}>{lead}</span>
+              <span>{rest}</span>
+            </m.span>
+          </div>
+          <m.span
+            className="ea-splash-rule"
+            style={{ transformOrigin: 'left center' }}
+            initial={{ scaleX: 0, opacity: 0 }}
+            animate={ready ? { scaleX: 1, opacity: 1 } : undefined}
+            transition={{ delay: SPLASH.drawAt + 0.14, duration: 0.48, ease: EASE }}
+          />
+        </div>
+
+        <div className="ea-splash-rail">
+          <m.span
+            className="ea-splash-rail-fill"
+            initial={{ scaleX: 0.08 }}
+            animate={{ scaleX: opening ? 1 : ready ? 0.92 : 0.42 }}
+            transition={
+              opening
+                ? { duration: 0.2, ease: EASE }
+                : ready
+                  ? { duration: SPLASH.openAt, ease: [0.22, 1, 0.36, 1] }
+                  : { duration: SPLASH.fontTimeout + 0.15, ease: 'easeOut' }
+            }
+          />
+        </div>
+      </m.div>
+
+      <div className="ea-splash-bottom sm:hidden">
+        <span className="ea-splash-hint">Tap anywhere to skip</span>
       </div>
     </m.div>
   )
 }
 
 const WRITTEN = {
-  hidden: { opacity: 0, transform: 'translateY(0.45em)', clipPath: 'inset(0% 0% 100% 0%)' },
-  shown: { opacity: 1, transform: 'translateY(0em)', clipPath: 'inset(-20% -5% -35% -5%)' },
+  hidden: { opacity: 0, y: 14 },
+  shown: { opacity: 1, y: 0 },
 }
 
-const VtuberIntro = () => {
+const VtuberIntro = ({ compact }: { compact: boolean }) => {
   const { INTRO, MOTION, isAdminLoggedIn, editMode, onEditSection } = useHeroCtx()
   const reduceMotion = useReduce()
   const started = useIntroStarted()
-  const start = MOTION.delays.intro
+  const start = compact ? 0.16 : MOTION.delays.intro
+  const headlineLines = INTRO.headline.filter(line => line.trim().length > 0)
+  const trimmedDesc = INTRO.description.trim()
+  const bilingualMatch = trimmedDesc.match(/^([\u0E00-\u0E7F][^\n]*?[?？])\s+([A-Za-z].+)$/s)
 
   return (
     <div className="ea-intro">
@@ -720,74 +764,96 @@ const VtuberIntro = () => {
         <button
           type="button"
           onClick={() => onEditSection('hero')}
-          className="mb-2.5 inline-flex items-center gap-1.5 rounded-full border border-[#a288c7] bg-white/95 px-2.5 py-1 text-[10.5px] font-semibold text-[#6f5894] shadow-sm transition hover:bg-[#a288c7] hover:text-white"
+          className="ea-intro-edit-btn mb-2.5 inline-flex items-center gap-1.5 rounded-full border border-[#a288c7] bg-white/95 px-2.5 py-1 text-[10.5px] font-semibold text-[#6f5894] not-italic shadow-sm transition hover:bg-[#a288c7] hover:text-white"
         >
           <PencilIcon className="h-3 w-3" />
           Edit Hero
         </button>
       )}
       <m.p
-        className="ea-intro-roles text-ea-ink font-semibold uppercase"
+        className="ea-intro-roles"
         initial={WRITTEN.hidden}
         animate={started ? WRITTEN.shown : undefined}
-        transition={reveal(reduceMotion, start, 0.9)}
+        transition={reveal(reduceMotion, start, compact ? 0.65 : 0.85)}
       >
         {INTRO.roles.map((role, index) => (
-          <Fragment key={role}>
+          <Fragment key={`${index}-${role}`}>
             {index > 0 && (
-              <span aria-hidden className="text-ea-accent">
+              <span aria-hidden className="ea-intro-role-sep">
                 /
               </span>
             )}
-            <span>{role}</span>
+            {index === 0 ? (
+              <span className="inline-flex items-center gap-[0.55em]">
+                <StarMark className="ea-intro-star" />
+                <span>{role}</span>
+              </span>
+            ) : (
+              <span>{role}</span>
+            )}
           </Fragment>
         ))}
       </m.p>
 
-      <p className="ea-intro-headline text-ea-ink font-medium">
-        {INTRO.headline.map((line, index) => (
+      <p className="ea-intro-headline">
+        {headlineLines.map((line, index) => (
           <m.span
-            key={line}
-            className="block"
+            key={`${index}-${line}`}
+            className={cn('block', index === 0 ? 'ea-intro-headline-main' : 'ea-intro-headline-accent')}
             initial={WRITTEN.hidden}
             animate={started ? WRITTEN.shown : undefined}
-            transition={reveal(reduceMotion, start + 0.1 + index * 0.09, 1)}
+            transition={reveal(reduceMotion, start + 0.08 + index * 0.08, compact ? 0.72 : 0.92)}
           >
             {line}
           </m.span>
         ))}
       </p>
 
-      <m.hr
-        className="ea-intro-rule bg-ea-accent origin-left border-0"
-        initial={{ transform: 'scaleX(0)' }}
-        animate={started ? { transform: 'scaleX(1)' } : undefined}
-        transition={reveal(reduceMotion, start + 0.45, 0.9)}
-      />
+      <div aria-hidden className="ea-intro-divider">
+        <m.span
+          className="inline-flex"
+          initial={{ opacity: 0, scale: 0.4, rotate: -45 }}
+          animate={started ? { opacity: 1, scale: 1, rotate: 0 } : undefined}
+          transition={reveal(reduceMotion, start + 0.24, 0.55)}
+        >
+          <StarMark className="ea-intro-divider-star" />
+        </m.span>
+        <m.span
+          className="ea-intro-rule"
+          initial={{ scaleX: 0 }}
+          animate={started ? { scaleX: 1 } : undefined}
+          transition={reveal(reduceMotion, start + 0.28, compact ? 0.68 : 0.88)}
+        />
+      </div>
 
       <m.p
-        className="ea-intro-description text-ea-muted font-normal"
-        initial={{ opacity: 0, transform: 'translateY(10px)' }}
-        animate={started ? { opacity: 1, transform: 'translateY(0px)' } : undefined}
-        transition={reveal(reduceMotion, start + 0.55, 0.9)}
+        className="ea-intro-description"
+        initial={{ opacity: 0, y: 10 }}
+        animate={started ? { opacity: 1, y: 0 } : undefined}
+        transition={reveal(reduceMotion, start + 0.34, compact ? 0.68 : 0.85)}
       >
-        {INTRO.description}
+        {bilingualMatch ? (
+          <>
+            <span className="ea-intro-desc-lead">{bilingualMatch[1]}</span>
+            <span className="ea-intro-desc-sub">{bilingualMatch[2]}</span>
+          </>
+        ) : (
+          INTRO.description
+        )}
       </m.p>
     </div>
   )
 }
 
-const SocialLinks = () => {
+const SocialLinks = ({ compact }: { compact: boolean }) => {
   const { MOTION, SOCIAL_LINKS, onNavigate } = useHeroCtx()
   const reduceMotion = useReduce()
   const started = useIntroStarted()
-  const enter = (step: number) => reveal(reduceMotion, MOTION.delays.socials + step * 0.07, 0.8)
+  const base = compact ? 0.36 : MOTION.delays.socials
+  const enter = (step: number) => reveal(reduceMotion, base + step * 0.06, compact ? 0.58 : 0.78)
 
   return (
-    <ul
-      aria-label="Social links"
-      className="ea-socials text-ea-ink flex items-center gap-2.5 text-[14px] lg:gap-2 lg:text-[13px]"
-    >
+    <ul aria-label="Social links" className="ea-socials">
       {SOCIAL_LINKS.map((link, index) => {
         const isExternal = /^https?:\/\//i.test(link.href)
         const internalPage =
@@ -798,7 +864,7 @@ const SocialLinks = () => {
             {index > 0 && (
               <m.li
                 aria-hidden
-                className="text-ea-accent"
+                className="ea-social-sep"
                 initial={{ opacity: 0 }}
                 animate={started ? { opacity: 1 } : undefined}
                 transition={enter(index * 2 - 1)}
@@ -807,8 +873,8 @@ const SocialLinks = () => {
               </m.li>
             )}
             <m.li
-              initial={{ opacity: 0, transform: 'translateY(8px)' }}
-              animate={started ? { opacity: 1, transform: 'translateY(0px)' } : undefined}
+              initial={{ opacity: 0, y: 8 }}
+              animate={started ? { opacity: 1, y: 0 } : undefined}
               transition={enter(index * 2)}
             >
               <a
@@ -823,9 +889,10 @@ const SocialLinks = () => {
                       }
                     : undefined
                 }
-                className="ea-link inline-flex min-h-10 items-center"
+                className="ea-link ea-social-link"
               >
-                {link.label}
+                <span>{link.label}</span>
+                {isExternal && <ArrowUpRightIcon aria-hidden className="ea-social-arrow" />}
               </a>
             </m.li>
           </Fragment>
@@ -1499,7 +1566,8 @@ const HeroStage = () => {
     isAdminLoggedIn,
     onSaveHeroModel,
   } = useHeroCtx()
-  const [opened, setOpened] = useState(false)
+  const [shouldPlaySplash] = useState(() => !hasSplashPlayed)
+  const [opened, setOpened] = useState(() => hasSplashPlayed)
   const [spotReady, setSpotReady] = useState(false)
   const [spotVisible, setSpotVisible] = useState(false)
   const [onScreen, setOnScreen] = useState(true)
@@ -1798,6 +1866,13 @@ const HeroStage = () => {
 
   const handleSplashOpen = useCallback(() => setOpened(true), [])
 
+  useEffect(() => {
+    if (prefersReduced || opened) {
+      hasSplashPlayed = true
+      clearBootingClass()
+    }
+  }, [prefersReduced, opened])
+
   const handlePointerMove = (event: ReactPointerEvent<HTMLElement>) => {
     if (!depthActive) return
     pointerX.set((event.clientX / window.innerWidth) * 2 - 1)
@@ -1862,18 +1937,22 @@ const HeroStage = () => {
   const chekiLabel = NAV_STATUS.detail.replace(/\s+ARCHIVE$/i, '').trim() || 'STARLIGHT'
   const chekiDate = todayKey.replace(/-/g, '.')
 
+  const firstWordDelay = composition ? delays.first : 0.02
+  const lastWordDelay = composition ? delays.last : 0.1
+
   return (
-    <section
-      ref={sectionRef}
-      id="top"
-      aria-label={`${NAME.first} ${NAME.last}`}
-      className={cn('ea-hero bg-ea-page text-ea-ink font-ea-sans relative', cursorActive && 'ea-has-cursor')}
-      onPointerMove={handlePointerMove}
-      onPointerLeave={handlePointerLeave}
-    >
-      <PurpleInkFilters />
-      {cursorActive && <InkCursor />}
-      {!prefersReduced && <InkSplash onOpen={handleSplashOpen} />}
+    <>
+      {!prefersReduced && shouldPlaySplash && <InkSplash onOpen={handleSplashOpen} />}
+      <section
+        ref={sectionRef}
+        id="top"
+        aria-label={`${NAME.first} ${NAME.last}`}
+        className={cn('ea-hero bg-ea-page text-ea-ink font-ea-sans relative', cursorActive && 'ea-has-cursor')}
+        onPointerMove={handlePointerMove}
+        onPointerLeave={handlePointerLeave}
+      >
+        {composition && <PurpleInkFilters />}
+        {cursorActive && <InkCursor />}
 
       <IntroContext.Provider value={started}>
         <div className="ea-wrap ea-stage">
@@ -1933,7 +2012,7 @@ const HeroStage = () => {
                           BOX 1 · {NAME.first}
                         </span>
                       )}
-                      <MaskedWord text={NAME.first} delay={delays.first} from="below" />
+                      <MaskedWord text={NAME.first} delay={firstWordDelay} from="below" />
                     </span>
                   </m.span>
                   <m.span
@@ -1958,7 +2037,7 @@ const HeroStage = () => {
                           BOX 2 · {NAME.last}
                         </span>
                       )}
-                      <MaskedWord text={NAME.last} delay={delays.last} from="above" reverse expressive />
+                      <MaskedWord text={NAME.last} delay={lastWordDelay} from="above" reverse expressive />
                     </span>
                   </m.span>
                 </h1>
@@ -2023,9 +2102,19 @@ const HeroStage = () => {
                             : 'rounded-xl ring-1 ring-dashed ring-[#6f5894]/45')
                       )}
                       style={{ x: modelEditing ? 0 : portraitX }}
-                      initial={{ clipPath: 'inset(100% 0% 0% 0%)', scale: 1.06 }}
-                      animate={started ? { clipPath: 'inset(0% 0% 0% 0%)', scale: 1 } : undefined}
-                      transition={reveal(reduceMotion, delays.portrait, 1.3)}
+                      initial={
+                        composition
+                          ? { clipPath: 'inset(100% 0% 0% 0%)', scale: 1.06 }
+                          : { opacity: 0, y: 18, scale: 1.03 }
+                      }
+                      animate={
+                        started
+                          ? composition
+                            ? { opacity: 1, y: 0, clipPath: 'inset(0% 0% 0% 0%)', scale: 1 }
+                            : { opacity: 1, y: 0, scale: 1 }
+                          : undefined
+                      }
+                      transition={reveal(reduceMotion, composition ? delays.portrait : 0.08, composition ? 1.3 : 0.72)}
                     />
                   </div>
                 )}
@@ -2086,8 +2175,8 @@ const HeroStage = () => {
                     <TaeohSignature
                       active={started}
                       reduceMotion={Boolean(reduceMotion)}
-                      duration={1.55}
-                      delay={0.9}
+                      duration={1.35}
+                      delay={0.42}
                       strokeWidth={3.8}
                       className="ea-cheki-sig"
                     />
@@ -2334,16 +2423,17 @@ const HeroStage = () => {
               )}
             </div>
 
-            <VtuberIntro />
+            <VtuberIntro compact={!composition} />
             <OnScreenContext.Provider value={onScreen}>
               {letter.messages.length > 0 && <StarlightLetter />}
               {DISCS.length > 0 && <FeaturedDiscShowcase />}
             </OnScreenContext.Provider>
-            <SocialLinks />
+            <SocialLinks compact={!composition} />
           </m.div>
         </div>
       </IntroContext.Provider>
-    </section>
+      </section>
+    </>
   )
 }
 
@@ -2361,8 +2451,10 @@ const HERO_CSS = `
   --font-ea-display: 'Syne', 'Anton', ui-sans-serif, system-ui, sans-serif;
   --font-ea-hero-first: 'Cinzel', 'Kanit', Georgia, serif;
   --font-ea-hero-last: 'Barlow Condensed', 'Anton', 'Kanit', ui-sans-serif, sans-serif;
+  --font-ea-serif: 'Instrument Serif', 'Kanit', Georgia, serif;
+  --font-ea-body: 'Kanit', 'Noto Sans Thai', ui-sans-serif, system-ui, sans-serif;
   --font-ea-sans: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Noto Sans Thai', 'Helvetica Neue', sans-serif;
-  --font-ea-mono: 'IBM Plex Mono', ui-monospace, monospace;
+  --font-ea-mono: 'IBM Plex Mono', 'Kanit', ui-monospace, monospace;
 }
 
 .bg-ea-page { background-color: var(--color-ea-page); }
@@ -2481,8 +2573,8 @@ const HERO_CSS = `
 .ea-canvas {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  grid-template-areas: 'figure' 'intro' 'book' 'pad' 'socials';
-  row-gap: 22px;
+  grid-template-areas: 'figure' 'intro' 'socials' 'book' 'pad';
+  row-gap: 20px;
 }
 .ea-figure {
   grid-area: figure;
@@ -2749,8 +2841,6 @@ const HERO_CSS = `
   pointer-events: none;
 }
 .ea-word-spark-primary { fill: #cbb3f2; }
-.ea-splash-first { font-family: var(--font-ea-hero-first); font-weight: 900; font-style: normal; }
-.ea-splash-last { font-family: var(--font-ea-hero-last); font-weight: 800; font-style: italic; }
 
 .ea-portrait {
   position: absolute;
@@ -2767,22 +2857,141 @@ const HERO_CSS = `
 }
 
 .ea-intro { grid-area: intro; }
-.ea-intro-roles { display: flex; flex-wrap: wrap; gap: 0.65em; font-size: 11px; letter-spacing: 0.18em; margin-bottom: 12px; }
-.ea-intro-headline { font-size: clamp(26px, 7vw, 34px); line-height: 1.12; letter-spacing: -0.02em; margin-bottom: 18px; }
-.ea-intro-rule { width: 48px; height: 2px; margin-bottom: 18px; }
-.ea-intro-description { max-width: 440px; font-size: 15px; line-height: 1.65; }
+.ea-intro-edit-btn { font-family: var(--font-ea-body); font-style: normal; }
+.ea-intro-roles {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35em 0.6em;
+  margin-bottom: 12px;
+  color: #16151a;
+  font-family: var(--font-ea-mono);
+  font-size: 10.5px;
+  font-weight: 500;
+  font-style: normal;
+  line-height: 1.45;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+.ea-intro-star { width: 9px; height: 9px; flex-shrink: 0; color: #a288c7; }
+.ea-intro-role-sep { color: #a288c7; }
+.ea-intro-headline {
+  margin: 0 0 16px;
+  font-family: var(--font-ea-serif);
+  font-size: clamp(34px, 10.2vw, 46px);
+  font-weight: 400;
+  font-style: normal;
+  line-height: 0.96;
+  letter-spacing: -0.01em;
+}
+.ea-intro-headline-main { color: #16151a; font-style: normal; }
+.ea-intro-headline-accent {
+  color: #6b5194;
+  font-style: italic;
+  font-size: 1.07em;
+  line-height: 0.98;
+  padding-right: 0.08em;
+}
+.ea-intro-divider {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+.ea-intro-divider-star { width: 8px; height: 8px; flex-shrink: 0; color: #a288c7; }
+.ea-intro-rule {
+  display: block;
+  width: 82px;
+  height: 1.5px;
+  transform-origin: left center;
+  background: linear-gradient(90deg, #a288c7 0%, rgba(162, 136, 199, 0.36) 60%, rgba(22, 21, 26, 0) 100%);
+}
+.ea-intro-description {
+  max-width: 440px;
+  color: #4d4957;
+  font-family: var(--font-ea-body);
+  font-size: 14.5px;
+  font-weight: 400;
+  font-style: normal;
+  line-height: 1.6;
+  text-wrap: pretty;
+}
+.ea-intro-desc-lead {
+  display: block;
+  margin-bottom: 5px;
+  color: #221f29;
+  font-weight: 500;
+  font-size: 15px;
+  line-height: 1.55;
+}
+.ea-intro-desc-sub {
+  display: block;
+  color: #565260;
+  font-weight: 400;
+}
 
 .ea-book { grid-area: book; }
 .ea-book-frame { position: relative; aspect-ratio: 324 / 207; border-radius: 12px; background: var(--color-ea-paper); container-type: size; }
 .ea-book-caption { margin-top: 12px; }
-.ea-socials { grid-area: socials; }
+.ea-socials {
+  grid-area: socials;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: -4px;
+  font-family: var(--font-ea-mono);
+  font-size: 11px;
+  font-weight: 500;
+  font-style: normal;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #16151a;
+}
+.ea-social-sep { display: none; color: #a288c7; }
+.ea-social-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 36px;
+  padding: 0 13px;
+  border: 1px solid rgba(22, 21, 26, 0.14);
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.84);
+  color: #16151a;
+  transition: color 0.25s ease, border-color 0.25s ease, background-color 0.25s ease;
+}
+.ea-social-link:active {
+  background: #f2eef8;
+  border-color: #a288c7;
+  color: #5a4280;
+}
+.ea-social-arrow {
+  width: 12px;
+  height: 12px;
+  flex-shrink: 0;
+  color: #8d72b5;
+  transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+}
 
 @media (min-width: 640px) {
   .ea-canvas {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    grid-template-areas: 'figure figure' 'intro book' 'pad pad' 'socials socials';
+    grid-template-rows: auto auto 1fr auto;
+    grid-template-areas: 'figure figure' 'intro book' 'socials book' 'pad pad';
+    align-items: start;
     column-gap: 32px;
-    row-gap: 28px;
+    row-gap: 24px;
+  }
+  .ea-intro-headline { font-size: clamp(32px, 4.6vw, 40px); }
+  .ea-socials { gap: 4px 10px; margin-top: -6px; font-size: 11px; letter-spacing: 0.13em; }
+  .ea-social-sep { display: inline-block; }
+  .ea-social-link {
+    min-height: 36px;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
   }
   .ea-figure {
     aspect-ratio: 100 / 64;
@@ -3149,11 +3358,13 @@ const HERO_CSS = `
 
   .ea-portrait { z-index: 2; top: calc(100% - var(--ea-portrait-h)); bottom: auto; left: var(--ea-portrait-left); right: auto; margin-inline: 0; height: var(--ea-portrait-h); max-width: none; }
 
-  .ea-intro { position: absolute; z-index: 3; top: calc(var(--ea-last-top) + 72 * var(--ea-u)); left: 0; width: calc(240 * var(--ea-u)); }
-  .ea-intro-roles { gap: 0.4em 0.55em; font-size: max(10px, 11 * var(--ea-u)); letter-spacing: 0.15em; margin-bottom: calc(16 * var(--ea-u)); }
-  .ea-intro-headline { font-size: max(19px, 25 * var(--ea-u)); line-height: 1.14; margin-bottom: calc(22 * var(--ea-u)); }
-  .ea-intro-rule { width: calc(52 * var(--ea-u)); margin-bottom: calc(22 * var(--ea-u)); }
-  .ea-intro-description { max-width: calc(250 * var(--ea-u)); font-size: max(14px, 15 * var(--ea-u)); line-height: 1.6; text-wrap: pretty; }
+  .ea-intro { position: absolute; z-index: 3; top: calc(var(--ea-last-top) + 48 * var(--ea-u)); left: 0; width: calc(256 * var(--ea-u)); }
+  .ea-intro-roles { gap: 0.35em 0.55em; font-size: max(9.5px, 10 * var(--ea-u)); letter-spacing: 0.15em; margin-bottom: calc(14 * var(--ea-u)); }
+  .ea-intro-headline { font-size: max(28px, 34 * var(--ea-u)); line-height: 0.96; margin-bottom: calc(16 * var(--ea-u)); }
+  .ea-intro-divider { margin-bottom: calc(16 * var(--ea-u)); }
+  .ea-intro-rule { width: calc(74 * var(--ea-u)); }
+  .ea-intro-description { max-width: calc(256 * var(--ea-u)); font-size: max(13px, 14 * var(--ea-u)); line-height: 1.56; }
+  .ea-intro-desc-lead { font-size: max(13.5px, 14.5 * var(--ea-u)); margin-bottom: calc(5 * var(--ea-u)); }
 
   .ea-book { position: absolute; z-index: 1; top: var(--ea-top); right: 0; width: calc(320 * var(--ea-u)); }
   .ea-book-frame { border-radius: calc(14 * var(--ea-u)); height: calc(200 * var(--ea-u)); aspect-ratio: auto; }
@@ -3162,8 +3373,9 @@ const HERO_CSS = `
   .ea-book-topics { font-size: max(11px, 12.5 * var(--ea-u)); }
 
   .ea-socials {
-    position: absolute; z-index: 3; font-size: max(13px, 13 * var(--ea-u));
-    top: max(var(--ea-last-top) + 40 * var(--ea-u) + max(300 * var(--ea-u), 275px), 100% - 76 * var(--ea-u) - 40px);
+    position: absolute; z-index: 3; margin-top: 0; gap: 4px 10px;
+    font-size: max(10.5px, 11 * var(--ea-u)); letter-spacing: 0.13em;
+    top: max(var(--ea-last-top) + 40 * var(--ea-u) + max(320 * var(--ea-u), 300px), 100% - 76 * var(--ea-u) - 40px);
     left: 0;
   }
 }
@@ -3177,11 +3389,202 @@ const HERO_CSS = `
     transition: transform 0.45s cubic-bezier(0.16, 1, 0.3, 1);
   }
   .ea-link:hover::after { transform: scaleX(1); transform-origin: left; }
+  .ea-social-link::after { display: none; background: #a288c7; }
+  .ea-social-link:hover { color: #5a4280; border-color: #a288c7; background: #f2eef8; }
+  .ea-social-link:hover .ea-social-arrow { transform: translate(1.5px, -1.5px); }
   .ea-book:hover .ea-book-arrow .ea-cta-arrow-out { transform: translate(160%, -160%); }
   .ea-book:hover .ea-book-arrow .ea-cta-arrow-in { transform: translate(0, 0); }
 }
+@media (hover: hover) and (min-width: 640px) {
+  .ea-social-link::after { display: block; }
+  .ea-social-link:hover { background: transparent; border-color: transparent; }
+}
 
-.ea-splash-name { width: min(88vw, 130svh); max-height: 70%; height: auto; overflow: visible; }
+.ea-splash {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: flex;
+  flex-direction: column;
+  background:
+    radial-gradient(ellipse 78% 46% at 50% 47%, rgba(162, 136, 199, 0.18) 0%, rgba(162, 136, 199, 0.04) 48%, transparent 72%),
+    #16151a;
+  border-bottom: 2px solid #a288c7;
+  padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
+  touch-action: none;
+  overscroll-behavior: none;
+  user-select: none;
+  -webkit-user-select: none;
+  cursor: pointer;
+  will-change: transform;
+  overflow: hidden;
+}
+.ea-splash.is-opening { pointer-events: none; }
+.ea-splash-frame {
+  position: absolute;
+  inset: calc(env(safe-area-inset-top, 0px) + 14px) 16px calc(env(safe-area-inset-bottom, 0px) + 14px) 16px;
+  pointer-events: none;
+}
+.ea-splash-corner {
+  position: absolute;
+  width: 14px;
+  height: 14px;
+  border-color: rgba(255, 255, 255, 0.22);
+  border-style: solid;
+  border-width: 0;
+}
+.ea-splash-corner-tl { top: 0; left: 0; border-top-width: 1px; border-left-width: 1px; }
+.ea-splash-corner-tr { top: 0; right: 0; border-top-width: 1px; border-right-width: 1px; }
+.ea-splash-corner-bl { bottom: 0; left: 0; border-bottom-width: 1px; border-left-width: 1px; }
+.ea-splash-corner-br { bottom: 0; right: 0; border-bottom-width: 1px; border-right-width: 1px; }
+.ea-splash-top {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 26px 32px 0;
+}
+.ea-splash-roles {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4em 0.6em;
+  color: rgba(245, 245, 247, 0.68);
+  font-family: var(--font-ea-mono);
+  font-size: 9.5px;
+  font-weight: 500;
+  font-style: normal;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+}
+.ea-splash-center {
+  position: relative;
+  z-index: 1;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 0 24px;
+  text-align: center;
+  pointer-events: none;
+  will-change: transform, opacity;
+}
+.ea-splash-kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  margin-bottom: clamp(10px, 2.8vw, 18px);
+  color: rgba(203, 179, 242, 0.88);
+  font-family: var(--font-ea-mono);
+  font-size: clamp(9px, 2.4vw, 11px);
+  font-weight: 500;
+  font-style: normal;
+  letter-spacing: 0.24em;
+  text-transform: uppercase;
+}
+.ea-splash-mask {
+  overflow: hidden;
+  padding: 0.08em 0.2em;
+  margin: -0.08em -0.2em;
+}
+.ea-splash-first {
+  display: block;
+  color: #cbb3f2;
+  font-family: var(--font-ea-hero-first);
+  font-weight: 900;
+  font-style: normal;
+  font-size: clamp(40px, min(14.2vw, 18svh), 128px);
+  line-height: 0.96;
+  letter-spacing: 0.065em;
+  padding-left: 0.065em;
+  white-space: nowrap;
+  will-change: transform, opacity;
+}
+.ea-splash-subrow {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(12px, 3.6vw, 26px);
+  margin-top: clamp(4px, 1.2vw, 10px);
+}
+.ea-splash-rule {
+  display: block;
+  width: clamp(20px, 6.5vw, 52px);
+  height: 1px;
+  background: rgba(203, 179, 242, 0.44);
+  will-change: transform, opacity;
+}
+.ea-splash-last {
+  display: inline-flex;
+  align-items: baseline;
+  color: #f5f5f7;
+  font-family: var(--font-ea-hero-last);
+  font-weight: 800;
+  font-style: italic;
+  font-size: clamp(30px, min(10.6vw, 13.5svh), 94px);
+  line-height: 0.92;
+  letter-spacing: 0.035em;
+  white-space: nowrap;
+  will-change: transform, opacity;
+}
+.ea-splash-last-lead {
+  display: inline-block;
+  color: #cbb3f2;
+  font-family: var(--font-ea-hero-first);
+  font-weight: 900;
+  font-style: normal;
+  font-size: 0.98em;
+  transform: rotate(-3deg) translateY(0.02em);
+}
+.ea-splash-last-tuck { margin-right: -0.05em; }
+.ea-splash-rail {
+  width: clamp(128px, 38vw, 200px);
+  height: 2px;
+  margin-top: clamp(24px, 6vw, 38px);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.14);
+  overflow: hidden;
+}
+.ea-splash-rail-fill {
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: linear-gradient(90deg, #a288c7 0%, #e1d0ff 100%);
+  transform-origin: left center;
+  will-change: transform;
+}
+.ea-splash-bottom {
+  position: relative;
+  z-index: 1;
+  padding: 0 24px 28px;
+  text-align: center;
+  pointer-events: none;
+}
+.ea-splash-hint {
+  color: rgba(245, 245, 247, 0.46);
+  font-family: var(--font-ea-mono);
+  font-size: 10px;
+  font-weight: 500;
+  font-style: normal;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+}
+@media (min-width: 640px) {
+  .ea-splash-frame {
+    inset:
+      max(26px, calc(env(safe-area-inset-top, 0px) + 14px))
+      max(26px, calc(env(safe-area-inset-right, 0px) + 16px))
+      max(26px, calc(env(safe-area-inset-bottom, 0px) + 14px))
+      max(26px, calc(env(safe-area-inset-left, 0px) + 16px));
+  }
+  .ea-splash-corner { width: 18px; height: 18px; }
+  .ea-splash-top { justify-content: space-between; padding: 38px 46px 0; }
+  .ea-splash-roles { font-size: 10.5px; }
+  .ea-splash-hint { font-size: 10.5px; }
+}
 @media (prefers-reduced-motion: reduce) { .ea-splash { display: none; } }
 .ea-has-cursor, .ea-has-cursor * { cursor: none; }
 
