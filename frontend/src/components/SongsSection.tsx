@@ -456,7 +456,7 @@ export function SongsSection({
                         openYoutube(song.youtubeId)
                       }
                     }}
-                    className="relative block aspect-[16/10] w-full cursor-pointer overflow-hidden rounded-2xl border-2 border-[#1d1d1f] bg-white text-left text-[#1d1d1f] shadow-[6px_6px_0px_#1d1d1f] transition duration-300 group-hover:-translate-y-1.5 group-hover:shadow-[10px_10px_0px_#1d1d1f] focus-visible:ring-2 focus-visible:ring-[#a288c7] focus-visible:outline-none"
+                    className="relative isolate block aspect-[16/10] w-full cursor-pointer overflow-hidden rounded-2xl border-2 border-[#1d1d1f] bg-[#1d1d1f] text-left text-[#1d1d1f] shadow-[6px_6px_0px_#1d1d1f] transition-[transform,box-shadow] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:-translate-y-1.5 group-hover:shadow-[10px_10px_0px_#1d1d1f] focus-visible:ring-2 focus-visible:ring-[#a288c7] focus-visible:outline-none"
                   >
                     <div className="absolute inset-0 flex flex-col">
                       {/* Crisp white Apple-styled top bar with angled P5R-style track badge + 1-click Admin Edit */}
@@ -485,17 +485,17 @@ export function SongsSection({
                       </div>
 
                       {/* Full-bleed artwork */}
-                      <div className="relative min-h-0 flex-1 overflow-hidden bg-[#1d1d1f]">
+                      <div className="relative isolate min-h-0 flex-1 overflow-hidden bg-[#1d1d1f]">
                         <img
                           src={song.coverUrl}
                           alt={song.title}
                           loading="lazy"
                           decoding="async"
-                          className="h-full w-full object-cover transition duration-500 group-hover:scale-105"
+                          className="block h-full w-full scale-[1.01] object-cover transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-[1.06]"
                         />
-                        <div className="pointer-events-none absolute inset-0 bg-[linear-gradient(to_top,rgba(18,16,24,0.88)_0%,rgba(18,16,24,0.52)_28%,rgba(18,16,24,0.14)_52%,transparent_70%)] opacity-90 transition-opacity duration-300 group-hover:opacity-100" />
+                        <div className="pointer-events-none absolute -inset-px bg-[linear-gradient(to_top,rgba(16,14,22,0.9)_0%,rgba(16,14,22,0.72)_16%,rgba(16,14,22,0.44)_32%,rgba(16,14,22,0.2)_48%,rgba(16,14,22,0.06)_62%,rgba(16,14,22,0)_76%)] opacity-92 transition-opacity duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:opacity-100" />
                         <div className="absolute right-3.5 bottom-3 left-3.5 flex items-center justify-between gap-3 text-white">
-                          <p className="-m-1 min-w-0 flex-1 truncate p-1 text-[17px] leading-snug font-bold tracking-[-0.015em] [text-shadow:0_0_2px_rgba(0,0,0,0.7),1px_1px_0_#1d1d1f,2px_2px_0_rgba(29,29,31,0.9),0_2px_8px_rgba(0,0,0,0.82)] sm:text-[18px] lg:text-[19px]">
+                          <p className="-m-2 min-w-0 flex-1 truncate p-2 text-[17px] leading-snug font-bold tracking-[-0.015em] [text-shadow:0_1px_2px_rgba(0,0,0,0.82),1px_1.5px_0_rgba(16,14,22,0.88),0_3px_10px_rgba(0,0,0,0.58),0_6px_16px_rgba(0,0,0,0.36)] sm:text-[18px] lg:text-[19px]">
                             {song.title}
                           </p>
                           <span
