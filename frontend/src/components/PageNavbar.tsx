@@ -144,12 +144,12 @@ export function PageNavbar({
                   animate={{ opacity: 1, y: 0, scale: 1 }}
                   exit={{ opacity: 0, y: -6, scale: 0.96 }}
                   transition={{ duration: 0.18, ease: EASE }}
-                  className="absolute -right-14 z-50 mt-2.5 w-[min(262px,calc(100vw-32px))] origin-top-right overflow-hidden rounded-2xl border-2 border-[#1d1d1f] bg-white p-2.5 text-[#1d1d1f] shadow-[6px_6px_0px_#1d1d1f,0_20px_42px_-12px_rgba(29,29,31,0.35)] sm:right-0 sm:w-[278px]"
+                  className="absolute -right-14 z-50 mt-2.5 w-[min(262px,calc(100vw-32px))] origin-top-right overflow-hidden rounded-2xl border-2 border-[#1d1d1f] bg-white p-3 text-[#1d1d1f] shadow-[6px_6px_0px_#1d1d1f,0_20px_42px_-12px_rgba(29,29,31,0.35)] sm:right-0 sm:w-[278px]"
                 >
-                  <p className="px-2 pt-0.5 pb-2 text-[11px] font-extrabold tracking-[0.12em] text-[#1d1d1f] uppercase not-italic">
+                  <p className="px-1.5 pt-0 pb-2 text-[11px] font-extrabold tracking-[0.12em] text-[#1d1d1f] uppercase not-italic">
                     Support TAeOH
                   </p>
-                  <div className="flex flex-col gap-2">
+                  <div className="flex flex-col gap-2.5">
                     {DONATE_LINKS.map(link => (
                       <a
                         key={link.name}
@@ -159,10 +159,10 @@ export function PageNavbar({
                         role="menuitem"
                         onClick={() => setDonateOpen(false)}
                         className={cn(
-                          'group flex items-center justify-between gap-2.5 rounded-xl px-3.5 py-3 transition-[transform,box-shadow,border-color] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] active:translate-y-0',
+                          'group flex items-center justify-between gap-2.5 rounded-xl border-2 border-[#1d1d1f] px-3.5 py-3 shadow-[3px_3px_0px_#1d1d1f] transition-[transform,box-shadow] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-0.5 hover:shadow-[4px_4px_0px_#1d1d1f] active:translate-y-0',
                           link.primary
-                            ? 'border-2 border-[#1d1d1f] bg-gradient-to-r from-[#F9CCE2] via-[#E4C9F5] to-[#CBE2FA] shadow-[3px_3px_0px_#1d1d1f] hover:-translate-y-0.5 hover:shadow-[4px_4px_0px_#1d1d1f]'
-                            : 'border-[1.5px] border-[#6f5894]/45 bg-gradient-to-r from-[#D2E8FA] via-[#DFD8F7] to-[#D1EFE6] shadow-[2px_2px_0px_rgba(111,88,148,0.3)] hover:-translate-y-0.5 hover:border-[#1d1d1f]/85 hover:shadow-[3px_3px_0px_#1d1d1f]'
+                            ? 'bg-gradient-to-r from-[#F9CCE2] via-[#E4C9F5] to-[#CBE2FA]'
+                            : 'bg-gradient-to-r from-[#CBE2FA] via-[#D9D0F8] to-[#E8CEF5]'
                         )}
                       >
                         <div className="min-w-0">
@@ -175,18 +175,13 @@ export function PageNavbar({
                                 'rounded-full px-2 py-0.5 text-[10px] font-extrabold tracking-[0.07em] uppercase not-italic',
                                 link.primary
                                   ? 'bg-[#1d1d1f] text-white'
-                                  : 'border border-[#5c4a7d]/30 bg-white/85 text-[#2d2440]'
+                                  : 'border-[1.5px] border-[#1d1d1f] bg-white/95 text-[#1d1d1f]'
                               )}
                             >
                               {link.tag}
                             </span>
                           </div>
-                          <p
-                            className={cn(
-                              'mt-0.5 truncate text-[11.5px] font-semibold not-italic',
-                              link.primary ? 'text-[#2A1E35]/85' : 'text-[#1f2937]/85'
-                            )}
-                          >
+                          <p className="mt-0.5 truncate text-[11.5px] font-semibold text-[#2A1E35]/85 not-italic">
                             {link.subtitle}
                           </p>
                         </div>
@@ -195,7 +190,7 @@ export function PageNavbar({
                             'grid h-7 w-7 shrink-0 place-items-center rounded-full transition-[transform,background-color,color] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:translate-x-0.5 group-hover:-translate-y-0.5',
                             link.primary
                               ? 'bg-[#1d1d1f] text-white'
-                              : 'bg-white/90 text-[#1d1d1f] ring-1 ring-[#1d1d1f]/20 group-hover:bg-[#1d1d1f] group-hover:text-white'
+                              : 'border-[1.5px] border-[#1d1d1f] bg-white/95 text-[#1d1d1f] group-hover:bg-[#1d1d1f] group-hover:text-white'
                           )}
                         >
                           <ArrowUpRightIcon className="h-3.5 w-3.5" />
@@ -316,7 +311,7 @@ export function PageNavbar({
                       'flex h-11 items-center justify-center gap-1.5 rounded-full text-[13px] font-bold not-italic transition-[transform,box-shadow] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.98]',
                       link.primary
                         ? 'p5-prism-donate'
-                        : 'border-[1.5px] border-[#6f5894]/40 bg-gradient-to-r from-[#D6EAFA] via-[#E2DCF8] to-[#D4F0E8] text-[#1d2433] shadow-[0_2px_8px_-3px_rgba(111,88,148,0.28)]'
+                        : 'border-[1.5px] border-[#1d1d1f] bg-gradient-to-r from-[#D4E7FA] via-[#E1DAFA] to-[#EEDCF8] text-[#2A1E35] shadow-[2px_2px_0px_#1d1d1f]'
                     )}
                   >
                     {link.primary ? (
@@ -327,7 +322,7 @@ export function PageNavbar({
                     ) : (
                       <>
                         <span>{link.name}</span>
-                        <ArrowUpRightIcon className="h-3.5 w-3.5 text-[#4e3d6b]" />
+                        <ArrowUpRightIcon className="h-3.5 w-3.5 text-[#1d1d1f]" />
                       </>
                     )}
                   </a>
