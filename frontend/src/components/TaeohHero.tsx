@@ -2439,7 +2439,15 @@ const HERO_CSS = `
   font-size: 21.5cqw;
   line-height: 0.92;
   letter-spacing: 0.035em;
-  text-shadow: 0.024em 0.024em 0 #16151a;
+  text-shadow:
+    0.0025em 0.0025em 0 #16151a,
+    0.005em 0.005em 0 #16151a,
+    0.0075em 0.0075em 0 #16151a,
+    0.01em 0.01em 0 #16151a,
+    0.0125em 0.0125em 0 #16151a,
+    0.015em 0.015em 0 #16151a,
+    0.0175em 0.0175em 0 #16151a,
+    0.02em 0.02em 0 #16151a;
 }
 .ea-name-last {
   position: absolute;
@@ -2457,7 +2465,15 @@ const HERO_CSS = `
   line-height: 0.88;
   letter-spacing: 0.03em;
   padding-right: 0.24em;
-  text-shadow: 0.028em 0.028em 0 #a288c7;
+  text-shadow:
+    0.003em 0.003em 0 #a288c7,
+    0.006em 0.006em 0 #a288c7,
+    0.009em 0.009em 0 #a288c7,
+    0.012em 0.012em 0 #a288c7,
+    0.015em 0.015em 0 #a288c7,
+    0.018em 0.018em 0 #a288c7,
+    0.021em 0.021em 0 #a288c7,
+    0.024em 0.024em 0 #a288c7;
 }
 .ea-word-expressive { position: relative; }
 .ea-glyph { transform-origin: 50% 60%; }
@@ -2467,7 +2483,15 @@ const HERO_CSS = `
   font-style: normal;
   font-size: 1.02em;
   color: var(--color-ea-accent);
-  text-shadow: 0.024em 0.024em 0 #16151a;
+  text-shadow:
+    0.0025em 0.0025em 0 #16151a,
+    0.005em 0.005em 0 #16151a,
+    0.0075em 0.0075em 0 #16151a,
+    0.01em 0.01em 0 #16151a,
+    0.0125em 0.0125em 0 #16151a,
+    0.015em 0.015em 0 #16151a,
+    0.0175em 0.0175em 0 #16151a,
+    0.02em 0.02em 0 #16151a;
   transform: translateY(-0.02em) rotate(-3.2deg);
 }
 .ea-glyph-tuck { margin-right: -0.09em; }
