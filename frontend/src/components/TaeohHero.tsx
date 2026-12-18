@@ -934,18 +934,87 @@ const Envelope = ({ date }: { date: string }) => {
         </m.span>
       </span>
 
-      {/* Die-cut P5-inspired center enamel crest seal */}
+      {/* Bespoke Persona 5-inspired beveled starlight crest seal */}
       <m.span
         className="ea-wax-seal"
-        initial={{ transform: 'scale(2.1) rotate(-18deg)', opacity: 0 }}
-        animate={{ transform: 'scale(1) rotate(-5deg)', opacity: 1 }}
+        initial={{ transform: 'scale(2.15) rotate(-18deg)', opacity: 0 }}
+        animate={{ transform: 'scale(1) rotate(-3deg)', opacity: 1 }}
         transition={timing(2.15, 0.48)}
       >
-        <span className="ea-wax-seal-core font-ea-display">
-          <span className="ea-wax-seal-spark ea-wax-seal-spark-top" />
-          <span className="ea-wax-seal-glyph">{LETTER.seal}</span>
-          <span className="ea-wax-seal-spark ea-wax-seal-spark-bot" />
-        </span>
+        <svg
+          viewBox="-10 -10 104 104"
+          className="ea-wax-seal-svg"
+          fill="none"
+          xmlns="http://www.w3.org/2000/svg"
+        >
+          {/* Hard ink drop silhouette */}
+          <polygon
+            points="45.2,6.8 66.2,22.8 84.2,45.8 66.2,68.8 45.2,84.8 24.2,68.8 6.2,45.8 24.2,22.8"
+            fill="#16151a"
+          />
+          {/* Counter-angled lavender cutout back-crest (P5R layered paper tension) */}
+          <polygon
+            points="42,2 64,18.5 82,42 64,65.5 42,82 20,65.5 2,42 20,18.5"
+            fill="#a288c7"
+            stroke="#16151a"
+            strokeWidth="2.4"
+            strokeLinejoin="miter"
+            transform="rotate(11 42 42) translate(1.5 2)"
+          />
+          {/* Crisp white die-cut outer sticker collar */}
+          <polygon
+            points="42,3 63,19 81,42 63,65 42,81 21,65 3,42 21,19"
+            fill="#ffffff"
+            stroke="#16151a"
+            strokeWidth="2.6"
+            strokeLinejoin="miter"
+          />
+          {/* Solid obsidian beveled core */}
+          <polygon
+            points="42,10.5 59,23.5 73.5,42 59,60.5 42,73.5 25,60.5 10.5,42 25,23.5"
+            fill="#16151a"
+          />
+          {/* Razor-sharp lavender inner hairline frame */}
+          <polygon
+            points="42,15 55.5,25.5 68.5,42 55.5,58.5 42,69 28.5,58.5 15.5,42 28.5,25.5"
+            stroke="#cbb3f2"
+            strokeWidth="1.25"
+            strokeLinejoin="miter"
+          />
+          {/* Crown 4-point concave starlight spark */}
+          <path
+            d="M42 19.2 L43.1 22 L45.9 23.1 L43.1 24.2 L42 27 L40.9 24.2 L38.1 23.1 L40.9 22 Z"
+            fill="#cbb3f2"
+          />
+          {LETTER.seal.trim().toUpperCase() === 'T' ? (
+            <>
+              {/* Offset lavender depth echo */}
+              <g transform="translate(2.5 2.2)" fill="#a288c7">
+                <polygon points="25,36.5 29.2,30 56.5,30 52.3,36.5" />
+                <polygon points="38.2,35 45.8,35 42.4,57.8 38.6,63 35.8,57.8" />
+              </g>
+              {/* Bespoke blade-slanted TAeOH 'T' monogram */}
+              <g fill="#ffffff">
+                <polygon points="25,36.5 29.2,30 56.5,30 52.3,36.5" />
+                <polygon points="38.2,35 45.8,35 42.4,57.8 38.6,63 35.8,57.8" />
+              </g>
+              {/* Tiny diagonal lavender glint notch on the crossbar edge */}
+              <polygon points="25,36.5 29.2,30 33.2,30 29,36.5" fill="#cbb3f2" />
+            </>
+          ) : (
+            <text
+              x="42"
+              y="52"
+              textAnchor="middle"
+              fill="#ffffff"
+              fontSize="28"
+              fontWeight="800"
+              fontFamily="var(--font-ea-display)"
+            >
+              {LETTER.seal}
+            </text>
+          )}
+        </svg>
       </m.span>
 
       {/* Slanted high-contrast calling-card date ribbon (text stays un-skewed for crispness) */}
@@ -1048,7 +1117,6 @@ const StarlightLetter = () => {
             >
               <p className="ea-letter-eyebrow">{LETTER.eyebrow}</p>
               <span className={cn('ea-letter-stamp', finished && 'is-ready', stage === 'pressing' && 'is-pressed')}>
-                <span className="ea-letter-stamp-dot" aria-hidden />
                 <span className="ea-letter-stamp-text">{LETTER.stamp}</span>
               </span>
               <p className="ea-letter-greeting">{LETTER.greeting}</p>
@@ -2320,51 +2388,65 @@ const HERO_CSS = `
   border: 1.5px solid #1d1d1f;
   box-shadow: 6px 6px 0px #1d1d1f, 0 18px 38px -18px rgba(29, 29, 31, 0.22);
 }
-.ea-letter-eyebrow { padding-right: 104px; color: var(--color-ea-muted); font-size: 11px; font-weight: 600; letter-spacing: 0.24em; text-transform: uppercase; }
+.ea-letter-eyebrow { padding-right: 108px; color: var(--color-ea-muted); font-size: 11px; font-weight: 600; letter-spacing: 0.24em; text-transform: uppercase; }
 .ea-letter-stamp {
-  position: absolute; top: 14px; right: 14px;
-  display: inline-flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
-  max-width: 96px; padding: 6px 11px 6px;
-  border: 1.5px solid #6f5894; border-radius: 5px;
-  background: #f5f0fc; color: #4f3a73;
-  box-shadow: 2px 2px 0px rgba(162, 136, 199, 0.35);
-  transform: rotate(4.5deg); opacity: 0.72;
+  position: absolute; top: 14px; right: 16px; isolation: isolate;
+  display: inline-flex; align-items: center; justify-content: center;
+  max-width: 98px; padding: 5px 11px 5px 14px;
+  color: #16151a; opacity: 0.72;
+  transform: rotate(-2.5deg);
   pointer-events: none; user-select: none;
-  transition:
-    transform 0.32s cubic-bezier(0.22, 1, 0.36, 1),
-    background-color 0.24s ease,
-    border-color 0.24s ease,
-    color 0.24s ease,
-    box-shadow 0.24s ease,
-    opacity 0.28s ease;
+  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), color 0.2s ease, opacity 0.24s ease;
+}
+.ea-letter-stamp::before,
+.ea-letter-stamp::after {
+  content: ''; position: absolute; inset: 0; border-radius: 3px; pointer-events: none;
+  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease, opacity 0.24s ease;
 }
 .ea-letter-stamp::before {
-  content: ''; position: absolute; inset: 2.5px; border-radius: 2.5px;
-  border: 1px dashed rgba(111, 88, 148, 0.48);
-  pointer-events: none; transition: border-color 0.24s ease;
+  z-index: -2; background: #a288c7; border: 1.5px solid #16151a;
+  opacity: 0.65;
+  transform: translate(3px, 3px) skewX(-10deg) rotate(1.6deg);
 }
-.ea-letter-stamp-dot {
-  width: 4px; height: 4px; background: #a288c7;
-  transform: rotate(45deg); transition: background-color 0.24s ease;
+.ea-letter-stamp::after {
+  z-index: -1;
+  background: #ffffff linear-gradient(90deg, #a288c7 0, #a288c7 3.5px, #ffffff 3.5px, #ffffff 100%);
+  background-clip: padding-box;
+  border: 2px solid #16151a;
+  transform: skewX(-10deg);
 }
 .ea-letter-stamp-text {
-  display: block; padding-left: 0.12em;
-  font-size: 9.5px; font-weight: 700; line-height: 1.15;
-  text-align: center; letter-spacing: 0.12em; text-transform: uppercase;
+  position: relative; z-index: 1; display: block; padding-left: 0.1em;
+  font-size: 9.5px; font-weight: 800; line-height: 1.12;
+  text-align: center; letter-spacing: 0.1em; text-transform: uppercase;
   white-space: pre-line;
 }
 .ea-letter-stamp.is-ready {
-  opacity: 1; border-color: #16151a; background: #f3ecfb; color: #16151a;
-  box-shadow: 2.5px 2.5px 0px #a288c7; transform: rotate(3.5deg);
+  opacity: 1; color: #ffffff; transform: rotate(-3deg);
 }
-.ea-letter-stamp.is-ready::before { border-color: rgba(22, 21, 26, 0.34); }
-.ea-letter-stamp.is-ready .ea-letter-stamp-dot { background: #6f5894; }
+.ea-letter-stamp.is-ready::before {
+  opacity: 1; background: #a288c7;
+  transform: translate(4px, 4px) skewX(-10deg) rotate(2deg);
+}
+.ea-letter-stamp.is-ready::after {
+  background: #16151a linear-gradient(90deg, #cbb3f2 0, #cbb3f2 4px, #16151a 4px, #16151a 100%);
+  background-clip: padding-box;
+  border: 1.5px solid #ffffff;
+  box-shadow: 0 0 0 1.5px #16151a;
+}
 .ea-letter-stamp.is-pressed {
-  opacity: 1; border-color: #16151a; background: #16151a; color: #ffffff;
-  box-shadow: 0 0 0 #a288c7; transform: rotate(0deg) translate(2px, 2px) scale(0.94);
+  opacity: 1; color: #ffffff; transform: translate(3px, 3px) rotate(0deg) scale(0.92);
 }
-.ea-letter-stamp.is-pressed::before { border-color: rgba(203, 179, 242, 0.55); }
-.ea-letter-stamp.is-pressed .ea-letter-stamp-dot { background: #cbb3f2; }
+.ea-letter-stamp.is-pressed::before {
+  opacity: 1; background: #cbb3f2;
+  transform: translate(0.5px, 0.5px) skewX(-10deg) rotate(0deg);
+}
+.ea-letter-stamp.is-pressed::after {
+  background: #16151a linear-gradient(90deg, #ffffff 0, #ffffff 4px, #16151a 4px, #16151a 100%);
+  background-clip: padding-box;
+  border: 1.5px solid #cbb3f2;
+  box-shadow: 0 0 0 1.5px #16151a;
+}
 .ea-letter-greeting { display: block; margin-top: 20px; color: var(--color-ea-ink); font-family: var(--font-ea-mono); font-size: 16px; }
 .ea-letter-field { flex: 1; width: 100%; min-height: 84px; margin-top: 6px; color: var(--color-ea-ink); font-family: var(--font-ea-mono); font-size: 15.5px; line-height: 1.65; }
 .ea-letter-read { white-space: pre-wrap; }
@@ -2417,29 +2499,13 @@ const HERO_CSS = `
 }
 .ea-envelope-flap-svg { width: 100%; height: 100%; display: block; }
 .ea-wax-seal {
-  top: 58%; left: 50%; z-index: 5; display: grid; place-items: center;
-  width: 21cqw; aspect-ratio: 1; margin: -10.5cqw 0 0 -10.5cqw;
-  border-radius: 50%; background: #ffffff;
-  border: 0.75cqw solid #16151a;
-  padding: 1.5cqw;
-  box-shadow: 1.2cqw 1.5cqw 0px #16151a;
+  top: 58%; left: 50%; z-index: 5; display: block;
+  width: 26cqw; aspect-ratio: 1; margin: -13cqw 0 0 -13cqw;
+  pointer-events: none;
 }
-.ea-wax-seal-core {
-  position: relative; display: grid; place-items: center; width: 100%; height: 100%;
-  border-radius: 50%; background: #16151a;
-  box-shadow: inset 0 0 0 0.55cqw #cbb3f2;
-  color: #ffffff;
-}
-.ea-wax-seal-glyph { font-size: 7.4cqw; font-weight: 800; line-height: 1; letter-spacing: 0; }
-.ea-wax-seal-spark {
-  position: absolute; left: 50%; width: 2.1cqw; height: 2.1cqw;
-  background: #cbb3f2;
-  transform: translateX(-50%) rotate(45deg);
-}
-.ea-wax-seal-spark-top { top: 1.1cqw; }
-.ea-wax-seal-spark-bot { bottom: 1.1cqw; }
+.ea-wax-seal-svg { width: 100%; height: 100%; display: block; }
 .ea-postmark {
-  right: 4.5%; bottom: 9.5%; z-index: 6; isolation: isolate;
+  right: 4%; bottom: 8%; z-index: 6; isolation: isolate;
   padding: 1.8cqw 3.8cqw 1.8cqw 4.4cqw;
 }
 .ea-postmark::before {
@@ -2509,8 +2575,8 @@ const HERO_CSS = `
   }
   .ea-letter-sheet { padding: calc(24 * var(--ea-u)) calc(26 * var(--ea-u)) calc(18 * var(--ea-u)); border-radius: 8px 8px 0 0; }
   .ea-letter-eyebrow, .ea-letter-meta { font-size: max(10px, 11 * var(--ea-u)); }
-  .ea-letter-stamp { top: calc(16 * var(--ea-u)); right: calc(18 * var(--ea-u)); padding: 6px 12px 6px; }
-  .ea-letter-stamp-text { font-size: max(9.5px, 10 * var(--ea-u)); }
+  .ea-letter-stamp { top: calc(15 * var(--ea-u)); right: calc(20 * var(--ea-u)); padding: 5.5px 12px 5.5px 15px; }
+  .ea-letter-stamp-text { font-size: max(9.5px, 10.5 * var(--ea-u)); }
   .ea-letter-greeting { margin-top: calc(20 * var(--ea-u)); font-size: max(14px, 16 * var(--ea-u)); }
   .ea-letter-field { min-height: 0; font-size: max(13.5px, 16 * var(--ea-u)); }
   .ea-envelope { width: min(94%, 304 * var(--ea-u)); }
@@ -2583,7 +2649,7 @@ const HERO_CSS = `
 }
 @media (prefers-reduced-motion: reduce) {
   .ea-nav-status-dot::after, .ea-letter-caret { animation: none; }
-  .ea-letter-stamp, .ea-letter-stamp::before, .ea-letter-stamp-dot { transition: none; }
+  .ea-letter-stamp, .ea-letter-stamp::before, .ea-letter-stamp::after { transition: none; }
 }
 `
 
