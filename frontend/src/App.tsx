@@ -140,12 +140,14 @@ export function App() {
   const [isAdminLoggedIn, setIsAdminLoggedIn] = useState(() => hasValidStoredToken())
   const [editMode, setEditMode] = useState(false)
   const [initialAdminTab, setInitialAdminTab] = useState<'songs' | 'merch' | 'copy' | null>(null)
+  const [initialCreateTab, setInitialCreateTab] = useState<'songs' | 'merch' | null>(null)
   const [initialEditSongId, setInitialEditSongId] = useState<number | null>(null)
   const [initialEditMerchId, setInitialEditMerchId] = useState<number | null>(null)
   const [initialCopySection, setInitialCopySection] = useState<SiteCopySection | null>(null)
 
   const openCopyEditor = useCallback((section: SiteCopySection) => {
     setInitialAdminTab('copy')
+    setInitialCreateTab(null)
     setInitialEditSongId(null)
     setInitialEditMerchId(null)
     setInitialCopySection(section)
@@ -154,6 +156,16 @@ export function App() {
 
   const openCatalogManager = useCallback((tab: 'songs' | 'merch') => {
     setInitialAdminTab(tab)
+    setInitialCreateTab(null)
+    setInitialEditSongId(null)
+    setInitialEditMerchId(null)
+    setInitialCopySection(null)
+    setAdminOpen(true)
+  }, [])
+
+  const openCatalogCreator = useCallback((tab: 'songs' | 'merch') => {
+    setInitialAdminTab(null)
+    setInitialCreateTab(tab)
     setInitialEditSongId(null)
     setInitialEditMerchId(null)
     setInitialCopySection(null)
@@ -162,6 +174,7 @@ export function App() {
 
   const openSongItemEditor = useCallback((songId: number) => {
     setInitialAdminTab(null)
+    setInitialCreateTab(null)
     setInitialCopySection(null)
     setInitialEditMerchId(null)
     setInitialEditSongId(songId)
@@ -170,6 +183,7 @@ export function App() {
 
   const openMerchItemEditor = useCallback((itemId: number) => {
     setInitialAdminTab(null)
+    setInitialCreateTab(null)
     setInitialCopySection(null)
     setInitialEditSongId(null)
     setInitialEditMerchId(itemId)
@@ -584,7 +598,9 @@ export function App() {
   const handleViewAllSongs = useCallback(() => navigate('songs'), [navigate])
   const handleViewAllMerch = useCallback(() => navigate('merch'), [navigate])
   const handleManageSongs = useCallback(() => openCatalogManager('songs'), [openCatalogManager])
+  const handleAddSong = useCallback(() => openCatalogCreator('songs'), [openCatalogCreator])
   const handleManageMerch = useCallback(() => openCatalogManager('merch'), [openCatalogManager])
+  const handleAddMerch = useCallback(() => openCatalogCreator('merch'), [openCatalogCreator])
   const handleEditSongsCopy = useCallback(() => openCopyEditor('songs'), [openCopyEditor])
   const handleEditMerchCopy = useCallback(() => openCopyEditor('merch'), [openCopyEditor])
   const handleEditScheduleCopy = useCallback(() => openCopyEditor('schedule'), [openCopyEditor])
@@ -735,6 +751,7 @@ export function App() {
                   siteCopy={siteCopy}
                   isAdminLoggedIn={isAdminLoggedIn}
                   onManageSongs={handleManageSongs}
+                  onAddSong={handleAddSong}
                   onEditSongItem={openSongItemEditor}
                   editMode={isAdminLoggedIn && editMode}
                   onEditSection={handleEditSongsCopy}
@@ -751,6 +768,7 @@ export function App() {
                   onSaveMerchCategories={handleSaveMerchCategories}
                   isAdminLoggedIn={isAdminLoggedIn}
                   onManageMerch={handleManageMerch}
+                  onAddMerch={handleAddMerch}
                   onEditMerchItem={openMerchItemEditor}
                   editMode={isAdminLoggedIn && editMode}
                   onEditSection={handleEditMerchCopy}
@@ -784,6 +802,7 @@ export function App() {
                 siteCopy={siteCopy}
                 isAdminLoggedIn={isAdminLoggedIn}
                 onManageSongs={handleManageSongs}
+                onAddSong={handleAddSong}
                 onEditSongItem={openSongItemEditor}
                 editMode={isAdminLoggedIn && editMode}
                 onEditSection={handleEditSongsCopy}
@@ -806,6 +825,7 @@ export function App() {
                 onSaveMerchCategories={handleSaveMerchCategories}
                 isAdminLoggedIn={isAdminLoggedIn}
                 onManageMerch={handleManageMerch}
+                onAddMerch={handleAddMerch}
                 onEditMerchItem={openMerchItemEditor}
                 editMode={isAdminLoggedIn && editMode}
                 onEditSection={handleEditMerchCopy}
@@ -868,6 +888,8 @@ export function App() {
               onToggleEditMode={() => setEditMode(v => !v)}
               initialTab={initialAdminTab}
               onClearInitialTab={() => setInitialAdminTab(null)}
+              initialCreateTab={initialCreateTab}
+              onClearInitialCreateTab={() => setInitialCreateTab(null)}
               initialEditSongId={initialEditSongId}
               onClearInitialEditSong={() => setInitialEditSongId(null)}
               initialEditMerchId={initialEditMerchId}

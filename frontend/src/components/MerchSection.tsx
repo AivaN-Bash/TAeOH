@@ -171,6 +171,7 @@ interface MerchSectionProps {
   onSaveMerchCategories?: (nextCategories: string[], deletedCategory?: string) => Promise<number>
   isAdminLoggedIn?: boolean
   onManageMerch?: () => void
+  onAddMerch?: () => void
   onEditMerchItem?: (itemId: number) => void
   editMode?: boolean
   onEditSection?: () => void
@@ -249,6 +250,7 @@ export const MerchSection = memo(function MerchSection({
   onSaveMerchCategories,
   isAdminLoggedIn = false,
   onManageMerch,
+  onAddMerch,
   onEditMerchItem,
   editMode,
   onEditSection,
@@ -474,11 +476,21 @@ export const MerchSection = memo(function MerchSection({
 
           {mode === 'home' && onViewAll ? (
             <div className="flex flex-wrap items-center gap-2.5 self-start md:self-end">
+              {isAdminLoggedIn && onAddMerch && (
+                <button
+                  type="button"
+                  onClick={onAddMerch}
+                  className="inline-flex h-11 cursor-pointer items-center gap-1.5 rounded-full border border-[#1d1d1f] bg-[#a288c7] px-5 text-xs font-bold tracking-[0.1em] text-white uppercase shadow-[3px_3px_0px_#1d1d1f] transition hover:-translate-y-0.5 hover:bg-[#1d1d1f]"
+                >
+                  <PlusIcon className="h-4 w-4" />
+                  <span>Add Item</span>
+                </button>
+              )}
               {isAdminLoggedIn && onManageMerch && (
                 <button
                   type="button"
                   onClick={onManageMerch}
-                  className="inline-flex h-11 items-center gap-1.5 rounded-full border border-[#a288c7]/60 bg-white px-5 text-xs font-bold tracking-[0.1em] text-[#6f5894] uppercase shadow-xs transition hover:-translate-y-0.5 hover:bg-[#a288c7] hover:text-white"
+                  className="inline-flex h-11 cursor-pointer items-center gap-1.5 rounded-full border border-[#a288c7]/60 bg-white px-5 text-xs font-bold tracking-[0.1em] text-[#6f5894] uppercase shadow-xs transition hover:-translate-y-0.5 hover:bg-[#a288c7] hover:text-white"
                 >
                   <PencilIcon className="h-3.5 w-3.5" />
                   <span>Edit Merch</span>
@@ -515,12 +527,12 @@ export const MerchSection = memo(function MerchSection({
         {/* TAeOH Editorial Filter, Category & Sort Studio (Merchandise Page) */}
         {mode === 'page' && items.length > 0 && (
           <div className="mb-10 space-y-3.5">
-            {/* Row 1: Segmented Availability Capsule (Left) + Sort Dropdown (Right) */}
-            <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+            {/* Row 1: Segmented Availability Capsule + Admin Quick Add/Manage + Sort Dropdown */}
+            <div className="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
               <div
                 role="tablist"
                 aria-label="Filter merchandise by availability"
-                className="flex max-w-full items-center gap-1 overflow-x-auto rounded-2xl border-2 border-[#1d1d1f] bg-white p-1.5 shadow-[4px_4px_0px_#1d1d1f] [scrollbar-width:none] sm:inline-flex sm:rounded-full [&::-webkit-scrollbar]:hidden"
+                className="flex max-w-full shrink-0 items-center gap-1 overflow-x-auto rounded-2xl border-2 border-[#1d1d1f] bg-white p-1.5 shadow-[4px_4px_0px_#1d1d1f] [scrollbar-width:none] sm:inline-flex sm:self-start sm:rounded-full xl:self-auto [&::-webkit-scrollbar]:hidden"
               >
                 {STATUS_TABS.map(tab => {
                   const Icon = tab.icon
@@ -558,64 +570,107 @@ export const MerchSection = memo(function MerchSection({
                 })}
               </div>
 
-              {/* Sort Dropdown */}
-              <div ref={sortRef} className="relative z-20 self-start lg:self-auto">
-                <button
-                  type="button"
-                  aria-haspopup="listbox"
-                  aria-expanded={sortOpen}
-                  onClick={() => setSortOpen(v => !v)}
-                  className="inline-flex h-10 cursor-pointer items-center gap-2 rounded-full border-2 border-[#1d1d1f] bg-white px-4 text-[11.5px] font-bold tracking-[0.05em] text-[#1d1d1f] uppercase not-italic shadow-[3px_3px_0px_#a288c7] transition-colors hover:bg-[#f2eef8]"
-                >
-                  <ArrowDownUpIcon className="h-3.5 w-3.5 text-[#8d72b5]" />
-                  <span className="text-[#6e6e73]">Sort</span>
-                  <span className="text-[#1d1d1f]">{activeSort.shortLabel}</span>
-                  <ChevronDownIcon
-                    className={cn(
-                      'h-3.5 w-3.5 text-[#6e6e73] transition-transform duration-200',
-                      sortOpen && 'rotate-180'
+              {/* Admin Quick Add/Manage (right beside Sold Out on PC; paired cleanly with Sort on Tablet & Mobile) */}
+              <div
+                className={cn(
+                  'flex flex-wrap items-center gap-2.5 xl:flex-1',
+                  isAdminLoggedIn && (onAddMerch || onManageMerch)
+                    ? 'justify-between'
+                    : 'justify-start xl:justify-end'
+                )}
+              >
+                {isAdminLoggedIn && (onAddMerch || onManageMerch) && (
+                  <div className="inline-flex h-10 shrink-0 items-center overflow-hidden rounded-full border-2 border-[#1d1d1f] bg-white p-0.5 shadow-[3px_3px_0px_#1d1d1f]">
+                    {onAddMerch && (
+                      <button
+                        type="button"
+                        onClick={onAddMerch}
+                        className="inline-flex h-full cursor-pointer items-center gap-1.5 rounded-full bg-[#a288c7] px-3.5 text-[11.5px] font-bold tracking-[0.05em] text-white uppercase not-italic transition hover:bg-[#1d1d1f]"
+                      >
+                        <PlusIcon className="h-3.5 w-3.5 shrink-0" />
+                        <span className="sm:hidden">Add</span>
+                        <span className="hidden sm:inline">Add Item</span>
+                      </button>
                     )}
-                  />
-                </button>
+                    {onManageMerch && (
+                      <button
+                        type="button"
+                        onClick={onManageMerch}
+                        title="Manage & reorder merchandise"
+                        aria-label="Manage and reorder merchandise"
+                        className="inline-flex h-full cursor-pointer items-center gap-1 rounded-full px-3 text-[11.5px] font-bold tracking-[0.05em] text-[#6f5894] uppercase not-italic transition hover:bg-[#f2eef8] hover:text-[#1d1d1f]"
+                      >
+                        <PencilIcon className="h-3.5 w-3.5 shrink-0" />
+                        <span className="hidden sm:inline">Manage</span>
+                      </button>
+                    )}
+                  </div>
+                )}
 
-                <AnimatePresence>
-                  {sortOpen && (
-                    <m.div
-                      role="listbox"
-                      aria-label="Sort merchandise"
-                      initial={{ opacity: 0, y: -6, scale: 0.96 }}
-                      animate={{ opacity: 1, y: 0, scale: 1 }}
-                      exit={{ opacity: 0, y: -6, scale: 0.96 }}
-                      transition={{ duration: 0.16 }}
-                      className="absolute left-0 mt-2 w-52 origin-top-left overflow-hidden rounded-2xl border-2 border-[#1d1d1f] bg-white p-1.5 text-[#1d1d1f] shadow-[5px_5px_0px_#1d1d1f,0_18px_36px_-12px_rgba(29,29,31,0.3)] lg:right-0 lg:left-auto lg:origin-top-right"
-                    >
-                      {SORT_OPTIONS.map(opt => {
-                        const selected = opt.id === sortBy
-                        return (
-                          <button
-                            key={opt.id}
-                            type="button"
-                            role="option"
-                            aria-selected={selected}
-                            onClick={() => {
-                              setSortBy(opt.id)
-                              setSortOpen(false)
-                            }}
-                            className={cn(
-                              'flex w-full cursor-pointer items-center justify-between rounded-xl px-3 py-2 text-left text-[12px] font-bold not-italic transition-colors',
-                              selected
-                                ? 'bg-[#f2eef8] text-[#6f5894]'
-                                : 'text-[#1d1d1f] hover:bg-[#f5f5f7]'
-                            )}
-                          >
-                            <span>{opt.label}</span>
-                            {selected && <CheckIcon className="h-3.5 w-3.5 text-[#8d72b5]" />}
-                          </button>
-                        )
-                      })}
-                    </m.div>
-                  )}
-                </AnimatePresence>
+                {/* Sort Dropdown */}
+                <div ref={sortRef} className="relative z-20">
+                  <button
+                    type="button"
+                    aria-haspopup="listbox"
+                    aria-expanded={sortOpen}
+                    onClick={() => setSortOpen(v => !v)}
+                    className="inline-flex h-10 cursor-pointer items-center gap-2 rounded-full border-2 border-[#1d1d1f] bg-white px-3.5 text-[11.5px] font-bold tracking-[0.05em] text-[#1d1d1f] uppercase not-italic shadow-[3px_3px_0px_#a288c7] transition-colors hover:bg-[#f2eef8] sm:px-4"
+                  >
+                    <ArrowDownUpIcon className="h-3.5 w-3.5 text-[#8d72b5]" />
+                    <span className="hidden text-[#6e6e73] sm:inline">Sort</span>
+                    <span className="text-[#1d1d1f]">{activeSort.shortLabel}</span>
+                    <ChevronDownIcon
+                      className={cn(
+                        'h-3.5 w-3.5 text-[#6e6e73] transition-transform duration-200',
+                        sortOpen && 'rotate-180'
+                      )}
+                    />
+                  </button>
+
+                  <AnimatePresence>
+                    {sortOpen && (
+                      <m.div
+                        role="listbox"
+                        aria-label="Sort merchandise"
+                        initial={{ opacity: 0, y: -6, scale: 0.96 }}
+                        animate={{ opacity: 1, y: 0, scale: 1 }}
+                        exit={{ opacity: 0, y: -6, scale: 0.96 }}
+                        transition={{ duration: 0.16 }}
+                        className={cn(
+                          'absolute mt-2 w-52 overflow-hidden rounded-2xl border-2 border-[#1d1d1f] bg-white p-1.5 text-[#1d1d1f] shadow-[5px_5px_0px_#1d1d1f,0_18px_36px_-12px_rgba(29,29,31,0.3)]',
+                          isAdminLoggedIn && (onAddMerch || onManageMerch)
+                            ? 'right-0 left-auto origin-top-right'
+                            : 'left-0 origin-top-left xl:right-0 xl:left-auto xl:origin-top-right'
+                        )}
+                      >
+                        {SORT_OPTIONS.map(opt => {
+                          const selected = opt.id === sortBy
+                          return (
+                            <button
+                              key={opt.id}
+                              type="button"
+                              role="option"
+                              aria-selected={selected}
+                              onClick={() => {
+                                setSortBy(opt.id)
+                                setSortOpen(false)
+                              }}
+                              className={cn(
+                                'flex w-full cursor-pointer items-center justify-between rounded-xl px-3 py-2 text-left text-[12px] font-bold not-italic transition-colors',
+                                selected
+                                  ? 'bg-[#f2eef8] text-[#6f5894]'
+                                  : 'text-[#1d1d1f] hover:bg-[#f5f5f7]'
+                              )}
+                            >
+                              <span>{opt.label}</span>
+                              {selected && <CheckIcon className="h-3.5 w-3.5 text-[#8d72b5]" />}
+                            </button>
+                          )
+                        })}
+                      </m.div>
+                    )}
+                  </AnimatePresence>
+                </div>
               </div>
             </div>
 

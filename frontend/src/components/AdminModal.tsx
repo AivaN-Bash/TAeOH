@@ -83,6 +83,8 @@ interface AdminModalProps {
   onToggleEditMode: () => void
   initialTab: 'songs' | 'merch' | 'copy' | null
   onClearInitialTab: () => void
+  initialCreateTab?: 'songs' | 'merch' | null
+  onClearInitialCreateTab?: () => void
   initialEditSongId?: number | null
   onClearInitialEditSong?: () => void
   initialEditMerchId?: number | null
@@ -187,6 +189,8 @@ export function AdminModal({
   onToggleEditMode,
   initialTab,
   onClearInitialTab,
+  initialCreateTab,
+  onClearInitialCreateTab,
   initialEditSongId,
   onClearInitialEditSong,
   initialEditMerchId,
@@ -294,6 +298,49 @@ export function AdminModal({
         onClearInitialEditMerch?.()
         return
       }
+      if (initialCreateTab === 'songs') {
+        setErrorMsg(null)
+        setStatusMsg(null)
+        setTab('songs')
+        setEditingSongId(null)
+        setConfirmDelete(false)
+        setTitle('')
+        setArtist('TAeOH')
+        setDuration('3:45')
+        setYoutubeInput('')
+        setCoverUrl('')
+        setSelectedCategories(['cover', 'taeoh'])
+        setSongShowOnHome(true)
+        setSongOrder('')
+        setSongReleaseYear(null)
+        setSongReleaseDate('')
+        setYtHint(null)
+        lastFetchedYtIdRef.current = ''
+        autoFilledRef.current = { title: '', coverUrl: '' }
+        setView('form')
+        onClearInitialCreateTab?.()
+        return
+      }
+      if (initialCreateTab === 'merch') {
+        setErrorMsg(null)
+        setStatusMsg(null)
+        setTab('merch')
+        setEditingMerchId(null)
+        setConfirmDelete(false)
+        setMerchName('')
+        setEditionLabel('LIMITED EDITION')
+        setMerchSelectedCategories([activeMerchCategories[0] || 'Collectibles'])
+        setMerchDesc('')
+        setPrice('฿290 THB')
+        setMerchSelectedStatuses(['PRE_ORDER'])
+        setMerchImageUrl('')
+        setGoogleFormUrl('')
+        setMerchShowOnHome(true)
+        setMerchOrder('')
+        setView('form')
+        onClearInitialCreateTab?.()
+        return
+      }
       if (initialTab) {
         setTab(initialTab)
         if (initialTab !== 'copy') setView('list')
@@ -312,6 +359,8 @@ export function AdminModal({
     merch,
     initialTab,
     onClearInitialTab,
+    initialCreateTab,
+    onClearInitialCreateTab,
     initialEditSongId,
     onClearInitialEditSong,
     initialEditMerchId,

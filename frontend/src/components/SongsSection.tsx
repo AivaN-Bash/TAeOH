@@ -6,6 +6,7 @@ import {
   CheckIcon,
   ChevronDownIcon,
   PencilIcon,
+  PlusIcon,
   SearchIcon,
   XIcon,
 } from 'lucide-react'
@@ -79,6 +80,7 @@ interface SongsSectionProps {
   siteCopy?: SiteCopy
   isAdminLoggedIn?: boolean
   onManageSongs?: () => void
+  onAddSong?: () => void
   onEditSongItem?: (songId: number) => void
   editMode?: boolean
   onEditSection?: () => void
@@ -102,6 +104,7 @@ export const SongsSection = memo(function SongsSection({
   siteCopy = DEFAULT_SITE_COPY,
   isAdminLoggedIn = false,
   onManageSongs,
+  onAddSong,
   onEditSongItem,
   editMode,
   onEditSection,
@@ -233,11 +236,21 @@ export const SongsSection = memo(function SongsSection({
 
           {mode === 'home' ? (
             <div className="flex flex-wrap items-center gap-2.5 self-start lg:self-end">
+              {isAdminLoggedIn && onAddSong && (
+                <button
+                  type="button"
+                  onClick={onAddSong}
+                  className="inline-flex h-11 cursor-pointer items-center gap-1.5 rounded-full bg-white px-5 text-xs font-bold tracking-[0.1em] text-[#1d1d1f] uppercase shadow-md transition hover:-translate-y-0.5 hover:bg-[#f2eef8] hover:text-[#6f5894]"
+                >
+                  <PlusIcon className="h-4 w-4 text-[#a288c7]" />
+                  <span>Add Song</span>
+                </button>
+              )}
               {isAdminLoggedIn && onManageSongs && (
                 <button
                   type="button"
                   onClick={onManageSongs}
-                  className="inline-flex h-11 items-center gap-1.5 rounded-full bg-white px-5 text-xs font-bold tracking-[0.1em] text-[#6f5894] uppercase shadow-md transition hover:-translate-y-0.5 hover:bg-[#f2eef8]"
+                  className="inline-flex h-11 cursor-pointer items-center gap-1.5 rounded-full bg-white/90 px-5 text-xs font-bold tracking-[0.1em] text-[#6f5894] uppercase shadow-md transition hover:-translate-y-0.5 hover:bg-white"
                 >
                   <PencilIcon className="h-3.5 w-3.5" />
                   <span>Edit Songs</span>
@@ -314,69 +327,99 @@ export const SongsSection = memo(function SongsSection({
           )}
         </div>
 
-        {/* Sort Menu (Left, above TRACK 01) + Live Track Counter (Right) */}
+        {/* Sort Menu + Quick Admin Add/Manage (Left) + Live Track Counter (Right) */}
         {mode === 'page' && (
-          <div className="mb-4 flex items-center justify-between gap-3">
-            <div ref={sortRef} className="relative z-20">
-              <m.button
-                type="button"
-                aria-haspopup="listbox"
-                aria-expanded={sortOpen}
-                onClick={() => setSortOpen(v => !v)}
-                whileHover={prefersReduced ? undefined : { y: -1.5, scale: 1.02 }}
-                whileTap={prefersReduced ? undefined : { scale: 0.96 }}
-                transition={{ type: 'spring', stiffness: 440, damping: 26 }}
-                className="inline-flex h-9 cursor-pointer items-center gap-2 rounded-full bg-white/95 px-3.5 text-[11.5px] font-bold tracking-[0.06em] text-[#1d1d1f] uppercase shadow-[3px_3px_0px_#1d1d1f] transition hover:bg-white sm:px-4"
-              >
-                <ArrowDownUpIcon className="h-3.5 w-3.5 text-[#a288c7]" />
-                <span className="hidden sm:inline">Sort:</span>
-                <span className="text-[#6f5894]">{activeSortOption.shortLabel}</span>
-                <ChevronDownIcon
-                  className={cn(
-                    'h-3.5 w-3.5 text-[#6e6e73] transition-transform duration-200',
-                    sortOpen && 'rotate-180'
-                  )}
-                />
-              </m.button>
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-2.5 sm:gap-3">
+            <div className="flex flex-wrap items-center gap-2 sm:gap-2.5">
+              <div ref={sortRef} className="relative z-20">
+                <m.button
+                  type="button"
+                  aria-haspopup="listbox"
+                  aria-expanded={sortOpen}
+                  onClick={() => setSortOpen(v => !v)}
+                  whileHover={prefersReduced ? undefined : { y: -1.5, scale: 1.02 }}
+                  whileTap={prefersReduced ? undefined : { scale: 0.96 }}
+                  transition={{ type: 'spring', stiffness: 440, damping: 26 }}
+                  className="inline-flex h-9.5 cursor-pointer items-center gap-2 rounded-full bg-white/95 px-3.5 text-[11.5px] font-bold tracking-[0.06em] text-[#1d1d1f] uppercase shadow-[3px_3px_0px_#1d1d1f] transition hover:bg-white sm:px-4"
+                >
+                  <ArrowDownUpIcon className="h-3.5 w-3.5 text-[#a288c7]" />
+                  <span className="hidden sm:inline">Sort:</span>
+                  <span className="text-[#6f5894]">{activeSortOption.shortLabel}</span>
+                  <ChevronDownIcon
+                    className={cn(
+                      'h-3.5 w-3.5 text-[#6e6e73] transition-transform duration-200',
+                      sortOpen && 'rotate-180'
+                    )}
+                  />
+                </m.button>
 
-              <AnimatePresence>
-                {sortOpen && (
-                  <m.div
-                    role="listbox"
-                    aria-label="Sort tracks"
-                    initial={prefersReduced ? { opacity: 1 } : { opacity: 0, y: -6, scale: 0.96 }}
-                    animate={{ opacity: 1, y: 0, scale: 1 }}
-                    exit={prefersReduced ? { opacity: 0 } : { opacity: 0, y: -6, scale: 0.96 }}
-                    transition={{ type: 'spring', stiffness: 460, damping: 30, mass: 0.7 }}
-                    className="absolute left-0 mt-2 w-52 origin-top-left overflow-hidden rounded-2xl border-2 border-[#1d1d1f] bg-white p-1.5 text-[#1d1d1f] shadow-[5px_5px_0px_#1d1d1f,0_18px_36px_-12px_rgba(29,29,31,0.35)]"
-                  >
-                    {SORT_OPTIONS.map(option => {
-                      const selected = option.id === sortBy
-                      return (
-                        <button
-                          key={option.id}
-                          type="button"
-                          role="option"
-                          aria-selected={selected}
-                          onClick={() => {
-                            setSortBy(option.id)
-                            setSortOpen(false)
-                          }}
-                          className={cn(
-                            'flex w-full cursor-pointer items-center justify-between rounded-xl px-3 py-2 text-left text-[12.5px] font-semibold transition',
-                            selected
-                              ? 'bg-[#f2eef8] text-[#6f5894]'
-                              : 'text-[#1d1d1f] hover:bg-[#f5f5f7]'
-                          )}
-                        >
-                          <span>{option.label}</span>
-                          {selected && <CheckIcon className="h-3.5 w-3.5 text-[#a288c7]" />}
-                        </button>
-                      )
-                    })}
-                  </m.div>
-                )}
-              </AnimatePresence>
+                <AnimatePresence>
+                  {sortOpen && (
+                    <m.div
+                      role="listbox"
+                      aria-label="Sort tracks"
+                      initial={prefersReduced ? { opacity: 1 } : { opacity: 0, y: -6, scale: 0.96 }}
+                      animate={{ opacity: 1, y: 0, scale: 1 }}
+                      exit={prefersReduced ? { opacity: 0 } : { opacity: 0, y: -6, scale: 0.96 }}
+                      transition={{ type: 'spring', stiffness: 460, damping: 30, mass: 0.7 }}
+                      className="absolute left-0 mt-2 w-52 origin-top-left overflow-hidden rounded-2xl border-2 border-[#1d1d1f] bg-white p-1.5 text-[#1d1d1f] shadow-[5px_5px_0px_#1d1d1f,0_18px_36px_-12px_rgba(29,29,31,0.35)]"
+                    >
+                      {SORT_OPTIONS.map(option => {
+                        const selected = option.id === sortBy
+                        return (
+                          <button
+                            key={option.id}
+                            type="button"
+                            role="option"
+                            aria-selected={selected}
+                            onClick={() => {
+                              setSortBy(option.id)
+                              setSortOpen(false)
+                            }}
+                            className={cn(
+                              'flex w-full cursor-pointer items-center justify-between rounded-xl px-3 py-2 text-left text-[12.5px] font-semibold transition',
+                              selected
+                                ? 'bg-[#f2eef8] text-[#6f5894]'
+                                : 'text-[#1d1d1f] hover:bg-[#f5f5f7]'
+                            )}
+                          >
+                            <span>{option.label}</span>
+                            {selected && <CheckIcon className="h-3.5 w-3.5 text-[#a288c7]" />}
+                          </button>
+                        )
+                      })}
+                    </m.div>
+                  )}
+                </AnimatePresence>
+              </div>
+
+              {isAdminLoggedIn && (onAddSong || onManageSongs) && (
+                <div className="inline-flex h-9.5 items-center overflow-hidden rounded-full border-2 border-[#1d1d1f] bg-white p-0.5 shadow-[3px_3px_0px_#1d1d1f]">
+                  {onAddSong && (
+                    <button
+                      type="button"
+                      onClick={onAddSong}
+                      className="inline-flex h-full cursor-pointer items-center gap-1.5 rounded-full bg-[#1d1d1f] px-3 text-[11px] font-bold tracking-[0.05em] text-white uppercase not-italic transition hover:bg-[#6f5894] sm:px-3.5 sm:text-[11.5px]"
+                    >
+                      <PlusIcon className="h-3.5 w-3.5 shrink-0" />
+                      <span className="sm:hidden">Add</span>
+                      <span className="hidden sm:inline">Add Song</span>
+                    </button>
+                  )}
+                  {onManageSongs && (
+                    <button
+                      type="button"
+                      onClick={onManageSongs}
+                      title="Manage & reorder songs"
+                      aria-label="Manage and reorder songs"
+                      className="inline-flex h-full cursor-pointer items-center gap-1 rounded-full px-2.5 text-[11px] font-bold tracking-[0.05em] text-[#6f5894] uppercase not-italic transition hover:bg-[#f2eef8] hover:text-[#1d1d1f] sm:px-3 sm:text-[11.5px]"
+                    >
+                      <PencilIcon className="h-3.5 w-3.5 shrink-0" />
+                      <span className="hidden sm:inline">Manage</span>
+                    </button>
+                  )}
+                </div>
+              )}
             </div>
 
             <span className="inline-flex -skew-x-6 items-center gap-1.5 rounded-md bg-[#1d1d1f] px-3.5 py-1.5 text-[11.5px] font-bold tracking-[0.1em] text-white tabular-nums uppercase shadow-[3px_3px_0px_rgba(255,255,255,0.8)]">
