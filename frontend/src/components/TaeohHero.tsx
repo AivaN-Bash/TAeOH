@@ -891,9 +891,9 @@ const VtuberIntro = memo(({ compact }: { compact: boolean }) => {
       {INTRO.roles.length > 0 && (
         <m.div
           className="ea-intro-head"
-          initial={WRITTEN.hidden}
-          animate={started ? WRITTEN.shown : undefined}
-          transition={reveal(reduceMotion, start, compact ? 0.52 : 0.72)}
+          initial={{ opacity: 0, y: 10 }}
+          animate={started ? { opacity: 1, y: 0 } : undefined}
+          transition={reveal(reduceMotion, start, compact ? 0.5 : 0.68)}
         >
           <div className="ea-intro-roles">
             {primaryRole && (
@@ -906,17 +906,22 @@ const VtuberIntro = memo(({ compact }: { compact: boolean }) => {
             )}
             {secondaryRoles.length > 0 && (
               <span className="ea-intro-roles-rest">
-                <span className="ea-intro-roles-rest-inner">
-                  {secondaryRoles.map((role, index) => (
-                    <Fragment key={`${index}-${role}`}>
-                      {index > 0 && <span aria-hidden className="ea-intro-role-sep" />}
-                      <span>{role}</span>
-                    </Fragment>
-                  ))}
-                </span>
+                {secondaryRoles.map((role, index) => (
+                  <Fragment key={`${index}-${role}`}>
+                    {index > 0 && <span aria-hidden className="ea-intro-role-sep" />}
+                    <span>{role}</span>
+                  </Fragment>
+                ))}
               </span>
             )}
           </div>
+          <m.span
+            aria-hidden
+            className="ea-intro-rule"
+            initial={reduceMotion ? false : { scaleX: 0 }}
+            animate={started ? { scaleX: 1 } : undefined}
+            transition={reveal(reduceMotion, start + 0.08, compact ? 0.55 : 0.72)}
+          />
         </m.div>
       )}
 
@@ -3292,126 +3297,94 @@ const HERO_CSS = `
 .ea-intro-head {
   position: relative;
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding-bottom: 13px;
+  flex-direction: column;
+  gap: 11px;
   margin-bottom: clamp(16px, 4.8cqw, 22px);
-  border-bottom: 1px solid rgba(22, 21, 26, 0.14);
 }
-.ea-intro-head::after {
-  content: '';
-  position: absolute;
-  left: 1px;
-  bottom: -2px;
-  width: 78px;
-  height: 3.5px;
-  transform: skewX(-24deg);
-  background: linear-gradient(90deg, #16151a 0 46px, #f5f5f7 46px 49px, #a288c7 49px 78px);
+.ea-intro-rule {
+  display: block;
+  width: 100%;
+  height: 1.5px;
+  transform-origin: left center;
+  background: linear-gradient(
+    90deg,
+    #16151a 0%,
+    #16151a 11%,
+    #a288c7 11%,
+    #a288c7 26%,
+    rgba(22, 21, 26, 0.14) 26%,
+    rgba(22, 21, 26, 0.05) 82%,
+    transparent 100%
+  );
   pointer-events: none;
 }
 .ea-intro-roles {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  row-gap: 7px;
-  padding-left: 2px;
+  gap: 8px 12px;
   min-width: 0;
   font-style: normal;
   text-transform: uppercase;
 }
 .ea-intro-badge {
   position: relative;
-  z-index: 2;
-  isolation: isolate;
   display: inline-flex;
   align-items: center;
-  color: #ffffff;
   flex-shrink: 0;
-}
-.ea-intro-badge::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  z-index: -2;
-  background: #a288c7;
-  clip-path: polygon(7% 0%, 100% 3%, 93% 100%, 0% 97%);
-  transform: translate(3.5px, 3px) rotate(-1.6deg);
-  pointer-events: none;
-  transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
-}
-.ea-intro-badge::after {
-  content: '';
-  position: absolute;
-  inset: -1.5px;
-  z-index: -1;
-  background: #ffffff;
-  clip-path: polygon(7% 0%, 100% 0%, 93% 100%, 0% 100%);
-  transform: rotate(-0.8deg);
-  pointer-events: none;
+  padding: 5px 11px 5px 12px;
+  border-radius: 4px;
+  background: linear-gradient(90deg, #cbb3f2 0 3.5px, #16151a 3.5px 100%);
+  color: #ffffff;
+  box-shadow: 2.5px 2.5px 0 #a288c7;
+  transform: skewX(-10deg);
+  transition:
+    transform 220ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 220ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 .ea-intro-badge-inner {
-  position: relative;
-  z-index: 1;
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  padding: 5px 13px 5px 11px;
-  background: #16151a;
-  clip-path: polygon(7% 0%, 100% 0%, 93% 100%, 0% 100%);
-  transform: rotate(-0.8deg);
+  transform: skewX(10deg);
   font-family: var(--font-ea-body);
-  font-size: clamp(10px, 3cqw, 11.5px);
+  font-size: clamp(10px, 2.9cqw, 11px);
   font-weight: 700;
   line-height: 1.1;
-  letter-spacing: 0.13em;
+  letter-spacing: 0.14em;
   white-space: nowrap;
 }
 .ea-intro-badge-star {
-  width: 9.5px;
-  height: 9.5px;
+  width: 9px;
+  height: 9px;
   flex-shrink: 0;
   color: #cbb3f2;
-  transition: transform 280ms cubic-bezier(0.22, 1, 0.36, 1);
+  transition: transform 260ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 .ea-intro-roles-rest {
-  position: relative;
-  z-index: 1;
-  display: inline-flex;
-  align-items: center;
-  margin-left: -4px;
-  padding: 4px 12px 4px 13px;
-  background: #ffffff;
-  border: 1.5px solid #16151a;
-  box-shadow: 2.5px 2.5px 0 rgba(162, 136, 199, 0.52);
-  transform: skewX(-10deg);
-  max-width: 100%;
-}
-.ea-intro-roles-rest-inner {
   display: inline-flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 3px 8px;
-  transform: skewX(10deg);
-  color: #2c2044;
-  font-family: var(--font-ea-mono);
-  font-size: clamp(9px, 2.75cqw, 10.5px);
+  gap: 4px 9px;
+  color: #3f2f5e;
+  font-family: var(--font-ea-body);
+  font-size: clamp(10.5px, 3cqw, 11.5px);
   font-weight: 600;
   line-height: 1.2;
-  letter-spacing: 0.09em;
+  letter-spacing: 0.13em;
 }
 .ea-intro-role-sep {
   display: inline-block;
-  width: 2px;
-  height: 9.5px;
-  border-radius: 1px;
+  width: 4px;
+  height: 4px;
   background: #a288c7;
-  transform: skewX(-18deg);
+  transform: rotate(45deg);
   flex-shrink: 0;
 }
 @media (hover: hover) {
-  .ea-intro-head:hover .ea-intro-badge::before {
-    transform: translate(4.5px, 3.5px) rotate(-2.2deg);
+  .ea-intro-head:hover .ea-intro-badge {
+    transform: translate(-0.5px, -0.5px) skewX(-10deg);
+    box-shadow: 3.5px 3.5px 0 #a288c7;
   }
   .ea-intro-head:hover .ea-intro-badge-star {
     transform: rotate(45deg);
@@ -3981,7 +3954,7 @@ const HERO_CSS = `
     justify-content: center;
     container-type: inline-size;
   }
-  .ea-intro-head { padding-bottom: 13px; margin-bottom: calc(18 * var(--ea-u)); }
+  .ea-intro-head { gap: 11px; margin-bottom: calc(18 * var(--ea-u)); }
   .ea-intro-headline { font-size: clamp(32px, 11.6cqw, 46px); line-height: 1.03; }
   .ea-intro-description { margin-top: calc(18 * var(--ea-u)); font-size: clamp(14.5px, 4.6cqw, 16px); line-height: 1.54; }
   .ea-intro-desc-lead { font-size: clamp(16px, 5cqw, 17.5px); margin-bottom: 7px; }
@@ -4634,7 +4607,7 @@ const HERO_CSS = `
   .ea-letter-stamp.is-rest.is-ready { animation: none; }
   .ea-letter-stamp, .ea-letter-stamp::before, .ea-letter-stamp::after,
   .ea-letter-dot, .ea-letter-signoff-label, .ea-letter-sig-rule,
-  .ea-intro-badge::before, .ea-intro-badge-star { transition: none; }
+  .ea-intro-badge, .ea-intro-badge-star { transition: none; }
 }
 `
 
