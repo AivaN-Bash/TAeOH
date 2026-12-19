@@ -906,16 +906,14 @@ const VtuberIntro = memo(({ compact }: { compact: boolean }) => {
             )}
             {secondaryRoles.length > 0 && (
               <span className="ea-intro-roles-rest">
-                {secondaryRoles.map((role, index) => (
-                  <Fragment key={`${index}-${role}`}>
-                    {index > 0 && (
-                      <span aria-hidden className="ea-intro-role-sep">
-                        /
-                      </span>
-                    )}
-                    <span>{role}</span>
-                  </Fragment>
-                ))}
+                <span className="ea-intro-roles-rest-inner">
+                  {secondaryRoles.map((role, index) => (
+                    <Fragment key={`${index}-${role}`}>
+                      {index > 0 && <span aria-hidden className="ea-intro-role-sep" />}
+                      <span>{role}</span>
+                    </Fragment>
+                  ))}
+                </span>
               </span>
             )}
           </div>
@@ -3297,61 +3295,60 @@ const HERO_CSS = `
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  padding-bottom: 11px;
+  padding-bottom: 13px;
   margin-bottom: clamp(16px, 4.8cqw, 22px);
-  border-bottom: 1.25px solid rgba(22, 21, 26, 0.16);
+  border-bottom: 1px solid rgba(22, 21, 26, 0.14);
 }
 .ea-intro-head::after {
   content: '';
   position: absolute;
-  left: 0;
-  bottom: -1.5px;
-  width: 64px;
-  height: 2.5px;
-  background: linear-gradient(90deg, #16151a 0 44px, #a288c7 44px 100%);
+  left: 1px;
+  bottom: -2px;
+  width: 78px;
+  height: 3.5px;
+  transform: skewX(-24deg);
+  background: linear-gradient(90deg, #16151a 0 46px, #f5f5f7 46px 49px, #a288c7 49px 78px);
   pointer-events: none;
 }
 .ea-intro-roles {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 6px 9px;
+  row-gap: 7px;
+  padding-left: 2px;
   min-width: 0;
-  font-family: var(--font-ea-mono);
-  font-size: clamp(9.5px, 3cqw, 11px);
-  font-weight: 600;
   font-style: normal;
-  line-height: 1.25;
-  letter-spacing: 0.1em;
   text-transform: uppercase;
 }
 .ea-intro-badge {
   position: relative;
+  z-index: 2;
   isolation: isolate;
   display: inline-flex;
   align-items: center;
-  padding: 4.5px 11px 4.5px 9px;
-  margin-right: 1px;
   color: #ffffff;
   flex-shrink: 0;
 }
-.ea-intro-badge::before,
-.ea-intro-badge::after {
+.ea-intro-badge::before {
   content: '';
   position: absolute;
   inset: 0;
-  border-radius: 3px;
-  pointer-events: none;
-}
-.ea-intro-badge::before {
   z-index: -2;
   background: #a288c7;
-  transform: translate(2.5px, 2.5px) skewX(-11deg);
+  clip-path: polygon(7% 0%, 100% 3%, 93% 100%, 0% 97%);
+  transform: translate(3.5px, 3px) rotate(-1.6deg);
+  pointer-events: none;
+  transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 .ea-intro-badge::after {
+  content: '';
+  position: absolute;
+  inset: -1.5px;
   z-index: -1;
-  background: #16151a;
-  transform: skewX(-11deg);
+  background: #ffffff;
+  clip-path: polygon(7% 0%, 100% 0%, 93% 100%, 0% 100%);
+  transform: rotate(-0.8deg);
+  pointer-events: none;
 }
 .ea-intro-badge-inner {
   position: relative;
@@ -3359,17 +3356,67 @@ const HERO_CSS = `
   display: inline-flex;
   align-items: center;
   gap: 5px;
+  padding: 5px 13px 5px 11px;
+  background: #16151a;
+  clip-path: polygon(7% 0%, 100% 0%, 93% 100%, 0% 100%);
+  transform: rotate(-0.8deg);
+  font-family: var(--font-ea-body);
+  font-size: clamp(10px, 3cqw, 11.5px);
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: 0.13em;
   white-space: nowrap;
 }
-.ea-intro-badge-star { width: 9px; height: 9px; flex-shrink: 0; color: #cbb3f2; }
+.ea-intro-badge-star {
+  width: 9.5px;
+  height: 9.5px;
+  flex-shrink: 0;
+  color: #cbb3f2;
+  transition: transform 280ms cubic-bezier(0.22, 1, 0.36, 1);
+}
 .ea-intro-roles-rest {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  margin-left: -4px;
+  padding: 4px 12px 4px 13px;
+  background: #ffffff;
+  border: 1.5px solid #16151a;
+  box-shadow: 2.5px 2.5px 0 rgba(162, 136, 199, 0.52);
+  transform: skewX(-10deg);
+  max-width: 100%;
+}
+.ea-intro-roles-rest-inner {
   display: inline-flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 3px 6px;
-  color: #5a4280;
+  gap: 3px 8px;
+  transform: skewX(10deg);
+  color: #2c2044;
+  font-family: var(--font-ea-mono);
+  font-size: clamp(9px, 2.75cqw, 10.5px);
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: 0.09em;
 }
-.ea-intro-role-sep { color: #a288c7; }
+.ea-intro-role-sep {
+  display: inline-block;
+  width: 2px;
+  height: 9.5px;
+  border-radius: 1px;
+  background: #a288c7;
+  transform: skewX(-18deg);
+  flex-shrink: 0;
+}
+@media (hover: hover) {
+  .ea-intro-head:hover .ea-intro-badge::before {
+    transform: translate(4.5px, 3.5px) rotate(-2.2deg);
+  }
+  .ea-intro-head:hover .ea-intro-badge-star {
+    transform: rotate(45deg);
+  }
+}
 .ea-intro-headline {
   margin: 0;
   font-family: var(--font-ea-serif);
@@ -3934,7 +3981,7 @@ const HERO_CSS = `
     justify-content: center;
     container-type: inline-size;
   }
-  .ea-intro-head { padding-bottom: 11px; margin-bottom: calc(18 * var(--ea-u)); }
+  .ea-intro-head { padding-bottom: 13px; margin-bottom: calc(18 * var(--ea-u)); }
   .ea-intro-headline { font-size: clamp(32px, 11.6cqw, 46px); line-height: 1.03; }
   .ea-intro-description { margin-top: calc(18 * var(--ea-u)); font-size: clamp(14.5px, 4.6cqw, 16px); line-height: 1.54; }
   .ea-intro-desc-lead { font-size: clamp(16px, 5cqw, 17.5px); margin-bottom: 7px; }
@@ -4586,7 +4633,8 @@ const HERO_CSS = `
   .ea-letter-live-dot::after, .ea-letter-stamp-sheen::before,
   .ea-letter-stamp.is-rest.is-ready { animation: none; }
   .ea-letter-stamp, .ea-letter-stamp::before, .ea-letter-stamp::after,
-  .ea-letter-dot, .ea-letter-signoff-label, .ea-letter-sig-rule { transition: none; }
+  .ea-letter-dot, .ea-letter-signoff-label, .ea-letter-sig-rule,
+  .ea-intro-badge::before, .ea-intro-badge-star { transition: none; }
 }
 `
 
