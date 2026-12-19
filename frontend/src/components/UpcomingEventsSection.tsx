@@ -20,6 +20,7 @@ import {
   type UpcomingEvent,
 } from '@/data/siteCopy'
 import type { UpcomingEventPayload } from '@/lib/api'
+import { useSectionInView } from '@/lib/useInView'
 
 const PhotoUploader = lazy(() =>
   import('@/components/PhotoUploader').then(mod => ({ default: mod.PhotoUploader }))
@@ -230,12 +231,14 @@ function EventDateTimePicker({
   )
 }
 
-/** Self-contained 1-second countdown so only visible countdown tiles re-render each second */
+/** Self-contained 1-second countdown that pauses when off-screen or tab is hidden */
 const EventCountdown = memo(function EventCountdown({
   targetIso,
+  active,
   onExpire,
 }: {
   targetIso: string
+  active: boolean
   onExpire: () => void
 }) {
   const [nowMs, setNowMs] = useState(() => Date.now())
@@ -243,16 +246,22 @@ const EventCountdown = memo(function EventCountdown({
 
   useEffect(() => {
     expiredRef.current = false
-    const id = window.setInterval(() => {
+  }, [targetIso])
+
+  useEffect(() => {
+    if (!active) return undefined
+    const tick = () => {
       const now = Date.now()
       setNowMs(now)
       if (!expiredRef.current && parseLocalDateTimeMs(targetIso) <= now) {
         expiredRef.current = true
         onExpire()
       }
-    }, 1000)
+    }
+    tick()
+    const id = window.setInterval(tick, 1000)
     return () => window.clearInterval(id)
-  }, [targetIso, onExpire])
+  }, [targetIso, active, onExpire])
 
   const countdown = getCountdown(targetIso, nowMs)
 
@@ -296,6 +305,7 @@ const HangingEventCard = memo(function HangingEventCard({
   index,
   totalCount,
   isNearest,
+  inView,
   editing,
   onEdit,
   onDelete,
@@ -305,6 +315,7 @@ const HangingEventCard = memo(function HangingEventCard({
   index: number
   totalCount: number
   isNearest: boolean
+  inView: boolean
   editing: boolean
   onEdit: (ev: UpcomingEvent) => void
   onDelete: (id: string) => void
@@ -523,7 +534,7 @@ const HangingEventCard = memo(function HangingEventCard({
                 </div>
 
                 {/* Live Ticking Countdown */}
-                <EventCountdown targetIso={event.eventDate} onExpire={onExpire} />
+                <EventCountdown targetIso={event.eventDate} active={inView} onExpire={onExpire} />
 
                 {/* Action CTA Button */}
                 <a
@@ -544,7 +555,7 @@ const HangingEventCard = memo(function HangingEventCard({
   )
 })
 
-export function UpcomingEventsSection({
+export const UpcomingEventsSection = memo(function UpcomingEventsSection({
   events: propEvents,
   siteCopy = DEFAULT_SITE_COPY,
   isAdminLoggedIn = false,
@@ -552,6 +563,7 @@ export function UpcomingEventsSection({
   onUpdateEvent,
   onDeleteEvent,
 }: UpcomingEventsSectionProps) {
+  const { ref: sectionRef, inView } = useSectionInView<HTMLElement>()
   const allEvents = useMemo(
     () => propEvents ?? parseUpcomingEvents(siteCopy.upcomingEventsJson),
     [propEvents, siteCopy.upcomingEventsJson]
@@ -799,7 +811,9 @@ export function UpcomingEventsSection({
 
   return (
     <section
+      ref={sectionRef}
       id="upcoming-events"
+      data-offscreen={inView ? undefined : 'true'}
       className="relative overflow-hidden bg-[#f5f5f7] py-16 text-[#1d1d1f] sm:py-22"
     >
       {/* Sleek flowing prism glow edge separating Hero and Upcoming Events (GPU-composited) */}
@@ -1054,7 +1068,7 @@ export function UpcomingEventsSection({
                   aria-label="Previous events row"
                   disabled={!canPrev}
                   onClick={() => slideByDirection(-1)}
-                  className="absolute top-[235px] left-1 z-30 hidden h-11 w-11 -translate-y-1/2 place-items-center rounded-full border-2 border-[#1d1d1f] bg-white/95 text-[#1d1d1f] shadow-[3px_3px_0px_#a288c7] backdrop-blur-md transition hover:bg-[#a288c7] hover:text-white active:scale-95 disabled:pointer-events-none disabled:opacity-0 xl:grid"
+                  className="absolute top-[235px] left-1 z-30 hidden h-11 w-11 -translate-y-1/2 place-items-center rounded-full border-2 border-[#1d1d1f] bg-white text-[#1d1d1f] shadow-[3px_3px_0px_#a288c7] transition hover:bg-[#a288c7] hover:text-white active:scale-95 disabled:pointer-events-none disabled:opacity-0 xl:grid"
                 >
                   <ChevronLeftIcon className="h-5 w-5" />
                 </button>
@@ -1063,7 +1077,7 @@ export function UpcomingEventsSection({
                   aria-label="Next events row"
                   disabled={!canNext}
                   onClick={() => slideByDirection(1)}
-                  className="absolute top-[235px] right-1 z-30 hidden h-11 w-11 -translate-y-1/2 place-items-center rounded-full border-2 border-[#1d1d1f] bg-white/95 text-[#1d1d1f] shadow-[3px_3px_0px_#a288c7] backdrop-blur-md transition hover:bg-[#a288c7] hover:text-white active:scale-95 disabled:pointer-events-none disabled:opacity-0 xl:grid"
+                  className="absolute top-[235px] right-1 z-30 hidden h-11 w-11 -translate-y-1/2 place-items-center rounded-full border-2 border-[#1d1d1f] bg-white text-[#1d1d1f] shadow-[3px_3px_0px_#a288c7] transition hover:bg-[#a288c7] hover:text-white active:scale-95 disabled:pointer-events-none disabled:opacity-0 xl:grid"
                 >
                   <ChevronRightIcon className="h-5 w-5" />
                 </button>
@@ -1086,6 +1100,7 @@ export function UpcomingEventsSection({
                   index={idx}
                   totalCount={events.length}
                   isNearest={ev.id === nearestEventId}
+                  inView={inView}
                   editing={editing}
                   onEdit={startEdit}
                   onDelete={id => void handleDelete(id)}
@@ -1162,4 +1177,4 @@ export function UpcomingEventsSection({
       </div>
     </section>
   )
-}
+})

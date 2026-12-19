@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { memo, useEffect, useRef, useState } from 'react'
 import { AnimatePresence, m } from 'motion/react'
 import { ArrowUpIcon } from 'lucide-react'
 
@@ -7,32 +7,42 @@ import { ArrowUpIcon } from 'lucide-react'
  * Appears smoothly only when the visitor scrolls near the bottom of the page,
  * staying compact (40px) so it never gets in the way on mobile screens.
  */
-export function BackToTop() {
+export const BackToTop = memo(function BackToTop() {
   const [visible, setVisible] = useState(false)
+  const visibleRef = useRef(false)
 
   useEffect(() => {
-    const checkScroll = () => {
+    let rafId = 0
+    const evaluate = () => {
+      rafId = 0
       const scrollY = window.scrollY
       const docHeight = document.documentElement.scrollHeight
       const viewHeight = window.innerHeight
       const maxScroll = docHeight - viewHeight
 
-      if (maxScroll < 300) {
-        setVisible(false)
-        return
-      }
+      const next =
+        maxScroll >= 300 &&
+        scrollY > 280 &&
+        (scrollY + viewHeight >= docHeight - 450 || scrollY / maxScroll >= 0.72)
 
-      // Show only when near the bottom (last 450px or past 70% of the page)
-      const nearBottom = scrollY + viewHeight >= docHeight - 450 || scrollY / maxScroll >= 0.72
-      setVisible(scrollY > 280 && nearBottom)
+      if (next !== visibleRef.current) {
+        visibleRef.current = next
+        setVisible(next)
+      }
     }
 
-    checkScroll()
-    window.addEventListener('scroll', checkScroll, { passive: true })
-    window.addEventListener('resize', checkScroll, { passive: true })
+    const scheduleCheck = () => {
+      if (rafId) return
+      rafId = window.requestAnimationFrame(evaluate)
+    }
+
+    evaluate()
+    window.addEventListener('scroll', scheduleCheck, { passive: true })
+    window.addEventListener('resize', scheduleCheck, { passive: true })
     return () => {
-      window.removeEventListener('scroll', checkScroll)
-      window.removeEventListener('resize', checkScroll)
+      if (rafId) window.cancelAnimationFrame(rafId)
+      window.removeEventListener('scroll', scheduleCheck)
+      window.removeEventListener('resize', scheduleCheck)
     }
   }, [])
 
@@ -58,4 +68,4 @@ export function BackToTop() {
       )}
     </AnimatePresence>
   )
-}
+})

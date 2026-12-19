@@ -2,16 +2,23 @@ import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } fro
 import { domMax, LazyMotion } from 'motion/react'
 import { PencilIcon } from 'lucide-react'
 import { TaeohHero, type TaeohShowcaseDisc } from '@/components/TaeohHero'
-import { UpcomingEventsSection } from '@/components/UpcomingEventsSection'
 import { PageNavbar, type PageRoute } from '@/components/PageNavbar'
-import { SongsSection } from '@/components/SongsSection'
-import { MerchSection, resolveMerchCategories } from '@/components/MerchSection'
 import { BrandStrip } from '@/components/BrandStrip'
 import { BackToTop } from '@/components/BackToTop'
 import { StatusScreen } from '@/components/ErrorBoundary'
 
+const loadUpcomingEvents = () => import('@/components/UpcomingEventsSection')
+const loadSongsSection = () => import('@/components/SongsSection')
+const loadMerchSection = () => import('@/components/MerchSection')
+const loadLiveSchedule = () => import('@/components/LiveScheduleSection')
+
+const UpcomingEventsSection = lazy(() =>
+  loadUpcomingEvents().then(m => ({ default: m.UpcomingEventsSection }))
+)
+const SongsSection = lazy(() => loadSongsSection().then(m => ({ default: m.SongsSection })))
+const MerchSection = lazy(() => loadMerchSection().then(m => ({ default: m.MerchSection })))
 const LiveScheduleSection = lazy(() =>
-  import('@/components/LiveScheduleSection').then(m => ({ default: m.LiveScheduleSection }))
+  loadLiveSchedule().then(m => ({ default: m.LiveScheduleSection }))
 )
 const AdminModal = lazy(() =>
   import('@/components/AdminModal').then(m => ({ default: m.AdminModal }))
@@ -25,6 +32,7 @@ import {
   parseMerchCategories,
   parseScheduleEvents,
   parseUpcomingEvents,
+  resolveMerchCategories,
   type ScheduleEvent,
   type SiteCopy,
   type SiteCopySection,
@@ -86,6 +94,15 @@ function swapFeaturedOrder<T extends { id: number; featured?: boolean; displayOr
     ...hidden.map(item => ({ ...item, displayOrder: 9999 })),
   ]
 }
+
+const HERO_NAV_STATUS = { label: 'ON AIR', detail: 'STARLIGHT ARCHIVE' } as const
+const HERO_NAV_CTA = { label: 'YouTube', href: 'https://www.youtube.com/c/TAeOH' } as const
+const HERO_DISC_CARD = {
+  href: '/songs',
+  open: 'Inspect release',
+  close: 'Close release',
+  folio: 'TAeOH',
+} as const
 
 export function App() {
   const initialSnapshot = useMemo(() => readCachedSnapshot(), [])
@@ -543,6 +560,157 @@ export function App() {
     }))
   }, [homeSongs, songs])
 
+  // Pause all infinite CSS animations site-wide when the browser tab is hidden
+  useEffect(() => {
+    const syncTabVisibility = () => {
+      document.documentElement.classList.toggle('is-tab-hidden', document.hidden)
+    }
+    syncTabVisibility()
+    document.addEventListener('visibilitychange', syncTabVisibility)
+    return () => {
+      document.removeEventListener('visibilitychange', syncTabVisibility)
+      document.documentElement.classList.remove('is-tab-hidden')
+    }
+  }, [])
+
+  // Preload lazy section chunks right after initial Hero paint so scrolling & navigation feel instant
+  useEffect(() => {
+    const preload = () => {
+      void loadUpcomingEvents()
+      void loadSongsSection()
+      void loadMerchSection()
+      void loadLiveSchedule()
+    }
+    const win = window as Window & {
+      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number
+      cancelIdleCallback?: (id: number) => void
+    }
+    if (typeof win.requestIdleCallback === 'function') {
+      const id = win.requestIdleCallback(preload, { timeout: 900 })
+      return () => win.cancelIdleCallback?.(id)
+    }
+    const timer = window.setTimeout(preload, 320)
+    return () => window.clearTimeout(timer)
+  }, [])
+
+  const handleOpenAdmin = useCallback(() => setAdminOpen(true), [])
+  const handleViewAllSongs = useCallback(() => navigate('songs'), [navigate])
+  const handleViewAllMerch = useCallback(() => navigate('merch'), [navigate])
+  const handleManageSongs = useCallback(() => openCatalogManager('songs'), [openCatalogManager])
+  const handleManageMerch = useCallback(() => openCatalogManager('merch'), [openCatalogManager])
+  const handleEditSongsCopy = useCallback(() => openCopyEditor('songs'), [openCopyEditor])
+  const handleEditMerchCopy = useCallback(() => openCopyEditor('merch'), [openCopyEditor])
+  const handleEditScheduleCopy = useCallback(() => openCopyEditor('schedule'), [openCopyEditor])
+
+  const heroBrand = useMemo(
+    () => ({ name: siteCopy.heroFirstName, href: '/' }),
+    [siteCopy.heroFirstName]
+  )
+
+  const heroName = useMemo(
+    () => ({
+      first: siteCopy.heroFirstName,
+      last: siteCopy.heroLastName,
+      word1Scale: Number.isFinite(parseFloat(siteCopy.heroWord1Scale))
+        ? parseFloat(siteCopy.heroWord1Scale)
+        : 1,
+      word1OffsetX: Number.isFinite(parseFloat(siteCopy.heroWord1OffsetX))
+        ? parseFloat(siteCopy.heroWord1OffsetX)
+        : 0,
+      word1OffsetY: Number.isFinite(parseFloat(siteCopy.heroWord1OffsetY))
+        ? parseFloat(siteCopy.heroWord1OffsetY)
+        : 0,
+      word2Scale: Number.isFinite(parseFloat(siteCopy.heroWord2Scale))
+        ? parseFloat(siteCopy.heroWord2Scale)
+        : 1,
+      word2OffsetX: Number.isFinite(parseFloat(siteCopy.heroWord2OffsetX))
+        ? parseFloat(siteCopy.heroWord2OffsetX)
+        : 0,
+      word2OffsetY: Number.isFinite(parseFloat(siteCopy.heroWord2OffsetY))
+        ? parseFloat(siteCopy.heroWord2OffsetY)
+        : 0,
+    }),
+    [
+      siteCopy.heroFirstName,
+      siteCopy.heroLastName,
+      siteCopy.heroWord1Scale,
+      siteCopy.heroWord1OffsetX,
+      siteCopy.heroWord1OffsetY,
+      siteCopy.heroWord2Scale,
+      siteCopy.heroWord2OffsetX,
+      siteCopy.heroWord2OffsetY,
+    ]
+  )
+
+  const heroIntro = useMemo(
+    () => ({
+      roles: siteCopy.heroRoles
+        .split('/')
+        .map(r => r.trim())
+        .filter(Boolean),
+      headline: [siteCopy.heroHeadlineLine1, siteCopy.heroHeadlineLine2] as [string, string],
+      description: siteCopy.heroDescription,
+    }),
+    [
+      siteCopy.heroRoles,
+      siteCopy.heroHeadlineLine1,
+      siteCopy.heroHeadlineLine2,
+      siteCopy.heroDescription,
+    ]
+  )
+
+  const heroPortrait = useMemo(
+    () => ({
+      src: siteCopy.heroImageUrl || '/images/vtuber-model-hd.png',
+      alt: 'TAeOH VTuber cut-out portrait',
+      width: 1251,
+      height: 1380,
+      scale: Number.isFinite(parseFloat(siteCopy.heroImageScale))
+        ? parseFloat(siteCopy.heroImageScale)
+        : 1,
+      offsetX: Number.isFinite(parseFloat(siteCopy.heroImageOffsetX))
+        ? parseFloat(siteCopy.heroImageOffsetX)
+        : 0,
+      offsetY: Number.isFinite(parseFloat(siteCopy.heroImageOffsetY))
+        ? parseFloat(siteCopy.heroImageOffsetY)
+        : 0,
+      layer: (siteCopy.heroImageLayer === 'back' ? 'back' : 'front') as 'front' | 'back',
+    }),
+    [
+      siteCopy.heroImageUrl,
+      siteCopy.heroImageScale,
+      siteCopy.heroImageOffsetX,
+      siteCopy.heroImageOffsetY,
+      siteCopy.heroImageLayer,
+    ]
+  )
+
+  const heroLetter = useMemo(
+    () => ({
+      eyebrow: siteCopy.letterEyebrow,
+      greeting: siteCopy.letterGreeting,
+      stamp: calendarStamp.label,
+      stampVariant: calendarStamp.variant,
+      postmark: 'TAEOH',
+      seal: 'T',
+      sealing: nextCalendarStreamDate ? 'Sealing for next stream' : 'Hope you rest well ✨',
+      sealingDate: nextCalendarStreamDate ?? '',
+      postmarkDate: nextCalendarStreamDate ?? 'REST WELL',
+      counter: 'Note',
+      messages: [siteCopy.letterMessage1, siteCopy.letterMessage2, siteCopy.letterMessage3],
+    }),
+    [
+      siteCopy.letterEyebrow,
+      siteCopy.letterGreeting,
+      siteCopy.letterMessage1,
+      siteCopy.letterMessage2,
+      siteCopy.letterMessage3,
+      calendarStamp.label,
+      calendarStamp.variant,
+      nextCalendarStreamDate,
+    ]
+  )
+
   return (
     <LazyMotion features={domMax}>
       <div className="min-h-screen bg-[#f5f5f7] text-[#1d1d1f]">
@@ -550,136 +718,82 @@ export function App() {
         <PageNavbar
           currentPage={page}
           onNavigate={navigate}
-          onOpenAdmin={() => setAdminOpen(true)}
+          onOpenAdmin={handleOpenAdmin}
           isAdminLoggedIn={isAdminLoggedIn}
         />
 
         {page === 'home' && (
           <>
             <TaeohHero
-              brand={{ name: siteCopy.heroFirstName, href: '/' }}
-              navStatus={{ label: 'ON AIR', detail: 'STARLIGHT ARCHIVE' }}
-              navCta={{ label: 'YouTube', href: 'https://www.youtube.com/c/TAeOH' }}
-              name={{
-                first: siteCopy.heroFirstName,
-                last: siteCopy.heroLastName,
-                word1Scale: Number.isFinite(parseFloat(siteCopy.heroWord1Scale))
-                  ? parseFloat(siteCopy.heroWord1Scale)
-                  : 1,
-                word1OffsetX: Number.isFinite(parseFloat(siteCopy.heroWord1OffsetX))
-                  ? parseFloat(siteCopy.heroWord1OffsetX)
-                  : 0,
-                word1OffsetY: Number.isFinite(parseFloat(siteCopy.heroWord1OffsetY))
-                  ? parseFloat(siteCopy.heroWord1OffsetY)
-                  : 0,
-                word2Scale: Number.isFinite(parseFloat(siteCopy.heroWord2Scale))
-                  ? parseFloat(siteCopy.heroWord2Scale)
-                  : 1,
-                word2OffsetX: Number.isFinite(parseFloat(siteCopy.heroWord2OffsetX))
-                  ? parseFloat(siteCopy.heroWord2OffsetX)
-                  : 0,
-                word2OffsetY: Number.isFinite(parseFloat(siteCopy.heroWord2OffsetY))
-                  ? parseFloat(siteCopy.heroWord2OffsetY)
-                  : 0,
-              }}
-              intro={{
-                roles: siteCopy.heroRoles
-                  .split('/')
-                  .map(r => r.trim())
-                  .filter(Boolean),
-                headline: [siteCopy.heroHeadlineLine1, siteCopy.heroHeadlineLine2],
-                description: siteCopy.heroDescription,
-              }}
-              portrait={{
-                src: siteCopy.heroImageUrl || '/images/vtuber-model-hd.png',
-                alt: 'TAeOH VTuber cut-out portrait',
-                width: 1251,
-                height: 1380,
-                scale: Number.isFinite(parseFloat(siteCopy.heroImageScale))
-                  ? parseFloat(siteCopy.heroImageScale)
-                  : 1,
-                offsetX: Number.isFinite(parseFloat(siteCopy.heroImageOffsetX))
-                  ? parseFloat(siteCopy.heroImageOffsetX)
-                  : 0,
-                offsetY: Number.isFinite(parseFloat(siteCopy.heroImageOffsetY))
-                  ? parseFloat(siteCopy.heroImageOffsetY)
-                  : 0,
-                layer: siteCopy.heroImageLayer === 'back' ? 'back' : 'front',
-              }}
+              brand={heroBrand}
+              navStatus={HERO_NAV_STATUS}
+              navCta={HERO_NAV_CTA}
+              name={heroName}
+              intro={heroIntro}
+              portrait={heroPortrait}
               onSaveHeroModel={handleSaveHeroModel}
               discs={showcaseDiscs}
-              discCard={{
-                href: '/songs',
-                open: 'Inspect release',
-                close: 'Close release',
-                folio: 'TAeOH',
-              }}
-              letter={{
-                eyebrow: siteCopy.letterEyebrow,
-                greeting: siteCopy.letterGreeting,
-                stamp: calendarStamp.label,
-                stampVariant: calendarStamp.variant,
-                postmark: 'TAEOH',
-                seal: 'T',
-                sealing: nextCalendarStreamDate ? 'Sealing for next stream' : 'Hope you rest well ✨',
-                sealingDate: nextCalendarStreamDate ?? '',
-                postmarkDate: nextCalendarStreamDate ?? 'REST WELL',
-                counter: 'Note',
-                messages: [siteCopy.letterMessage1, siteCopy.letterMessage2, siteCopy.letterMessage3],
-              }}
+              discCard={HERO_DISC_CARD}
+              letter={heroLetter}
               onSelectSongFilter={setSongFilter}
               onNavigate={navigate}
-              onOpenAdmin={() => setAdminOpen(true)}
+              onOpenAdmin={handleOpenAdmin}
               isAdminLoggedIn={isAdminLoggedIn}
               editMode={isAdminLoggedIn && editMode}
               onEditSection={openCopyEditor}
             />
 
             <main>
-              <UpcomingEventsSection
-                events={upcomingEvents}
-                siteCopy={siteCopy}
-                isAdminLoggedIn={isAdminLoggedIn}
-                onCreateEvent={handleCreateUpcomingEvent}
-                onUpdateEvent={handleUpdateUpcomingEvent}
-                onDeleteEvent={handleDeleteUpcomingEvent}
-              />
-              <SongsSection
-                songs={homeSongs}
-                totalCount={songs.length}
-                activeFilter={songFilter}
-                onFilterChange={setSongFilter}
-                dataSource={dataSource}
-                mode="home"
-                onViewAll={() => navigate('songs')}
-                siteCopy={siteCopy}
-                isAdminLoggedIn={isAdminLoggedIn}
-                onManageSongs={() => openCatalogManager('songs')}
-                onEditSongItem={openSongItemEditor}
-                editMode={isAdminLoggedIn && editMode}
-                onEditSection={() => openCopyEditor('songs')}
-              />
-              <MerchSection
-                items={homeMerch}
-                totalCount={merch.length}
-                mode="home"
-                onViewAll={() => navigate('merch')}
-                siteCopy={siteCopy}
-                merchCategories={merchCategories}
-                onSaveMerchCategories={handleSaveMerchCategories}
-                isAdminLoggedIn={isAdminLoggedIn}
-                onManageMerch={() => openCatalogManager('merch')}
-                onEditMerchItem={openMerchItemEditor}
-                editMode={isAdminLoggedIn && editMode}
-                onEditSection={() => openCopyEditor('merch')}
-              />
-              <Suspense fallback={<div className="h-[460px] bg-[#ede7f6]" />}>
+              <Suspense fallback={<section id="upcoming-events" className="min-h-[560px] bg-[#f5f5f7]" />}>
+                <UpcomingEventsSection
+                  events={upcomingEvents}
+                  siteCopy={siteCopy}
+                  isAdminLoggedIn={isAdminLoggedIn}
+                  onCreateEvent={handleCreateUpcomingEvent}
+                  onUpdateEvent={handleUpdateUpcomingEvent}
+                  onDeleteEvent={handleDeleteUpcomingEvent}
+                />
+              </Suspense>
+              <Suspense fallback={<section id="songs" className="min-h-[680px] bg-[#a288c7]" />}>
+                <SongsSection
+                  songs={homeSongs}
+                  totalCount={songs.length}
+                  activeFilter={songFilter}
+                  onFilterChange={setSongFilter}
+                  dataSource={dataSource}
+                  mode="home"
+                  onViewAll={handleViewAllSongs}
+                  siteCopy={siteCopy}
+                  isAdminLoggedIn={isAdminLoggedIn}
+                  onManageSongs={handleManageSongs}
+                  onEditSongItem={openSongItemEditor}
+                  editMode={isAdminLoggedIn && editMode}
+                  onEditSection={handleEditSongsCopy}
+                />
+              </Suspense>
+              <Suspense fallback={<section id="merch" className="min-h-[680px] bg-[#f5f5f7]" />}>
+                <MerchSection
+                  items={homeMerch}
+                  totalCount={merch.length}
+                  mode="home"
+                  onViewAll={handleViewAllMerch}
+                  siteCopy={siteCopy}
+                  merchCategories={merchCategories}
+                  onSaveMerchCategories={handleSaveMerchCategories}
+                  isAdminLoggedIn={isAdminLoggedIn}
+                  onManageMerch={handleManageMerch}
+                  onEditMerchItem={openMerchItemEditor}
+                  editMode={isAdminLoggedIn && editMode}
+                  onEditSection={handleEditMerchCopy}
+                />
+              </Suspense>
+              <Suspense fallback={<section id="schedule" className="min-h-[460px] bg-[#ede7f6]" />}>
                 <LiveScheduleSection
                   siteCopy={siteCopy}
                   isAdminLoggedIn={isAdminLoggedIn}
                   onSaveScheduleEvents={handleSaveScheduleEvents}
                   editMode={isAdminLoggedIn && editMode}
-                  onEditSection={() => openCopyEditor('schedule')}
+                  onEditSection={handleEditScheduleCopy}
                 />
               </Suspense>
               <BrandStrip onNavigate={navigate} />
@@ -689,37 +803,45 @@ export function App() {
 
         {page === 'songs' && (
           <main>
-            <SongsSection
-              songs={songs}
-              activeFilter={songFilter}
-              onFilterChange={setSongFilter}
-              dataSource={dataSource}
-              mode="page"
-              siteCopy={siteCopy}
-              isAdminLoggedIn={isAdminLoggedIn}
-              onManageSongs={() => openCatalogManager('songs')}
-              onEditSongItem={openSongItemEditor}
-              editMode={isAdminLoggedIn && editMode}
-              onEditSection={() => openCopyEditor('songs')}
-            />
+            <Suspense
+              fallback={<section id="songs" className="min-h-[calc(100svh-56px)] bg-[#a288c7]" />}
+            >
+              <SongsSection
+                songs={songs}
+                activeFilter={songFilter}
+                onFilterChange={setSongFilter}
+                dataSource={dataSource}
+                mode="page"
+                siteCopy={siteCopy}
+                isAdminLoggedIn={isAdminLoggedIn}
+                onManageSongs={handleManageSongs}
+                onEditSongItem={openSongItemEditor}
+                editMode={isAdminLoggedIn && editMode}
+                onEditSection={handleEditSongsCopy}
+              />
+            </Suspense>
             <BrandStrip onNavigate={navigate} />
           </main>
         )}
 
         {page === 'merch' && (
           <main>
-            <MerchSection
-              items={merch}
-              mode="page"
-              siteCopy={siteCopy}
-              merchCategories={merchCategories}
-              onSaveMerchCategories={handleSaveMerchCategories}
-              isAdminLoggedIn={isAdminLoggedIn}
-              onManageMerch={() => openCatalogManager('merch')}
-              onEditMerchItem={openMerchItemEditor}
-              editMode={isAdminLoggedIn && editMode}
-              onEditSection={() => openCopyEditor('merch')}
-            />
+            <Suspense
+              fallback={<section id="merch" className="min-h-[calc(100svh-56px)] bg-[#f5f5f7]" />}
+            >
+              <MerchSection
+                items={merch}
+                mode="page"
+                siteCopy={siteCopy}
+                merchCategories={merchCategories}
+                onSaveMerchCategories={handleSaveMerchCategories}
+                isAdminLoggedIn={isAdminLoggedIn}
+                onManageMerch={handleManageMerch}
+                onEditMerchItem={openMerchItemEditor}
+                editMode={isAdminLoggedIn && editMode}
+                onEditSection={handleEditMerchCopy}
+              />
+            </Suspense>
             <BrandStrip onNavigate={navigate} />
           </main>
         )}
@@ -739,7 +861,7 @@ export function App() {
         <BackToTop />
 
         {isAdminLoggedIn && editMode && (
-          <div className="fixed bottom-5 left-4 z-40 flex items-center gap-2 rounded-full border border-white/15 bg-[#1d1d1f]/90 px-3.5 py-2 text-xs font-semibold text-white shadow-xl backdrop-blur-xl sm:bottom-7 sm:left-7">
+          <div className="fixed bottom-5 left-4 z-40 flex items-center gap-2 rounded-full border border-white/15 bg-[#1d1d1f]/95 px-3.5 py-2 text-xs font-semibold text-white shadow-xl sm:bottom-7 sm:left-7">
             <PencilIcon className="h-3.5 w-3.5 text-[#c4b1e1]" />
             <span>Edit Mode</span>
             <button

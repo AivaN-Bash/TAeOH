@@ -1,3 +1,5 @@
+import type { MerchCategory, MerchItem, MerchStatus } from '@/types'
+
 export type SiteCopySection = 'hero' | 'letter' | 'schedule' | 'songs' | 'merch'
 
 export type StreamCategory = 'Game' | 'Singing' | 'Collab' | 'Chatting' | 'Special'
@@ -184,6 +186,103 @@ export function parseMerchCategories(json?: string): string[] {
   } catch {
     return [...DEFAULT_MERCH_CATEGORIES]
   }
+}
+
+const VALID_MERCH_STATUS_SET = new Set<MerchStatus>([
+  'AVAILABLE',
+  'PRE_ORDER',
+  'LIMITED',
+  'COMING_SOON',
+  'SOLD_OUT',
+])
+
+const DISPLAY_MERCH_STATUS_ORDER: readonly MerchStatus[] = [
+  'AVAILABLE',
+  'PRE_ORDER',
+  'COMING_SOON',
+  'SOLD_OUT',
+  'LIMITED',
+]
+
+/**
+ * Resolves 1..3 statuses for a merch item without forcing LIMITED to be AVAILABLE.
+ */
+export function resolveMerchStatuses(
+  item: Pick<MerchItem, 'status' | 'statuses'>
+): MerchStatus[] {
+  const raw = Array.isArray(item.statuses) && item.statuses.length > 0 ? item.statuses : [item.status]
+  const unique: MerchStatus[] = []
+  for (const s of raw) {
+    if (VALID_MERCH_STATUS_SET.has(s) && !unique.includes(s)) {
+      unique.push(s)
+    }
+    if (unique.length >= 3) break
+  }
+  const fallback = unique.length > 0 ? unique : (['PRE_ORDER'] as MerchStatus[])
+  return [...fallback].sort(
+    (a, b) => DISPLAY_MERCH_STATUS_ORDER.indexOf(a) - DISPLAY_MERCH_STATUS_ORDER.indexOf(b)
+  )
+}
+
+/**
+ * Resolves an item's category using its saved category first (preserving custom types and "Out of Date"),
+ * with smart keyword inference only for legacy rows that defaulted to generic 'Collectibles'.
+ */
+export function resolveMerchCategory(
+  item: Pick<MerchItem, 'name' | 'editionLabel' | 'description' | 'category'>,
+  activeCategories: readonly string[] = DEFAULT_MERCH_CATEGORIES
+): MerchCategory {
+  const explicit = item.category?.trim()
+  if (explicit) {
+    if (explicit.toLowerCase() === OUT_OF_DATE_MERCH_CATEGORY.toLowerCase()) {
+      return OUT_OF_DATE_MERCH_CATEGORY
+    }
+    if (explicit !== 'Collectibles') {
+      return explicit
+    }
+  }
+
+  const hay = `${item.name} ${item.editionLabel} ${item.description}`.toLowerCase()
+  const hasActive = (candidate: string) =>
+    activeCategories.some(c => c.toLowerCase() === candidate.toLowerCase())
+
+  if (/\bbadge|\bpin\b|เข็มกลัด/.test(hay) && hasActive('Badges')) return 'Badges'
+  if (/\bcard|\bprint|\bposter|\bpostcard|\bphotocard|การ์ด|โปสการ์ด/.test(hay) && hasActive('Cards & Prints'))
+    return 'Cards & Prints'
+  if (/\bacrylic|\bstandee|\bstand\b|อะคริลิค|สแตนดี้/.test(hay) && hasActive('Acrylic')) return 'Acrylic'
+  if (/\bshirt|\bhoodie|\btee\b|\bapparel|\bjacket|\bcap\b|เสื้อ|ฮู้ด/.test(hay) && hasActive('Apparel'))
+    return 'Apparel'
+  if (/\bsticker|สติกเกอร์/.test(hay) && hasActive('Stickers')) return 'Stickers'
+  if (/\bkeychain|\bcharm|\bstrap|พวงกุญแจ/.test(hay) && hasActive('Keychains')) return 'Keychains'
+  if (/\bdigital|\bvoice|\bwallpaper|ดิจิทัล/.test(hay) && hasActive('Digital')) return 'Digital'
+  if (/\bbundle|\bset\s*box|\bfull\s*set|ชุดเซ็ต/.test(hay) && hasActive('Bundles')) return 'Bundles'
+  return hasActive('Collectibles') ? 'Collectibles' : (activeCategories[0] ?? OUT_OF_DATE_MERCH_CATEGORY)
+}
+
+/**
+ * Resolves 1..3 merch categories/types for an item, falling back to single resolveMerchCategory.
+ */
+export function resolveMerchCategories(
+  item: Pick<MerchItem, 'name' | 'editionLabel' | 'description' | 'category' | 'categories'>,
+  activeCategories: readonly string[] = DEFAULT_MERCH_CATEGORIES
+): MerchCategory[] {
+  if (Array.isArray(item.categories) && item.categories.length > 0) {
+    const clean: string[] = []
+    for (const raw of item.categories) {
+      const s = typeof raw === 'string' ? raw.trim() : ''
+      if (!s) continue
+      const normalized =
+        s.toLowerCase() === OUT_OF_DATE_MERCH_CATEGORY.toLowerCase()
+          ? OUT_OF_DATE_MERCH_CATEGORY
+          : s
+      if (!clean.some(c => c.toLowerCase() === normalized.toLowerCase())) {
+        clean.push(normalized)
+      }
+      if (clean.length >= 3) break
+    }
+    if (clean.length > 0) return clean
+  }
+  return [resolveMerchCategory(item, activeCategories)]
 }
 
 export interface SiteCopy {

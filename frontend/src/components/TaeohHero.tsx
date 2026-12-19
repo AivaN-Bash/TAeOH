@@ -1,10 +1,21 @@
-import { createContext, Fragment, useCallback, useContext, useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
+import {
+  createContext,
+  Fragment,
+  memo,
+  useCallback,
+  useContext,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react'
 import type { PointerEvent as ReactPointerEvent, SVGProps } from 'react'
 import {
   animate,
   AnimatePresence,
-  domAnimation,
-  LazyMotion,
   m,
   useMotionTemplate,
   useMotionValue,
@@ -300,7 +311,7 @@ const reveal = (reduceMotion: boolean | null, delay: number, duration = 1): Tran
  * Apple-Purple ink duotone & silhouette outline filters.
  * Maps portrait luminance from Apple Space Black (#1d1d1f) through Apple Purple (#a288c7) to Apple Light (#f5f5f7).
  */
-const PurpleInkFilters = (props: SVGProps<SVGSVGElement>) => {
+const PurpleInkFilters = memo((props: SVGProps<SVGSVGElement>) => {
   return (
     <svg width="0" height="0" aria-hidden focusable="false" className="absolute" {...props}>
       <filter id="ea-ink-duotone" colorInterpolationFilters="sRGB">
@@ -321,7 +332,7 @@ const PurpleInkFilters = (props: SVGProps<SVGSVGElement>) => {
       </filter>
     </svg>
   )
-}
+})
 
 type MaskedWordProps = {
   text: string
@@ -332,8 +343,13 @@ type MaskedWordProps = {
   expressive?: boolean
 }
 
+let sharedKerningCtx: CanvasRenderingContext2D | null = null
+
 const measureKerning = (element: HTMLElement, text: string, skipFirstPair = false) => {
-  const context = document.createElement('canvas').getContext('2d')
+  if (!sharedKerningCtx && typeof document !== 'undefined') {
+    sharedKerningCtx = document.createElement('canvas').getContext('2d')
+  }
+  const context = sharedKerningCtx
   if (!context) return []
   const style = getComputedStyle(element)
   const shown = style.textTransform === 'uppercase' ? text.toUpperCase() : text
@@ -347,7 +363,7 @@ const measureKerning = (element: HTMLElement, text: string, skipFirstPair = fals
   })
 }
 
-const MaskedWord = ({ text, delay, from, reverse = false, staticRender = false, expressive = false }: MaskedWordProps) => {
+const MaskedWord = memo(({ text, delay, from, reverse = false, staticRender = false, expressive = false }: MaskedWordProps) => {
   const { MOTION } = useHeroCtx()
   const [kerning, setKerning] = useState<number[]>([])
   const wordRef = useRef<HTMLSpanElement>(null)
@@ -360,7 +376,13 @@ const MaskedWord = ({ text, delay, from, reverse = false, staticRender = false, 
   useLayoutEffect(() => {
     let active = true
     const apply = () => {
-      if (active && wordRef.current) setKerning(measureKerning(wordRef.current, text, expressive))
+      if (!active || !wordRef.current) return
+      const next = measureKerning(wordRef.current, text, expressive)
+      setKerning(prev =>
+        prev.length === next.length && prev.every((v, i) => Math.abs(v - next[i]) < 0.0005)
+          ? prev
+          : next
+      )
     }
     if (document.fonts.status === 'loaded') apply()
     document.fonts.ready.then(apply)
@@ -417,7 +439,7 @@ const MaskedWord = ({ text, delay, from, reverse = false, staticRender = false, 
       )}
     </span>
   )
-}
+})
 
 type CursorMode = 'dot' | 'link' | 'read'
 const TRAIL_SPRING = { stiffness: 420, damping: 34, mass: 0.5 }
@@ -429,7 +451,7 @@ const modeFor = (target: EventTarget | null): CursorMode => {
   return 'dot'
 }
 
-const InkCursor = () => {
+const InkCursor = memo(() => {
   const [mode, setMode] = useState<CursorMode>('dot')
   const [pressed, setPressed] = useState(false)
   const rootRef = useRef<HTMLDivElement>(null)
@@ -554,7 +576,7 @@ const InkCursor = () => {
       </m.div>
     </div>
   )
-}
+})
 
 let hasSplashPlayed = false
 
@@ -848,7 +870,7 @@ const WRITTEN = {
   shown: { opacity: 1, y: 0 },
 }
 
-const VtuberIntro = ({ compact }: { compact: boolean }) => {
+const VtuberIntro = memo(({ compact }: { compact: boolean }) => {
   const { INTRO, MOTION, isAdminLoggedIn, editMode, onEditSection } = useHeroCtx()
   const reduceMotion = useReduce()
   const started = useIntroStarted()
@@ -935,7 +957,7 @@ const VtuberIntro = ({ compact }: { compact: boolean }) => {
       </m.p>
     </div>
   )
-}
+})
 
 type Stage = 'typing' | 'pressing' | 'sealing'
 
@@ -1177,7 +1199,7 @@ const Envelope = ({ date }: { date: string }) => {
   )
 }
 
-const StarlightLetter = () => {
+const StarlightLetter = memo(() => {
   const { LETTER, MOTION, isAdminLoggedIn, editMode, onEditSection } = useHeroCtx()
   const [index, setIndex] = useState(0)
   const [typed, setTyped] = useState(0)
@@ -1233,9 +1255,9 @@ const StarlightLetter = () => {
     <m.section
       aria-label={LETTER.eyebrow}
       className="ea-pad"
-      initial={{ clipPath: 'inset(0% 0% 0% 100%)' }}
-      animate={started ? { clipPath: 'inset(-10% -10% 0% -10%)' } : undefined}
-      transition={reveal(reduceMotion, MOTION.delays.pad, 1.15)}
+      initial={{ opacity: 0, y: 18 }}
+      animate={started ? { opacity: 1, y: 0 } : undefined}
+      transition={reveal(reduceMotion, MOTION.delays.pad, 0.85)}
     >
       <p className="sr-only">{`${LETTER.greeting} ${LETTER.messages[0]}`}</p>
       {(isAdminLoggedIn || editMode) && onEditSection && (
@@ -1354,7 +1376,7 @@ const StarlightLetter = () => {
       </div>
     </m.section>
   )
-}
+})
 
 const TURN_SPRING = { stiffness: 180, damping: 22, mass: 0.7 }
 
@@ -1363,7 +1385,7 @@ const TURN_SPRING = { stiffness: 180, damping: 22, mass: 0.7 }
  * Shows the active track as a rounded Polaroid print with peeking neighbor prints on the left & right,
  * subtle 3D pointer tilt, and a crisp camera-shutter flash when clicking to advance to the next photo.
  */
-const FeaturedDiscShowcase = () => {
+const FeaturedDiscShowcase = memo(() => {
   const { DISC_CARD, DISCS, MOTION } = useHeroCtx()
   const [index, setIndex] = useState(0)
   const [hovered, setHovered] = useState(false)
@@ -1371,6 +1393,7 @@ const FeaturedDiscShowcase = () => {
 
   const shownRef = useRef<{ index: number; ms: number } | null>(null)
   const flashTimerRef = useRef<number | null>(null)
+  const cardRectRef = useRef<DOMRect | null>(null)
 
   const reduceMotion = useReduce()
   const started = useIntroStarted()
@@ -1398,8 +1421,15 @@ const FeaturedDiscShowcase = () => {
   }, [total, index])
 
   useEffect(() => {
+    const clearCardRect = () => {
+      cardRectRef.current = null
+    }
+    window.addEventListener('scroll', clearCardRect, { passive: true })
+    window.addEventListener('resize', clearCardRect, { passive: true })
     return () => {
       if (flashTimerRef.current) window.clearTimeout(flashTimerRef.current)
+      window.removeEventListener('scroll', clearCardRect)
+      window.removeEventListener('resize', clearCardRect)
     }
   }, [])
 
@@ -1435,17 +1465,23 @@ const FeaturedDiscShowcase = () => {
     setIndex(current => (current + 1) % total)
   }
 
-  const handlePointerEnter = () => setHovered(true)
+  const handlePointerEnter = (event: ReactPointerEvent<HTMLButtonElement>) => {
+    setHovered(true)
+    if (turnActive) {
+      cardRectRef.current = event.currentTarget.getBoundingClientRect()
+    }
+  }
 
   const handlePointerMove = (event: ReactPointerEvent<HTMLButtonElement>) => {
     if (!turnActive) return
-    const rect = event.currentTarget.getBoundingClientRect()
+    const rect = cardRectRef.current ?? (cardRectRef.current = event.currentTarget.getBoundingClientRect())
     pointerX.set(((event.clientX - rect.left) / rect.width) * 2 - 1)
     pointerY.set(((event.clientY - rect.top) / rect.height) * 2 - 1)
   }
 
   const handlePointerLeave = () => {
     setHovered(false)
+    cardRectRef.current = null
     pointerX.set(0)
     pointerY.set(0)
   }
@@ -1472,18 +1508,18 @@ const FeaturedDiscShowcase = () => {
         type="button"
         aria-label={`Next polaroid snapshot (${disc.title})`}
         className="ea-book-frame relative block w-full overflow-hidden !bg-transparent"
-        initial={{ clipPath: 'inset(0% 0% 100% 0%)' }}
-        animate={started ? { clipPath: 'inset(0% 0% 0% 0%)' } : undefined}
-        transition={reveal(reduceMotion, delays.book, 1.05)}
+        initial={{ opacity: 0, y: 16 }}
+        animate={started ? { opacity: 1, y: 0 } : undefined}
+        transition={reveal(reduceMotion, delays.book, 0.85)}
         onPointerEnter={handlePointerEnter}
         onPointerMove={handlePointerMove}
         onPointerLeave={handlePointerLeave}
         onClick={handleClick}
       >
-        {/* Soft horizontal edge-fade mask so peeking Polaroids blend seamlessly into #f5f5f7 */}
+        {/* Static edge-fade overlays avoid flattening 3D Polaroid transforms into an offscreen mask every frame */}
         <span
           aria-hidden
-          className="relative flex h-full w-full items-center justify-center overflow-hidden [perspective:900px] [mask-image:linear-gradient(to_right,transparent_0%,#000_13%,#000_87%,transparent_100%)] [-webkit-mask-image:linear-gradient(to_right,transparent_0%,#000_13%,#000_87%,transparent_100%)]"
+          className="relative flex h-full w-full items-center justify-center overflow-hidden [perspective:900px]"
         >
           {/* Soft ambient lavender glow behind center Polaroid (pure radial gradient, zero blur pass) */}
           <span
@@ -1519,6 +1555,8 @@ const FeaturedDiscShowcase = () => {
                     <img
                       src={item.imageUrl}
                       alt={isCenter ? item.title : ''}
+                      loading={isCenter ? 'eager' : 'lazy'}
+                      decoding="async"
                       className="h-full w-full object-cover"
                     />
                   ) : (
@@ -1543,7 +1581,17 @@ const FeaturedDiscShowcase = () => {
             aria-hidden
             animate={{ opacity: flashing ? 0.55 : 0 }}
             transition={{ duration: 0.16 }}
-            className="pointer-events-none absolute inset-0 z-30 bg-white"
+            className="pointer-events-none absolute inset-0 z-[24] bg-white"
+          />
+
+          {/* Seamless #f5f5f7 horizontal edge fades for peeking Polaroids */}
+          <span
+            aria-hidden
+            className="pointer-events-none absolute inset-y-0 left-0 z-[25] w-[14%] bg-gradient-to-r from-[#f5f5f7] to-transparent"
+          />
+          <span
+            aria-hidden
+            className="pointer-events-none absolute inset-y-0 right-0 z-[25] w-[14%] bg-gradient-to-l from-[#f5f5f7] to-transparent"
           />
         </span>
       </m.button>
@@ -1606,7 +1654,7 @@ const FeaturedDiscShowcase = () => {
       </figcaption>
     </figure>
   )
-}
+})
 
 const extrudeShadow = (stepEm: number, steps: number, color: string) =>
   Array.from({ length: steps }, (_, i) => {
@@ -1617,7 +1665,7 @@ const extrudeShadow = (stepEm: number, steps: number, color: string) =>
 const DEPTH_SPRING = { stiffness: 50, damping: 18, mass: 0.9 }
 const SPOT_SPRING = { stiffness: 380, damping: 36, mass: 0.6 }
 
-const HeroStage = () => {
+const HeroStage = memo(() => {
   const {
     DISCS,
     IMAGES,
@@ -1892,11 +1940,15 @@ const HeroStage = () => {
   const started = opened || prefersReduced
   const cursorActive = finePointer && composition && !prefersReduced && !modelEditing
 
-  const spotStyle = {
-    '--ea-spot-x': spotXVar,
-    '--ea-spot-y': spotYVar,
-    '--ea-spot-r': spotRadiusVar,
-  } as MotionStyle
+  const spotStyle = useMemo(
+    () =>
+      ({
+        '--ea-spot-x': spotXVar,
+        '--ea-spot-y': spotYVar,
+        '--ea-spot-r': spotRadiusVar,
+      }) as MotionStyle,
+    [spotXVar, spotYVar, spotRadiusVar]
+  )
 
   useEffect(() => {
     if (!started) return
@@ -2010,6 +2062,7 @@ const HeroStage = () => {
       <section
         ref={sectionRef}
         id="top"
+        data-offscreen={onScreen ? undefined : 'true'}
         aria-label={`${NAME.first} ${NAME.last}`}
         className={cn('ea-hero bg-ea-page text-ea-ink font-ea-sans relative', cursorActive && 'ea-has-cursor')}
         onPointerMove={handlePointerMove}
@@ -2020,8 +2073,8 @@ const HeroStage = () => {
 
       <IntroContext.Provider value={started}>
         <div className="ea-wrap ea-stage">
-          <m.div ref={canvasRef} className="ea-canvas" style={spotStyle}>
-            <div className="ea-figure" data-layer={activeLayer}>
+          <div ref={canvasRef} className="ea-canvas">
+            <m.div className="ea-figure" data-layer={activeLayer} style={spotActive ? spotStyle : undefined}>
               {/* Mobile/tablet signed Polaroid black-frame cheki & studio viewfinder (not mounted on desktop) */}
               {!composition && (
                 <div aria-hidden className="ea-cheki-bg">
@@ -2256,7 +2309,7 @@ const HeroStage = () => {
                   <button
                     type="button"
                     onClick={startModelEditing}
-                    className="inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-full border border-[#a288c7]/80 bg-white/92 px-2.5 text-[10px] font-bold tracking-[0.05em] text-[#6f5894] uppercase not-italic shadow-[3px_3px_0px_#1d1d1f] backdrop-blur-md transition hover:-translate-y-0.5 hover:bg-[#a288c7] hover:text-white sm:h-8 sm:px-3.5 sm:text-[11px]"
+                    className="inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-full border border-[#a288c7]/80 bg-white/95 px-2.5 text-[10px] font-bold tracking-[0.05em] text-[#6f5894] uppercase not-italic shadow-[3px_3px_0px_#1d1d1f] transition hover:-translate-y-0.5 hover:bg-[#a288c7] hover:text-white sm:h-8 sm:px-3.5 sm:text-[11px]"
                   >
                     <MoveIcon className="h-3.5 w-3.5" />
                     <span>Move Stage / Boxes</span>
@@ -2326,13 +2379,13 @@ const HeroStage = () => {
                     }}
                     className="pointer-events-auto absolute inset-0 z-20 cursor-grab touch-none rounded-2xl ring-2 ring-dashed ring-[#a288c7]/80 active:cursor-grabbing"
                   >
-                    <span className="pointer-events-none absolute top-3 left-1/2 -translate-x-1/2 rounded-full bg-[#1d1d1f]/88 px-3.5 py-1 text-[11px] font-semibold whitespace-nowrap text-white not-italic shadow-md backdrop-blur-md">
+                    <span className="pointer-events-none absolute top-3 left-1/2 -translate-x-1/2 rounded-full bg-[#1d1d1f]/95 px-3.5 py-1 text-[11px] font-semibold whitespace-nowrap text-white not-italic shadow-md">
                       Click or pick a box below (Model / {NAME.first} / {NAME.last}) · Drag X·Y · Scroll Z
                     </span>
                   </div>
 
                   {/* Compact Floating Multi-Box X / Y / Z Studio Toolbar */}
-                  <div className="pointer-events-auto absolute right-2 bottom-2 left-2 z-30 mx-auto max-w-[780px] rounded-2xl border-2 border-[#1d1d1f] bg-white/98 p-2.5 text-[#1d1d1f] shadow-[5px_5px_0px_#a288c7,0_20px_40px_-14px_rgba(29,29,31,0.35)] backdrop-blur-xl sm:right-4 sm:bottom-3 sm:left-4 sm:p-3">
+                  <div className="pointer-events-auto absolute right-2 bottom-2 left-2 z-30 mx-auto max-w-[780px] rounded-2xl border-2 border-[#1d1d1f] bg-white p-2.5 text-[#1d1d1f] shadow-[5px_5px_0px_#a288c7,0_20px_40px_-14px_rgba(29,29,31,0.35)] sm:right-4 sm:bottom-3 sm:left-4 sm:p-3">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       {/* 3 Independent Selectable Boxes: Model | Word 1 | Word 2 */}
                       <div className="inline-flex rounded-xl border border-[#1d1d1f]/12 bg-[#f5f5f7] p-0.5">
@@ -2487,7 +2540,7 @@ const HeroStage = () => {
                   </div>
                 </>
               )}
-            </div>
+            </m.div>
 
             <div className="ea-intro-col">
               <VtuberIntro compact={!composition} />
@@ -2496,13 +2549,13 @@ const HeroStage = () => {
               {letter.messages.length > 0 && <StarlightLetter />}
               {DISCS.length > 0 && <FeaturedDiscShowcase />}
             </OnScreenContext.Provider>
-          </m.div>
+          </div>
         </div>
       </IntroContext.Provider>
       </section>
     </>
   )
-}
+})
 
 /* ----------------------------- Scoped Apple-Purple Hero Styles ----------------------------- */
 
@@ -2519,8 +2572,8 @@ const HERO_CSS = `
   --font-ea-hero-first: 'Cinzel', 'Kanit', Georgia, serif;
   --font-ea-hero-last: 'Barlow Condensed', 'Anton', 'Kanit', ui-sans-serif, sans-serif;
   --font-ea-serif: 'Playfair Display', 'Kanit', Georgia, serif;
-  --font-ea-body: 'Kanit', 'Noto Sans Thai', ui-sans-serif, system-ui, sans-serif;
-  --font-ea-sans: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Noto Sans Thai', 'Helvetica Neue', sans-serif;
+  --font-ea-body: 'Kanit', ui-sans-serif, system-ui, sans-serif;
+  --font-ea-sans: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Kanit', 'Helvetica Neue', sans-serif;
   --font-ea-mono: 'IBM Plex Mono', 'Kanit', ui-monospace, monospace;
 }
 
@@ -2862,7 +2915,7 @@ const HERO_CSS = `
   font-size: 19.6cqw;
   line-height: 0.92;
   letter-spacing: 0.035em;
-  text-shadow: ${extrudeShadow(0.0025, 12, '#16151a')};
+  text-shadow: ${extrudeShadow(0.006, 5, '#16151a')};
 }
 .ea-name-last {
   position: absolute;
@@ -2880,7 +2933,7 @@ const HERO_CSS = `
   line-height: 0.88;
   letter-spacing: 0.03em;
   padding-right: 0.24em;
-  text-shadow: ${extrudeShadow(0.003, 12, '#7b5ea8')};
+  text-shadow: ${extrudeShadow(0.0072, 5, '#7b5ea8')};
 }
 .ea-word-expressive { position: relative; }
 .ea-glyph { transform-origin: 50% 60%; }
@@ -2890,7 +2943,7 @@ const HERO_CSS = `
   font-style: normal;
   font-size: 1.02em;
   color: #cbb3f2;
-  text-shadow: ${extrudeShadow(0.0025, 12, '#3d2a5e')};
+  text-shadow: ${extrudeShadow(0.006, 5, '#3d2a5e')};
   transform: translateY(-0.02em) rotate(-3.2deg);
 }
 .ea-glyph-tuck { margin-right: -0.09em; }
@@ -2926,6 +2979,7 @@ const HERO_CSS = `
 .ea-intro-col {
   grid-area: intro;
   container-type: inline-size;
+  contain: layout style;
   min-width: 0;
   padding: 4px 2px 4px;
 }
@@ -3051,7 +3105,7 @@ const HERO_CSS = `
   font-weight: 400;
 }
 
-.ea-book { grid-area: book; }
+.ea-book { grid-area: book; contain: layout style; }
 .ea-book-frame { position: relative; aspect-ratio: 324 / 207; border-radius: 12px; background: var(--color-ea-paper); container-type: size; }
 .ea-book-caption { margin-top: 12px; }
 
@@ -3129,11 +3183,11 @@ const HERO_CSS = `
     bottom: 14.8cqw;
     right: 5.4cqw;
     font-size: 11cqw;
-    text-shadow: ${extrudeShadow(0.003, 12, '#5a4280')};
+    text-shadow: ${extrudeShadow(0.006, 6, '#5a4280')};
   }
   .ea-glyph-accent {
     color: #dcd0f6;
-    text-shadow: ${extrudeShadow(0.0025, 12, '#2d1f47')};
+    text-shadow: ${extrudeShadow(0.005, 6, '#2d1f47')};
   }
   .ea-portrait {
     bottom: -2.5cqw;
@@ -3144,7 +3198,7 @@ const HERO_CSS = `
   }
 }
 
-.ea-pad { grid-area: pad; position: relative; }
+.ea-pad { grid-area: pad; position: relative; contain: layout style; }
 .ea-edit-note-btn { left: 18px; bottom: 14px; }
 .ea-pad-inner { display: flex; flex-direction: column; height: 100%; min-height: 360px; }
 .ea-letter-sheet, .ea-letter-envelope-view { position: relative; display: flex; flex: 1; flex-direction: column; }
@@ -3491,12 +3545,13 @@ const HERO_CSS = `
     mask-image: var(--ea-spot); -webkit-mask-image: var(--ea-spot);
   }
   .ea-name { position: static; display: block; line-height: 1; padding-top: 0; }
-  .ea-name-first, .ea-name-last { position: absolute; z-index: auto; white-space: nowrap; }
+  .ea-name-first, .ea-name-last { position: absolute; z-index: auto; white-space: nowrap; will-change: transform; }
   .ea-figure[data-layer='back'] .ea-name-first { z-index: auto; }
   .ea-name-first {
     top: calc(var(--ea-top) - 0.06em); left: 0.01em; right: auto; bottom: auto; margin: 0;
     text-align: left; color: var(--color-ea-accent);
     font-size: calc(224 * var(--ea-u)); line-height: 1; letter-spacing: 0.048em;
+    text-shadow: ${extrudeShadow(0.0043, 7, '#16151a')};
   }
   .ea-name-last {
     top: calc(var(--ea-last-top) + 14 * var(--ea-u));
@@ -3512,11 +3567,11 @@ const HERO_CSS = `
     font-size: clamp(44px, min(152 * var(--ea-u), var(--ea-right-open) / 3.28), 182px);
     line-height: 0.92;
     letter-spacing: 0.03em;
-    text-shadow: ${extrudeShadow(0.003, 12, '#a288c7')};
+    text-shadow: ${extrudeShadow(0.00514, 7, '#a288c7')};
   }
   .ea-glyph-accent {
     color: var(--color-ea-accent);
-    text-shadow: ${extrudeShadow(0.0025, 12, '#16151a')};
+    text-shadow: ${extrudeShadow(0.0043, 7, '#16151a')};
   }
   .ea-word-spark-primary { fill: #a288c7; }
   .ea-ink-first, .ea-ink-last, .ea-ink-last .ea-glyph-accent { text-shadow: none !important; }
@@ -4075,30 +4130,6 @@ const HERO_CSS = `
 }
 .ea-has-cursor, .ea-has-cursor * { cursor: none; }
 
-.ea-book-slot { position: absolute; inset: 0; display: grid; place-items: center; transform-style: preserve-3d; }
-.ea-book-stage { position: absolute; inset: 0; text-align: left; display: grid; place-items: center; perspective: 900px; }
-.ea-book-shadow { position: absolute; bottom: 9cqh; width: 46cqh; height: 7cqh; border-radius: 50%; background: radial-gradient(closest-side, rgba(29, 29, 31, 0.35), transparent); filter: blur(4px); }
-.ea-book-3d { --ea-book-depth: 9cqh; position: relative; display: block; height: 74cqh; aspect-ratio: 0.72; transform-style: preserve-3d; }
-.ea-book-3d > span { position: absolute; }
-.ea-book-back { display: block; inset: 0; border-radius: 2px 5px 5px 2px; background: color-mix(in srgb, var(--ea-cover, #1d1d1f) 78%, black); transform: translateZ(calc(var(--ea-book-depth) / -2)); }
-.ea-book-edge { display: block; top: 2%; right: 0; width: var(--ea-book-depth); height: 96%; background: repeating-linear-gradient(to right, #f5f5f7 0 1.5px, #ded9e6 1.5px 2.5px); transform: translateX(50%) rotateY(90deg); }
-.ea-book-spine { top: 0; left: 0; width: var(--ea-book-depth); height: 100%; display: grid; place-items: center; overflow: hidden; background: var(--ea-spine, var(--color-ea-accent)); transform: translateX(-50%) rotateY(-90deg); }
-.ea-book-spine > span { color: var(--ea-cover-type, var(--color-ea-page)); font-size: 3.4cqh; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; white-space: nowrap; transform: rotate(90deg); }
-.ea-book-page { inset: 2% 3% 2% 0; display: flex; flex-direction: column; justify-content: center; gap: 2.5cqh; padding: 0 10% 0 14%; background: linear-gradient(to right, rgba(29, 29, 31, 0.12), transparent 14%), #ffffff; transform: translateZ(calc(var(--ea-book-depth) / 2 - 2px)); }
-.ea-book-page-chapter { color: var(--color-ea-accent); font-size: 3cqh; font-weight: 700; letter-spacing: 0.16em; text-transform: uppercase; }
-.ea-book-page-text { color: #2a252d; font-size: 3.8cqh; line-height: 1.5; }
-.ea-book-folio { position: absolute; bottom: 6%; left: 0; right: 0; color: var(--color-ea-muted); font-size: 3cqh; text-align: center; }
-.ea-book-hinge { inset: 0; transform: translateZ(calc(var(--ea-book-depth) / 2)); transform-style: preserve-3d; }
-.ea-book-cover { position: absolute; inset: 0; transform-origin: left center; transform-style: preserve-3d; }
-.ea-book-cover-front, .ea-book-cover-inside { position: absolute; inset: 0; display: flex; flex-direction: column; backface-visibility: hidden; }
-.ea-book-cover-front { justify-content: space-between; padding: 11% 10% 9%; border-radius: 2px 5px 5px 2px; overflow: hidden; background: var(--ea-cover, var(--color-ea-ink)); color: var(--ea-cover-type, var(--color-ea-page)); box-shadow: inset 3px 0 0 rgba(255, 255, 255, 0.25); }
-.ea-book-cover-inside { justify-content: center; gap: 2.5cqh; padding: 0 12%; border-radius: 5px 2px 2px 5px; background: linear-gradient(to left, rgba(29, 29, 31, 0.12), transparent 14%), #ffffff; transform: rotateY(180deg); }
-.ea-book-inside-title { color: var(--color-ea-ink); font-size: 7.5cqh; font-weight: 800; line-height: 0.95; letter-spacing: -0.02em; text-transform: uppercase; }
-.ea-book-title { font-size: 8.6cqh; font-weight: 800; line-height: 0.95; letter-spacing: -0.02em; text-transform: uppercase; }
-.ea-book-byline { display: flex; align-items: flex-end; justify-content: space-between; font-size: 2.8cqh; font-weight: 600; letter-spacing: 0.22em; text-transform: uppercase; }
-.ea-book-art { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: inherit; }
-.ea-book-title, .ea-book-byline { position: relative; }
-
 @keyframes ea-breathe {
   0% { opacity: 0.55; transform: scale(1); }
   70%, 100% { opacity: 0; transform: scale(3); }
@@ -4112,15 +4143,23 @@ const HERO_CSS = `
 }
 `
 
-export function TaeohHero({
+const DEFAULT_NAV_STATUS = { label: 'ON AIR', detail: 'STARLIGHT ARCHIVE' }
+const DEFAULT_DISC_CARD = { href: '#songs', open: 'Open', close: 'Close and show next release', folio: '01' }
+const EMPTY_DISCS: TaeohShowcaseDisc[] = []
+
+const HeroStyles = memo(function HeroStyles() {
+  return <style>{HERO_CSS}</style>
+})
+
+export const TaeohHero = memo(function TaeohHero({
   brand,
   navCta,
-  navStatus = { label: 'ON AIR', detail: 'STARLIGHT ARCHIVE' },
+  navStatus = DEFAULT_NAV_STATUS,
   name,
   intro,
   portrait,
-  discs = [],
-  discCard = { href: '#songs', open: 'Open', close: 'Close and show next release', folio: '01' },
+  discs = EMPTY_DISCS,
+  discCard = DEFAULT_DISC_CARD,
   letter,
   onSelectSongFilter,
   onNavigate,
@@ -4132,38 +4171,57 @@ export function TaeohHero({
   reducedMotion,
   className,
 }: TaeohHeroProps) {
-  const value: HeroContextValue = {
-    BRAND: brand,
-    NAV_CTA: navCta,
-    NAV_STATUS: navStatus,
-    NAME: name,
-    INTRO: intro,
-    IMAGES: { portrait },
-    DISCS: discs,
-    DISC_CARD: discCard,
-    LETTER: letter ?? EMPTY_LETTER,
-    MOTION: DEFAULT_MOTION,
-    SPLASH: DEFAULT_SPLASH,
-    REDUCED: reducedMotion,
-    onSelectSongFilter,
-    onNavigate,
-    onOpenAdmin,
-    isAdminLoggedIn,
-    editMode,
-    onEditSection,
-    onSaveHeroModel,
-  }
+  const value = useMemo<HeroContextValue>(
+    () => ({
+      BRAND: brand,
+      NAV_CTA: navCta,
+      NAV_STATUS: navStatus,
+      NAME: name,
+      INTRO: intro,
+      IMAGES: { portrait },
+      DISCS: discs,
+      DISC_CARD: discCard,
+      LETTER: letter ?? EMPTY_LETTER,
+      MOTION: DEFAULT_MOTION,
+      SPLASH: DEFAULT_SPLASH,
+      REDUCED: reducedMotion,
+      onSelectSongFilter,
+      onNavigate,
+      onOpenAdmin,
+      isAdminLoggedIn,
+      editMode,
+      onEditSection,
+      onSaveHeroModel,
+    }),
+    [
+      brand,
+      navCta,
+      navStatus,
+      name,
+      intro,
+      portrait,
+      discs,
+      discCard,
+      letter,
+      reducedMotion,
+      onSelectSongFilter,
+      onNavigate,
+      onOpenAdmin,
+      isAdminLoggedIn,
+      editMode,
+      onEditSection,
+      onSaveHeroModel,
+    ]
+  )
 
   return (
     <HeroContext.Provider value={value}>
-      <LazyMotion features={domAnimation}>
-        <style>{HERO_CSS}</style>
-        <div data-slot="taeoh-hero" className={cn('bg-ea-page w-full', className)}>
-          <HeroStage />
-        </div>
-      </LazyMotion>
+      <HeroStyles />
+      <div data-slot="taeoh-hero" className={cn('bg-ea-page w-full', className)}>
+        <HeroStage />
+      </div>
     </HeroContext.Provider>
   )
-}
+})
 
 export default TaeohHero

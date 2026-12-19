@@ -54,6 +54,11 @@ body {
 }
 
 /* Skip layout/paint for off-screen heavy sections until near viewport */
+#upcoming-events {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 620px;
+}
+
 #songs,
 #merch,
 #schedule {
@@ -118,6 +123,7 @@ a {
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
+  contain: paint;
   animation: script-prism-flow 6.5s linear infinite;
 }
 
@@ -147,7 +153,7 @@ a {
 
 @keyframes p5-spin {
   to {
-    transform: translate(-50%, -50%) rotate(360deg);
+    transform: translate3d(-50%, -50%, 0) rotate(360deg);
   }
 }
 
@@ -177,12 +183,28 @@ a {
     position: absolute;
     top: 50%;
     left: 50%;
-    width: 240%;
+    width: 150%;
     aspect-ratio: 1;
     z-index: -1;
     pointer-events: none;
-    transform: translate(-50%, -50%) rotate(0deg);
+    transform: translate3d(-50%, -50%, 0) rotate(0deg);
     will-change: transform;
+  }
+
+  /* Mathematically sized per element aspect ratio so corners never clip while slashing GPU VRAM by 20-71% */
+  .p5-prism-card::before {
+    width: 215%;
+  }
+  .p5-prism-pass::before {
+    width: 195%;
+  }
+  .p5-prism-frame::before {
+    width: 175%;
+  }
+  .p5-prism-badge::before,
+  .p5-prism-donate::before,
+  .p5-prism-yt::before {
+    width: 130%;
   }
 
   /* Thin Persona 5R-inspired animated prism light orbiting around stream cards (GPU-composited) */
@@ -356,7 +378,7 @@ a {
     position: absolute;
     top: 50%;
     left: 50%;
-    width: 240%;
+    width: 150%;
     aspect-ratio: 1;
     z-index: -2;
     pointer-events: none;
@@ -369,7 +391,7 @@ a {
       #6f5894 315deg,
       #8d72b5 360deg
     );
-    transform: translate(-50%, -50%) rotate(0deg);
+    transform: translate3d(-50%, -50%, 0) rotate(0deg);
     will-change: transform;
     animation: p5-spin 3.6s linear infinite;
   }
@@ -486,4 +508,45 @@ a {
   .animate-prism {
     animation: none;
   }
+}
+
+/* Pause infinite GPU/paint animations in off-screen sections or when the browser tab is hidden */
+html.is-tab-hidden .animate-prism,
+html.is-tab-hidden .script-prism-text,
+html.is-tab-hidden .animate-wave-slow,
+html.is-tab-hidden .animate-wave-fast,
+html.is-tab-hidden .p5-prism-frame::before,
+html.is-tab-hidden .p5-prism-card::before,
+html.is-tab-hidden .p5-prism-pass::before,
+html.is-tab-hidden .p5-prism-badge::before,
+html.is-tab-hidden .p5-prism-pill::before,
+html.is-tab-hidden .p5-prism-donate::before,
+html.is-tab-hidden .p5-prism-yt::before,
+html.is-tab-hidden .p5-prism-tile::before,
+html.is-tab-hidden .p5-prism-day > button::before,
+html.is-tab-hidden .ea-nav-status-dot::after,
+html.is-tab-hidden .ea-letter-caret,
+html.is-tab-hidden .ea-letter-live-dot::after,
+html.is-tab-hidden .ea-letter-stamp-sheen::before,
+html.is-tab-hidden .ea-letter-stamp.is-rest.is-ready,
+html.is-tab-hidden .ea-splash-crest-star,
+[data-offscreen="true"] .animate-prism,
+[data-offscreen="true"] .script-prism-text,
+[data-offscreen="true"] .animate-wave-slow,
+[data-offscreen="true"] .animate-wave-fast,
+[data-offscreen="true"] .p5-prism-frame::before,
+[data-offscreen="true"] .p5-prism-card::before,
+[data-offscreen="true"] .p5-prism-pass::before,
+[data-offscreen="true"] .p5-prism-badge::before,
+[data-offscreen="true"] .p5-prism-pill::before,
+[data-offscreen="true"] .p5-prism-donate::before,
+[data-offscreen="true"] .p5-prism-yt::before,
+[data-offscreen="true"] .p5-prism-tile::before,
+[data-offscreen="true"] .p5-prism-day > button::before,
+[data-offscreen="true"] .ea-nav-status-dot::after,
+[data-offscreen="true"] .ea-letter-caret,
+[data-offscreen="true"] .ea-letter-live-dot::after,
+[data-offscreen="true"] .ea-letter-stamp-sheen::before,
+[data-offscreen="true"] .ea-letter-stamp.is-rest.is-ready {
+  animation-play-state: paused !important;
 }

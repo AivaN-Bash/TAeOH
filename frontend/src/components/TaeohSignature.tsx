@@ -1,5 +1,10 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
-import { SIGNATURE_ASPECT, SIGNATURE_PATHS, SIGNATURE_VIEWBOX } from '@/data/signaturePaths'
+import { memo, useEffect, useMemo, useState } from 'react'
+import {
+  SIGNATURE_ASPECT,
+  SIGNATURE_LENGTHS,
+  SIGNATURE_PATHS,
+  SIGNATURE_VIEWBOX,
+} from '@/data/signaturePaths'
 
 interface TaeohSignatureProps {
   /** Triggers the progressive fountain-pen write-on animation when true. */
@@ -20,16 +25,18 @@ interface TaeohSignatureProps {
 }
 
 const COMBINED_PATH = SIGNATURE_PATHS.join(' ')
+const TOTAL_SIGNATURE_LENGTH = SIGNATURE_LENGTHS.reduce((sum, len) => sum + len, 0) || 1
 
 /**
  * Progressive fountain-pen handwriting SVG of TAeOH's signature.
  *
  * Each traced centerline stroke is rendered as its own <path> (so SVG dash patterns
- * never restart mid-signature), weighted by actual arc length for steady natural pen
- * speed with slight overlap between strokes, committed via double-rAF before animating
- * stroke-dashoffset to 0, and finished with a subtle wet-ink settle pass underneath.
+ * never restart mid-signature), weighted by pre-computed arc length (zero mount reflows)
+ * for steady natural pen speed with slight overlap between strokes, committed via
+ * double-rAF before animating stroke-dashoffset to 0, and finished with a subtle
+ * wet-ink settle pass underneath.
  */
-export function TaeohSignature({
+export const TaeohSignature = memo(function TaeohSignature({
   active,
   reduceMotion = false,
   duration = 1.45,
@@ -39,8 +46,6 @@ export function TaeohSignature({
   paused = false,
   className,
 }: TaeohSignatureProps) {
-  const pathRefs = useRef<(SVGPathElement | null)[]>([])
-  const [lengths, setLengths] = useState<number[]>([])
   const [drawn, setDrawn] = useState(() => reduceMotion && active)
   const [fading, setFading] = useState(false)
   const [cycle, setCycle] = useState(0)
@@ -48,20 +53,12 @@ export function TaeohSignature({
   const effectiveDelay = cycle === 0 ? delay : 0.14
 
   useEffect(() => {
-    const measured = SIGNATURE_PATHS.map((_, i) => {
-      const el = pathRefs.current[i]
-      return el ? el.getTotalLength() : 0
-    })
-    setLengths(measured)
-  }, [])
-
-  useEffect(() => {
     if (reduceMotion) {
       setFading(false)
       setDrawn(active)
       return undefined
     }
-    if (!active || lengths.length === 0) {
+    if (!active) {
       setFading(false)
       setDrawn(false)
       setCycle(0)
@@ -78,34 +75,28 @@ export function TaeohSignature({
       window.cancelAnimationFrame(raf1)
       if (raf2) window.cancelAnimationFrame(raf2)
     }
-  }, [active, lengths.length, reduceMotion, cycle, fading])
+  }, [active, reduceMotion, cycle, fading])
 
   // Constant-velocity timing: allocate start/duration proportional to cumulative arc length.
-  const schedule = useMemo(() => {
-    const total = lengths.reduce((sum, len) => sum + len, 0) || 1
+  const { schedule, writeEndSec } = useMemo(() => {
     let cursor = 0
-    return SIGNATURE_PATHS.map((_, i) => {
-      const len = lengths[i] || 0
-      const startFrac = cursor / total
-      const lenFrac = len / total
+    let maxEnd = effectiveDelay + duration * 0.72 + 0.42
+    const items = SIGNATURE_PATHS.map((_, i) => {
+      const len = SIGNATURE_LENGTHS[i] || 1
+      const startFrac = cursor / TOTAL_SIGNATURE_LENGTH
+      const lenFrac = len / TOTAL_SIGNATURE_LENGTH
       cursor += len
       const start = effectiveDelay + startFrac * duration * 0.84
       // Slight overlap + minimum 90ms floor so tiny feather notches glide cleanly instead of popping.
       const each = Math.max(0.09, lenFrac * duration * 1.65)
-      return { len: len || 1, start, each }
+      if (start + each > maxEnd) maxEnd = start + each
+      return { len, start, each }
     })
-  }, [lengths, effectiveDelay, duration])
-
-  const writeEndSec = useMemo(() => {
-    let maxEnd = effectiveDelay + duration * 0.72 + 0.42
-    for (const item of schedule) {
-      if (item.start + item.each > maxEnd) maxEnd = item.start + item.each
-    }
-    return maxEnd
-  }, [schedule, effectiveDelay, duration])
+    return { schedule: items, writeEndSec: maxEnd }
+  }, [effectiveDelay, duration])
 
   useEffect(() => {
-    if (!loopDelay || loopDelay <= 0 || !active || reduceMotion || lengths.length === 0) {
+    if (!loopDelay || loopDelay <= 0 || !active || reduceMotion) {
       return undefined
     }
     if (paused) {
@@ -132,7 +123,7 @@ export function TaeohSignature({
       window.clearTimeout(fadeTimer)
       window.clearTimeout(resetTimer)
     }
-  }, [loopDelay, active, reduceMotion, lengths.length, paused, drawn, fading, writeEndSec])
+  }, [loopDelay, active, reduceMotion, paused, drawn, fading, writeEndSec])
 
   const instant = reduceMotion && active
   const visible = instant || drawn
@@ -146,6 +137,7 @@ export function TaeohSignature({
       style={{
         aspectRatio: `${SIGNATURE_ASPECT}`,
         overflow: 'visible',
+        contain: 'layout style',
         opacity: fading ? 0 : 1,
         transition: fading ? 'opacity 0.48s ease-out' : 'none',
       }}
@@ -171,9 +163,6 @@ export function TaeohSignature({
         return (
           <path
             key={i}
-            ref={el => {
-              pathRefs.current[i] = el
-            }}
             d={d}
             fill="none"
             stroke="currentColor"
@@ -194,4 +183,4 @@ export function TaeohSignature({
       })}
     </svg>
   )
-}
+})

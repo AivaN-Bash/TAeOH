@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { memo, useEffect, useRef, useState } from 'react'
 import { AnimatePresence, m } from 'motion/react'
 import { ArrowUpRightIcon, ChevronDownIcon, HeartIcon, LockIcon, MenuIcon, XIcon } from 'lucide-react'
 import { TaeohLogo } from '@/components/TaeohLogo'
@@ -32,7 +32,7 @@ const DONATE_LINKS = [
   },
 ] as const
 
-export function PageNavbar({
+export const PageNavbar = memo(function PageNavbar({
   currentPage,
   onNavigate,
   onOpenAdmin,
@@ -273,7 +273,7 @@ export function PageNavbar({
             animate={{ opacity: 1, height: 'auto' }}
             exit={{ opacity: 0, height: 0 }}
             transition={{ duration: 0.25, ease: EASE }}
-            className="overflow-hidden border-t border-[#1d1d1f]/[0.07] bg-white/95 backdrop-blur-2xl lg:hidden"
+            className="overflow-hidden border-t border-[#1d1d1f]/[0.07] bg-white/98 shadow-[0_18px_36px_-16px_rgba(29,29,31,0.18)] lg:hidden"
           >
             <div className="mx-auto flex w-[min(100%-32px,1440px)] flex-col gap-1.5 py-4">
               {(
@@ -347,4 +347,4 @@ export function PageNavbar({
       </AnimatePresence>
     </header>
   )
-}
+})

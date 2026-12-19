@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { memo, useEffect, useMemo, useRef, useState } from 'react'
 import { AnimatePresence, m, useReducedMotion } from 'motion/react'
 import {
   ArchiveIcon,
@@ -26,109 +26,17 @@ import {
   DEFAULT_MERCH_CATEGORIES,
   DEFAULT_SITE_COPY,
   OUT_OF_DATE_MERCH_CATEGORY,
+  resolveMerchCategories,
+  resolveMerchCategory,
+  resolveMerchStatuses,
   type SiteCopy,
 } from '@/data/siteCopy'
 import type { MerchCategory, MerchItem, MerchStatus } from '@/types'
 import { cn } from '@/lib/utils'
+import { useSectionInView } from '@/lib/useInView'
 
 export const MERCH_CATEGORIES: readonly string[] = DEFAULT_MERCH_CATEGORIES
-
-const VALID_STATUS_SET = new Set<MerchStatus>([
-  'AVAILABLE',
-  'PRE_ORDER',
-  'LIMITED',
-  'COMING_SOON',
-  'SOLD_OUT',
-])
-
-const DISPLAY_STATUS_ORDER: readonly MerchStatus[] = [
-  'AVAILABLE',
-  'PRE_ORDER',
-  'COMING_SOON',
-  'SOLD_OUT',
-  'LIMITED',
-]
-
-/**
- * Resolves 1..3 statuses for a merch item without forcing LIMITED to be AVAILABLE.
- */
-export function resolveMerchStatuses(
-  item: Pick<MerchItem, 'status' | 'statuses'>
-): MerchStatus[] {
-  const raw = Array.isArray(item.statuses) && item.statuses.length > 0 ? item.statuses : [item.status]
-  const unique: MerchStatus[] = []
-  for (const s of raw) {
-    if (VALID_STATUS_SET.has(s) && !unique.includes(s)) {
-      unique.push(s)
-    }
-    if (unique.length >= 3) break
-  }
-  const fallback = unique.length > 0 ? unique : (['PRE_ORDER'] as MerchStatus[])
-  return [...fallback].sort(
-    (a, b) => DISPLAY_STATUS_ORDER.indexOf(a) - DISPLAY_STATUS_ORDER.indexOf(b)
-  )
-}
-
-/**
- * Resolves 1..3 merch categories/types for an item, falling back to single resolveMerchCategory.
- */
-export function resolveMerchCategories(
-  item: Pick<MerchItem, 'name' | 'editionLabel' | 'description' | 'category' | 'categories'>,
-  activeCategories: readonly string[] = DEFAULT_MERCH_CATEGORIES
-): MerchCategory[] {
-  if (Array.isArray(item.categories) && item.categories.length > 0) {
-    const clean: string[] = []
-    for (const raw of item.categories) {
-      const s = typeof raw === 'string' ? raw.trim() : ''
-      if (!s) continue
-      const normalized =
-        s.toLowerCase() === OUT_OF_DATE_MERCH_CATEGORY.toLowerCase()
-          ? OUT_OF_DATE_MERCH_CATEGORY
-          : s
-      if (!clean.some(c => c.toLowerCase() === normalized.toLowerCase())) {
-        clean.push(normalized)
-      }
-      if (clean.length >= 3) break
-    }
-    if (clean.length > 0) return clean
-  }
-  return [resolveMerchCategory(item, activeCategories)]
-}
-
-/**
- * Resolves an item's category using its saved category first (preserving custom types and "Out of Date"),
- * with smart keyword inference only for legacy rows that defaulted to generic 'Collectibles'.
- */
-export function resolveMerchCategory(
-  item: Pick<MerchItem, 'name' | 'editionLabel' | 'description' | 'category'>,
-  activeCategories: readonly string[] = DEFAULT_MERCH_CATEGORIES
-): MerchCategory {
-  const explicit = item.category?.trim()
-  if (explicit) {
-    if (explicit.toLowerCase() === OUT_OF_DATE_MERCH_CATEGORY.toLowerCase()) {
-      return OUT_OF_DATE_MERCH_CATEGORY
-    }
-    if (explicit !== 'Collectibles') {
-      return explicit
-    }
-  }
-
-  const hay = `${item.name} ${item.editionLabel} ${item.description}`.toLowerCase()
-  const hasActive = (candidate: string) =>
-    activeCategories.some(c => c.toLowerCase() === candidate.toLowerCase())
-
-  if (/\bbadge|\bpin\b|เข็มกลัด/.test(hay) && hasActive('Badges')) return 'Badges'
-  if (/\bcard|\bprint|\bposter|\bpostcard|\bphotocard|การ์ด|โปสการ์ด/.test(hay) && hasActive('Cards & Prints'))
-    return 'Cards & Prints'
-  if (/\bacrylic|\bstandee|\bstand\b|อะคริลิค|สแตนดี้/.test(hay) && hasActive('Acrylic')) return 'Acrylic'
-  if (/\bshirt|\bhoodie|\btee\b|\bapparel|\bjacket|\bcap\b|เสื้อ|ฮู้ด/.test(hay) && hasActive('Apparel'))
-    return 'Apparel'
-  if (/\bsticker|สติกเกอร์/.test(hay) && hasActive('Stickers')) return 'Stickers'
-  if (/\bkeychain|\bcharm|\bstrap|พวงกุญแจ/.test(hay) && hasActive('Keychains')) return 'Keychains'
-  if (/\bdigital|\bvoice|\bwallpaper|ดิจิทัล/.test(hay) && hasActive('Digital')) return 'Digital'
-  if (/\bbundle|\bset\s*box|\bfull\s*set|ชุดเซ็ต/.test(hay) && hasActive('Bundles')) return 'Bundles'
-  return hasActive('Collectibles') ? 'Collectibles' : (activeCategories[0] ?? OUT_OF_DATE_MERCH_CATEGORY)
-}
+export { resolveMerchCategories, resolveMerchCategory, resolveMerchStatuses }
 
 /** Smooth, theme-matched Post Box button beside Buy · Google Form explaining shipping exclusion */
 function ShippingPostBoxButton({ className }: { className?: string }) {
@@ -331,7 +239,7 @@ const STATUS_VISUAL: Record<
   },
 }
 
-export function MerchSection({
+export const MerchSection = memo(function MerchSection({
   items,
   mode = 'page',
   totalCount,
@@ -521,12 +429,15 @@ export function MerchSection({
     }
   }
 
+  const { ref: sectionRef, inView } = useSectionInView<HTMLElement>()
   const activeSort = SORT_OPTIONS.find(o => o.id === sortBy) ?? SORT_OPTIONS[0]
   const hasActiveFilters = statusFilter !== 'ALL' || categoryFilter !== 'ALL'
 
   return (
     <section
+      ref={sectionRef}
       id="merch"
+      data-offscreen={inView ? undefined : 'true'}
       className={cn(
         'bg-[#f5f5f7] text-[#1d1d1f]',
         mode === 'page' ? 'min-h-[calc(100svh-56px)] py-14 sm:py-20' : 'py-20 sm:py-28'
@@ -1214,4 +1125,4 @@ export function MerchSection({
       </div>
     </section>
   )
-}
+})

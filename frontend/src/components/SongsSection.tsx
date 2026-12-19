@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { memo, useEffect, useMemo, useRef, useState } from 'react'
 import { AnimatePresence, m, useReducedMotion } from 'motion/react'
 import {
   ArrowDownUpIcon,
@@ -12,6 +12,7 @@ import {
 import { DEFAULT_SITE_COPY, type SiteCopy } from '@/data/siteCopy'
 import type { Song } from '@/types'
 import { cn } from '@/lib/utils'
+import { useSectionInView } from '@/lib/useInView'
 
 type SortKey =
   | 'newest'
@@ -90,7 +91,7 @@ const FILTERS = [
   { id: 'collab', label: 'Collaborations' },
 ]
 
-export function SongsSection({
+export const SongsSection = memo(function SongsSection({
   songs,
   activeFilter,
   onFilterChange,
@@ -105,6 +106,7 @@ export function SongsSection({
   editMode,
   onEditSection,
 }: SongsSectionProps) {
+  const { ref: sectionRef, inView } = useSectionInView<HTMLElement>()
   const [query, setQuery] = useState('')
   const [sortBy, setSortBy] = useState<SortKey>('newest')
   const [sortOpen, setSortOpen] = useState(false)
@@ -197,7 +199,9 @@ export function SongsSection({
 
   return (
     <section
+      ref={sectionRef}
       id="songs"
+      data-offscreen={inView ? undefined : 'true'}
       className={cn(
         'relative bg-[#a288c7] text-white',
         mode === 'page' ? 'min-h-[calc(100svh-56px)] py-14 sm:py-20' : 'py-20 sm:py-24'
@@ -344,7 +348,7 @@ export function SongsSection({
                     animate={{ opacity: 1, y: 0, scale: 1 }}
                     exit={prefersReduced ? { opacity: 0 } : { opacity: 0, y: -6, scale: 0.96 }}
                     transition={{ type: 'spring', stiffness: 460, damping: 30, mass: 0.7 }}
-                    className="absolute left-0 mt-2 w-52 origin-top-left overflow-hidden rounded-2xl border-2 border-[#1d1d1f] bg-white/98 p-1.5 text-[#1d1d1f] shadow-[5px_5px_0px_#1d1d1f,0_18px_36px_-12px_rgba(29,29,31,0.35)] backdrop-blur-xl"
+                    className="absolute left-0 mt-2 w-52 origin-top-left overflow-hidden rounded-2xl border-2 border-[#1d1d1f] bg-white p-1.5 text-[#1d1d1f] shadow-[5px_5px_0px_#1d1d1f,0_18px_36px_-12px_rgba(29,29,31,0.35)]"
                   >
                     {SORT_OPTIONS.map(option => {
                       const selected = option.id === sortBy
@@ -528,4 +532,4 @@ export function SongsSection({
       </div>
     </section>
   )
-}
+})

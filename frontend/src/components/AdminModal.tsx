@@ -836,7 +836,7 @@ export function AdminModal({
       role="dialog"
       aria-modal="true"
       aria-label="TAeOH Studio"
-      className="fixed inset-0 z-[100] flex items-end justify-center bg-black/50 p-0 backdrop-blur-md sm:items-center sm:p-4"
+      className="fixed inset-0 z-[100] flex items-end justify-center bg-black/55 p-0 backdrop-blur-sm sm:items-center sm:p-4"
     >
       <div className="relative max-h-[92svh] w-full max-w-[560px] overflow-y-auto rounded-t-[28px] bg-white p-6 pb-[max(24px,env(safe-area-inset-bottom))] text-[#1d1d1f] shadow-[0_32px_90px_-20px_rgba(0,0,0,0.4)] sm:max-h-[90vh] sm:rounded-[28px] sm:p-8">
         {/* Clean Apple Header */}

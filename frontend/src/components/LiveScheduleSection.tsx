@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { memo, useMemo, useState } from 'react'
 import {
   ArrowUpRightIcon,
   CheckIcon,
@@ -20,6 +20,7 @@ import {
   type SiteCopy,
   type StreamCategory,
 } from '@/data/siteCopy'
+import { useSectionInView } from '@/lib/useInView'
 
 interface LiveScheduleSectionProps {
   siteCopy?: SiteCopy
@@ -63,13 +64,14 @@ function CategoryBadge({ category }: { category: StreamCategory }) {
   )
 }
 
-export function LiveScheduleSection({
+export const LiveScheduleSection = memo(function LiveScheduleSection({
   siteCopy = DEFAULT_SITE_COPY,
   isAdminLoggedIn = false,
   onSaveScheduleEvents,
   editMode,
   onEditSection,
 }: LiveScheduleSectionProps) {
+  const { ref: sectionRef, inView } = useSectionInView<HTMLElement>()
   const events = useMemo(
     () => parseScheduleEvents(siteCopy.scheduleEventsJson),
     [siteCopy.scheduleEventsJson]
@@ -178,7 +180,12 @@ export function LiveScheduleSection({
   }
 
   return (
-    <section id="schedule" className="border-t border-[#1d1d1f]/8 bg-[#ede7f6] py-14 text-[#1d1d1f] sm:py-18">
+    <section
+      ref={sectionRef}
+      id="schedule"
+      data-offscreen={inView ? undefined : 'true'}
+      className="border-t border-[#1d1d1f]/8 bg-[#ede7f6] py-14 text-[#1d1d1f] sm:py-18"
+    >
       <div className="mx-auto w-[min(100%-32px,960px)] sm:w-[min(100%-48px,960px)]">
         {/* Compact Editorial Header */}
         <div className="mb-7 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
@@ -571,4 +578,4 @@ export function LiveScheduleSection({
       </div>
     </section>
   )
-}
+})
