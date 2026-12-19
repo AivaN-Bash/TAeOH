@@ -322,7 +322,7 @@ const PurpleInkFilters = memo((props: SVGProps<SVGSVGElement>) => {
         </feComponentTransfer>
       </filter>
 
-      <filter id="ea-ink-outline" x="-12%" y="-18%" width="124%" height="136%">
+      <filter id="ea-ink-outline" x="-30%" y="-30%" width="160%" height="160%">
         <feMorphology in="SourceAlpha" operator="erode" radius="1.8" result="inside" />
         <feComposite in="SourceGraphic" in2="inside" operator="out" />
       </filter>
@@ -2212,7 +2212,7 @@ const HeroStage = memo(() => {
                   >
                     <m.span className="ea-name-first ea-ink-first" style={{ x: firstX, y: firstY }}>
                       <span
-                        className="inline-block"
+                        className="ea-ink-word inline-block"
                         style={{
                           transform: `translate3d(${activeW1X}px, ${activeW1Y}px, 0)`,
                         }}
@@ -2222,7 +2222,7 @@ const HeroStage = memo(() => {
                     </m.span>
                     <m.span className="ea-name-last ea-ink-last" style={{ x: lastX, y: lastY }}>
                       <span
-                        className="inline-block"
+                        className="ea-ink-word inline-block"
                         style={{
                           transform: `translate3d(${activeW2X}px, ${activeW2Y}px, 0)`,
                         }}
@@ -2287,7 +2287,7 @@ const HeroStage = memo(() => {
                   style={activeLayer === 'back' ? { zIndex: 1 } : undefined}
                 >
                   <div
-                    className="pointer-events-none absolute inset-0"
+                    className="ea-portrait-wrap pointer-events-none absolute inset-0"
                     style={{
                       transform: `translate3d(${activeX}px, ${activeY}px, 0) scale(${activeZ})`,
                       transformOrigin: '50% 85%',
@@ -3135,8 +3135,9 @@ const HERO_CSS = `
 }
 .ea-cheki-imprint-wide { display: none; }
 
-.ea-ink-first, .ea-ink-last { color: var(--color-ea-accent); filter: url(#ea-ink-outline); text-shadow: none !important; }
+.ea-ink-first, .ea-ink-last { color: var(--color-ea-accent); text-shadow: none !important; }
 .ea-ink-last { color: var(--color-ea-ink); }
+.ea-ink-word { filter: url(#ea-ink-outline); }
 .ea-ink-last .ea-glyph-accent { color: var(--color-ea-accent); text-shadow: none !important; }
 .ea-ink-portrait { filter: url(#ea-ink-duotone); }
 
@@ -3776,18 +3777,26 @@ const HERO_CSS = `
   .ea-cheki-bg, .ea-cheki-scrim, .ea-cheki-mask, .ea-cheki-frame, .ea-cheki-chin { display: none; }
   .ea-admin-stage-btn { bottom: 16px; left: max(248px, calc(100cqw - 1030 * var(--ea-u))); }
   .ea-portrait-wrap, .ea-figure[data-layer='back'] .ea-portrait-wrap { z-index: auto; }
-  .ea-layer { position: absolute; inset: 0; display: block; pointer-events: none; }
+  .ea-layer {
+    --ea-bleed-x: 120px;
+    --ea-bleed-y: 64px;
+    position: absolute;
+    inset: calc(-1 * var(--ea-bleed-y)) calc(-1 * var(--ea-bleed-x));
+    display: block;
+    pointer-events: none;
+  }
   .ea-layer-name { z-index: 0; }
   .ea-layer-portrait { z-index: 2; }
+  .ea-layer-portrait > .ea-portrait-wrap { inset: var(--ea-bleed-y) var(--ea-bleed-x); }
   .ea-layer-base {
-    --ea-spot: radial-gradient(circle var(--ea-spot-r, 0px) at var(--ea-spot-x, 0px) var(--ea-spot-y, 0px), transparent calc(var(--ea-spot-r, 0px) - 1px), #000 calc(var(--ea-spot-r, 0px) + 1px));
+    --ea-spot: radial-gradient(circle var(--ea-spot-r, 0px) at calc(var(--ea-spot-x, 0px) + var(--ea-bleed-x, 0px)) calc(var(--ea-spot-y, 0px) + var(--ea-bleed-y, 0px)), transparent calc(var(--ea-spot-r, 0px) - 1px), #000 calc(var(--ea-spot-r, 0px) + 1px));
     mask-image: var(--ea-spot); -webkit-mask-image: var(--ea-spot);
   }
   .ea-layer-ink {
-    --ea-spot: radial-gradient(circle var(--ea-spot-r, 0px) at var(--ea-spot-x, 0px) var(--ea-spot-y, 0px), #000 calc(var(--ea-spot-r, 0px) + 1px), transparent calc(var(--ea-spot-r, 0px) + 2px));
+    --ea-spot: radial-gradient(circle var(--ea-spot-r, 0px) at calc(var(--ea-spot-x, 0px) + var(--ea-bleed-x, 0px)) calc(var(--ea-spot-y, 0px) + var(--ea-bleed-y, 0px)), #000 calc(var(--ea-spot-r, 0px) + 1px), transparent calc(var(--ea-spot-r, 0px) + 2px));
     mask-image: var(--ea-spot); -webkit-mask-image: var(--ea-spot);
   }
-  .ea-name { position: static; display: block; line-height: 1; padding-top: 0; }
+  .ea-name { position: absolute; inset: var(--ea-bleed-y) var(--ea-bleed-x); display: block; line-height: 1; padding-top: 0; }
   .ea-name-first, .ea-name-last { position: absolute; z-index: auto; white-space: nowrap; will-change: transform; }
   .ea-figure[data-layer='back'] .ea-name-first { z-index: auto; }
   .ea-name-first {
