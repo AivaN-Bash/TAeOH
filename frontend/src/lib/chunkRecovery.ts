@@ -70,13 +70,32 @@ export function installChunkRecoveryListeners(): void {
     true
   )
 
-  // If a hashed stylesheet in <head> already failed before JS executed, recover once on window load
+  // If a hashed stylesheet in <head> failed or hit a stale poisoned immutable cache, heal it immediately
   const verifyLoadedStylesheets = () => {
     const links = document.querySelectorAll<HTMLLinkElement>('link[rel="stylesheet"][href^="/assets/"]')
     for (const link of links) {
-      if (!link.sheet) {
-        triggerSafeChunkReload()
-        return
+      const href = link.getAttribute('href')
+      if (!href || link.dataset.recovered === '1') continue
+      let emptyOrFailed = !link.sheet
+      if (!emptyOrFailed && link.sheet) {
+        try {
+          emptyOrFailed = link.sheet.cssRules.length === 0
+        } catch {
+          // Cross-origin stylesheet — treat as loaded
+          emptyOrFailed = false
+        }
+      }
+      if (emptyOrFailed) {
+        link.dataset.recovered = '1'
+        const cleanHref = href.split('?')[0]
+        const fresh = document.createElement('link')
+        fresh.rel = 'stylesheet'
+        fresh.dataset.recovered = '1'
+        fresh.href = `${cleanHref}?v=${Date.now()}`
+        fresh.onerror = () => {
+          triggerSafeChunkReload()
+        }
+        link.insertAdjacentElement('afterend', fresh)
       }
     }
   }

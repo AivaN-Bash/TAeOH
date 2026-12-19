@@ -29,6 +29,7 @@
 
 :root {
   color-scheme: only light;
+  --taeoh-css-rev: 2;
 }
 
 html {
