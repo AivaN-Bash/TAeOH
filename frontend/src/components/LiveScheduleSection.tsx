@@ -2,6 +2,7 @@ import { memo, useMemo, useState } from 'react'
 import {
   ArrowUpRightIcon,
   CheckIcon,
+  ChevronRightIcon,
   ClockIcon,
   Gamepad2Icon,
   MicIcon,
@@ -534,20 +535,39 @@ export const LiveScheduleSection = memo(function LiveScheduleSection({
               )}
             </div>
 
-            {/* Upcoming Live Quick-Jump Strip */}
+            {/* Upcoming Live Quick-Jump Strip — Persona-inspired high-contrast Starlight ticket stubs */}
             {upcomingEvents.length > 0 && (
-              <div className="mt-6 border-t border-[#1d1d1f]/8 pt-4">
-                <p className="mb-2.5 text-[11px] font-semibold tracking-[0.12em] text-[#6e6e73] uppercase">
-                  Upcoming Streams ({upcomingEvents.length})
-                </p>
-                <div className="flex flex-wrap gap-2">
-                  {upcomingEvents.slice(0, 4).map(evt => {
+              <div className="mt-6 border-t border-[#1d1d1f]/10 pt-4 not-italic">
+                <div className="mb-3 flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <span
+                      aria-hidden="true"
+                      className="h-3.5 w-1 -skew-x-12 rounded-[1px] bg-[#a288c7]"
+                    />
+                    <p className="text-[11px] font-extrabold tracking-[0.14em] text-[#1d1d1f] uppercase">
+                      Upcoming Streams
+                    </p>
+                    <span className="inline-flex h-[19px] min-w-[22px] items-center justify-center rounded-md bg-[#1d1d1f] px-1.5 text-[10px] leading-none font-bold text-white tabular-nums shadow-[2px_2px_0px_#a288c7]">
+                      {upcomingEvents.length}
+                    </span>
+                  </div>
+                  <span className="hidden text-[10.5px] font-medium text-[#6e6e73] sm:inline">
+                    Tap to jump
+                  </span>
+                </div>
+
+                <div className="flex flex-wrap gap-2.5">
+                  {upcomingEvents.slice(0, 4).map((evt, idx) => {
                     const isSelected = evt.date === selectedKey
+                    const isNext = idx === 0
                     const d = parseDateKey(evt.date)
-                    const shortLabel = d.toLocaleDateString('en-US', {
-                      month: 'short',
-                      day: 'numeric',
-                    })
+                    const shortLabel = d
+                      .toLocaleDateString('en-US', {
+                        month: 'short',
+                        day: 'numeric',
+                      })
+                      .toUpperCase()
+                    const stubCut = 'polygon(0 0, 100% 0, calc(100% - 7px) 100%, 0 100%)'
 
                     return (
                       <button
@@ -557,14 +577,62 @@ export const LiveScheduleSection = memo(function LiveScheduleSection({
                           setSelectedDate(d)
                           setDisplayMonth(d)
                         }}
-                        className={`inline-flex max-w-full items-center gap-2 rounded-full px-3 py-1.5 text-[12px] font-semibold transition ${
+                        className={`group relative inline-flex max-w-full cursor-pointer items-stretch overflow-hidden rounded-xl border-[1.5px] border-[#1d1d1f] text-left not-italic transition-[transform,box-shadow,background-color] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-0.5 active:translate-y-0 active:scale-[0.98] focus-visible:ring-2 focus-visible:ring-[#a288c7] focus-visible:ring-offset-2 focus-visible:outline-none ${
                           isSelected
-                            ? 'bg-[#1d1d1f] text-white'
-                            : 'bg-[#f2eef8] text-[#6f5894] hover:bg-[#a288c7] hover:text-white'
+                            ? 'bg-[#16151a] text-white shadow-[3.5px_3.5px_0px_#a288c7]'
+                            : 'bg-white text-[#1d1d1f] shadow-[3px_3px_0px_#a288c7] hover:shadow-[4px_4px_0px_#1d1d1f]'
                         }`}
                       >
-                        <span className="shrink-0 tabular-nums">{shortLabel}</span>
-                        <span className="max-w-[140px] truncate opacity-85">{evt.title}</span>
+                        {/* Diagonal Persona Date Stub */}
+                        <span
+                          style={{
+                            WebkitClipPath: stubCut,
+                            clipPath: stubCut,
+                          }}
+                          className={`inline-flex shrink-0 items-center gap-1.5 border-l-[3px] py-2 pr-3.5 pl-2.5 text-[11px] leading-none font-extrabold tracking-[0.07em] whitespace-nowrap uppercase tabular-nums transition-colors duration-200 ${
+                            isSelected
+                              ? 'border-l-[#efe5ff] bg-[#a288c7] text-white'
+                              : isNext
+                                ? 'border-l-[#cbb3f2] bg-[#16151a] text-white group-hover:bg-[#5a4280]'
+                                : 'border-l-[#a288c7] bg-[#1d1d1f] text-white group-hover:bg-[#5a4280]'
+                          }`}
+                        >
+                          {isNext && (
+                            <span
+                              aria-hidden="true"
+                              className={`h-1.5 w-1.5 shrink-0 rounded-full ${
+                                isSelected ? 'bg-white' : 'bg-[#cbb3f2]'
+                              }`}
+                            />
+                          )}
+                          <span>{shortLabel}</span>
+                        </span>
+
+                        {/* Event Title + Optional Time + Jump Cue */}
+                        <span className="inline-flex min-w-0 items-center gap-2 py-2 pr-2.5 pl-2">
+                          <span className="max-w-[148px] truncate text-[12.5px] leading-none font-bold tracking-[-0.01em] sm:max-w-[190px]">
+                            {evt.title}
+                          </span>
+                          {evt.time && evt.time.toUpperCase() !== 'TBA' && (
+                            <span
+                              className={`hidden shrink-0 text-[10.5px] leading-none font-semibold tabular-nums sm:inline ${
+                                isSelected ? 'text-[#d4c4ec]' : 'text-[#6f5894]'
+                              }`}
+                            >
+                              {evt.time}
+                            </span>
+                          )}
+                          <span
+                            aria-hidden="true"
+                            className={`grid h-[18px] w-[18px] shrink-0 place-items-center rounded-full transition-[transform,background-color,color] duration-200 group-hover:translate-x-0.5 ${
+                              isSelected
+                                ? 'bg-white/16 text-[#efe5ff]'
+                                : 'bg-[#f2eef8] text-[#6f5894] group-hover:bg-[#a288c7] group-hover:text-white'
+                            }`}
+                          >
+                            <ChevronRightIcon className="h-3 w-3" strokeWidth={2.5} />
+                          </span>
+                        </span>
                       </button>
                     )
                   })}
