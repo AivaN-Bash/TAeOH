@@ -209,6 +209,26 @@ export function App() {
     [markAdminMutation]
   )
 
+  const handleSaveMerchSubtitle = useCallback(
+    async (nextSubtitle: string) => {
+      const cleaned = nextSubtitle.trim()
+      if (!cleaned) throw new Error('Text cannot be empty')
+      markAdminMutation()
+      let previousSubtitle = ''
+      setSiteCopy(prev => {
+        previousSubtitle = prev.merchPageSubtitle
+        return { ...prev, merchPageSubtitle: cleaned }
+      })
+      try {
+        await saveSiteCopy({ merchPageSubtitle: cleaned })
+      } catch (err) {
+        setSiteCopy(prev => ({ ...prev, merchPageSubtitle: previousSubtitle }))
+        throw err
+      }
+    },
+    [markAdminMutation]
+  )
+
   const handleCreateUpcomingEvent = useCallback(
     async (payload: UpcomingEventPayload): Promise<UpcomingEvent> => {
       markAdminMutation()
@@ -823,6 +843,7 @@ export function App() {
                 siteCopy={siteCopy}
                 merchCategories={merchCategories}
                 onSaveMerchCategories={handleSaveMerchCategories}
+                onSaveMerchSubtitle={handleSaveMerchSubtitle}
                 isAdminLoggedIn={isAdminLoggedIn}
                 onManageMerch={handleManageMerch}
                 onAddMerch={handleAddMerch}

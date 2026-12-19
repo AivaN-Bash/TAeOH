@@ -169,6 +169,7 @@ interface MerchSectionProps {
   siteCopy?: SiteCopy
   merchCategories?: string[]
   onSaveMerchCategories?: (nextCategories: string[], deletedCategory?: string) => Promise<number>
+  onSaveMerchSubtitle?: (nextSubtitle: string) => Promise<void>
   isAdminLoggedIn?: boolean
   onManageMerch?: () => void
   onAddMerch?: () => void
@@ -248,6 +249,7 @@ export const MerchSection = memo(function MerchSection({
   siteCopy = DEFAULT_SITE_COPY,
   merchCategories: propMerchCategories,
   onSaveMerchCategories,
+  onSaveMerchSubtitle,
   isAdminLoggedIn = false,
   onManageMerch,
   onAddMerch,
@@ -272,6 +274,12 @@ export const MerchSection = memo(function MerchSection({
   const [savingTypes, setSavingTypes] = useState(false)
   const [typeNotice, setTypeNotice] = useState<string | null>(null)
   const [typeError, setTypeError] = useState<string | null>(null)
+  const [editingSubtitle, setEditingSubtitle] = useState(false)
+  const [subtitleDraft, setSubtitleDraft] = useState(siteCopy.merchPageSubtitle)
+  const [savingSubtitle, setSavingSubtitle] = useState(false)
+  const [subtitleSaved, setSubtitleSaved] = useState(false)
+  const [subtitleError, setSubtitleError] = useState<string | null>(null)
+  const subtitleTimerRef = useRef<number | null>(null)
   const prefersReduced = useReducedMotion()
   const [filterPulse, setFilterPulse] = useState(0)
   const didMountFilterRef = useRef(false)
@@ -431,6 +439,53 @@ export const MerchSection = memo(function MerchSection({
     }
   }
 
+  useEffect(() => {
+    if (!isAdminLoggedIn && editingSubtitle) {
+      setEditingSubtitle(false)
+      setSubtitleError(null)
+    }
+  }, [isAdminLoggedIn, editingSubtitle])
+
+  useEffect(() => {
+    return () => {
+      if (subtitleTimerRef.current !== null) {
+        window.clearTimeout(subtitleTimerRef.current)
+      }
+    }
+  }, [])
+
+  const openSubtitleEditor = () => {
+    setSubtitleDraft(siteCopy.merchPageSubtitle)
+    setSubtitleError(null)
+    setEditingSubtitle(true)
+  }
+
+  const handleSaveSubtitleInline = async () => {
+    const cleaned = subtitleDraft.trim()
+    if (!cleaned) {
+      setSubtitleError('Please enter intro text before saving.')
+      return
+    }
+    if (!onSaveMerchSubtitle) return
+    if (cleaned === siteCopy.merchPageSubtitle.trim()) {
+      setEditingSubtitle(false)
+      return
+    }
+    setSavingSubtitle(true)
+    setSubtitleError(null)
+    try {
+      await onSaveMerchSubtitle(cleaned)
+      setEditingSubtitle(false)
+      setSubtitleSaved(true)
+      if (subtitleTimerRef.current !== null) window.clearTimeout(subtitleTimerRef.current)
+      subtitleTimerRef.current = window.setTimeout(() => setSubtitleSaved(false), 2600)
+    } catch (err) {
+      setSubtitleError(`Could not save (${err instanceof Error ? err.message : 'error'})`)
+    } finally {
+      setSavingSubtitle(false)
+    }
+  }
+
   const { ref: sectionRef, inView } = useSectionInView<HTMLElement>()
   const activeSort = SORT_OPTIONS.find(o => o.id === sortBy) ?? SORT_OPTIONS[0]
   const hasActiveFilters = statusFilter !== 'ALL' || categoryFilter !== 'ALL'
@@ -517,9 +572,122 @@ export const MerchSection = memo(function MerchSection({
                   <span>Add First Item</span>
                 </button>
               )}
-              <p className="max-w-md text-sm leading-relaxed text-[#6e6e73] md:text-right">
-                {siteCopy.merchPageSubtitle}
-              </p>
+              {isAdminLoggedIn && onSaveMerchSubtitle ? (
+                editingSubtitle ? (
+                  <div className="w-full max-w-md rounded-2xl border border-[#1d1d1f]/12 bg-white p-3.5 text-left not-italic shadow-[0_14px_34px_-16px_rgba(29,29,31,0.22)] md:w-[440px]">
+                    <div className="mb-2 flex items-center justify-between gap-2">
+                      <span className="text-[11px] font-semibold tracking-[0.08em] text-[#6f5894] uppercase">
+                        Merch Intro Text
+                      </span>
+                      {subtitleDraft.trim() !== DEFAULT_SITE_COPY.merchPageSubtitle && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setSubtitleDraft(DEFAULT_SITE_COPY.merchPageSubtitle)
+                            setSubtitleError(null)
+                          }}
+                          className="inline-flex cursor-pointer items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold text-[#6e6e73] transition hover:bg-[#f2eef8] hover:text-[#6f5894]"
+                        >
+                          <RotateCcwIcon className="h-3 w-3" />
+                          Reset
+                        </button>
+                      )}
+                    </div>
+                    <textarea
+                      autoFocus
+                      rows={3}
+                      value={subtitleDraft}
+                      onChange={e => {
+                        setSubtitleDraft(e.target.value)
+                        if (subtitleError) setSubtitleError(null)
+                      }}
+                      onKeyDown={e => {
+                        if (e.key === 'Escape') {
+                          e.preventDefault()
+                          setEditingSubtitle(false)
+                          setSubtitleError(null)
+                        } else if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
+                          e.preventDefault()
+                          void handleSaveSubtitleInline()
+                        }
+                      }}
+                      placeholder={DEFAULT_SITE_COPY.merchPageSubtitle}
+                      className="w-full resize-none rounded-xl border border-[#d2d2d7] bg-[#fbfbfd] px-3 py-2.5 text-[16px] leading-relaxed text-[#1d1d1f] transition focus:border-[#a288c7] focus:bg-white focus:outline-none sm:text-[14px]"
+                    />
+                    {subtitleError && (
+                      <p className="mt-1.5 text-[12px] font-medium text-red-600">{subtitleError}</p>
+                    )}
+                    <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2">
+                      {onEditSection ? (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setEditingSubtitle(false)
+                            onEditSection()
+                          }}
+                          className="cursor-pointer text-[11.5px] font-semibold text-[#6f5894] transition hover:text-[#1d1d1f]"
+                        >
+                          All Merch Text ›
+                        </button>
+                      ) : (
+                        <span />
+                      )}
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          disabled={savingSubtitle}
+                          onClick={() => {
+                            setEditingSubtitle(false)
+                            setSubtitleError(null)
+                          }}
+                          className="inline-flex h-9 cursor-pointer items-center rounded-full border border-[#d2d2d7] bg-white px-3.5 text-[12px] font-semibold text-[#6e6e73] transition hover:bg-[#f5f5f7] hover:text-[#1d1d1f] active:scale-95 disabled:opacity-50"
+                        >
+                          Cancel
+                        </button>
+                        <button
+                          type="button"
+                          disabled={savingSubtitle || !subtitleDraft.trim()}
+                          onClick={() => void handleSaveSubtitleInline()}
+                          className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full bg-[#1d1d1f] px-4 text-[12px] font-semibold text-white transition hover:bg-[#a288c7] active:scale-95 disabled:opacity-50"
+                        >
+                          <CheckIcon className="h-3.5 w-3.5" />
+                          <span>{savingSubtitle ? 'Saving…' : 'Save'}</span>
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="group/sub flex w-full max-w-md flex-col items-start gap-1.5 md:items-end">
+                    <div className="flex items-center gap-2 not-italic">
+                      {subtitleSaved && (
+                        <span className="inline-flex h-7 items-center gap-1 rounded-full bg-emerald-50 px-2.5 text-[11px] font-semibold text-emerald-700">
+                          <CheckIcon className="h-3 w-3" />
+                          Saved
+                        </span>
+                      )}
+                      <button
+                        type="button"
+                        onClick={openSubtitleEditor}
+                        className="inline-flex h-7 cursor-pointer items-center gap-1 rounded-full border border-[#a288c7]/60 bg-white px-2.5 text-[11px] font-semibold text-[#6f5894] shadow-xs transition hover:bg-[#a288c7] hover:text-white active:scale-95"
+                      >
+                        <PencilIcon className="h-3 w-3" />
+                        <span>Edit Text</span>
+                      </button>
+                    </div>
+                    <p
+                      onClick={openSubtitleEditor}
+                      title="Click to edit intro text"
+                      className="max-w-md cursor-pointer rounded-xl px-2 py-1 -mx-2 -my-1 text-sm leading-relaxed text-[#6e6e73] transition hover:bg-[#a288c7]/10 hover:text-[#1d1d1f] md:text-right"
+                    >
+                      {siteCopy.merchPageSubtitle}
+                    </p>
+                  </div>
+                )
+              ) : (
+                <p className="max-w-md text-sm leading-relaxed text-[#6e6e73] md:text-right">
+                  {siteCopy.merchPageSubtitle}
+                </p>
+              )}
             </div>
           )}
         </div>

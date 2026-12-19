@@ -929,7 +929,7 @@ export function AdminModal({
     letter: 'Note Letter',
     schedule: 'Live Schedule',
     songs: 'Songs Headings',
-    merch: 'Merch Headings',
+    merch: 'Merch Text & Banner',
   }
 
   return (
@@ -2022,8 +2022,8 @@ export function AdminModal({
                         },
                         {
                           id: 'merch',
-                          title: 'Merch Headings',
-                          subtitle: 'Drop titles, subtitle & alert banner',
+                          title: 'Merch Text & Banner',
+                          subtitle: 'Page intro text, headings & drop alert',
                           Icon: ShoppingBagIcon,
                         },
                       ] as const
@@ -3145,13 +3145,16 @@ export function AdminModal({
                       </div>
                     </div>
                     <div>
-                      <label className="mb-1.5 block text-[13px] font-medium text-[#1d1d1f]">Merch Page Subtitle</label>
+                      <label className="mb-1.5 block text-[13px] font-medium text-[#1d1d1f]">
+                        Merch Page Intro Text
+                      </label>
                       <textarea
                         required
-                        rows={2}
+                        rows={3}
                         value={copyDraft.merchPageSubtitle}
                         onChange={e => setCopyDraft(p => ({ ...p, merchPageSubtitle: e.target.value }))}
-                        className="w-full rounded-2xl border border-[#d2d2d7] bg-[#fbfbfd] p-3.5 text-[14px] focus:border-[#a288c7] focus:bg-white focus:outline-none"
+                        placeholder={DEFAULT_SITE_COPY.merchPageSubtitle}
+                        className="w-full rounded-2xl border border-[#d2d2d7] bg-[#fbfbfd] p-3.5 text-[16px] leading-relaxed focus:border-[#a288c7] focus:bg-white focus:outline-none sm:text-[14px]"
                       />
                     </div>
                     <div>
