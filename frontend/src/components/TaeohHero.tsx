@@ -1592,16 +1592,16 @@ const FeaturedDiscShowcase = memo(() => {
         </span>
       </m.button>
 
-      <figcaption className="ea-book-caption flex items-center gap-2">
+      <figcaption className="ea-book-caption flex items-center gap-2.5">
         <m.span
-          className="ea-book-label text-ea-ink mr-auto shrink-0 text-[14px] font-semibold whitespace-nowrap"
+          className="ea-book-label text-ea-ink mr-auto shrink-0 text-[14px] leading-none font-semibold whitespace-nowrap"
           initial={{ opacity: 0, transform: 'translateX(-12px)' }}
           animate={started ? { opacity: 1, transform: 'translateX(0px)' } : undefined}
           transition={reveal(reduceMotion, delays.book + 0.45, 0.8)}
         >
           <m.span
             key={safeIndex}
-            className="block"
+            className="block leading-none"
             initial={{ opacity: 0, transform: 'translateY(6px)' }}
             animate={{ opacity: 1, transform: 'translateY(0px)' }}
           >
@@ -1609,14 +1609,14 @@ const FeaturedDiscShowcase = memo(() => {
           </m.span>
         </m.span>
         <m.span
-          className="ea-book-topics text-ea-muted min-w-0 text-[12.5px] whitespace-nowrap"
+          className="ea-book-topics text-ea-muted min-w-0 text-[12.5px] leading-none whitespace-nowrap"
           initial={{ opacity: 0 }}
           animate={started ? { opacity: 1 } : undefined}
           transition={reveal(reduceMotion, delays.book + 0.6, 0.8)}
         >
           <m.span
             key={safeIndex}
-            className="flex min-w-0 items-center"
+            className="flex min-w-0 items-center leading-none"
             initial={{ opacity: 0, transform: 'translateY(6px)' }}
             animate={{ opacity: 1, transform: 'translateY(0px)' }}
           >
@@ -1635,7 +1635,7 @@ const FeaturedDiscShowcase = memo(() => {
           </m.span>
         </m.span>
         <m.span
-          className="shrink-0"
+          className="flex shrink-0 items-center"
           initial={{ opacity: 0, scale: 0.84 }}
           animate={started ? { opacity: 1, scale: 1 } : undefined}
           transition={reveal(reduceMotion, delays.book + 0.68, 0.55)}
@@ -1650,11 +1650,11 @@ const FeaturedDiscShowcase = memo(() => {
           >
             <svg
               aria-hidden
-              viewBox="0 0 24 24"
+              viewBox="0 0 16 16"
               className="ea-book-listen-play"
               fill="currentColor"
             >
-              <path d="M7.5 6.2A1.4 1.4 0 0 1 9.6 5l9.4 5.8a1.4 1.4 0 0 1 0 2.4L9.6 19a1.4 1.4 0 0 1-2.1-1.2V6.2Z" />
+              <path d="M4.8 4.1 Q4.8 2.85 5.88 3.48 L12.62 7.38 Q13.7 8 12.62 8.62 L5.88 12.52 Q4.8 13.15 4.8 11.9 Z" />
             </svg>
           </a>
         </m.span>
@@ -3896,8 +3896,9 @@ const HERO_CSS = `
 
 .ea-link { position: relative; }
 .ea-book-listen {
-  display: grid;
-  place-items: center;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   width: 30px;
   height: 30px;
   border-radius: 999px;
@@ -3911,9 +3912,9 @@ const HERO_CSS = `
     box-shadow 220ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 .ea-book-listen-play {
-  width: 11px;
-  height: 11px;
-  transform: translateX(0.75px);
+  display: block;
+  width: 17px;
+  height: 17px;
 }
 .ea-book-listen:active {
   transform: scale(0.92);
@@ -3929,8 +3930,8 @@ const HERO_CSS = `
     height: clamp(24px, 27 * var(--ea-u, 1px), 28px);
   }
   .ea-book-listen-play {
-    width: clamp(9.5px, 10.5 * var(--ea-u, 1px), 11px);
-    height: clamp(9.5px, 10.5 * var(--ea-u, 1px), 11px);
+    width: clamp(14px, 15.5 * var(--ea-u, 1px), 16px);
+    height: clamp(14px, 15.5 * var(--ea-u, 1px), 16px);
   }
 }
 @media (hover: hover) {
