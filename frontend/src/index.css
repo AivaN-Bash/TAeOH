@@ -176,8 +176,28 @@ a {
   animation: script-prism-flow 6.5s linear infinite;
 }
 
+/* High-contrast flowing TAeOH prism gradient for compact metadata (WCAG AA on #f5f5f7 across all screens) */
+.prism-meta-text {
+  background-image: linear-gradient(
+    90deg,
+    #b5387b 0%,
+    #6938d9 28%,
+    #356ad4 56%,
+    #8241c4 80%,
+    #b5387b 100%
+  );
+  background-size: 200% 100%;
+  color: #6938d9;
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  contain: paint;
+  animation: script-prism-flow 6.5s linear infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .script-prism-text {
+  .script-prism-text,
+  .prism-meta-text {
     animation: none;
   }
 }
@@ -562,6 +582,7 @@ a {
 /* Pause infinite GPU/paint animations in off-screen sections or when the browser tab is hidden */
 html.is-tab-hidden .animate-prism,
 html.is-tab-hidden .script-prism-text,
+html.is-tab-hidden .prism-meta-text,
 html.is-tab-hidden .animate-wave-slow,
 html.is-tab-hidden .animate-wave-fast,
 html.is-tab-hidden .p5-prism-frame::before,
@@ -581,6 +602,7 @@ html.is-tab-hidden .ea-letter-stamp.is-rest.is-ready,
 html.is-tab-hidden .ea-splash-crest-star,
 [data-offscreen="true"] .animate-prism,
 [data-offscreen="true"] .script-prism-text,
+[data-offscreen="true"] .prism-meta-text,
 [data-offscreen="true"] .animate-wave-slow,
 [data-offscreen="true"] .animate-wave-fast,
 [data-offscreen="true"] .p5-prism-frame::before,

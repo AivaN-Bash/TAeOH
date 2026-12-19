@@ -1609,7 +1609,7 @@ const FeaturedDiscShowcase = memo(() => {
           </m.span>
         </m.span>
         <m.span
-          className="ea-book-topics text-ea-muted min-w-0 text-[12.5px] leading-none whitespace-nowrap"
+          className="ea-book-topics min-w-0 text-[12.5px] leading-none font-semibold whitespace-nowrap"
           initial={{ opacity: 0 }}
           animate={started ? { opacity: 1 } : undefined}
           transition={reveal(reduceMotion, delays.book + 0.6, 0.8)}
@@ -1623,11 +1623,17 @@ const FeaturedDiscShowcase = memo(() => {
             {disc.topics.map((topic, position) => (
               <Fragment key={`${position}-${topic}`}>
                 {position > 0 && (
-                  <span aria-hidden className="text-ea-accent shrink-0 px-[3px]">
+                  <span aria-hidden className="shrink-0 px-[3px] text-[#8d72b5]/75">
                     /
                   </span>
                 )}
-                <span className={position === 0 ? 'min-w-0 truncate' : 'shrink-0 tabular-nums'}>
+                <span
+                  className={
+                    position === 0
+                      ? 'prism-meta-text inline-block min-w-0 truncate pr-[0.12em] leading-[1.25]'
+                      : 'prism-meta-text inline-block shrink-0 pr-[0.12em] leading-[1.25] tabular-nums'
+                  }
+                >
                   {topic}
                 </span>
               </Fragment>
