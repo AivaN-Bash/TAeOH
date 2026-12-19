@@ -12,7 +12,7 @@ import {
   useState,
   useSyncExternalStore,
 } from 'react'
-import type { PointerEvent as ReactPointerEvent, SVGProps } from 'react'
+import type { CSSProperties, PointerEvent as ReactPointerEvent, SVGProps } from 'react'
 import {
   animate,
   AnimatePresence,
@@ -34,6 +34,7 @@ import {
   PencilIcon,
   PlusIcon,
   RotateCcwIcon,
+  TypeIcon,
   XIcon,
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
@@ -1685,9 +1686,12 @@ const HeroStage = memo(() => {
   const [onScreen, setOnScreen] = useState(true)
   const canvasRectRef = useRef<DOMRect | null>(null)
 
-  // Direct on-stage X / Y / Z multi-box transform studio state (Model + Word 1 + Word 2)
+  // Direct on-stage Font Size & X / Y / Z Stage Studio state (Model + TAeOH + VTUBER)
   type StageBoxId = 'model' | 'word1' | 'word2'
-  const [modelEditing, setModelEditing] = useState(false)
+  type StageEditMode = 'off' | 'font' | 'stage'
+  const [stageMode, setStageMode] = useState<StageEditMode>('off')
+  const isEditingStage = stageMode !== 'off'
+  const isMoveMode = stageMode === 'stage'
   const [selectedBox, setSelectedBox] = useState<StageBoxId>('model')
   const [draftSrc, setDraftSrc] = useState('')
   const [draftX, setDraftX] = useState(0)
@@ -1727,23 +1731,25 @@ const HeroStage = memo(() => {
   const mediaReduced = useMediaQuery(MEDIA.reducedMotion)
   const prefersReduced = REDUCED ?? mediaReduced
 
-  const activePortraitSrc = modelEditing ? draftSrc : IMAGES.portrait?.src ?? '/images/vtuber-model-hd.png'
-  const activeX = modelEditing ? draftX : IMAGES.portrait?.offsetX ?? 0
-  const activeY = modelEditing ? draftY : IMAGES.portrait?.offsetY ?? 0
-  const activeZ = modelEditing ? draftZ : IMAGES.portrait?.scale ?? 1
-  const activeLayer = modelEditing ? draftLayer : IMAGES.portrait?.layer ?? 'front'
+  const activePortraitSrc = isEditingStage ? draftSrc : IMAGES.portrait?.src ?? '/images/vtuber-model-hd.png'
+  const activeX = isEditingStage ? draftX : IMAGES.portrait?.offsetX ?? 0
+  const activeY = isEditingStage ? draftY : IMAGES.portrait?.offsetY ?? 0
+  const activeZ = isEditingStage ? draftZ : IMAGES.portrait?.scale ?? 1
+  const activeLayer = isEditingStage ? draftLayer : IMAGES.portrait?.layer ?? 'front'
 
-  const activeW1X = modelEditing ? draftW1X : NAME.word1OffsetX ?? 0
-  const activeW1Y = modelEditing ? draftW1Y : NAME.word1OffsetY ?? 0
-  const activeW1Z = modelEditing ? draftW1Z : NAME.word1Scale ?? 1
+  const activeW1X = isEditingStage ? draftW1X : NAME.word1OffsetX ?? 0
+  const activeW1Y = isEditingStage ? draftW1Y : NAME.word1OffsetY ?? 0
+  const activeW1Z = isEditingStage ? draftW1Z : NAME.word1Scale ?? 1
 
-  const activeW2X = modelEditing ? draftW2X : NAME.word2OffsetX ?? 0
-  const activeW2Y = modelEditing ? draftW2Y : NAME.word2OffsetY ?? 0
-  const activeW2Z = modelEditing ? draftW2Z : NAME.word2Scale ?? 1
+  const activeW2X = isEditingStage ? draftW2X : NAME.word2OffsetX ?? 0
+  const activeW2Y = isEditingStage ? draftW2Y : NAME.word2OffsetY ?? 0
+  const activeW2Z = isEditingStage ? draftW2Z : NAME.word2Scale ?? 1
 
   const curBoxX = selectedBox === 'word1' ? draftW1X : selectedBox === 'word2' ? draftW2X : draftX
   const curBoxY = selectedBox === 'word1' ? draftW1Y : selectedBox === 'word2' ? draftW2Y : draftY
   const curBoxZ = selectedBox === 'word1' ? draftW1Z : selectedBox === 'word2' ? draftW2Z : draftZ
+  const curZMin = selectedBox === 'model' ? 0.35 : 0.5
+  const curZMax = selectedBox === 'model' ? 3 : 1.8
 
   const setCurBoxX = useCallback(
     (updater: number | ((prev: number) => number)) => {
@@ -1772,7 +1778,7 @@ const HeroStage = memo(() => {
     [selectedBox]
   )
 
-  const startModelEditing = () => {
+  const startStageEditing = (mode: 'font' | 'stage') => {
     if (!IMAGES.portrait) return
     setDraftSrc(IMAGES.portrait.src)
     setDraftX(IMAGES.portrait.offsetX ?? 0)
@@ -1785,30 +1791,34 @@ const HeroStage = memo(() => {
     setDraftW2X(NAME.word2OffsetX ?? 0)
     setDraftW2Y(NAME.word2OffsetY ?? 0)
     setDraftW2Z(NAME.word2Scale ?? 1)
-    setSelectedBox('model')
+    setSelectedBox(mode === 'font' ? 'word1' : 'model')
     setModelToast(null)
-    setModelEditing(true)
+    setStageMode(mode)
   }
 
-  // Mouse wheel zoom (Z) on whichever box is currently selected
+  // Mouse wheel zoom/size on whichever box is currently selected in Stage Move mode
   useEffect(() => {
-    if (!modelEditing) return
+    if (!isMoveMode) return
     const el = dragOverlayRef.current
     if (!el) return
     const onWheel = (e: WheelEvent) => {
       e.preventDefault()
       const delta = e.deltaY < 0 ? 0.04 : -0.04
-      setCurBoxZ(prev => Math.round(Math.min(3, Math.max(0.35, prev + delta)) * 100) / 100)
+      setCurBoxZ(prev => Math.round(Math.min(curZMax, Math.max(curZMin, prev + delta)) * 100) / 100)
     }
     el.addEventListener('wheel', onWheel, { passive: false })
     return () => el.removeEventListener('wheel', onWheel)
-  }, [modelEditing, setCurBoxZ])
+  }, [isMoveMode, curZMin, curZMax, setCurBoxZ])
 
-  // Keyboard arrow nudge (X/Y), +/- zoom (Z), and Esc to exit on active box
+  // Keyboard arrow nudge (X/Y), +/- size, and Esc to exit
   useEffect(() => {
-    if (!modelEditing) return
+    if (!isEditingStage) return
     const onKeyDown = (e: KeyboardEvent) => {
-      if ((e.target as HTMLElement)?.tagName === 'INPUT') return
+      if (e.key === 'Escape') {
+        setStageMode('off')
+        return
+      }
+      if (!isMoveMode || (e.target as HTMLElement)?.tagName === 'INPUT') return
       const step = e.shiftKey ? 10 : 2
       if (e.key === 'ArrowLeft') {
         e.preventDefault()
@@ -1824,17 +1834,15 @@ const HeroStage = memo(() => {
         setCurBoxY(v => v + step)
       } else if (e.key === '+' || e.key === '=') {
         e.preventDefault()
-        setCurBoxZ(v => Math.round(Math.min(3, v + 0.05) * 100) / 100)
+        setCurBoxZ(v => Math.round(Math.min(curZMax, v + 0.05) * 100) / 100)
       } else if (e.key === '-') {
         e.preventDefault()
-        setCurBoxZ(v => Math.round(Math.max(0.35, v - 0.05) * 100) / 100)
-      } else if (e.key === 'Escape') {
-        setModelEditing(false)
+        setCurBoxZ(v => Math.round(Math.max(curZMin, v - 0.05) * 100) / 100)
       }
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [modelEditing, setCurBoxX, setCurBoxY, setCurBoxZ])
+  }, [isEditingStage, isMoveMode, curZMin, curZMax, setCurBoxX, setCurBoxY, setCurBoxZ])
 
   const hitTestStageBox = (clientX: number, clientY: number): StageBoxId => {
     const inside = (el: HTMLElement | null) => {
@@ -1905,8 +1913,9 @@ const HeroStage = memo(() => {
         word2OffsetX: draftW2X,
         word2OffsetY: draftW2Y,
       })
-      setModelEditing(false)
-      setModelToast('Stage layout saved!')
+      const savedLabel = stageMode === 'font' ? 'Font size saved!' : 'Stage layout saved!'
+      setStageMode('off')
+      setModelToast(savedLabel)
       window.setTimeout(() => setModelToast(null), 2400)
     } catch {
       setModelToast('Could not save — check Studio login.')
@@ -1935,10 +1944,10 @@ const HeroStage = memo(() => {
   const spotRadiusVar = useMotionTemplate`${spotRadius}px`
 
   const { delays, spotlight } = MOTION
-  const depthActive = finePointer && !reduceMotion && !modelEditing && onScreen
+  const depthActive = finePointer && !reduceMotion && !isEditingStage && onScreen
   const spotActive = depthActive && composition && spotReady && spotVisible
   const started = opened || prefersReduced
-  const cursorActive = finePointer && composition && !prefersReduced && !modelEditing
+  const cursorActive = finePointer && composition && !prefersReduced && !isEditingStage
 
   const spotStyle = useMemo(
     () =>
@@ -2104,29 +2113,36 @@ const HeroStage = memo(() => {
               >
                 <h1
                   className="ea-name uppercase"
-                  style={activeLayer === 'back' ? { zIndex: 3 } : undefined}
+                  style={
+                    {
+                      ...(activeLayer === 'back' ? { zIndex: 3 } : null),
+                      '--ea-w1-scale': activeW1Z,
+                      '--ea-w2-scale': activeW2Z,
+                    } as CSSProperties
+                  }
                 >
                   <span className="sr-only">{`${NAME.first} ${NAME.last}`}</span>
                   <m.span
                     className="ea-name-first text-ea-accent"
-                    style={{ x: modelEditing ? 0 : firstX, y: modelEditing ? 0 : firstY }}
+                    style={{ x: isEditingStage ? 0 : firstX, y: isEditingStage ? 0 : firstY }}
                   >
                     <span
                       ref={word1BoxRef}
                       className={cn(
-                        'relative inline-block origin-center',
-                        modelEditing &&
+                        'relative inline-block',
+                        isMoveMode &&
                           (selectedBox === 'word1'
                             ? 'rounded-xl bg-[#a288c7]/[0.08] ring-2 ring-[#a288c7]'
-                            : 'rounded-xl ring-1 ring-dashed ring-[#6f5894]/45')
+                            : 'rounded-xl ring-1 ring-dashed ring-[#6f5894]/45'),
+                        stageMode === 'font' && 'rounded-xl ring-1 ring-dashed ring-[#a288c7]/65'
                       )}
                       style={{
-                        transform: `translate3d(${activeW1X * coordScale}px, ${activeW1Y * coordScale}px, 0) scale(${activeW1Z})`,
+                        transform: `translate3d(${activeW1X * coordScale}px, ${activeW1Y * coordScale}px, 0)`,
                       }}
                     >
-                      {modelEditing && (
-                        <span className="pointer-events-none absolute -top-5 left-1 rounded-md bg-[#6f5894] px-1.5 py-0.5 font-sans text-[9.5px] leading-none font-bold tracking-[0.08em] text-white not-italic">
-                          BOX 1 · {NAME.first}
+                      {isEditingStage && (
+                        <span className="pointer-events-none absolute -top-5 left-1 rounded-md bg-[#6f5894] px-1.5 py-0.5 font-sans text-[9.5px] leading-none font-bold tracking-[0.06em] whitespace-nowrap text-white not-italic tabular-nums">
+                          {NAME.first} · {Math.round(activeW1Z * 100)}%
                         </span>
                       )}
                       <MaskedWord text={NAME.first} delay={firstWordDelay} from="below" />
@@ -2134,24 +2150,25 @@ const HeroStage = memo(() => {
                   </m.span>
                   <m.span
                     className="ea-name-last text-ea-ink"
-                    style={{ x: modelEditing ? 0 : lastX, y: modelEditing ? 0 : lastY }}
+                    style={{ x: isEditingStage ? 0 : lastX, y: isEditingStage ? 0 : lastY }}
                   >
                     <span
                       ref={word2BoxRef}
                       className={cn(
-                        'relative inline-block origin-center',
-                        modelEditing &&
+                        'relative inline-block',
+                        isMoveMode &&
                           (selectedBox === 'word2'
                             ? 'rounded-xl bg-[#a288c7]/[0.08] ring-2 ring-[#a288c7]'
-                            : 'rounded-xl ring-1 ring-dashed ring-[#6f5894]/45')
+                            : 'rounded-xl ring-1 ring-dashed ring-[#6f5894]/45'),
+                        stageMode === 'font' && 'rounded-xl ring-1 ring-dashed ring-[#a288c7]/65'
                       )}
                       style={{
-                        transform: `translate3d(${activeW2X * coordScale}px, ${activeW2Y * coordScale}px, 0) scale(${activeW2Z})`,
+                        transform: `translate3d(${activeW2X * coordScale}px, ${activeW2Y * coordScale}px, 0)`,
                       }}
                     >
-                      {modelEditing && (
-                        <span className="pointer-events-none absolute -top-5 right-1 rounded-md bg-[#1d1d1f] px-1.5 py-0.5 font-sans text-[9.5px] leading-none font-bold tracking-[0.08em] text-white not-italic">
-                          BOX 2 · {NAME.last}
+                      {isEditingStage && (
+                        <span className="pointer-events-none absolute -top-5 right-1 rounded-md bg-[#1d1d1f] px-1.5 py-0.5 font-sans text-[9.5px] leading-none font-bold tracking-[0.06em] whitespace-nowrap text-white not-italic tabular-nums">
+                          {NAME.last} · {Math.round(activeW2Z * 100)}%
                         </span>
                       )}
                       <MaskedWord text={NAME.last} delay={lastWordDelay} from="above" reverse expressive />
@@ -2166,12 +2183,20 @@ const HeroStage = memo(() => {
                   className="ea-layer ea-layer-name ea-layer-ink"
                   style={activeLayer === 'back' ? { zIndex: 3 } : undefined}
                 >
-                  <div className="ea-name uppercase">
+                  <div
+                    className="ea-name uppercase"
+                    style={
+                      {
+                        '--ea-w1-scale': activeW1Z,
+                        '--ea-w2-scale': activeW2Z,
+                      } as CSSProperties
+                    }
+                  >
                     <m.span className="ea-name-first ea-ink-first" style={{ x: firstX, y: firstY }}>
                       <span
-                        className="inline-block origin-center"
+                        className="inline-block"
                         style={{
-                          transform: `translate3d(${activeW1X * coordScale}px, ${activeW1Y * coordScale}px, 0) scale(${activeW1Z})`,
+                          transform: `translate3d(${activeW1X * coordScale}px, ${activeW1Y * coordScale}px, 0)`,
                         }}
                       >
                         <MaskedWord text={NAME.first} delay={0} from="below" staticRender />
@@ -2179,9 +2204,9 @@ const HeroStage = memo(() => {
                     </m.span>
                     <m.span className="ea-name-last ea-ink-last" style={{ x: lastX, y: lastY }}>
                       <span
-                        className="inline-block origin-center"
+                        className="inline-block"
                         style={{
-                          transform: `translate3d(${activeW2X * coordScale}px, ${activeW2Y * coordScale}px, 0) scale(${activeW2Z})`,
+                          transform: `translate3d(${activeW2X * coordScale}px, ${activeW2Y * coordScale}px, 0)`,
                         }}
                       >
                         <MaskedWord text={NAME.last} delay={0} from="above" staticRender expressive />
@@ -2213,12 +2238,12 @@ const HeroStage = memo(() => {
                       decoding="async"
                       className={cn(
                         'ea-portrait origin-bottom',
-                        modelEditing &&
+                        isMoveMode &&
                           (selectedBox === 'model'
                             ? 'rounded-xl ring-2 ring-[#a288c7]'
                             : 'rounded-xl ring-1 ring-dashed ring-[#6f5894]/45')
                       )}
-                      style={{ x: modelEditing ? 0 : portraitX }}
+                      style={{ x: isEditingStage ? 0 : portraitX }}
                       initial={
                         composition
                           ? { clipPath: 'inset(100% 0% 0% 0%)', scale: 1.06 }
@@ -2257,7 +2282,7 @@ const HeroStage = memo(() => {
                       height={IMAGES.portrait.height}
                       decoding="async"
                       className="ea-portrait ea-ink-portrait"
-                      style={{ x: modelEditing ? 0 : portraitX }}
+                      style={{ x: isEditingStage ? 0 : portraitX }}
                     />
                   </div>
                 </div>
@@ -2303,17 +2328,28 @@ const HeroStage = memo(() => {
                 </>
               )}
 
-              {/* Direct On-Stage Admin Trigger & Interactive Drag/Zoom Gizmo */}
-              {isAdminLoggedIn && IMAGES.portrait && onSaveHeroModel && !modelEditing && (
-                <div className="ea-admin-stage-btn pointer-events-auto absolute z-30 flex items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={startModelEditing}
-                    className="inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-full border border-[#a288c7]/80 bg-white/95 px-2.5 text-[10px] font-bold tracking-[0.05em] text-[#6f5894] uppercase not-italic shadow-[3px_3px_0px_#1d1d1f] transition hover:-translate-y-0.5 hover:bg-[#a288c7] hover:text-white sm:h-8 sm:px-3.5 sm:text-[11px]"
-                  >
-                    <MoveIcon className="h-3.5 w-3.5" />
-                    <span>Move Stage / Boxes</span>
-                  </button>
+              {/* Seamless On-Stage Admin Triggers: Quick Font Size + Stage Position */}
+              {isAdminLoggedIn && IMAGES.portrait && onSaveHeroModel && !isEditingStage && (
+                <div className="ea-admin-stage-btn pointer-events-auto absolute z-30 flex flex-wrap items-center gap-1.5">
+                  <div className="inline-flex items-center overflow-hidden rounded-full border border-[#1d1d1f]/20 bg-white/95 p-0.5 shadow-[3px_3px_0px_#1d1d1f]">
+                    <button
+                      type="button"
+                      onClick={() => startStageEditing('font')}
+                      className="group inline-flex h-6.5 cursor-pointer items-center gap-1.5 rounded-full px-2.5 text-[10px] font-bold tracking-[0.04em] text-[#1d1d1f] uppercase not-italic transition hover:bg-[#a288c7] hover:text-white sm:h-7 sm:px-3 sm:text-[10.5px]"
+                    >
+                      <TypeIcon className="h-3.5 w-3.5 text-[#6f5894] transition-colors group-hover:text-white" />
+                      <span>Font Size</span>
+                    </button>
+                    <span aria-hidden className="h-3.5 w-px bg-[#1d1d1f]/15" />
+                    <button
+                      type="button"
+                      onClick={() => startStageEditing('stage')}
+                      className="inline-flex h-6.5 cursor-pointer items-center gap-1.5 rounded-full px-2.5 text-[10px] font-bold tracking-[0.04em] text-[#6f5894] uppercase not-italic transition hover:bg-[#1d1d1f] hover:text-white sm:h-7 sm:px-3 sm:text-[10.5px]"
+                    >
+                      <MoveIcon className="h-3.5 w-3.5" />
+                      <span>Stage</span>
+                    </button>
+                  </div>
                   {modelToast && (
                     <span className="rounded-full bg-[#1d1d1f]/90 px-3 py-1 text-[11px] font-semibold text-white not-italic shadow-md">
                       {modelToast}
@@ -2322,7 +2358,7 @@ const HeroStage = memo(() => {
                 </div>
               )}
 
-              {modelEditing && (
+              {isMoveMode && (
                 <>
                   <input
                     ref={fileInputRef}
@@ -2335,7 +2371,7 @@ const HeroStage = memo(() => {
                     }}
                   />
 
-                  {/* Full-stage interactive click-to-select, drag & wheel-zoom surface */}
+                  {/* Full-stage interactive click-to-select, drag & wheel-size surface */}
                   <div
                     ref={dragOverlayRef}
                     onPointerDown={e => {
@@ -2379,164 +2415,9 @@ const HeroStage = memo(() => {
                     }}
                     className="pointer-events-auto absolute inset-0 z-20 cursor-grab touch-none rounded-2xl ring-2 ring-dashed ring-[#a288c7]/80 active:cursor-grabbing"
                   >
-                    <span className="pointer-events-none absolute top-3 left-1/2 -translate-x-1/2 rounded-full bg-[#1d1d1f]/95 px-3.5 py-1 text-[11px] font-semibold whitespace-nowrap text-white not-italic shadow-md">
-                      Click or pick a box below (Model / {NAME.first} / {NAME.last}) · Drag X·Y · Scroll Z
+                    <span className="pointer-events-none absolute top-3 left-1/2 max-w-[calc(100%-16px)] -translate-x-1/2 truncate rounded-full bg-[#1d1d1f]/95 px-3.5 py-1 text-[11px] font-semibold text-white not-italic shadow-md">
+                      Drag {selectedBox === 'model' ? 'Model' : selectedBox === 'word1' ? NAME.first : NAME.last} · Scroll to resize
                     </span>
-                  </div>
-
-                  {/* Compact Floating Multi-Box X / Y / Z Studio Toolbar */}
-                  <div className="pointer-events-auto absolute right-2 bottom-2 left-2 z-30 mx-auto max-w-[780px] rounded-2xl border-2 border-[#1d1d1f] bg-white p-2.5 text-[#1d1d1f] shadow-[5px_5px_0px_#a288c7,0_20px_40px_-14px_rgba(29,29,31,0.35)] sm:right-4 sm:bottom-3 sm:left-4 sm:p-3">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      {/* 3 Independent Selectable Boxes: Model | Word 1 | Word 2 */}
-                      <div className="inline-flex rounded-xl border border-[#1d1d1f]/12 bg-[#f5f5f7] p-0.5">
-                        {(
-                          [
-                            { id: 'model', label: 'Model' },
-                            { id: 'word1', label: `Box 1: ${NAME.first}` },
-                            { id: 'word2', label: `Box 2: ${NAME.last}` },
-                          ] as const
-                        ).map(item => (
-                          <button
-                            key={item.id}
-                            type="button"
-                            onClick={() => setSelectedBox(item.id)}
-                            className={cn(
-                              'h-7 rounded-lg px-2.5 text-[11px] font-bold not-italic transition',
-                              selectedBox === item.id
-                                ? 'bg-[#1d1d1f] text-white shadow-xs'
-                                : 'text-[#6e6e73] hover:text-[#1d1d1f]'
-                            )}
-                          >
-                            {item.label}
-                          </button>
-                        ))}
-                      </div>
-
-                      {/* Live X & Y numeric inputs + Z zoom slider for selected box */}
-                      <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
-                        <label className="inline-flex h-8 items-center gap-1 rounded-xl border border-[#d2d2d7] bg-[#f5f5f7] px-2 text-[11px] font-bold not-italic">
-                          <span className="text-[#6f5894]">X</span>
-                          <input
-                            type="number"
-                            value={curBoxX}
-                            onChange={e => setCurBoxX(parseInt(e.target.value || '0', 10) || 0)}
-                            className="w-11 bg-transparent text-right text-[11.5px] font-semibold text-[#1d1d1f] tabular-nums focus:outline-none"
-                          />
-                        </label>
-
-                        <label className="inline-flex h-8 items-center gap-1 rounded-xl border border-[#d2d2d7] bg-[#f5f5f7] px-2 text-[11px] font-bold not-italic">
-                          <span className="text-[#6f5894]">Y</span>
-                          <input
-                            type="number"
-                            value={curBoxY}
-                            onChange={e => setCurBoxY(parseInt(e.target.value || '0', 10) || 0)}
-                            className="w-11 bg-transparent text-right text-[11.5px] font-semibold text-[#1d1d1f] tabular-nums focus:outline-none"
-                          />
-                        </label>
-
-                        <div className="inline-flex h-8 items-center gap-1 rounded-xl border border-[#d2d2d7] bg-[#f5f5f7] px-2 text-[11px] font-bold not-italic">
-                          <span className="text-[#6f5894]">Z</span>
-                          <button
-                            type="button"
-                            aria-label="Zoom out"
-                            onClick={() =>
-                              setCurBoxZ(v => Math.round(Math.max(0.35, v - 0.05) * 100) / 100)
-                            }
-                            className="grid h-5 w-5 place-items-center rounded-md bg-white text-[#1d1d1f] hover:bg-[#f2eef8]"
-                          >
-                            <MinusIcon className="h-3 w-3" />
-                          </button>
-                          <input
-                            type="range"
-                            min={0.35}
-                            max={3}
-                            step={0.02}
-                            value={curBoxZ}
-                            onChange={e => setCurBoxZ(parseFloat(e.target.value))}
-                            aria-label="Zoom Z scale"
-                            className="w-16 accent-[#a288c7] sm:w-20"
-                          />
-                          <button
-                            type="button"
-                            aria-label="Zoom in"
-                            onClick={() =>
-                              setCurBoxZ(v => Math.round(Math.min(3, v + 0.05) * 100) / 100)
-                            }
-                            className="grid h-5 w-5 place-items-center rounded-md bg-white text-[#1d1d1f] hover:bg-[#f2eef8]"
-                          >
-                            <PlusIcon className="h-3 w-3" />
-                          </button>
-                          <span className="w-10 text-right text-[11px] text-[#6e6e73] tabular-nums">
-                            {curBoxZ.toFixed(2)}x
-                          </span>
-                        </div>
-
-                        {selectedBox === 'model' && (
-                          <button
-                            type="button"
-                            onClick={() => setDraftLayer(l => (l === 'front' ? 'back' : 'front'))}
-                            title="Toggle Z-depth layer (In Front of Text vs Behind Text)"
-                            className={cn(
-                              'inline-flex h-8 items-center gap-1 rounded-xl border px-2 text-[11px] font-bold not-italic transition',
-                              draftLayer === 'front'
-                                ? 'border-[#a288c7] bg-[#f2eef8] text-[#6f5894]'
-                                : 'border-[#d2d2d7] bg-white text-[#6e6e73]'
-                            )}
-                          >
-                            <LayersIcon className="h-3.5 w-3.5" />
-                            <span>{draftLayer === 'front' ? 'Front' : 'Behind'}</span>
-                          </button>
-                        )}
-                      </div>
-
-                      {/* Upload PNG / Reset Active Box / Cancel / Save Actions */}
-                      <div className="flex items-center gap-1.5">
-                        {selectedBox === 'model' && (
-                          <button
-                            type="button"
-                            onClick={() => fileInputRef.current?.click()}
-                            title="Upload transparent PNG / WebP"
-                            className="inline-flex h-8 items-center gap-1 rounded-xl border border-[#d2d2d7] bg-white px-2.5 text-[11px] font-semibold text-[#1d1d1f] not-italic transition hover:border-[#a288c7] hover:text-[#6f5894]"
-                          >
-                            <ImagePlusIcon className="h-3.5 w-3.5 text-[#a288c7]" />
-                            <span>PNG</span>
-                          </button>
-                        )}
-
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setCurBoxX(0)
-                            setCurBoxY(0)
-                            setCurBoxZ(1)
-                            if (selectedBox === 'model') setDraftLayer('front')
-                          }}
-                          title={`Reset ${selectedBox === 'model' ? 'Model' : selectedBox === 'word1' ? NAME.first : NAME.last} box`}
-                          className="grid h-8 w-8 place-items-center rounded-xl border border-[#d2d2d7] bg-white text-[#6e6e73] transition hover:text-[#1d1d1f]"
-                        >
-                          <RotateCcwIcon className="h-3.5 w-3.5" />
-                        </button>
-
-                        <button
-                          type="button"
-                          onClick={() => setModelEditing(false)}
-                          title="Cancel"
-                          className="grid h-8 w-8 place-items-center rounded-xl border border-[#d2d2d7] bg-white text-[#6e6e73] transition hover:text-[#1d1d1f]"
-                        >
-                          <XIcon className="h-4 w-4" />
-                        </button>
-
-                        <button
-                          type="button"
-                          disabled={modelSaving}
-                          onClick={() => void handleSaveStageModel()}
-                          className="inline-flex h-8 items-center gap-1 rounded-xl bg-[#a288c7] px-3.5 text-[11.5px] font-bold text-white not-italic shadow-sm transition hover:bg-[#8d72b5] disabled:opacity-50"
-                        >
-                          <CheckIcon className="h-3.5 w-3.5" />
-                          <span>{modelSaving ? 'Saving...' : 'Save'}</span>
-                        </button>
-                      </div>
-                    </div>
                   </div>
                 </>
               )}
@@ -2553,6 +2434,324 @@ const HeroStage = memo(() => {
         </div>
       </IntroContext.Provider>
       </section>
+
+      {/* Viewport-fixed floating inspector dock so mobile Polaroid overflow never clips controls */}
+      <AnimatePresence>
+        {stageMode === 'font' && (
+          <m.div
+            key="ea-font-dock"
+            role="dialog"
+            aria-label="Hero Font Size Controls"
+            initial={{ opacity: 0, y: 18, scale: 0.98 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: 14, scale: 0.98 }}
+            transition={{ duration: 0.22, ease: EASE }}
+            className="fixed right-3 bottom-[max(14px,env(safe-area-inset-bottom))] left-3 z-[70] mx-auto w-auto max-w-[540px] rounded-2xl border-2 border-[#1d1d1f] bg-white p-3.5 text-[#1d1d1f] shadow-[5px_5px_0px_#a288c7,0_24px_48px_-14px_rgba(29,29,31,0.36)] sm:bottom-5 sm:p-4"
+          >
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <span className="grid h-7 w-7 place-items-center rounded-xl bg-[#f2eef8] text-[#6f5894]">
+                  <TypeIcon className="h-4 w-4" />
+                </span>
+                <div>
+                  <p className="text-[12.5px] leading-tight font-bold text-[#1d1d1f]">Hero Font Size</p>
+                  <p className="text-[10.5px] leading-tight text-[#6e6e73]">Live preview · scales on PC &amp; mobile</p>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => setStageMode('stage')}
+                  className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-xl border border-[#d2d2d7] bg-[#f5f5f7] px-2.5 text-[11px] font-semibold text-[#1d1d1f] transition hover:border-[#a288c7] hover:bg-[#f2eef8] hover:text-[#6f5894]"
+                >
+                  <MoveIcon className="h-3.5 w-3.5 text-[#6f5894]" />
+                  <span>Move</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setDraftW1Z(1)
+                    setDraftW2Z(1)
+                  }}
+                  disabled={Math.abs(draftW1Z - 1) < 0.005 && Math.abs(draftW2Z - 1) < 0.005}
+                  title="Reset both font sizes to 100%"
+                  className="grid h-8 w-8 cursor-pointer place-items-center rounded-xl border border-[#d2d2d7] bg-white text-[#6e6e73] transition hover:text-[#1d1d1f] disabled:cursor-default disabled:opacity-40"
+                >
+                  <RotateCcwIcon className="h-3.5 w-3.5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setStageMode('off')}
+                  title="Cancel"
+                  className="grid h-8 w-8 cursor-pointer place-items-center rounded-xl border border-[#d2d2d7] bg-white text-[#6e6e73] transition hover:text-[#1d1d1f]"
+                >
+                  <XIcon className="h-4 w-4" />
+                </button>
+                <button
+                  type="button"
+                  disabled={modelSaving}
+                  onClick={() => void handleSaveStageModel()}
+                  className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-xl bg-[#a288c7] px-3.5 text-[11.5px] font-bold text-white shadow-sm transition hover:bg-[#8d72b5] disabled:opacity-50"
+                >
+                  <CheckIcon className="h-3.5 w-3.5" />
+                  <span>{modelSaving ? 'Saving...' : 'Save'}</span>
+                </button>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+              {(
+                [
+                  { id: 'word1', label: NAME.first, value: draftW1Z, set: setDraftW1Z },
+                  { id: 'word2', label: NAME.last, value: draftW2Z, set: setDraftW2Z },
+                ] as const
+              ).map(row => {
+                const pct = Math.round(row.value * 100)
+                const isDefault = pct === 100
+                return (
+                  <div
+                    key={row.id}
+                    className="rounded-xl border border-[#1d1d1f]/10 bg-[#f7f6fa] px-3 py-2.5"
+                  >
+                    <div className="mb-1.5 flex items-center justify-between gap-2">
+                      <span className="truncate text-[11.5px] font-bold tracking-[0.04em] text-[#1d1d1f] uppercase">
+                        {row.label}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => row.set(1)}
+                        disabled={isDefault}
+                        title={isDefault ? 'Default size (100%)' : 'Click to reset to 100%'}
+                        className={cn(
+                          'rounded-full px-2 py-0.5 text-[11px] font-bold tabular-nums transition',
+                          isDefault
+                            ? 'bg-white text-[#6e6e73]'
+                            : 'cursor-pointer bg-[#a288c7] text-white hover:bg-[#8d72b5]'
+                        )}
+                      >
+                        {pct}%
+                      </button>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        aria-label={`Decrease ${row.label} font size`}
+                        onClick={() =>
+                          row.set(v => Math.round(Math.max(0.5, v - 0.05) * 100) / 100)
+                        }
+                        className="grid h-7 w-7 shrink-0 cursor-pointer place-items-center rounded-lg border border-[#d2d2d7] bg-white text-[#1d1d1f] transition hover:border-[#a288c7] hover:bg-[#f2eef8]"
+                      >
+                        <MinusIcon className="h-3.5 w-3.5" />
+                      </button>
+                      <input
+                        type="range"
+                        min={0.5}
+                        max={1.8}
+                        step={0.02}
+                        value={row.value}
+                        onChange={e => row.set(parseFloat(e.target.value))}
+                        aria-label={`${row.label} font size`}
+                        className="h-2 min-w-0 flex-1 cursor-pointer accent-[#a288c7]"
+                      />
+                      <button
+                        type="button"
+                        aria-label={`Increase ${row.label} font size`}
+                        onClick={() =>
+                          row.set(v => Math.round(Math.min(1.8, v + 0.05) * 100) / 100)
+                        }
+                        className="grid h-7 w-7 shrink-0 cursor-pointer place-items-center rounded-lg border border-[#d2d2d7] bg-white text-[#1d1d1f] transition hover:border-[#a288c7] hover:bg-[#f2eef8]"
+                      >
+                        <PlusIcon className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                )
+              })}
+            </div>
+          </m.div>
+        )}
+
+        {isMoveMode && (
+          <m.div
+            key="ea-stage-dock"
+            role="dialog"
+            aria-label="Hero Stage Layout Controls"
+            initial={{ opacity: 0, y: 18, scale: 0.98 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: 14, scale: 0.98 }}
+            transition={{ duration: 0.22, ease: EASE }}
+            className="fixed right-3 bottom-[max(14px,env(safe-area-inset-bottom))] left-3 z-[70] mx-auto w-auto max-w-[780px] rounded-2xl border-2 border-[#1d1d1f] bg-white p-2.5 text-[#1d1d1f] shadow-[5px_5px_0px_#a288c7,0_24px_48px_-14px_rgba(29,29,31,0.36)] sm:bottom-5 sm:p-3"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              {/* 3 Clean Selectable Targets: Model | TAeOH | VTUBER */}
+              <div className="inline-flex rounded-xl border border-[#1d1d1f]/12 bg-[#f5f5f7] p-0.5">
+                {(
+                  [
+                    { id: 'model', label: 'Model' },
+                    { id: 'word1', label: NAME.first },
+                    { id: 'word2', label: NAME.last },
+                  ] as const
+                ).map(item => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => setSelectedBox(item.id)}
+                    className={cn(
+                      'h-7 cursor-pointer rounded-lg px-2.5 text-[11px] font-bold not-italic transition',
+                      selectedBox === item.id
+                        ? 'bg-[#1d1d1f] text-white shadow-xs'
+                        : 'text-[#6e6e73] hover:text-[#1d1d1f]'
+                    )}
+                  >
+                    {item.label}
+                  </button>
+                ))}
+              </div>
+
+              {/* Live X & Y numeric inputs + Size slider for selected target */}
+              <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+                <label className="inline-flex h-8 items-center gap-1 rounded-xl border border-[#d2d2d7] bg-[#f5f5f7] px-2 text-[11px] font-bold not-italic">
+                  <span className="text-[#6f5894]">X</span>
+                  <input
+                    type="number"
+                    value={curBoxX}
+                    onChange={e => setCurBoxX(parseInt(e.target.value || '0', 10) || 0)}
+                    className="w-11 bg-transparent text-right text-[11.5px] font-semibold text-[#1d1d1f] tabular-nums focus:outline-none"
+                  />
+                </label>
+
+                <label className="inline-flex h-8 items-center gap-1 rounded-xl border border-[#d2d2d7] bg-[#f5f5f7] px-2 text-[11px] font-bold not-italic">
+                  <span className="text-[#6f5894]">Y</span>
+                  <input
+                    type="number"
+                    value={curBoxY}
+                    onChange={e => setCurBoxY(parseInt(e.target.value || '0', 10) || 0)}
+                    className="w-11 bg-transparent text-right text-[11.5px] font-semibold text-[#1d1d1f] tabular-nums focus:outline-none"
+                  />
+                </label>
+
+                <div className="inline-flex h-8 items-center gap-1 rounded-xl border border-[#d2d2d7] bg-[#f5f5f7] px-2 text-[11px] font-bold not-italic">
+                  <span className="text-[#6f5894]">{selectedBox === 'model' ? 'Zoom' : 'Size'}</span>
+                  <button
+                    type="button"
+                    aria-label="Decrease size"
+                    onClick={() =>
+                      setCurBoxZ(v => Math.round(Math.max(curZMin, v - 0.05) * 100) / 100)
+                    }
+                    className="grid h-5 w-5 cursor-pointer place-items-center rounded-md bg-white text-[#1d1d1f] hover:bg-[#f2eef8]"
+                  >
+                    <MinusIcon className="h-3 w-3" />
+                  </button>
+                  <input
+                    type="range"
+                    min={curZMin}
+                    max={curZMax}
+                    step={0.02}
+                    value={curBoxZ}
+                    onChange={e => setCurBoxZ(parseFloat(e.target.value))}
+                    aria-label="Size scale"
+                    className="w-16 cursor-pointer accent-[#a288c7] sm:w-20"
+                  />
+                  <button
+                    type="button"
+                    aria-label="Increase size"
+                    onClick={() =>
+                      setCurBoxZ(v => Math.round(Math.min(curZMax, v + 0.05) * 100) / 100)
+                    }
+                    className="grid h-5 w-5 cursor-pointer place-items-center rounded-md bg-white text-[#1d1d1f] hover:bg-[#f2eef8]"
+                  >
+                    <PlusIcon className="h-3 w-3" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setCurBoxZ(1)}
+                    title="Click to reset size to 100%"
+                    className="w-10 cursor-pointer text-right text-[11px] text-[#6e6e73] tabular-nums hover:text-[#6f5894]"
+                  >
+                    {Math.round(curBoxZ * 100)}%
+                  </button>
+                </div>
+
+                {selectedBox === 'model' && (
+                  <button
+                    type="button"
+                    onClick={() => setDraftLayer(l => (l === 'front' ? 'back' : 'front'))}
+                    title="Toggle Z-depth layer (In Front of Text vs Behind Text)"
+                    className={cn(
+                      'inline-flex h-8 cursor-pointer items-center gap-1 rounded-xl border px-2 text-[11px] font-bold not-italic transition',
+                      draftLayer === 'front'
+                        ? 'border-[#a288c7] bg-[#f2eef8] text-[#6f5894]'
+                        : 'border-[#d2d2d7] bg-white text-[#6e6e73]'
+                    )}
+                  >
+                    <LayersIcon className="h-3.5 w-3.5" />
+                    <span>{draftLayer === 'front' ? 'Front' : 'Behind'}</span>
+                  </button>
+                )}
+              </div>
+
+              {/* Font Quick Switch / Upload PNG / Reset / Cancel / Save Actions */}
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => setStageMode('font')}
+                  title="Switch to Font Size view"
+                  className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-xl border border-[#d2d2d7] bg-[#f5f5f7] px-2 text-[11px] font-semibold text-[#1d1d1f] not-italic transition hover:border-[#a288c7] hover:bg-[#f2eef8] hover:text-[#6f5894]"
+                >
+                  <TypeIcon className="h-3.5 w-3.5 text-[#6f5894]" />
+                  <span className="hidden sm:inline">Fonts</span>
+                </button>
+
+                {selectedBox === 'model' && (
+                  <button
+                    type="button"
+                    onClick={() => fileInputRef.current?.click()}
+                    title="Upload transparent PNG / WebP"
+                    className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-xl border border-[#d2d2d7] bg-white px-2.5 text-[11px] font-semibold text-[#1d1d1f] not-italic transition hover:border-[#a288c7] hover:text-[#6f5894]"
+                  >
+                    <ImagePlusIcon className="h-3.5 w-3.5 text-[#a288c7]" />
+                    <span>PNG</span>
+                  </button>
+                )}
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setCurBoxX(0)
+                    setCurBoxY(0)
+                    setCurBoxZ(1)
+                    if (selectedBox === 'model') setDraftLayer('front')
+                  }}
+                  title={`Reset ${selectedBox === 'model' ? 'Model' : selectedBox === 'word1' ? NAME.first : NAME.last}`}
+                  className="grid h-8 w-8 cursor-pointer place-items-center rounded-xl border border-[#d2d2d7] bg-white text-[#6e6e73] transition hover:text-[#1d1d1f]"
+                >
+                  <RotateCcwIcon className="h-3.5 w-3.5" />
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setStageMode('off')}
+                  title="Cancel"
+                  className="grid h-8 w-8 cursor-pointer place-items-center rounded-xl border border-[#d2d2d7] bg-white text-[#6e6e73] transition hover:text-[#1d1d1f]"
+                >
+                  <XIcon className="h-4 w-4" />
+                </button>
+
+                <button
+                  type="button"
+                  disabled={modelSaving}
+                  onClick={() => void handleSaveStageModel()}
+                  className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-xl bg-[#a288c7] px-3.5 text-[11.5px] font-bold text-white not-italic shadow-sm transition hover:bg-[#8d72b5] disabled:opacity-50"
+                >
+                  <CheckIcon className="h-3.5 w-3.5" />
+                  <span>{modelSaving ? 'Saving...' : 'Save'}</span>
+                </button>
+              </div>
+            </div>
+          </m.div>
+        )}
+      </AnimatePresence>
     </>
   )
 })
@@ -2912,7 +3111,7 @@ const HERO_CSS = `
   font-family: var(--font-ea-hero-first);
   font-weight: 900;
   font-style: normal;
-  font-size: 19.6cqw;
+  font-size: calc(19.6cqw * var(--ea-w1-scale, 1));
   line-height: 0.92;
   letter-spacing: 0.035em;
   text-shadow: ${extrudeShadow(0.006, 5, '#16151a')};
@@ -2929,7 +3128,7 @@ const HERO_CSS = `
   font-family: var(--font-ea-hero-last);
   font-weight: 800;
   font-style: italic;
-  font-size: 14.6cqw;
+  font-size: calc(14.6cqw * var(--ea-w2-scale, 1));
   line-height: 0.88;
   letter-spacing: 0.03em;
   padding-right: 0.24em;
@@ -3176,13 +3375,13 @@ const HERO_CSS = `
     left: 5.2cqw;
     right: auto;
     text-align: left;
-    font-size: 14.5cqw;
+    font-size: calc(14.5cqw * var(--ea-w1-scale, 1));
     letter-spacing: 0.045em;
   }
   .ea-name-last {
     bottom: 14.8cqw;
     right: 5.4cqw;
-    font-size: 11cqw;
+    font-size: calc(11cqw * var(--ea-w2-scale, 1));
     text-shadow: ${extrudeShadow(0.006, 6, '#5a4280')};
   }
   .ea-glyph-accent {
@@ -3550,7 +3749,7 @@ const HERO_CSS = `
   .ea-name-first {
     top: calc(var(--ea-top) - 0.06em); left: 0.01em; right: auto; bottom: auto; margin: 0;
     text-align: left; color: var(--color-ea-accent);
-    font-size: calc(224 * var(--ea-u)); line-height: 1; letter-spacing: 0.048em;
+    font-size: calc(224 * var(--ea-u) * var(--ea-w1-scale, 1)); line-height: 1; letter-spacing: 0.048em;
     text-shadow: ${extrudeShadow(0.0043, 7, '#16151a')};
   }
   .ea-name-last {
@@ -3564,7 +3763,7 @@ const HERO_CSS = `
     margin: 0;
     padding-right: 0.24em;
     color: var(--color-ea-ink);
-    font-size: clamp(44px, min(152 * var(--ea-u), var(--ea-right-open) / 3.28), 182px);
+    font-size: calc(clamp(44px, min(152 * var(--ea-u), var(--ea-right-open) / 3.28), 182px) * var(--ea-w2-scale, 1));
     line-height: 0.92;
     letter-spacing: 0.03em;
     text-shadow: ${extrudeShadow(0.00514, 7, '#a288c7')};

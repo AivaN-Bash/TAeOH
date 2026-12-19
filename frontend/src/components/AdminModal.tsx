@@ -786,7 +786,16 @@ export function AdminModal({
 
   const handleResetCopySection = () => {
     const keysBySection: Record<SiteCopySection, (keyof SiteCopy)[]> = {
-      hero: ['heroFirstName', 'heroLastName', 'heroRoles', 'heroHeadlineLine1', 'heroHeadlineLine2', 'heroDescription'],
+      hero: [
+        'heroFirstName',
+        'heroLastName',
+        'heroWord1Scale',
+        'heroWord2Scale',
+        'heroRoles',
+        'heroHeadlineLine1',
+        'heroHeadlineLine2',
+        'heroDescription',
+      ],
       letter: ['letterEyebrow', 'letterGreeting', 'letterStamp', 'letterMessage1', 'letterMessage2', 'letterMessage3'],
       schedule: ['scheduleTitle', 'scheduleSubtitle', 'scheduleEventsJson'],
       songs: ['homeSongsTitle', 'pageSongsTitle'],
@@ -1949,24 +1958,99 @@ export function AdminModal({
                       </div>
                     </div>
 
-                    <div className="grid grid-cols-2 gap-3">
-                      <div>
-                        <label className="mb-1.5 block text-[13px] font-medium text-[#1d1d1f]">Display Name (Top)</label>
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                      <div className="space-y-2 rounded-2xl border border-[#1d1d1f]/10 bg-[#fbfbfd] p-3">
+                        <label className="block text-[12.5px] font-semibold text-[#1d1d1f]">
+                          Display Name (Top)
+                        </label>
                         <input
                           required
                           value={copyDraft.heroFirstName}
                           onChange={e => setCopyDraft(p => ({ ...p, heroFirstName: e.target.value }))}
-                          className="h-11 w-full rounded-2xl border border-[#d2d2d7] bg-[#fbfbfd] px-4 text-[14px] focus:border-[#a288c7] focus:bg-white focus:outline-none"
+                          className="h-10 w-full rounded-xl border border-[#d2d2d7] bg-white px-3.5 text-[14px] focus:border-[#a288c7] focus:outline-none"
                         />
+                        {(() => {
+                          const scale = Math.min(
+                            1.8,
+                            Math.max(0.5, parseFloat(copyDraft.heroWord1Scale || '1') || 1)
+                          )
+                          const pct = Math.round(scale * 100)
+                          return (
+                            <div className="pt-0.5">
+                              <div className="mb-1 flex items-center justify-between text-[11px] font-semibold">
+                                <span className="text-[#6e6e73]">Font Size</span>
+                                <button
+                                  type="button"
+                                  disabled={pct === 100}
+                                  onClick={() => setCopyDraft(p => ({ ...p, heroWord1Scale: '1' }))}
+                                  title={pct === 100 ? 'Default (100%)' : 'Reset to 100%'}
+                                  className="text-[#6f5894] tabular-nums transition hover:underline disabled:cursor-default disabled:text-[#6e6e73] disabled:no-underline"
+                                >
+                                  {pct}%{pct !== 100 ? ' · Reset' : ''}
+                                </button>
+                              </div>
+                              <input
+                                type="range"
+                                min={0.5}
+                                max={1.8}
+                                step={0.02}
+                                value={scale}
+                                onChange={e =>
+                                  setCopyDraft(p => ({ ...p, heroWord1Scale: e.target.value }))
+                                }
+                                aria-label="Display Name font size"
+                                className="w-full cursor-pointer accent-[#a288c7]"
+                              />
+                            </div>
+                          )
+                        })()}
                       </div>
-                      <div>
-                        <label className="mb-1.5 block text-[13px] font-medium text-[#1d1d1f]">Display Subtitle</label>
+
+                      <div className="space-y-2 rounded-2xl border border-[#1d1d1f]/10 bg-[#fbfbfd] p-3">
+                        <label className="block text-[12.5px] font-semibold text-[#1d1d1f]">
+                          Display Subtitle
+                        </label>
                         <input
                           required
                           value={copyDraft.heroLastName}
                           onChange={e => setCopyDraft(p => ({ ...p, heroLastName: e.target.value }))}
-                          className="h-11 w-full rounded-2xl border border-[#d2d2d7] bg-[#fbfbfd] px-4 text-[14px] focus:border-[#a288c7] focus:bg-white focus:outline-none"
+                          className="h-10 w-full rounded-xl border border-[#d2d2d7] bg-white px-3.5 text-[14px] focus:border-[#a288c7] focus:outline-none"
                         />
+                        {(() => {
+                          const scale = Math.min(
+                            1.8,
+                            Math.max(0.5, parseFloat(copyDraft.heroWord2Scale || '1') || 1)
+                          )
+                          const pct = Math.round(scale * 100)
+                          return (
+                            <div className="pt-0.5">
+                              <div className="mb-1 flex items-center justify-between text-[11px] font-semibold">
+                                <span className="text-[#6e6e73]">Font Size</span>
+                                <button
+                                  type="button"
+                                  disabled={pct === 100}
+                                  onClick={() => setCopyDraft(p => ({ ...p, heroWord2Scale: '1' }))}
+                                  title={pct === 100 ? 'Default (100%)' : 'Reset to 100%'}
+                                  className="text-[#6f5894] tabular-nums transition hover:underline disabled:cursor-default disabled:text-[#6e6e73] disabled:no-underline"
+                                >
+                                  {pct}%{pct !== 100 ? ' · Reset' : ''}
+                                </button>
+                              </div>
+                              <input
+                                type="range"
+                                min={0.5}
+                                max={1.8}
+                                step={0.02}
+                                value={scale}
+                                onChange={e =>
+                                  setCopyDraft(p => ({ ...p, heroWord2Scale: e.target.value }))
+                                }
+                                aria-label="Display Subtitle font size"
+                                className="w-full cursor-pointer accent-[#a288c7]"
+                              />
+                            </div>
+                          )
+                        })()}
                       </div>
                     </div>
                     <div>
