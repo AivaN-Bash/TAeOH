@@ -2173,6 +2173,25 @@ const HeroStage = memo(() => {
               {/* Mobile/tablet signed Polaroid black-frame cheki & studio viewfinder (not mounted on desktop) */}
               {!composition && (
                 <div aria-hidden className="ea-cheki-bg">
+                  {/* Live2D-inspired breathing twilight aurora & gentle photocard light sweep (GPU transform/opacity only) */}
+                  <span className="ea-cheki-aura" />
+                  <span className="ea-cheki-sheen" />
+                  <span className="ea-cheki-stars">
+                    <svg viewBox="0 0 14 14" className="ea-cheki-mote ea-cheki-mote-1" fill="none">
+                      <path d="M7 0.5 L8.4 5.6 L13.5 7 L8.4 8.4 L7 13.5 L5.6 8.4 L0.5 7 L5.6 5.6 Z" fill="#ffffff" />
+                    </svg>
+                    <svg viewBox="0 0 14 14" className="ea-cheki-mote ea-cheki-mote-2" fill="none">
+                      <path d="M7 0.5 L8.4 5.6 L13.5 7 L8.4 8.4 L7 13.5 L5.6 8.4 L0.5 7 L5.6 5.6 Z" fill="#f7e9ff" />
+                    </svg>
+                    <svg viewBox="0 0 14 14" className="ea-cheki-mote ea-cheki-mote-3" fill="none">
+                      <path d="M7 0.5 L8.4 5.6 L13.5 7 L8.4 8.4 L7 13.5 L5.6 8.4 L0.5 7 L5.6 5.6 Z" fill="#ffffff" />
+                    </svg>
+                    <svg viewBox="0 0 14 14" className="ea-cheki-mote ea-cheki-mote-4" fill="none">
+                      <path d="M7 0.5 L8.4 5.6 L13.5 7 L8.4 8.4 L7 13.5 L5.6 8.4 L0.5 7 L5.6 5.6 Z" fill="#fce8f4" />
+                    </svg>
+                    <span className="ea-cheki-mote ea-cheki-orb ea-cheki-orb-1" />
+                    <span className="ea-cheki-mote ea-cheki-orb ea-cheki-orb-2" />
+                  </span>
                   <svg viewBox="0 0 240 240" className="ea-cheki-focus" fill="none">
                     <path d="M38 56 A104 104 0 0 0 38 184" stroke="#ffffff" strokeOpacity="0.28" strokeWidth="1.15" />
                     <path d="M202 56 A104 104 0 0 1 202 184" stroke="#ffffff" strokeOpacity="0.28" strokeWidth="1.15" />
@@ -3032,6 +3051,7 @@ const HERO_CSS = `
   inset: 3.1cqw 3.1cqw 18.5cqw 3.1cqw;
   z-index: 1;
   overflow: hidden;
+  contain: strict;
   border-radius: 10px;
   background:
     url('/images/film-grain.png') 0 0 / 96px 96px repeat,
@@ -3043,13 +3063,124 @@ const HERO_CSS = `
     linear-gradient(184deg, #ccbbea 0%, #b49edb 36%, #9479c4 72%, #7055a0 100%);
   pointer-events: none;
 }
+.ea-cheki-aura {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.ea-cheki-aura::before,
+.ea-cheki-aura::after {
+  content: '';
+  position: absolute;
+  border-radius: 50%;
+  pointer-events: none;
+  will-change: transform, opacity;
+}
+.ea-cheki-aura::before {
+  top: -18%;
+  left: -14%;
+  width: 82%;
+  height: 62%;
+  background: radial-gradient(ellipse at center, rgba(255, 248, 255, 0.42) 0%, rgba(246, 214, 240, 0.18) 44%, transparent 72%);
+  animation: ea-cheki-aura-a 13s ease-in-out infinite alternate;
+}
+.ea-cheki-aura::after {
+  right: -18%;
+  bottom: -14%;
+  width: 86%;
+  height: 68%;
+  background: radial-gradient(ellipse at center, rgba(164, 190, 255, 0.34) 0%, rgba(203, 179, 242, 0.18) 46%, transparent 74%);
+  animation: ea-cheki-aura-b 16s ease-in-out infinite alternate;
+}
+.ea-cheki-sheen {
+  position: absolute;
+  inset: -10% -35%;
+  background: linear-gradient(
+    112deg,
+    transparent 38%,
+    rgba(255, 255, 255, 0.15) 49%,
+    rgba(232, 218, 255, 0.12) 53%,
+    transparent 64%
+  );
+  transform: translate3d(-65%, 0, 0);
+  will-change: transform, opacity;
+  animation: ea-cheki-sheen-sweep 11.5s cubic-bezier(0.37, 0, 0.63, 1) infinite;
+}
+.ea-cheki-stars {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.ea-cheki-mote {
+  position: absolute;
+  display: block;
+  will-change: transform, opacity;
+}
+.ea-cheki-mote-1 {
+  top: 23%; left: 11%; width: 11px; height: 11px;
+  animation: ea-cheki-twinkle 7.6s ease-in-out infinite;
+}
+.ea-cheki-mote-2 {
+  top: 19%; right: 10%; width: 9px; height: 9px;
+  animation: ea-cheki-twinkle 9.2s ease-in-out -3.1s infinite;
+}
+.ea-cheki-mote-3 {
+  top: 52%; left: 8%; width: 8px; height: 8px;
+  animation: ea-cheki-twinkle 10.4s ease-in-out -5.4s infinite;
+}
+.ea-cheki-mote-4 {
+  top: 47%; right: 9%; width: 10px; height: 10px;
+  animation: ea-cheki-twinkle 8.4s ease-in-out -1.8s infinite;
+}
+.ea-cheki-orb {
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 255, 255, 0.72) 0%, rgba(226, 212, 255, 0.25) 48%, transparent 72%);
+}
+.ea-cheki-orb-1 {
+  top: 66%; left: 14%; width: 22px; height: 22px;
+  animation: ea-cheki-drift 12s ease-in-out -2.4s infinite;
+}
+.ea-cheki-orb-2 {
+  top: 34%; right: 15%; width: 18px; height: 18px;
+  animation: ea-cheki-drift 14s ease-in-out -7.2s infinite;
+}
 .ea-cheki-focus {
   position: absolute;
   top: 46%;
   left: 50%;
   width: 68%;
   aspect-ratio: 1;
-  transform: translate(-50%, -50%);
+  transform: translate3d(-50%, -50%, 0);
+  will-change: transform;
+  animation: ea-cheki-ring-breathe 16s ease-in-out infinite alternate;
+}
+@keyframes ea-cheki-aura-a {
+  0% { transform: translate3d(-4%, -2%, 0) scale(0.96); opacity: 0.72; }
+  100% { transform: translate3d(12%, 8%, 0) scale(1.08); opacity: 1; }
+}
+@keyframes ea-cheki-aura-b {
+  0% { transform: translate3d(4%, 3%, 0) scale(1.04); opacity: 0.75; }
+  100% { transform: translate3d(-12%, -8%, 0) scale(0.94); opacity: 1; }
+}
+@keyframes ea-cheki-sheen-sweep {
+  0%, 16% { transform: translate3d(-65%, 0, 0); opacity: 0; }
+  26% { opacity: 0.9; }
+  46% { transform: translate3d(65%, 0, 0); opacity: 0; }
+  100% { transform: translate3d(65%, 0, 0); opacity: 0; }
+}
+@keyframes ea-cheki-twinkle {
+  0% { transform: translate3d(0, 8px, 0) scale(0.55) rotate(-18deg); opacity: 0.18; }
+  45% { transform: translate3d(3px, -6px, 0) scale(1.08) rotate(12deg); opacity: 0.92; }
+  100% { transform: translate3d(-2px, -16px, 0) scale(0.5) rotate(36deg); opacity: 0.15; }
+}
+@keyframes ea-cheki-drift {
+  0% { transform: translate3d(0, 10px, 0) scale(0.82); opacity: 0.22; }
+  50% { transform: translate3d(6px, -8px, 0) scale(1.12); opacity: 0.62; }
+  100% { transform: translate3d(-4px, -22px, 0) scale(0.8); opacity: 0.18; }
+}
+@keyframes ea-cheki-ring-breathe {
+  0% { transform: translate3d(-50%, -50%, 0) rotate(-5deg) scale(0.985); }
+  100% { transform: translate3d(-50%, -50%, 0) rotate(5deg) scale(1.018); }
 }
 .ea-cheki-vf {
   position: absolute;
@@ -4612,7 +4743,9 @@ const HERO_CSS = `
 @media (prefers-reduced-motion: reduce) {
   .ea-nav-status-dot::after, .ea-letter-caret,
   .ea-letter-live-dot::after, .ea-letter-stamp-sheen::before,
-  .ea-letter-stamp.is-rest.is-ready { animation: none; }
+  .ea-letter-stamp.is-rest.is-ready,
+  .ea-cheki-aura::before, .ea-cheki-aura::after,
+  .ea-cheki-sheen, .ea-cheki-mote, .ea-cheki-focus { animation: none; }
   .ea-letter-stamp, .ea-letter-stamp::before, .ea-letter-stamp::after,
   .ea-letter-dot, .ea-letter-signoff-label, .ea-letter-sig-rule,
   .ea-intro-badge, .ea-intro-badge-star { transition: none; }
