@@ -535,108 +535,182 @@ export const LiveScheduleSection = memo(function LiveScheduleSection({
               )}
             </div>
 
-            {/* Upcoming Live Quick-Jump Strip — Persona-inspired high-contrast Starlight ticket stubs */}
+            {/* Upcoming Live Quick-Jump Cards — Persona-inspired stacked date block + Starlight ticket layout */}
             {upcomingEvents.length > 0 && (
-              <div className="mt-6 border-t border-[#1d1d1f]/10 pt-4 not-italic">
+              <div
+                className="mt-6 border-t border-[#1d1d1f]/10 pt-4 not-italic"
+                style={{ fontFamily: "-apple-system, BlinkMacSystemFont, 'Kanit', 'Segoe UI', sans-serif" }}
+              >
                 <div className="mb-3 flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
                     <span
                       aria-hidden="true"
                       className="h-3.5 w-1 -skew-x-12 rounded-[1px] bg-[#a288c7]"
                     />
-                    <p className="text-[11px] font-extrabold tracking-[0.14em] text-[#1d1d1f] uppercase">
+                    <p className="text-[11px] font-bold tracking-[0.14em] text-[#1d1d1f] uppercase">
                       Upcoming Streams
                     </p>
-                    <span className="inline-flex h-[19px] min-w-[22px] items-center justify-center rounded-md bg-[#1d1d1f] px-1.5 text-[10px] leading-none font-bold text-white tabular-nums shadow-[2px_2px_0px_#a288c7]">
+                    <span className="inline-flex h-[19px] min-w-[22px] items-center justify-center rounded-md bg-[#16151a] px-1.5 text-[10px] leading-none font-bold text-white tabular-nums shadow-[2px_2px_0px_#a288c7]">
                       {upcomingEvents.length}
                     </span>
                   </div>
-                  <span className="hidden text-[10.5px] font-medium text-[#6e6e73] sm:inline">
-                    Tap to jump
+                  <span className="text-[10.5px] font-medium text-[#6e6e73]">
+                    Tap to view
                   </span>
                 </div>
 
-                <div className="flex flex-wrap gap-2.5">
-                  {upcomingEvents.slice(0, 4).map((evt, idx) => {
-                    const isSelected = evt.date === selectedKey
-                    const isNext = idx === 0
-                    const d = parseDateKey(evt.date)
-                    const shortLabel = d
-                      .toLocaleDateString('en-US', {
-                        month: 'short',
-                        day: 'numeric',
-                      })
-                      .toUpperCase()
-                    const stubCut = 'polygon(0 0, 100% 0, calc(100% - 7px) 100%, 0 100%)'
+                {(() => {
+                  const visibleUpcoming = upcomingEvents.slice(0, 4)
+                  const count = visibleUpcoming.length
+                  const gridClass =
+                    count === 1 ? 'grid grid-cols-1 gap-2.5' : 'grid grid-cols-1 gap-2.5 sm:grid-cols-2'
 
-                    return (
-                      <button
-                        key={evt.id}
-                        type="button"
-                        onClick={() => {
-                          setSelectedDate(d)
-                          setDisplayMonth(d)
-                        }}
-                        className={`group relative inline-flex max-w-full cursor-pointer items-stretch overflow-hidden rounded-xl border-[1.5px] border-[#1d1d1f] text-left not-italic transition-[transform,box-shadow,background-color] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-0.5 active:translate-y-0 active:scale-[0.98] focus-visible:ring-2 focus-visible:ring-[#a288c7] focus-visible:ring-offset-2 focus-visible:outline-none ${
-                          isSelected
-                            ? 'bg-[#16151a] text-white shadow-[3.5px_3.5px_0px_#a288c7]'
-                            : 'bg-white text-[#1d1d1f] shadow-[3px_3px_0px_#a288c7] hover:shadow-[4px_4px_0px_#1d1d1f]'
-                        }`}
-                      >
-                        {/* Diagonal Persona Date Stub */}
-                        <span
-                          style={{
-                            WebkitClipPath: stubCut,
-                            clipPath: stubCut,
-                          }}
-                          className={`inline-flex shrink-0 items-center gap-1.5 border-l-[3px] py-2 pr-3.5 pl-2.5 text-[11px] leading-none font-extrabold tracking-[0.07em] whitespace-nowrap uppercase tabular-nums transition-colors duration-200 ${
-                            isSelected
-                              ? 'border-l-[#efe5ff] bg-[#a288c7] text-white'
-                              : isNext
-                                ? 'border-l-[#cbb3f2] bg-[#16151a] text-white group-hover:bg-[#5a4280]'
-                                : 'border-l-[#a288c7] bg-[#1d1d1f] text-white group-hover:bg-[#5a4280]'
-                          }`}
-                        >
-                          {isNext && (
-                            <span
-                              aria-hidden="true"
-                              className={`h-1.5 w-1.5 shrink-0 rounded-full ${
-                                isSelected ? 'bg-white' : 'bg-[#cbb3f2]'
-                              }`}
-                            />
-                          )}
-                          <span>{shortLabel}</span>
-                        </span>
+                  return (
+                    <div className={gridClass}>
+                      {visibleUpcoming.map((evt, idx) => {
+                        const isSelected = evt.date === selectedKey
+                        const isNext = idx === 0
+                        const spanFull = count === 3 && idx === 0
+                        const d = parseDateKey(evt.date)
+                        const monthShort = d
+                          .toLocaleDateString('en-US', { month: 'short' })
+                          .toUpperCase()
+                        const dayNum = d.getDate()
+                        const hasTime = Boolean(evt.time && evt.time.trim())
 
-                        {/* Event Title + Optional Time + Jump Cue */}
-                        <span className="inline-flex min-w-0 items-center gap-2 py-2 pr-2.5 pl-2">
-                          <span className="max-w-[148px] truncate text-[12.5px] leading-none font-bold tracking-[-0.01em] sm:max-w-[190px]">
-                            {evt.title}
-                          </span>
-                          {evt.time && evt.time.toUpperCase() !== 'TBA' && (
-                            <span
-                              className={`hidden shrink-0 text-[10.5px] leading-none font-semibold tabular-nums sm:inline ${
-                                isSelected ? 'text-[#d4c4ec]' : 'text-[#6f5894]'
-                              }`}
-                            >
-                              {evt.time}
-                            </span>
-                          )}
-                          <span
-                            aria-hidden="true"
-                            className={`grid h-[18px] w-[18px] shrink-0 place-items-center rounded-full transition-[transform,background-color,color] duration-200 group-hover:translate-x-0.5 ${
+                        return (
+                          <button
+                            key={evt.id}
+                            type="button"
+                            onClick={() => {
+                              setSelectedDate(d)
+                              setDisplayMonth(d)
+                            }}
+                            className={`group relative flex w-full cursor-pointer items-center gap-3 overflow-hidden rounded-2xl border-[1.5px] p-2.5 text-left not-italic transition-[transform,box-shadow,background-color,border-color] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-0.5 active:translate-y-0 active:scale-[0.985] focus-visible:ring-2 focus-visible:ring-[#a288c7] focus-visible:ring-offset-2 focus-visible:outline-none sm:gap-3.5 sm:p-3 ${
+                              spanFull ? 'sm:col-span-2' : ''
+                            } ${
                               isSelected
-                                ? 'bg-white/16 text-[#efe5ff]'
-                                : 'bg-[#f2eef8] text-[#6f5894] group-hover:bg-[#a288c7] group-hover:text-white'
+                                ? 'border-[#16151a] bg-[#16151a] text-white shadow-[4px_4px_0px_#a288c7]'
+                                : isNext
+                                  ? 'border-[#1d1d1f] bg-white text-[#1d1d1f] shadow-[3.5px_3.5px_0px_#a288c7] hover:shadow-[4.5px_4.5px_0px_#16151a]'
+                                  : 'border-[#1d1d1f]/20 bg-[#fbfafd] text-[#1d1d1f] shadow-[3px_3px_0px_#dcd0ef] hover:border-[#1d1d1f] hover:bg-white hover:shadow-[4px_4px_0px_#a288c7]'
                             }`}
                           >
-                            <ChevronRightIcon className="h-3 w-3" strokeWidth={2.5} />
-                          </span>
-                        </span>
-                      </button>
-                    )
-                  })}
-                </div>
+                            {/* Subtle Persona diagonal Starlight ribbon accent in upper-right corner */}
+                            <span
+                              aria-hidden="true"
+                              className={`pointer-events-none absolute -top-5 -right-7 h-12 w-24 rotate-12 transition-opacity duration-200 ${
+                                isSelected
+                                  ? 'bg-gradient-to-r from-[#a288c7]/25 to-[#cbb3f2]/15 opacity-100'
+                                  : isNext
+                                    ? 'bg-gradient-to-r from-[#ede5f9] to-[#f7effc] opacity-95 group-hover:opacity-100'
+                                    : 'bg-gradient-to-r from-[#f2eef8] to-transparent opacity-60 group-hover:opacity-100'
+                              }`}
+                            />
+
+                            {/* Stacked Persona Tear-Off Date Block (mirrors Live Schedule header tile) */}
+                            <span
+                              className={`relative z-10 flex h-[44px] w-[44px] shrink-0 flex-col overflow-hidden rounded-[11px] border transition-colors duration-200 sm:h-[46px] sm:w-[46px] ${
+                                isSelected
+                                  ? 'border-[#d4c4ec]/45 bg-[#261b3d] shadow-[0_4px_12px_-3px_rgba(162,136,199,0.55)]'
+                                  : 'border-[#16151a] bg-[#16151a] shadow-[2px_2px_0px_#c4b1e1] group-hover:shadow-[2.5px_2.5px_0px_#a288c7]'
+                              }`}
+                            >
+                              <span
+                                className={`flex h-[16px] w-full items-center justify-center text-[9.5px] leading-none font-bold tracking-[0.08em] uppercase transition-colors duration-200 ${
+                                  isSelected
+                                    ? 'bg-[#a288c7] text-white'
+                                    : isNext
+                                      ? 'bg-[#674c94] text-white group-hover:bg-[#7b5cb0]'
+                                      : 'bg-[#4f3a73] text-white/95 group-hover:bg-[#674c94]'
+                                }`}
+                              >
+                                {monthShort}
+                              </span>
+                              <span className="flex flex-1 items-center justify-center text-[16px] leading-none font-bold tracking-[-0.02em] text-white tabular-nums sm:text-[17px]">
+                                {dayNum}
+                              </span>
+                            </span>
+
+                            {/* Middle Info: Micro Status/Time/Category + Bold Stream Title */}
+                            <span className="relative z-10 flex min-w-0 flex-1 flex-col gap-1">
+                              <span className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[10.5px] leading-none font-semibold tracking-[0.04em]">
+                                {isSelected ? (
+                                  <span className="inline-flex items-center gap-1 text-[#cbb3f2] uppercase">
+                                    <span className="h-1.5 w-1.5 rounded-full bg-[#cbb3f2]" />
+                                    Viewing
+                                  </span>
+                                ) : isNext ? (
+                                  <span className="inline-flex items-center gap-1 text-[#6f5894] uppercase">
+                                    <span className="h-1.5 w-1.5 rounded-full bg-[#a288c7]" />
+                                    Up Next
+                                  </span>
+                                ) : null}
+                                {(isSelected || isNext) && (hasTime || evt.category) && (
+                                  <span
+                                    aria-hidden="true"
+                                    className={isSelected ? 'text-white/30' : 'text-[#1d1d1f]/25'}
+                                  >
+                                    ·
+                                  </span>
+                                )}
+                                {hasTime && (
+                                  <span
+                                    className={`tabular-nums ${
+                                      isSelected ? 'text-white/85' : 'text-[#4b3c63]'
+                                    }`}
+                                  >
+                                    {evt.time}
+                                  </span>
+                                )}
+                                {hasTime && evt.category && (
+                                  <span
+                                    aria-hidden="true"
+                                    className={isSelected ? 'text-white/30' : 'text-[#1d1d1f]/25'}
+                                  >
+                                    ·
+                                  </span>
+                                )}
+                                {evt.category && (
+                                  <span
+                                    className={
+                                      isSelected ? 'text-white/65' : 'text-[#6e6e73]'
+                                    }
+                                  >
+                                    {evt.category}
+                                  </span>
+                                )}
+                              </span>
+                              <span
+                                className={`truncate text-[14.5px] leading-snug font-bold tracking-[-0.01em] sm:text-[15px] ${
+                                  isSelected ? 'text-white' : 'text-[#1d1d1f]'
+                                }`}
+                              >
+                                {evt.title}
+                              </span>
+                            </span>
+
+                            {/* Right Directional Cue */}
+                            <span
+                              aria-hidden="true"
+                              className={`relative z-10 grid h-8 w-8 shrink-0 place-items-center rounded-full border transition-[transform,background-color,border-color,color] duration-200 ${
+                                isSelected
+                                  ? 'border-[#a288c7]/60 bg-[#a288c7] text-white'
+                                  : 'border-[#1d1d1f]/12 bg-[#f2eef8] text-[#5a4280] group-hover:translate-x-0.5 group-hover:border-[#16151a] group-hover:bg-[#16151a] group-hover:text-white'
+                              }`}
+                            >
+                              {isSelected ? (
+                                <CheckIcon className="h-3.5 w-3.5" strokeWidth={2.5} />
+                              ) : (
+                                <ChevronRightIcon className="h-4 w-4" strokeWidth={2.25} />
+                              )}
+                            </span>
+                          </button>
+                        )
+                      })}
+                    </div>
+                  )
+                })()}
               </div>
             )}
           </div>
