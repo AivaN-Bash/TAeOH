@@ -269,18 +269,6 @@ export const SongsSection = memo(function SongsSection({
             </div>
           ) : (
             <div className="flex w-full flex-col gap-3 lg:max-w-[540px]">
-              {isAdminLoggedIn && onManageSongs && (
-                <div className="flex justify-start lg:justify-end">
-                  <button
-                    type="button"
-                    onClick={onManageSongs}
-                    className="inline-flex h-9 items-center gap-1.5 rounded-full bg-white px-4 text-[11.5px] font-bold tracking-[0.08em] text-[#6f5894] uppercase shadow-sm transition hover:-translate-y-0.5 hover:bg-[#f2eef8]"
-                  >
-                    <PencilIcon className="h-3.5 w-3.5" />
-                    <span>Edit / Reorder Songs</span>
-                  </button>
-                </div>
-              )}
               <div className="relative">
                 <SearchIcon className="pointer-events-none absolute top-1/2 left-4 h-4 w-4 -translate-y-1/2 text-[#1d1d1f]/60" />
                 <input
@@ -519,7 +507,7 @@ export const SongsSection = memo(function SongsSection({
                                 e.stopPropagation()
                                 onEditSongItem(song.id)
                               }}
-                              className="inline-flex h-6 shrink-0 cursor-pointer items-center gap-1 rounded-full border border-[#a288c7]/70 bg-[#f2eef8] px-2.5 text-[10.5px] leading-none font-bold tracking-[0.06em] text-[#6f5894] uppercase not-italic transition hover:bg-[#a288c7] hover:text-white"
+                              className="inline-flex h-7 shrink-0 cursor-pointer items-center gap-1 rounded-full border border-[#a288c7]/70 bg-[#f2eef8] px-3 text-[11px] leading-none font-bold tracking-[0.05em] text-[#6f5894] uppercase not-italic transition hover:bg-[#a288c7] hover:text-white active:scale-95"
                             >
                               <PencilIcon className="h-3 w-3" />
                               <span>Edit</span>

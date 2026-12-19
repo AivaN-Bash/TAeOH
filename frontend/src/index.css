@@ -78,6 +78,55 @@ a {
   touch-action: manipulation;
 }
 
+/* Tactile Apple-style range slider — large circular thumb & clean touch dragging on phone, iPad, and PC */
+.apple-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 6px;
+  border-radius: 9999px;
+  background: #e4dfee;
+  outline: none;
+  cursor: pointer;
+  touch-action: none;
+}
+.apple-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 22px;
+  height: 22px;
+  border-radius: 9999px;
+  background: #ffffff;
+  border: 1.5px solid rgba(111, 88, 148, 0.35);
+  box-shadow: 0 2px 7px rgba(29, 29, 31, 0.22), 0 0 0 1px rgba(29, 29, 31, 0.04);
+  transition: transform 140ms cubic-bezier(0.22, 1, 0.36, 1), border-color 140ms ease;
+}
+.apple-slider:hover::-webkit-slider-thumb {
+  border-color: #a288c7;
+}
+.apple-slider:active::-webkit-slider-thumb {
+  transform: scale(1.14);
+  border-color: #6f5894;
+}
+.apple-slider::-moz-range-track {
+  height: 6px;
+  border-radius: 9999px;
+  background: #e4dfee;
+  border: none;
+}
+.apple-slider::-moz-range-thumb {
+  width: 22px;
+  height: 22px;
+  border-radius: 9999px;
+  background: #ffffff;
+  border: 1.5px solid rgba(111, 88, 148, 0.35);
+  box-shadow: 0 2px 7px rgba(29, 29, 31, 0.22);
+  transition: transform 140ms cubic-bezier(0.22, 1, 0.36, 1), border-color 140ms ease;
+}
+.apple-slider:active::-moz-range-thumb {
+  transform: scale(1.14);
+  border-color: #6f5894;
+}
+
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;

@@ -1,18 +1,25 @@
 import { useEffect, useRef, useState } from 'react'
 import {
+  CalendarIcon,
   CheckCircle2Icon,
   ChevronDownIcon,
+  ChevronLeftIcon,
+  ChevronRightIcon,
   HistoryIcon,
   HomeIcon,
   LayersIcon,
   LockIcon,
   LogOutIcon,
+  MailIcon,
   MinusIcon,
   MonitorIcon,
+  Music2Icon,
   PencilIcon,
   PlusIcon,
   RotateCcwIcon,
   SaveIcon,
+  ShoppingBagIcon,
+  SlidersHorizontalIcon,
   SmartphoneIcon,
   SparklesIcon,
   TabletIcon,
@@ -214,6 +221,7 @@ export function AdminModal({
 }: AdminModalProps) {
   const [tab, setTab] = useState<'songs' | 'merch' | 'copy'>('songs')
   const [copySection, setCopySection] = useState<SiteCopySection>('hero')
+  const [copyPage, setCopyPage] = useState<'menu' | 'detail'>('menu')
   const [copyDraft, setCopyDraft] = useState<SiteCopy>(siteCopy)
   const [previousCopy, setPreviousCopy] = useState<SiteCopy | null>(() => {
     try {
@@ -344,11 +352,13 @@ export function AdminModal({
       if (initialTab) {
         setTab(initialTab)
         if (initialTab !== 'copy') setView('list')
+        else if (!initialCopySection) setCopyPage('menu')
         onClearInitialTab()
       }
       if (initialCopySection) {
         setTab('copy')
         setCopySection(initialCopySection)
+        setCopyPage('detail')
         onClearInitialCopySection()
       }
     }
@@ -910,194 +920,252 @@ export function AdminModal({
   }
 
   const isEditing = (tab === 'songs' && editingSongId !== null) || (tab === 'merch' && editingMerchId !== null)
+  const isInSubView =
+    isLoggedIn && ((tab !== 'copy' && view === 'form') || (tab === 'copy' && copyPage === 'detail'))
+  const hasCopyChanges = JSON.stringify(copyDraft) !== JSON.stringify(siteCopy)
+  const copySectionTitle: Record<SiteCopySection, string> = {
+    hero: 'Hero Stage',
+    intro: 'Intro & Bio',
+    letter: 'Note Letter',
+    schedule: 'Live Schedule',
+    songs: 'Songs Headings',
+    merch: 'Merch Headings',
+  }
 
   return (
     <div
       role="dialog"
       aria-modal="true"
       aria-label="TAeOH Studio"
+      onClick={e => {
+        if (e.target === e.currentTarget) onClose()
+      }}
       className="fixed inset-0 z-[100] flex items-end justify-center bg-black/55 p-0 backdrop-blur-sm sm:items-center sm:p-4"
     >
-      <div className="relative max-h-[92svh] w-full max-w-[560px] overflow-y-auto rounded-t-[28px] bg-white p-6 pb-[max(24px,env(safe-area-inset-bottom))] text-[#1d1d1f] shadow-[0_32px_90px_-20px_rgba(0,0,0,0.4)] sm:max-h-[90vh] sm:rounded-[28px] sm:p-8">
-        {/* Clean Apple Header */}
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <TaeohLogo size={34} />
-            <div>
-              <h2 className="text-[19px] font-semibold tracking-tight text-[#1d1d1f]">
-                TAeOH Studio
-              </h2>
-              <p className="text-[12px] text-[#6e6e73]">
-                {dataSource === 'api' ? 'Connected to Live Database' : 'Local Preview'}
-              </p>
-            </div>
-          </div>
+      <div className="relative flex max-h-[92svh] w-full max-w-[600px] flex-col overflow-hidden rounded-t-[28px] bg-white text-[#1d1d1f] shadow-[0_32px_90px_-20px_rgba(0,0,0,0.42)] sm:max-h-[90vh] sm:rounded-[28px]">
+        {/* Fixed Apple + Spotify Sheet Header */}
+        <div className="shrink-0 border-b border-[#1d1d1f]/[0.07] bg-white px-5 pt-2.5 pb-3.5 sm:px-7 sm:pt-5">
+          {/* Mobile sheet grabber */}
+          <span
+            aria-hidden="true"
+            className="mx-auto mb-2.5 block h-1 w-9 rounded-full bg-[#1d1d1f]/15 sm:hidden"
+          />
 
-          <div className="flex items-center gap-2">
-            {isLoggedIn && (
-              <>
+          <div className="flex items-center justify-between gap-2">
+            {isInSubView ? (
+              <div className="flex min-w-0 items-center gap-2">
                 <button
                   type="button"
                   onClick={() => {
-                    onToggleEditMode()
-                    if (!editMode) onClose()
+                    setErrorMsg(null)
+                    setStatusMsg(null)
+                    if (tab === 'copy') {
+                      setCopyPage('menu')
+                    } else {
+                      resetSongForm()
+                      resetMerchForm()
+                      setView('list')
+                    }
                   }}
-                  title="Visual Edit Mode — click any section on the page to edit its text"
-                  className={`inline-flex h-9 items-center gap-1.5 rounded-full px-3 text-xs font-semibold transition ${
-                    editMode
-                      ? 'bg-[#a288c7] text-white shadow-sm'
-                      : 'bg-[#f2eef8] text-[#6f5894] hover:bg-[#a288c7] hover:text-white'
-                  }`}
+                  className="inline-flex h-10 shrink-0 cursor-pointer items-center gap-0.5 rounded-full bg-[#f5f5f7] pr-3 pl-2 text-[13px] font-semibold text-[#6f5894] transition hover:bg-[#f2eef8] active:scale-95"
                 >
-                  <PencilIcon className="h-3.5 w-3.5" />
-                  <span className="hidden sm:inline">{editMode ? 'Edit Mode On' : 'Edit Mode'}</span>
+                  <ChevronLeftIcon className="h-4 w-4" />
+                  <span>{tab === 'copy' ? 'Customize' : tab === 'songs' ? 'Songs' : 'Merch'}</span>
                 </button>
+                <h2 className="truncate text-[17px] font-bold tracking-tight text-[#1d1d1f]">
+                  {tab === 'copy'
+                    ? copySectionTitle[copySection]
+                    : isEditing
+                      ? tab === 'songs'
+                        ? 'Edit Song'
+                        : 'Edit Item'
+                      : tab === 'songs'
+                        ? 'New Song'
+                        : 'New Item'}
+                </h2>
+              </div>
+            ) : (
+              <div className="flex min-w-0 items-center gap-3">
+                <TaeohLogo size={34} />
+                <div className="min-w-0">
+                  <h2 className="truncate text-[18px] font-bold tracking-tight text-[#1d1d1f]">
+                    TAeOH Studio
+                  </h2>
+                  <p className="flex items-center gap-1.5 text-[11.5px] text-[#6e6e73]">
+                    <span
+                      className={`h-1.5 w-1.5 rounded-full ${
+                        dataSource === 'api' ? 'bg-emerald-500' : 'bg-[#a288c7]'
+                      }`}
+                    />
+                    <span className="truncate">
+                      {dataSource === 'api' ? 'Live Database' : 'Local Preview'}
+                    </span>
+                  </p>
+                </div>
+              </div>
+            )}
+
+            <div className="flex shrink-0 items-center gap-1.5">
+              {isLoggedIn && tab === 'copy' && copyPage === 'detail' && (
+                <button
+                  type="button"
+                  onClick={handleResetCopySection}
+                  className="inline-flex h-9 cursor-pointer items-center gap-1 rounded-full bg-[#f5f5f7] px-3 text-[11.5px] font-semibold text-[#6e6e73] transition hover:bg-[#f2eef8] hover:text-[#6f5894] active:scale-95"
+                >
+                  <RotateCcwIcon className="h-3.5 w-3.5" />
+                  <span>
+                    {copySection === 'hero'
+                      ? `Reset ${stageViewport === 'desktop' ? 'PC' : stageViewport === 'tablet' ? 'Tablet' : 'Mobile'}`
+                      : 'Reset'}
+                  </span>
+                </button>
+              )}
+
+              {isLoggedIn && !isInSubView && (
                 <button
                   type="button"
                   onClick={handleLogout}
-                  className="inline-flex h-9 items-center gap-1.5 rounded-full bg-[#f5f5f7] px-3.5 text-xs font-medium text-[#6e6e73] transition hover:bg-red-50 hover:text-red-600"
+                  title="Sign Out"
+                  className="inline-flex h-10 cursor-pointer items-center gap-1.5 rounded-full bg-[#f5f5f7] px-3.5 text-[12px] font-semibold text-[#6e6e73] transition hover:bg-red-50 hover:text-red-600 active:scale-95"
                 >
                   <LogOutIcon className="h-3.5 w-3.5" />
-                  Sign Out
+                  <span className="hidden sm:inline">Sign Out</span>
                 </button>
-              </>
-            )}
-            <button
-              type="button"
-              onClick={onClose}
-              aria-label="Close"
-              className="grid h-9 w-9 place-items-center rounded-full bg-[#f5f5f7] text-[#1d1d1f] transition hover:bg-[#e8e8ed]"
-            >
-              <XIcon className="h-4 w-4" />
-            </button>
+              )}
+
+              <button
+                type="button"
+                onClick={onClose}
+                aria-label="Close"
+                className="grid h-10 w-10 cursor-pointer place-items-center rounded-full bg-[#f5f5f7] text-[#1d1d1f] transition hover:bg-[#e8e8ed] active:scale-95"
+              >
+                <XIcon className="h-4.5 w-4.5" />
+              </button>
+            </div>
           </div>
+
+          {/* Full-Width Touch-Friendly Apple / Spotify 3-Tab Segmented Bar (Root Views) */}
+          {isLoggedIn && !isInSubView && (
+            <div className="mt-3.5 grid grid-cols-3 gap-1 rounded-2xl bg-[#f5f5f7] p-1">
+              <button
+                type="button"
+                onClick={() => {
+                  setTab('songs')
+                  setEditingMerchId(null)
+                  setView('list')
+                }}
+                className={`inline-flex h-10 cursor-pointer items-center justify-center gap-1.5 rounded-xl px-2 text-[12.5px] font-bold transition ${
+                  tab === 'songs'
+                    ? 'bg-white text-[#1d1d1f] shadow-xs'
+                    : 'text-[#6e6e73] hover:text-[#1d1d1f]'
+                }`}
+              >
+                <Music2Icon className={`h-3.5 w-3.5 shrink-0 ${tab === 'songs' ? 'text-[#6f5894]' : ''}`} />
+                <span>Songs</span>
+                <span className="rounded-full bg-[#f2eef8] px-1.5 py-0.5 text-[10px] leading-none text-[#6f5894] tabular-nums">
+                  {songs.length}
+                </span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setTab('merch')
+                  setEditingSongId(null)
+                  setView('list')
+                }}
+                className={`inline-flex h-10 cursor-pointer items-center justify-center gap-1.5 rounded-xl px-2 text-[12.5px] font-bold transition ${
+                  tab === 'merch'
+                    ? 'bg-white text-[#1d1d1f] shadow-xs'
+                    : 'text-[#6e6e73] hover:text-[#1d1d1f]'
+                }`}
+              >
+                <ShoppingBagIcon className={`h-3.5 w-3.5 shrink-0 ${tab === 'merch' ? 'text-[#6f5894]' : ''}`} />
+                <span>Merch</span>
+                <span className="rounded-full bg-[#f2eef8] px-1.5 py-0.5 text-[10px] leading-none text-[#6f5894] tabular-nums">
+                  {merch.length}
+                </span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setTab('copy')
+                  setCopyPage('menu')
+                  setEditingSongId(null)
+                  setEditingMerchId(null)
+                }}
+                className={`inline-flex h-10 cursor-pointer items-center justify-center gap-1.5 rounded-xl px-2 text-[12.5px] font-bold transition ${
+                  tab === 'copy'
+                    ? 'bg-white text-[#1d1d1f] shadow-xs'
+                    : 'text-[#6e6e73] hover:text-[#1d1d1f]'
+                }`}
+              >
+                <SlidersHorizontalIcon className={`h-3.5 w-3.5 shrink-0 ${tab === 'copy' ? 'text-[#6f5894]' : ''}`} />
+                <span>Customize</span>
+              </button>
+            </div>
+          )}
         </div>
 
-        {/* Status Toast */}
-        {statusMsg && (
-          <div className="mt-5 flex items-center gap-2 rounded-2xl bg-[#f2eef8] px-4 py-3 text-[13px] font-medium text-[#6f5894]">
-            <CheckCircle2Icon className="h-4 w-4 shrink-0 text-[#a288c7]" />
-            <span>{statusMsg}</span>
-          </div>
-        )}
-        {errorMsg && (
-          <div className="mt-5 rounded-2xl bg-red-50 px-4 py-3 text-[13px] font-medium text-red-600">
-            {errorMsg}
-          </div>
-        )}
+        {/* Smooth Independently Scrolling Sheet Body */}
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-5 pb-[max(24px,env(safe-area-inset-bottom))] sm:px-7 sm:py-6 [-webkit-overflow-scrolling:touch]">
+          {/* Status Toast */}
+          {statusMsg && (
+            <div className="mb-4 flex items-center gap-2 rounded-2xl bg-[#f2eef8] px-4 py-3 text-[13px] font-medium text-[#6f5894]">
+              <CheckCircle2Icon className="h-4 w-4 shrink-0 text-[#a288c7]" />
+              <span>{statusMsg}</span>
+            </div>
+          )}
+          {errorMsg && (
+            <div className="mb-4 rounded-2xl bg-red-50 px-4 py-3 text-[13px] font-medium text-red-600">
+              {errorMsg}
+            </div>
+          )}
 
-        {!isLoggedIn ? (
-          <form onSubmit={handleLogin} className="mt-7 space-y-5">
-            <p className="text-[14px] leading-relaxed text-[#6e6e73]">
-              Sign in to upload, edit, crop &amp; rotate cover photos, or manage what appears on the Home page.
-            </p>
-            <div>
-              <label className="mb-1.5 block text-[13px] font-medium text-[#1d1d1f]">
-                Username
-              </label>
-              <input
-                type="text"
-                required
-                value={username}
-                onChange={e => setUsername(e.target.value)}
-                className="h-12 w-full rounded-2xl border border-[#d2d2d7] bg-[#fbfbfd] px-4 text-[15px] transition focus:border-[#a288c7] focus:bg-white focus:outline-none"
-              />
-            </div>
-            <div>
-              <label className="mb-1.5 block text-[13px] font-medium text-[#1d1d1f]">
-                Password
-              </label>
-              <input
-                type="password"
-                required
-                value={password}
-                onChange={e => setPassword(e.target.value)}
-                placeholder="Enter your password"
-                className="h-12 w-full rounded-2xl border border-[#d2d2d7] bg-[#fbfbfd] px-4 text-[15px] transition focus:border-[#a288c7] focus:bg-white focus:outline-none"
-              />
-            </div>
-            <button
-              type="submit"
-              disabled={loading}
-              className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-full bg-[#a288c7] text-[15px] font-semibold text-white transition hover:bg-[#8d72b5] disabled:opacity-50"
-            >
-              <LockIcon className="h-4 w-4" />
-              {loading ? 'Signing In...' : 'Continue'}
-            </button>
-          </form>
-        ) : (
-          <div className="mt-6">
-            {/* Apple Segmented Controls */}
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="inline-flex rounded-full bg-[#f5f5f7] p-1">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setTab('songs')
-                    setEditingMerchId(null)
-                    setView('list')
-                  }}
-                  className={`rounded-full px-5 py-1.5 text-[13px] font-semibold transition ${
-                    tab === 'songs' ? 'bg-white text-[#1d1d1f] shadow-sm' : 'text-[#6e6e73]'
-                  }`}
-                >
-                  Songs ({songs.length})
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setTab('merch')
-                    setEditingSongId(null)
-                    setView('list')
-                  }}
-                  className={`rounded-full px-4 py-1.5 text-[13px] font-semibold transition ${
-                    tab === 'merch' ? 'bg-white text-[#1d1d1f] shadow-sm' : 'text-[#6e6e73]'
-                  }`}
-                >
-                  Merch ({merch.length})
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setTab('copy')
-                    setEditingSongId(null)
-                    setEditingMerchId(null)
-                  }}
-                  className={`inline-flex items-center gap-1.5 rounded-full px-4 py-1.5 text-[13px] font-semibold transition ${
-                    tab === 'copy' ? 'bg-white text-[#1d1d1f] shadow-sm' : 'text-[#6e6e73]'
-                  }`}
-                >
-                  <TypeIcon className="h-3.5 w-3.5" />
-                  Site Text
-                </button>
+          {!isLoggedIn ? (
+            <form onSubmit={handleLogin} className="space-y-5">
+              <p className="text-[14px] leading-relaxed text-[#6e6e73]">
+                Sign in to manage songs, merch drops, schedule dates, and responsive hero styling.
+              </p>
+              <div>
+                <label className="mb-1.5 block text-[13px] font-medium text-[#1d1d1f]">
+                  Username
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={username}
+                  onChange={e => setUsername(e.target.value)}
+                  className="h-12 w-full rounded-2xl border border-[#d2d2d7] bg-[#fbfbfd] px-4 text-[15px] transition focus:border-[#a288c7] focus:bg-white focus:outline-none"
+                />
               </div>
-            </div>
-
-            {/* Form Navigation Banner (Add New or Edit Existing) */}
-            {tab !== 'copy' && view === 'form' && (
-              <div className="mt-5 flex items-center justify-between rounded-2xl bg-[#f2eef8] px-4 py-2.5 text-xs font-semibold text-[#6f5894]">
-                <span>
-                  {isEditing
-                    ? `Editing existing ${tab === 'songs' ? 'song' : 'merch item'}`
-                    : `Adding new ${tab === 'songs' ? 'song' : 'merch item'}`}
-                </span>
-                <button
-                  type="button"
-                  onClick={() => {
-                    resetSongForm()
-                    resetMerchForm()
-                    setView('list')
-                  }}
-                  className="rounded-full bg-white px-3 py-1 text-[11px] font-semibold text-[#1d1d1f] hover:bg-[#f5f5f7]"
-                >
-                  {isEditing ? 'Cancel Edit' : 'Back to List'}
-                </button>
+              <div>
+                <label className="mb-1.5 block text-[13px] font-medium text-[#1d1d1f]">
+                  Password
+                </label>
+                <input
+                  type="password"
+                  required
+                  value={password}
+                  onChange={e => setPassword(e.target.value)}
+                  placeholder="Enter your password"
+                  className="h-12 w-full rounded-2xl border border-[#d2d2d7] bg-[#fbfbfd] px-4 text-[15px] transition focus:border-[#a288c7] focus:bg-white focus:outline-none"
+                />
               </div>
-            )}
+              <button
+                type="submit"
+                disabled={loading}
+                className="inline-flex h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-full bg-[#a288c7] text-[15px] font-semibold text-white transition hover:bg-[#8d72b5] disabled:opacity-50"
+              >
+                <LockIcon className="h-4 w-4" />
+                {loading ? 'Signing In...' : 'Continue'}
+              </button>
+            </form>
+          ) : (
+            <div>
 
             {/* SONG ADD / EDIT FORM */}
             {tab === 'songs' && view === 'form' && (
-              <form onSubmit={handleSaveSong} className="mt-5 space-y-5">
+              <form onSubmit={handleSaveSong} className="space-y-5">
                 <PhotoUploader label="Cover Photo" value={coverUrl} onChange={setCoverUrl} />
 
                 <div>
@@ -1341,7 +1409,7 @@ export function AdminModal({
               const orderedSongs = [...featuredSongs, ...hiddenSongs]
 
               return (
-                <div className="mt-5">
+                <div>
                   <p className="mb-3 text-[12px] text-[#6e6e73]">
                     Change a <span className="font-semibold text-[#1d1d1f]">#</span> number and press Enter to swap positions (e.g. 2 → 5 swaps #2 and #5). Hidden songs stay unnumbered until set to On Display.
                   </p>
@@ -1437,7 +1505,7 @@ export function AdminModal({
 
             {/* MERCH ADD / EDIT FORM */}
             {tab === 'merch' && view === 'form' && (
-              <form onSubmit={handleSaveMerch} className="mt-5 space-y-5">
+              <form onSubmit={handleSaveMerch} className="space-y-5">
                 <PhotoUploader label="Product Photo" value={merchImageUrl} onChange={setMerchImageUrl} />
 
                 <div>
@@ -1785,7 +1853,7 @@ export function AdminModal({
               const orderedMerch = [...featuredMerch, ...hiddenMerch]
 
               return (
-                <div className="mt-5">
+                <div>
                   <p className="mb-3 text-[12px] text-[#6e6e73]">
                     Change a <span className="font-semibold text-[#1d1d1f]">#</span> number and press Enter to swap positions (e.g. 1 → 2 swaps #1 and #2). Hidden items stay unnumbered until set to On Display.
                   </p>
@@ -1877,47 +1945,164 @@ export function AdminModal({
               )
             })()}
 
-            {/* SITE TEXT EDITOR */}
-            {tab === 'copy' && (
-              <form onSubmit={handleSaveSiteCopy} className="mt-5 space-y-5">
-                {/* Clean Apple-Style Page Switcher */}
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex flex-wrap gap-1.5">
+            {/* CUSTOMIZE HUB (Apple iOS Settings Grouped Menu) */}
+            {tab === 'copy' && copyPage === 'menu' && (
+              <div className="space-y-5">
+                <div>
+                  <p className="mb-1.5 px-1 text-[11px] font-semibold tracking-[0.08em] text-[#6e6e73] uppercase">
+                    Hero &amp; Story
+                  </p>
+                  <div className="divide-y divide-[#1d1d1f]/[0.07] overflow-hidden rounded-[20px] border border-[#1d1d1f]/[0.08] bg-white">
                     {(
                       [
-                        { id: 'hero', label: 'Hero Stage' },
-                        { id: 'intro', label: 'Intro & Bio' },
-                        { id: 'letter', label: 'Note Letter' },
-                        { id: 'schedule', label: 'Schedule' },
-                        { id: 'songs', label: 'Songs' },
-                        { id: 'merch', label: 'Merch' },
+                        {
+                          id: 'hero',
+                          title: 'Hero Stage',
+                          subtitle: 'Model PNG, TAeOH & VTUBER, PC / iPad / Mobile sizes',
+                          Icon: LayersIcon,
+                        },
+                        {
+                          id: 'intro',
+                          title: 'Intro & Bio',
+                          subtitle: 'Roles, lavender headline & Thai / English story',
+                          Icon: TypeIcon,
+                        },
+                        {
+                          id: 'letter',
+                          title: 'Note Letter',
+                          subtitle: 'Starlight calling card greeting & rotating notes',
+                          Icon: MailIcon,
+                        },
                       ] as const
-                    ).map(sec => (
+                    ).map(row => (
                       <button
-                        key={sec.id}
+                        key={row.id}
                         type="button"
-                        onClick={() => setCopySection(sec.id)}
-                        className={`cursor-pointer rounded-full px-3.5 py-1.5 text-[12px] font-semibold transition ${
-                          copySection === sec.id
-                            ? 'bg-[#1d1d1f] text-white shadow-xs'
-                            : 'bg-[#f5f5f7] text-[#6e6e73] hover:text-[#1d1d1f]'
-                        }`}
+                        onClick={() => {
+                          setCopySection(row.id)
+                          setCopyPage('detail')
+                        }}
+                        className="flex min-h-[60px] w-full cursor-pointer items-center gap-3.5 px-4 py-3 text-left transition hover:bg-[#faf9fc] active:bg-[#f2eef8]/70"
                       >
-                        {sec.label}
+                        <span className="grid h-9.5 w-9.5 shrink-0 place-items-center rounded-xl bg-[#f2eef8] text-[#6f5894]">
+                          <row.Icon className="h-4.5 w-4.5" />
+                        </span>
+                        <span className="min-w-0 flex-1">
+                          <span className="block text-[14px] font-semibold text-[#1d1d1f]">
+                            {row.title}
+                          </span>
+                          <span className="block truncate text-[12px] text-[#6e6e73]">
+                            {row.subtitle}
+                          </span>
+                        </span>
+                        <ChevronRightIcon className="h-4.5 w-4.5 shrink-0 text-[#c7c7cc]" />
                       </button>
                     ))}
                   </div>
-                  <button
-                    type="button"
-                    onClick={handleResetCopySection}
-                    className="inline-flex cursor-pointer items-center gap-1 rounded-full px-2.5 py-1 text-[11.5px] font-medium text-[#6e6e73] transition hover:bg-[#f5f5f7] hover:text-[#1d1d1f]"
-                  >
-                    <RotateCcwIcon className="h-3 w-3" />
-                    {copySection === 'hero'
-                      ? `Reset ${stageViewport === 'desktop' ? 'PC' : stageViewport === 'tablet' ? 'Tablet' : 'Mobile'}`
-                      : 'Reset'}
-                  </button>
                 </div>
+
+                <div>
+                  <p className="mb-1.5 px-1 text-[11px] font-semibold tracking-[0.08em] text-[#6e6e73] uppercase">
+                    Sections &amp; Schedule
+                  </p>
+                  <div className="divide-y divide-[#1d1d1f]/[0.07] overflow-hidden rounded-[20px] border border-[#1d1d1f]/[0.08] bg-white">
+                    {(
+                      [
+                        {
+                          id: 'schedule',
+                          title: 'Live Schedule',
+                          subtitle: 'Stream calendar dates, titles & subtitle',
+                          Icon: CalendarIcon,
+                        },
+                        {
+                          id: 'songs',
+                          title: 'Songs Headings',
+                          subtitle: 'Featured Home & Songs Archive titles',
+                          Icon: Music2Icon,
+                        },
+                        {
+                          id: 'merch',
+                          title: 'Merch Headings',
+                          subtitle: 'Drop titles, subtitle & alert banner',
+                          Icon: ShoppingBagIcon,
+                        },
+                      ] as const
+                    ).map(row => (
+                      <button
+                        key={row.id}
+                        type="button"
+                        onClick={() => {
+                          setCopySection(row.id)
+                          setCopyPage('detail')
+                        }}
+                        className="flex min-h-[60px] w-full cursor-pointer items-center gap-3.5 px-4 py-3 text-left transition hover:bg-[#faf9fc] active:bg-[#f2eef8]/70"
+                      >
+                        <span className="grid h-9.5 w-9.5 shrink-0 place-items-center rounded-xl bg-[#f2eef8] text-[#6f5894]">
+                          <row.Icon className="h-4.5 w-4.5" />
+                        </span>
+                        <span className="min-w-0 flex-1">
+                          <span className="block text-[14px] font-semibold text-[#1d1d1f]">
+                            {row.title}
+                          </span>
+                          <span className="block truncate text-[12px] text-[#6e6e73]">
+                            {row.subtitle}
+                          </span>
+                        </span>
+                        <ChevronRightIcon className="h-4.5 w-4.5 shrink-0 text-[#c7c7cc]" />
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div>
+                  <p className="mb-1.5 px-1 text-[11px] font-semibold tracking-[0.08em] text-[#6e6e73] uppercase">
+                    On-Page Controls
+                  </p>
+                  <div className="overflow-hidden rounded-[20px] border border-[#1d1d1f]/[0.08] bg-white">
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={editMode}
+                      onClick={() => {
+                        onToggleEditMode()
+                        if (!editMode) onClose()
+                      }}
+                      className="flex min-h-[60px] w-full cursor-pointer items-center justify-between gap-3.5 px-4 py-3 text-left transition hover:bg-[#faf9fc]"
+                    >
+                      <span className="flex min-w-0 items-center gap-3.5">
+                        <span className="grid h-9.5 w-9.5 shrink-0 place-items-center rounded-xl bg-[#f2eef8] text-[#6f5894]">
+                          <PencilIcon className="h-4.5 w-4.5" />
+                        </span>
+                        <span className="min-w-0">
+                          <span className="block text-[14px] font-semibold text-[#1d1d1f]">
+                            Visual Edit Mode
+                          </span>
+                          <span className="block truncate text-[12px] text-[#6e6e73]">
+                            Show quick heading edit pills directly on the page
+                          </span>
+                        </span>
+                      </span>
+                      <span
+                        aria-hidden="true"
+                        className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full p-0.5 transition-colors duration-200 ${
+                          editMode ? 'bg-[#a288c7]' : 'bg-[#d8d8de]'
+                        }`}
+                      >
+                        <span
+                          className={`h-6 w-6 rounded-full bg-white shadow-sm transition-transform duration-200 ${
+                            editMode ? 'translate-x-5' : 'translate-x-0'
+                          }`}
+                        />
+                      </span>
+                    </button>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* CUSTOMIZE DETAIL PAGE */}
+            {tab === 'copy' && copyPage === 'detail' && (
+              <form id="taeoh-copy-form" onSubmit={handleSaveSiteCopy} className="space-y-5">
 
                 {/* DEDICATED PAGE 1: HERO STAGE (Per-Device PC / iPad / Mobile Layout + Shared Titles & Model PNG) */}
                 {copySection === 'hero' && (() => {
@@ -2237,7 +2422,7 @@ export function AdminModal({
                                     {pct}%
                                   </button>
                                 </div>
-                                <div className="flex items-center gap-2 pl-0 sm:pl-[86px]">
+                                <div className="flex items-center gap-2.5 pl-0 sm:pl-[86px]">
                                   <button
                                     type="button"
                                     aria-label={`Decrease ${item.label} font size for ${deviceLabel}`}
@@ -2247,9 +2432,9 @@ export function AdminModal({
                                           Math.round(Math.max(0.5, item.scaleVal - 0.05) * 100) / 100,
                                       })
                                     }
-                                    className="grid h-7 w-7 shrink-0 cursor-pointer place-items-center rounded-lg bg-[#f5f5f7] text-[#1d1d1f] transition hover:bg-[#f2eef8] hover:text-[#6f5894]"
+                                    className="grid h-9 w-9 shrink-0 cursor-pointer place-items-center rounded-xl bg-[#f5f5f7] text-[#1d1d1f] transition hover:bg-[#f2eef8] hover:text-[#6f5894] active:scale-95"
                                   >
-                                    <MinusIcon className="h-3.5 w-3.5" />
+                                    <MinusIcon className="h-4 w-4" />
                                   </button>
                                   <input
                                     type="range"
@@ -2263,7 +2448,7 @@ export function AdminModal({
                                       })
                                     }
                                     aria-label={`${item.label} font size (${deviceLabel})`}
-                                    className="h-2 min-w-0 flex-1 cursor-pointer accent-[#a288c7]"
+                                    className="apple-slider min-w-0 flex-1"
                                   />
                                   <button
                                     type="button"
@@ -2274,9 +2459,9 @@ export function AdminModal({
                                           Math.round(Math.min(1.8, item.scaleVal + 0.05) * 100) / 100,
                                       })
                                     }
-                                    className="grid h-7 w-7 shrink-0 cursor-pointer place-items-center rounded-lg bg-[#f5f5f7] text-[#1d1d1f] transition hover:bg-[#f2eef8] hover:text-[#6f5894]"
+                                    className="grid h-9 w-9 shrink-0 cursor-pointer place-items-center rounded-xl bg-[#f5f5f7] text-[#1d1d1f] transition hover:bg-[#f2eef8] hover:text-[#6f5894] active:scale-95"
                                   >
-                                    <PlusIcon className="h-3.5 w-3.5" />
+                                    <PlusIcon className="h-4 w-4" />
                                   </button>
                                 </div>
                               </div>
@@ -2330,7 +2515,7 @@ export function AdminModal({
                                 {Math.round(modelScale * 100)}%
                               </button>
                             </div>
-                            <div className="flex items-center gap-2">
+                            <div className="flex items-center gap-2.5">
                               <button
                                 type="button"
                                 aria-label="Decrease model size"
@@ -2339,9 +2524,9 @@ export function AdminModal({
                                     imageScale: Math.round(Math.max(0.6, modelScale - 0.05) * 100) / 100,
                                   })
                                 }
-                                className="grid h-7 w-7 shrink-0 cursor-pointer place-items-center rounded-lg bg-[#f5f5f7] text-[#1d1d1f] transition hover:bg-[#f2eef8]"
+                                className="grid h-9 w-9 shrink-0 cursor-pointer place-items-center rounded-xl bg-[#f5f5f7] text-[#1d1d1f] transition hover:bg-[#f2eef8] active:scale-95"
                               >
-                                <MinusIcon className="h-3.5 w-3.5" />
+                                <MinusIcon className="h-4 w-4" />
                               </button>
                               <input
                                 type="range"
@@ -2353,7 +2538,7 @@ export function AdminModal({
                                   updateStageDeviceLayout({ imageScale: parseFloat(e.target.value) })
                                 }
                                 aria-label={`Model size (${deviceLabel})`}
-                                className="h-2 min-w-0 flex-1 cursor-pointer accent-[#a288c7]"
+                                className="apple-slider min-w-0 flex-1"
                               />
                               <button
                                 type="button"
@@ -2363,9 +2548,9 @@ export function AdminModal({
                                     imageScale: Math.round(Math.min(1.8, modelScale + 0.05) * 100) / 100,
                                   })
                                 }
-                                className="grid h-7 w-7 shrink-0 cursor-pointer place-items-center rounded-lg bg-[#f5f5f7] text-[#1d1d1f] transition hover:bg-[#f2eef8]"
+                                className="grid h-9 w-9 shrink-0 cursor-pointer place-items-center rounded-xl bg-[#f5f5f7] text-[#1d1d1f] transition hover:bg-[#f2eef8] active:scale-95"
                               >
-                                <PlusIcon className="h-3.5 w-3.5" />
+                                <PlusIcon className="h-4 w-4" />
                               </button>
                             </div>
                           </div>
@@ -2444,7 +2629,7 @@ export function AdminModal({
                                           imageOffsetX: parseInt(e.target.value, 10) || 0,
                                         })
                                       }
-                                      className="w-full cursor-pointer accent-[#a288c7]"
+                                      className="apple-slider w-full"
                                     />
                                   </div>
                                   <div>
@@ -2465,7 +2650,7 @@ export function AdminModal({
                                           imageOffsetY: parseInt(e.target.value, 10) || 0,
                                         })
                                       }
-                                      className="w-full cursor-pointer accent-[#a288c7]"
+                                      className="apple-slider w-full"
                                     />
                                   </div>
                                 </div>
@@ -3001,47 +3186,48 @@ export function AdminModal({
                   </div>
                 )}
 
-                {(() => {
-                  const hasChanges = JSON.stringify(copyDraft) !== JSON.stringify(siteCopy)
-                  return (
-                    <div className="sticky -bottom-6 -mx-6 mt-2 space-y-2 border-t border-[#1d1d1f]/[0.07] bg-white px-6 pt-3 pb-[max(16px,env(safe-area-inset-bottom))] sm:-bottom-8 sm:-mx-8 sm:px-8 sm:pb-6">
-                      <button
-                        type="submit"
-                        disabled={loading || !hasChanges}
-                        className={`inline-flex h-11.5 w-full cursor-pointer items-center justify-center gap-2 rounded-full text-[14px] font-semibold transition disabled:cursor-default ${
-                          hasChanges
-                            ? 'bg-[#a288c7] text-white shadow-sm hover:bg-[#8d72b5]'
-                            : 'bg-[#f5f5f7] text-[#6e6e73]'
-                        }`}
-                      >
-                        <SaveIcon className="h-4 w-4" />
-                        {loading ? 'Saving...' : hasChanges ? 'Save Changes' : 'All Changes Saved'}
-                      </button>
-
-                      <div className="grid grid-cols-2 gap-2">
-                        <button
-                          type="button"
-                          onClick={handleLoadPreviousCopy}
-                          disabled={!previousCopy && !hasChanges}
-                          className="inline-flex h-9 cursor-pointer items-center justify-center gap-1.5 rounded-full bg-[#f5f5f7] px-3 text-[12px] font-semibold text-[#1d1d1f] transition hover:bg-[#f2eef8] hover:text-[#6f5894] disabled:cursor-default disabled:opacity-40"
-                        >
-                          <HistoryIcon className="h-3.5 w-3.5" />
-                          {hasChanges ? 'Discard Draft' : 'Load Previous'}
-                        </button>
-                        <button
-                          type="button"
-                          onClick={handleResetAllToDefault}
-                          className="inline-flex h-9 cursor-pointer items-center justify-center gap-1.5 rounded-full bg-[#f5f5f7] px-3 text-[12px] font-semibold text-[#6e6e73] transition hover:bg-red-50 hover:text-red-600"
-                        >
-                          <RotateCcwIcon className="h-3.5 w-3.5" />
-                          Reset All
-                        </button>
-                      </div>
-                    </div>
-                  )
-                })()}
               </form>
             )}
+          </div>
+        )}
+        </div>
+
+        {/* Fixed Non-Scrolling Apple Bottom Save Bar for Customize Pages */}
+        {isLoggedIn && tab === 'copy' && copyPage === 'detail' && (
+          <div className="shrink-0 space-y-2 border-t border-[#1d1d1f]/[0.08] bg-white px-5 pt-3 pb-[max(16px,env(safe-area-inset-bottom))] sm:px-7 sm:pb-5">
+            <button
+              type="submit"
+              form="taeoh-copy-form"
+              disabled={loading || !hasCopyChanges}
+              className={`inline-flex h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-full text-[14.5px] font-semibold transition active:scale-[0.99] disabled:cursor-default ${
+                hasCopyChanges
+                  ? 'bg-[#a288c7] text-white shadow-sm hover:bg-[#8d72b5]'
+                  : 'bg-[#f5f5f7] text-[#6e6e73]'
+              }`}
+            >
+              <SaveIcon className="h-4 w-4" />
+              {loading ? 'Saving...' : hasCopyChanges ? 'Save Changes' : 'All Changes Saved'}
+            </button>
+
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={handleLoadPreviousCopy}
+                disabled={!previousCopy && !hasCopyChanges}
+                className="inline-flex h-9.5 cursor-pointer items-center justify-center gap-1.5 rounded-full bg-[#f5f5f7] px-3 text-[12px] font-semibold text-[#1d1d1f] transition hover:bg-[#f2eef8] hover:text-[#6f5894] disabled:cursor-default disabled:opacity-40"
+              >
+                <HistoryIcon className="h-3.5 w-3.5" />
+                {hasCopyChanges ? 'Discard Draft' : 'Load Previous'}
+              </button>
+              <button
+                type="button"
+                onClick={handleResetAllToDefault}
+                className="inline-flex h-9.5 cursor-pointer items-center justify-center gap-1.5 rounded-full bg-[#f5f5f7] px-3 text-[12px] font-semibold text-[#6e6e73] transition hover:bg-red-50 hover:text-red-600"
+              >
+                <RotateCcwIcon className="h-3.5 w-3.5" />
+                Reset All
+              </button>
+            </div>
           </div>
         )}
       </div>

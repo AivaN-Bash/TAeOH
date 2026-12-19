@@ -2349,35 +2349,35 @@ const HeroStage = memo(() => {
               {/* Seamless On-Stage Admin Triggers: Dedicated Hero Stage Page + Quick Font Size + Drag */}
               {isAdminLoggedIn && IMAGES.portrait && onSaveHeroModel && !isEditingStage && (
                 <div className="ea-admin-stage-btn pointer-events-auto absolute z-30 flex flex-wrap items-center gap-1.5">
-                  <div className="inline-flex items-center overflow-hidden rounded-full border border-[#1d1d1f]/20 bg-white/95 p-0.5 shadow-[3px_3px_0px_#1d1d1f]">
+                  <div className="inline-flex items-center overflow-hidden rounded-full border border-[#1d1d1f]/20 bg-white/95 p-1 shadow-[3px_3px_0px_#1d1d1f]">
                     {onEditSection && (
                       <>
                         <button
                           type="button"
                           onClick={() => onEditSection('hero')}
-                          className="group inline-flex h-6.5 cursor-pointer items-center gap-1 rounded-full px-2.5 text-[10px] font-bold tracking-[0.04em] text-[#1d1d1f] uppercase not-italic transition hover:bg-[#1d1d1f] hover:text-white sm:h-7 sm:gap-1.5 sm:px-3 sm:text-[10.5px]"
+                          className="group inline-flex h-7.5 cursor-pointer items-center gap-1 rounded-full px-2.5 text-[10.5px] font-bold tracking-[0.04em] text-[#1d1d1f] uppercase not-italic transition hover:bg-[#1d1d1f] hover:text-white sm:h-8 sm:gap-1.5 sm:px-3"
                         >
-                          <PencilIcon className="h-3 w-3 text-[#6f5894] transition-colors group-hover:text-white" />
+                          <PencilIcon className="h-3.5 w-3.5 text-[#6f5894] transition-colors group-hover:text-white" />
                           <span className="sm:hidden">Edit</span>
                           <span className="hidden sm:inline">Edit Stage</span>
                         </button>
-                        <span aria-hidden className="h-3.5 w-px bg-[#1d1d1f]/15" />
+                        <span aria-hidden className="h-4 w-px bg-[#1d1d1f]/15" />
                       </>
                     )}
                     <button
                       type="button"
                       onClick={() => startStageEditing('font')}
-                      className="group inline-flex h-6.5 cursor-pointer items-center gap-1 rounded-full px-2.5 text-[10px] font-bold tracking-[0.04em] text-[#1d1d1f] uppercase not-italic transition hover:bg-[#a288c7] hover:text-white sm:h-7 sm:gap-1.5 sm:px-3 sm:text-[10.5px]"
+                      className="group inline-flex h-7.5 cursor-pointer items-center gap-1 rounded-full px-2.5 text-[10.5px] font-bold tracking-[0.04em] text-[#1d1d1f] uppercase not-italic transition hover:bg-[#a288c7] hover:text-white sm:h-8 sm:gap-1.5 sm:px-3"
                     >
                       <TypeIcon className="h-3.5 w-3.5 text-[#6f5894] transition-colors group-hover:text-white" />
                       <span className="sm:hidden">Size</span>
                       <span className="hidden sm:inline">Font Size</span>
                     </button>
-                    <span aria-hidden className="h-3.5 w-px bg-[#1d1d1f]/15" />
+                    <span aria-hidden className="h-4 w-px bg-[#1d1d1f]/15" />
                     <button
                       type="button"
                       onClick={() => startStageEditing('stage')}
-                      className="inline-flex h-6.5 cursor-pointer items-center gap-1 rounded-full px-2.5 text-[10px] font-bold tracking-[0.04em] text-[#6f5894] uppercase not-italic transition hover:bg-[#1d1d1f] hover:text-white sm:h-7 sm:gap-1.5 sm:px-3 sm:text-[10.5px]"
+                      className="inline-flex h-7.5 cursor-pointer items-center gap-1 rounded-full px-2.5 text-[10.5px] font-bold tracking-[0.04em] text-[#6f5894] uppercase not-italic transition hover:bg-[#1d1d1f] hover:text-white sm:h-8 sm:gap-1.5 sm:px-3"
                     >
                       <MoveIcon className="h-3.5 w-3.5" />
                       <span>Move</span>
@@ -2501,7 +2501,7 @@ const HeroStage = memo(() => {
                 <button
                   type="button"
                   onClick={() => setStageMode('stage')}
-                  className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-xl border border-[#d2d2d7] bg-[#f5f5f7] px-2.5 text-[11px] font-semibold text-[#1d1d1f] transition hover:border-[#a288c7] hover:bg-[#f2eef8] hover:text-[#6f5894]"
+                  className="inline-flex h-9 cursor-pointer items-center gap-1 rounded-xl border border-[#d2d2d7] bg-[#f5f5f7] px-3 text-[11.5px] font-semibold text-[#1d1d1f] transition hover:border-[#a288c7] hover:bg-[#f2eef8] hover:text-[#6f5894]"
                 >
                   <MoveIcon className="h-3.5 w-3.5 text-[#6f5894]" />
                   <span>Move</span>
@@ -2514,15 +2514,15 @@ const HeroStage = memo(() => {
                   }}
                   disabled={Math.abs(draftW1Z - 1) < 0.005 && Math.abs(draftW2Z - 1) < 0.005}
                   title="Reset both font sizes to 100%"
-                  className="grid h-8 w-8 cursor-pointer place-items-center rounded-xl border border-[#d2d2d7] bg-white text-[#6e6e73] transition hover:text-[#1d1d1f] disabled:cursor-default disabled:opacity-40"
+                  className="grid h-9 w-9 cursor-pointer place-items-center rounded-xl border border-[#d2d2d7] bg-white text-[#6e6e73] transition hover:text-[#1d1d1f] disabled:cursor-default disabled:opacity-40"
                 >
-                  <RotateCcwIcon className="h-3.5 w-3.5" />
+                  <RotateCcwIcon className="h-4 w-4" />
                 </button>
                 <button
                   type="button"
                   onClick={() => setStageMode('off')}
                   title="Cancel"
-                  className="grid h-8 w-8 cursor-pointer place-items-center rounded-xl border border-[#d2d2d7] bg-white text-[#6e6e73] transition hover:text-[#1d1d1f]"
+                  className="grid h-9 w-9 cursor-pointer place-items-center rounded-xl border border-[#d2d2d7] bg-white text-[#6e6e73] transition hover:text-[#1d1d1f]"
                 >
                   <XIcon className="h-4 w-4" />
                 </button>
@@ -2530,9 +2530,9 @@ const HeroStage = memo(() => {
                   type="button"
                   disabled={modelSaving}
                   onClick={() => void handleSaveStageModel()}
-                  className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-xl bg-[#a288c7] px-3.5 text-[11.5px] font-bold text-white shadow-sm transition hover:bg-[#8d72b5] disabled:opacity-50"
+                  className="inline-flex h-9 cursor-pointer items-center gap-1 rounded-xl bg-[#a288c7] px-4 text-[12px] font-bold text-white shadow-sm transition hover:bg-[#8d72b5] disabled:opacity-50"
                 >
-                  <CheckIcon className="h-3.5 w-3.5" />
+                  <CheckIcon className="h-4 w-4" />
                   <span>{modelSaving ? 'Saving...' : 'Save'}</span>
                 </button>
               </div>
@@ -2571,16 +2571,16 @@ const HeroStage = memo(() => {
                         {pct}%
                       </button>
                     </div>
-                    <div className="flex items-center gap-2">
+                    <div className="flex items-center gap-2.5">
                       <button
                         type="button"
                         aria-label={`Decrease ${row.label} font size`}
                         onClick={() =>
                           row.set(v => Math.round(Math.max(0.5, v - 0.05) * 100) / 100)
                         }
-                        className="grid h-7 w-7 shrink-0 cursor-pointer place-items-center rounded-lg border border-[#d2d2d7] bg-white text-[#1d1d1f] transition hover:border-[#a288c7] hover:bg-[#f2eef8]"
+                        className="grid h-9 w-9 shrink-0 cursor-pointer place-items-center rounded-xl border border-[#d2d2d7] bg-white text-[#1d1d1f] transition hover:border-[#a288c7] hover:bg-[#f2eef8] active:scale-95"
                       >
-                        <MinusIcon className="h-3.5 w-3.5" />
+                        <MinusIcon className="h-4 w-4" />
                       </button>
                       <input
                         type="range"
@@ -2590,7 +2590,7 @@ const HeroStage = memo(() => {
                         value={row.value}
                         onChange={e => row.set(parseFloat(e.target.value))}
                         aria-label={`${row.label} font size`}
-                        className="h-2 min-w-0 flex-1 cursor-pointer accent-[#a288c7]"
+                        className="apple-slider min-w-0 flex-1"
                       />
                       <button
                         type="button"
@@ -2598,9 +2598,9 @@ const HeroStage = memo(() => {
                         onClick={() =>
                           row.set(v => Math.round(Math.min(1.8, v + 0.05) * 100) / 100)
                         }
-                        className="grid h-7 w-7 shrink-0 cursor-pointer place-items-center rounded-lg border border-[#d2d2d7] bg-white text-[#1d1d1f] transition hover:border-[#a288c7] hover:bg-[#f2eef8]"
+                        className="grid h-9 w-9 shrink-0 cursor-pointer place-items-center rounded-xl border border-[#d2d2d7] bg-white text-[#1d1d1f] transition hover:border-[#a288c7] hover:bg-[#f2eef8] active:scale-95"
                       >
-                        <PlusIcon className="h-3.5 w-3.5" />
+                        <PlusIcon className="h-4 w-4" />
                       </button>
                     </div>
                   </div>
@@ -2675,7 +2675,7 @@ const HeroStage = memo(() => {
                   />
                 </label>
 
-                <div className="inline-flex h-8 items-center gap-1 rounded-xl border border-[#d2d2d7] bg-[#f5f5f7] px-2 text-[11px] font-bold not-italic">
+                <div className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-[#d2d2d7] bg-[#f5f5f7] px-2.5 text-[11px] font-bold not-italic">
                   <span className="text-[#6f5894]">{selectedBox === 'model' ? 'Zoom' : 'Size'}</span>
                   <button
                     type="button"
@@ -2683,9 +2683,9 @@ const HeroStage = memo(() => {
                     onClick={() =>
                       setCurBoxZ(v => Math.round(Math.max(curZMin, v - 0.05) * 100) / 100)
                     }
-                    className="grid h-5 w-5 cursor-pointer place-items-center rounded-md bg-white text-[#1d1d1f] hover:bg-[#f2eef8]"
+                    className="grid h-6.5 w-6.5 cursor-pointer place-items-center rounded-lg bg-white text-[#1d1d1f] hover:bg-[#f2eef8] active:scale-95"
                   >
-                    <MinusIcon className="h-3 w-3" />
+                    <MinusIcon className="h-3.5 w-3.5" />
                   </button>
                   <input
                     type="range"
@@ -2695,7 +2695,7 @@ const HeroStage = memo(() => {
                     value={curBoxZ}
                     onChange={e => setCurBoxZ(parseFloat(e.target.value))}
                     aria-label="Size scale"
-                    className="w-16 cursor-pointer accent-[#a288c7] sm:w-20"
+                    className="apple-slider w-20 sm:w-24"
                   />
                   <button
                     type="button"
@@ -2703,9 +2703,9 @@ const HeroStage = memo(() => {
                     onClick={() =>
                       setCurBoxZ(v => Math.round(Math.min(curZMax, v + 0.05) * 100) / 100)
                     }
-                    className="grid h-5 w-5 cursor-pointer place-items-center rounded-md bg-white text-[#1d1d1f] hover:bg-[#f2eef8]"
+                    className="grid h-6.5 w-6.5 cursor-pointer place-items-center rounded-lg bg-white text-[#1d1d1f] hover:bg-[#f2eef8] active:scale-95"
                   >
-                    <PlusIcon className="h-3 w-3" />
+                    <PlusIcon className="h-3.5 w-3.5" />
                   </button>
                   <button
                     type="button"

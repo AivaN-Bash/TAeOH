@@ -507,14 +507,14 @@ export const MerchSection = memo(function MerchSection({
             </div>
           ) : (
             <div className="flex flex-col items-start gap-2.5 md:items-end">
-              {isAdminLoggedIn && onManageMerch && (
+              {isAdminLoggedIn && items.length === 0 && onAddMerch && (
                 <button
                   type="button"
-                  onClick={onManageMerch}
-                  className="inline-flex h-9 items-center gap-1.5 rounded-full border border-[#a288c7]/60 bg-white px-4 text-[11.5px] font-bold tracking-[0.08em] text-[#6f5894] uppercase shadow-xs transition hover:-translate-y-0.5 hover:bg-[#a288c7] hover:text-white"
+                  onClick={onAddMerch}
+                  className="inline-flex h-10 cursor-pointer items-center gap-1.5 rounded-full border-2 border-[#1d1d1f] bg-[#a288c7] px-4 text-[11.5px] font-bold tracking-[0.06em] text-white uppercase shadow-[3px_3px_0px_#1d1d1f] transition hover:-translate-y-0.5 hover:bg-[#1d1d1f]"
                 >
-                  <PencilIcon className="h-3.5 w-3.5" />
-                  <span>Edit / Reorder Merch</span>
+                  <PlusIcon className="h-3.5 w-3.5" />
+                  <span>Add First Item</span>
                 </button>
               )}
               <p className="max-w-md text-sm leading-relaxed text-[#6e6e73] md:text-right">
@@ -527,12 +527,12 @@ export const MerchSection = memo(function MerchSection({
         {/* TAeOH Editorial Filter, Category & Sort Studio (Merchandise Page) */}
         {mode === 'page' && items.length > 0 && (
           <div className="mb-10 space-y-3.5">
-            {/* Row 1: Segmented Availability Capsule + Admin Quick Add/Manage + Sort Dropdown */}
+            {/* Row 1: Wrapping Spotify-Style Pills on Mobile/Tablet (Zero Cut-Off!) + Single Capsule on PC */}
             <div className="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
               <div
                 role="tablist"
                 aria-label="Filter merchandise by availability"
-                className="flex max-w-full shrink-0 items-center gap-1 overflow-x-auto rounded-2xl border-2 border-[#1d1d1f] bg-white p-1.5 shadow-[4px_4px_0px_#1d1d1f] [scrollbar-width:none] sm:inline-flex sm:self-start sm:rounded-full xl:self-auto [&::-webkit-scrollbar]:hidden"
+                className="flex flex-wrap items-center gap-2 xl:inline-flex xl:flex-nowrap xl:gap-1 xl:rounded-full xl:border-2 xl:border-[#1d1d1f] xl:bg-white xl:p-1.5 xl:shadow-[4px_4px_0px_#1d1d1f]"
               >
                 {STATUS_TABS.map(tab => {
                   const Icon = tab.icon
@@ -550,12 +550,12 @@ export const MerchSection = memo(function MerchSection({
                       aria-selected={active}
                       onClick={() => setStatusFilter(tab.id)}
                       className={cn(
-                        'inline-flex h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-xl px-3.5 text-[11.5px] font-bold tracking-[0.04em] whitespace-nowrap not-italic transition-colors duration-150 sm:rounded-full',
+                        'inline-flex h-9.5 shrink-0 cursor-pointer items-center gap-1.5 rounded-full px-3.5 text-[11.5px] font-bold tracking-[0.03em] whitespace-nowrap not-italic transition-colors duration-150 xl:h-9',
                         active
-                          ? 'bg-[#1d1d1f] text-white shadow-[2px_2px_0px_#a288c7]'
+                          ? 'border-[1.5px] border-[#1d1d1f] bg-[#1d1d1f] text-white shadow-[2.5px_2.5px_0px_#a288c7] xl:border-transparent xl:shadow-[2px_2px_0px_#a288c7]'
                           : statusCount === 0
-                            ? 'text-[#6e6e73]/55 hover:bg-[#f5f5f7] hover:text-[#1d1d1f]'
-                            : 'text-[#1d1d1f]/80 hover:bg-[#f2eef8] hover:text-[#6f5894]'
+                            ? 'border-[1.5px] border-[#1d1d1f]/12 bg-white/75 text-[#6e6e73]/60 hover:border-[#1d1d1f]/30 hover:bg-white hover:text-[#1d1d1f] xl:border-transparent xl:bg-transparent xl:hover:bg-[#f5f5f7]'
+                            : 'border-[1.5px] border-[#1d1d1f]/18 bg-white text-[#1d1d1f]/85 shadow-[2px_2px_0px_rgba(29,29,31,0.08)] hover:border-[#a288c7] hover:bg-[#f2eef8] hover:text-[#6f5894] xl:border-transparent xl:bg-transparent xl:shadow-none xl:hover:bg-[#f2eef8]'
                       )}
                     >
                       <Icon
@@ -588,8 +588,7 @@ export const MerchSection = memo(function MerchSection({
                         className="inline-flex h-full cursor-pointer items-center gap-1.5 rounded-full bg-[#a288c7] px-3.5 text-[11.5px] font-bold tracking-[0.05em] text-white uppercase not-italic transition hover:bg-[#1d1d1f]"
                       >
                         <PlusIcon className="h-3.5 w-3.5 shrink-0" />
-                        <span className="sm:hidden">Add</span>
-                        <span className="hidden sm:inline">Add Item</span>
+                        <span>Add Item</span>
                       </button>
                     )}
                     {onManageMerch && (
@@ -598,7 +597,7 @@ export const MerchSection = memo(function MerchSection({
                         onClick={onManageMerch}
                         title="Manage & reorder merchandise"
                         aria-label="Manage and reorder merchandise"
-                        className="inline-flex h-full cursor-pointer items-center gap-1 rounded-full px-3 text-[11.5px] font-bold tracking-[0.05em] text-[#6f5894] uppercase not-italic transition hover:bg-[#f2eef8] hover:text-[#1d1d1f]"
+                        className="inline-flex h-full cursor-pointer items-center gap-1.5 rounded-full px-3 text-[11.5px] font-bold tracking-[0.05em] text-[#6f5894] uppercase not-italic transition hover:bg-[#f2eef8] hover:text-[#1d1d1f]"
                       >
                         <PencilIcon className="h-3.5 w-3.5 shrink-0" />
                         <span className="hidden sm:inline">Manage</span>
