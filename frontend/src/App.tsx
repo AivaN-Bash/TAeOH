@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { domMax, LazyMotion } from 'motion/react'
 import { PencilIcon } from 'lucide-react'
 import { TaeohHero, type TaeohShowcaseDisc } from '@/components/TaeohHero'
@@ -6,21 +6,26 @@ import { PageNavbar, type PageRoute } from '@/components/PageNavbar'
 import { BrandStrip } from '@/components/BrandStrip'
 import { BackToTop } from '@/components/BackToTop'
 import { StatusScreen } from '@/components/ErrorBoundary'
+import { lazyWithRetry } from '@/lib/chunkRecovery'
 
 const loadUpcomingEvents = () => import('@/components/UpcomingEventsSection')
 const loadSongsSection = () => import('@/components/SongsSection')
 const loadMerchSection = () => import('@/components/MerchSection')
 const loadLiveSchedule = () => import('@/components/LiveScheduleSection')
 
-const UpcomingEventsSection = lazy(() =>
+const UpcomingEventsSection = lazyWithRetry(() =>
   loadUpcomingEvents().then(m => ({ default: m.UpcomingEventsSection }))
 )
-const SongsSection = lazy(() => loadSongsSection().then(m => ({ default: m.SongsSection })))
-const MerchSection = lazy(() => loadMerchSection().then(m => ({ default: m.MerchSection })))
-const LiveScheduleSection = lazy(() =>
+const SongsSection = lazyWithRetry(() =>
+  loadSongsSection().then(m => ({ default: m.SongsSection }))
+)
+const MerchSection = lazyWithRetry(() =>
+  loadMerchSection().then(m => ({ default: m.MerchSection }))
+)
+const LiveScheduleSection = lazyWithRetry(() =>
   loadLiveSchedule().then(m => ({ default: m.LiveScheduleSection }))
 )
-const AdminModal = lazy(() =>
+const AdminModal = lazyWithRetry(() =>
   import('@/components/AdminModal').then(m => ({ default: m.AdminModal }))
 )
 import { SEED_MERCH, SEED_SONGS } from '@/data/seed'
@@ -597,10 +602,10 @@ export function App() {
   // Preload lazy section chunks right after initial Hero paint so scrolling & navigation feel instant
   useEffect(() => {
     const preload = () => {
-      void loadUpcomingEvents()
-      void loadSongsSection()
-      void loadMerchSection()
-      void loadLiveSchedule()
+      void loadUpcomingEvents().catch(() => {})
+      void loadSongsSection().catch(() => {})
+      void loadMerchSection().catch(() => {})
+      void loadLiveSchedule().catch(() => {})
     }
     const win = window as Window & {
       requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number

@@ -1,6 +1,7 @@
 import { Component, type ErrorInfo, type ReactNode } from 'react'
 import { ArrowLeftIcon, RefreshCwIcon, WrenchIcon } from 'lucide-react'
 import { TaeohLogo } from '@/components/TaeohLogo'
+import { isChunkLoadError, triggerSafeChunkReload } from '@/lib/chunkRecovery'
 
 interface StatusScreenProps {
   badge?: string
@@ -18,8 +19,32 @@ export function StatusScreen({
   onReload,
 }: StatusScreenProps) {
   return (
-    <div className="flex min-h-[calc(100svh-76px)] w-full items-center justify-center bg-[#f5f5f7] px-4 py-16 text-[#1d1d1f]">
-      <div className="relative w-full max-w-lg overflow-hidden rounded-[28px] border-2 border-[#1d1d1f] bg-white p-8 shadow-[8px_8px_0px_#1d1d1f] sm:p-10">
+    <div
+      style={{
+        minHeight: 'calc(100svh - 76px)',
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        backgroundColor: '#f5f5f7',
+        color: '#1d1d1f',
+        fontFamily: "'Kanit', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif",
+        padding: '64px 16px',
+      }}
+      className="flex min-h-[calc(100svh-76px)] w-full items-center justify-center bg-[#f5f5f7] px-4 py-16 text-[#1d1d1f]"
+    >
+      <div
+        style={{
+          position: 'relative',
+          width: '100%',
+          maxWidth: '512px',
+          borderRadius: '28px',
+          border: '2px solid #1d1d1f',
+          backgroundColor: '#ffffff',
+          padding: '32px',
+          boxShadow: '8px 8px 0px #1d1d1f',
+        }}
+        className="relative w-full max-w-lg overflow-hidden rounded-[28px] border-2 border-[#1d1d1f] bg-white p-8 shadow-[8px_8px_0px_#1d1d1f] sm:p-10"
+      >
         {/* Subtle angled purple kinetic ribbon */}
         <div
           aria-hidden="true"
@@ -93,6 +118,9 @@ export class ErrorBoundary extends Component<{ children: ReactNode }, ErrorBound
 
   componentDidCatch(error: Error, info: ErrorInfo) {
     console.error('TAeOH UI ErrorBoundary caught:', error, info)
+    if (isChunkLoadError(error)) {
+      triggerSafeChunkReload()
+    }
   }
 
   render() {
