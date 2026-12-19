@@ -8,11 +8,14 @@ import {
   LockIcon,
   LogOutIcon,
   MinusIcon,
+  MonitorIcon,
   PencilIcon,
   PlusIcon,
   RotateCcwIcon,
   SaveIcon,
+  SmartphoneIcon,
   SparklesIcon,
+  TabletIcon,
   Trash2Icon,
   TypeIcon,
   XIcon,
@@ -21,8 +24,15 @@ import { TaeohLogo } from '@/components/TaeohLogo'
 import { PhotoUploader } from '@/components/PhotoUploader'
 import { TypedDateInput } from '@/components/TypedDateInput'
 import {
+  buildHeroLayoutPatch,
+  DEFAULT_HERO_STAGE_LAYOUT,
   DEFAULT_SITE_COPY,
+  detectHeroViewport,
+  isHeroLayoutCustomized,
+  parseHeroLayouts,
   parseScheduleEvents,
+  type HeroStageLayout,
+  type HeroViewport,
   type ScheduleEvent,
   type SiteCopy,
   type SiteCopySection,
@@ -214,6 +224,7 @@ export function AdminModal({
   const [editingMerchId, setEditingMerchId] = useState<number | null>(null)
   const [confirmDelete, setConfirmDelete] = useState(false)
   const [showStagePosition, setShowStagePosition] = useState(false)
+  const [stageViewport, setStageViewport] = useState<HeroViewport>(() => detectHeroViewport())
 
   // Live Schedule event draft state
   const [editingEventId, setEditingEventId] = useState<string | null>(null)
@@ -227,6 +238,7 @@ export function AdminModal({
     if (open) {
       prewarmBackend()
       setCopyDraft(siteCopy)
+      setStageViewport(detectHeroViewport())
       if (initialEditSongId !== undefined && initialEditSongId !== null) {
         const target = songs.find(s => s.id === initialEditSongId)
         if (target) {
@@ -788,23 +800,23 @@ export function AdminModal({
     setStatusMsg('Reset all text to default — click Save Site Text to publish (or Load Previous to undo).')
   }
 
+  const updateStageDeviceLayout = (patch: Partial<HeroStageLayout>) => {
+    setCopyDraft(prev => {
+      const current = parseHeroLayouts(prev)[stageViewport]
+      const nextLayout: HeroStageLayout = { ...current, ...patch }
+      return { ...prev, ...buildHeroLayoutPatch(prev, stageViewport, nextLayout) }
+    })
+  }
+
   const handleResetCopySection = () => {
-    const keysBySection: Record<SiteCopySection, (keyof SiteCopy)[]> = {
-      hero: [
-        'heroFirstName',
-        'heroLastName',
-        'heroImageUrl',
-        'heroImageScale',
-        'heroImageOffsetX',
-        'heroImageOffsetY',
-        'heroImageLayer',
-        'heroWord1Scale',
-        'heroWord1OffsetX',
-        'heroWord1OffsetY',
-        'heroWord2Scale',
-        'heroWord2OffsetX',
-        'heroWord2OffsetY',
-      ],
+    if (copySection === 'hero') {
+      setCopyDraft(prev => ({
+        ...prev,
+        ...buildHeroLayoutPatch(prev, stageViewport, DEFAULT_HERO_STAGE_LAYOUT),
+      }))
+      return
+    }
+    const keysBySection: Record<Exclude<SiteCopySection, 'hero'>, (keyof SiteCopy)[]> = {
       intro: ['heroRoles', 'heroHeadlineLine1', 'heroHeadlineLine2', 'heroDescription'],
       letter: ['letterEyebrow', 'letterGreeting', 'letterStamp', 'letterMessage1', 'letterMessage2', 'letterMessage3'],
       schedule: ['scheduleTitle', 'scheduleSubtitle', 'scheduleEventsJson'],
@@ -1852,98 +1864,285 @@ export function AdminModal({
                     className="inline-flex cursor-pointer items-center gap-1 rounded-full px-2.5 py-1 text-[11.5px] font-medium text-[#6e6e73] transition hover:bg-[#f5f5f7] hover:text-[#1d1d1f]"
                   >
                     <RotateCcwIcon className="h-3 w-3" />
-                    Reset
+                    {copySection === 'hero'
+                      ? `Reset ${stageViewport === 'desktop' ? 'PC' : stageViewport === 'tablet' ? 'Tablet' : 'Mobile'}`
+                      : 'Reset'}
                   </button>
                 </div>
 
-                {/* DEDICATED PAGE 1: HERO STAGE (Model + Display Titles & Font Sizes) */}
+                {/* DEDICATED PAGE 1: HERO STAGE (Per-Device PC / iPad / Mobile Layout + Shared Titles & Model PNG) */}
                 {copySection === 'hero' && (() => {
-                  const modelScale = Math.min(1.8, Math.max(0.6, parseFloat(copyDraft.heroImageScale || '1') || 1))
-                  const modelX = parseInt(copyDraft.heroImageOffsetX || '0', 10) || 0
-                  const modelY = parseInt(copyDraft.heroImageOffsetY || '0', 10) || 0
-                  const modelLayer = copyDraft.heroImageLayer === 'back' ? 'back' : 'front'
-                  const w1Scale = Math.min(1.8, Math.max(0.5, parseFloat(copyDraft.heroWord1Scale || '1') || 1))
-                  const w2Scale = Math.min(1.8, Math.max(0.5, parseFloat(copyDraft.heroWord2Scale || '1') || 1))
+                  const allLayouts = parseHeroLayouts(copyDraft)
+                  const activeLayout = allLayouts[stageViewport]
+                  const currentDevice = detectHeroViewport()
+                  const deviceLabel =
+                    stageViewport === 'desktop'
+                      ? 'PC'
+                      : stageViewport === 'tablet'
+                        ? 'iPad / Tablet'
+                        : 'Mobile'
+                  const modelScale = Math.min(1.8, Math.max(0.6, activeLayout.imageScale))
+                  const modelX = activeLayout.imageOffsetX
+                  const modelY = activeLayout.imageOffsetY
+                  const modelLayer = activeLayout.imageLayer
+                  const w1Scale = Math.min(1.8, Math.max(0.5, activeLayout.word1Scale))
+                  const w2Scale = Math.min(1.8, Math.max(0.5, activeLayout.word2Scale))
                   const w2Text = (copyDraft.heroLastName || 'VTUBER').trim()
                   const hasPositionOffset = modelX !== 0 || modelY !== 0
 
                   return (
                     <div className="space-y-4">
-                      {/* Calm Live Stage Preview Card */}
-                      <div className="relative h-[138px] overflow-hidden rounded-[22px] border border-[#1d1d1f]/[0.07] bg-[#f5f5f7] px-5 select-none">
-                        <span className="absolute top-2.5 right-3 z-20 rounded-full bg-white/90 px-2.5 py-0.5 text-[10px] font-semibold tracking-[0.06em] text-[#6e6e73] uppercase">
-                          Live Preview
-                        </span>
-
-                        {/* Top Display Name */}
-                        <span
-                          className="pointer-events-none absolute top-4 left-5 uppercase transition-[font-size] duration-100"
-                          style={{
-                            zIndex: modelLayer === 'back' ? 12 : 2,
-                            fontFamily: "'Cinzel', 'Kanit', Georgia, serif",
-                            fontWeight: 900,
-                            color: '#a288c7',
-                            fontSize: `${Math.round(38 * w1Scale)}px`,
-                            lineHeight: 0.95,
-                            letterSpacing: '0.04em',
-                            textShadow: '2px 2px 0 #16151a',
-                          }}
-                        >
-                          {copyDraft.heroFirstName || 'TAeOH'}
-                        </span>
-
-                        {/* Center VTuber Model Preview */}
-                        <img
-                          src={copyDraft.heroImageUrl || DEFAULT_SITE_COPY.heroImageUrl}
-                          alt="Hero model preview"
-                          className="pointer-events-none absolute bottom-0 left-1/2 h-[126px] w-auto max-w-none origin-bottom object-contain transition-transform duration-100"
-                          style={{
-                            zIndex: modelLayer === 'back' ? 4 : 8,
-                            transform: `translate3d(calc(-50% + ${Math.round(modelX * 0.25)}px), ${Math.round(modelY * 0.25)}px, 0) scale(${modelScale})`,
-                          }}
-                        />
-
-                        {/* Right Display Subtitle */}
-                        <span
-                          className="pointer-events-none absolute right-5 bottom-4 uppercase transition-[font-size] duration-100"
-                          style={{
-                            zIndex: modelLayer === 'back' ? 12 : 10,
-                            fontFamily: "'Barlow Condensed', 'Anton', 'Kanit', sans-serif",
-                            fontWeight: 800,
-                            fontStyle: 'italic',
-                            fontSize: `${Math.round(30 * w2Scale)}px`,
-                            lineHeight: 0.9,
-                            letterSpacing: '0.03em',
-                            textShadow: '1.5px 1.5px 0 #a288c7',
-                          }}
-                        >
-                          <span
-                            style={{
-                              fontFamily: "'Cinzel', Georgia, serif",
-                              fontStyle: 'normal',
-                              fontWeight: 900,
-                              color: '#a288c7',
-                              textShadow: '1.5px 1.5px 0 #16151a',
-                            }}
-                          >
-                            {w2Text.slice(0, 1)}
-                          </span>
-                          <span className="text-[#1d1d1f]">{w2Text.slice(1)}</span>
-                        </span>
+                      {/* Apple Segmented Responsive Device Switcher */}
+                      <div className="space-y-1.5">
+                        <div className="grid grid-cols-3 gap-1 rounded-2xl bg-[#f5f5f7] p-1">
+                          {(
+                            [
+                              { id: 'desktop', label: 'PC', Icon: MonitorIcon },
+                              { id: 'tablet', label: 'iPad / Tablet', Icon: TabletIcon },
+                              { id: 'mobile', label: 'Mobile', Icon: SmartphoneIcon },
+                            ] as const
+                          ).map(vp => {
+                            const active = stageViewport === vp.id
+                            const customized = isHeroLayoutCustomized(allLayouts[vp.id])
+                            const isCurrent = currentDevice === vp.id
+                            return (
+                              <button
+                                key={vp.id}
+                                type="button"
+                                onClick={() => setStageViewport(vp.id)}
+                                className={`relative inline-flex h-9 cursor-pointer items-center justify-center gap-1.5 rounded-xl px-2 text-[12px] font-semibold transition ${
+                                  active
+                                    ? 'bg-white text-[#1d1d1f] shadow-xs'
+                                    : 'text-[#6e6e73] hover:text-[#1d1d1f]'
+                                }`}
+                              >
+                                <vp.Icon className={`h-3.5 w-3.5 shrink-0 ${active ? 'text-[#6f5894]' : ''}`} />
+                                <span className="truncate">{vp.label}</span>
+                                {customized && (
+                                  <span
+                                    title="Custom layout saved"
+                                    className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#a288c7]"
+                                  />
+                                )}
+                                {isCurrent && !active && (
+                                  <span className="sr-only">(current device)</span>
+                                )}
+                              </button>
+                            )
+                          })}
+                        </div>
+                        <p className="px-1 text-[11px] text-[#6e6e73]">
+                          Size, layer &amp; position apply to{' '}
+                          <span className="font-semibold text-[#6f5894]">{deviceLabel} only</span>
+                          {stageViewport === currentDevice ? ' (this device)' : ''} — other screen sizes stay untouched.
+                        </p>
                       </div>
 
-                      {/* Apple Inset Group 1: Hero Titles & Font Sizes */}
+                      {/* Adaptive Live Stage Preview Card (PC Editorial / Tablet Polaroid / Mobile Polaroid) */}
+                      {stageViewport === 'desktop' ? (
+                        <div className="relative h-[142px] overflow-hidden rounded-[22px] border border-[#1d1d1f]/[0.07] bg-[#f5f5f7] px-5 select-none">
+                          <span className="absolute top-2.5 right-3 z-20 rounded-full bg-white/90 px-2.5 py-0.5 text-[10px] font-semibold tracking-[0.06em] text-[#6e6e73] uppercase">
+                            PC Preview
+                          </span>
+
+                          <span
+                            className="pointer-events-none absolute top-4 left-5 uppercase transition-[font-size] duration-100"
+                            style={{
+                              zIndex: modelLayer === 'back' ? 12 : 2,
+                              fontFamily: "'Cinzel', 'Kanit', Georgia, serif",
+                              fontWeight: 900,
+                              color: '#a288c7',
+                              fontSize: `${Math.round(38 * w1Scale)}px`,
+                              lineHeight: 0.95,
+                              letterSpacing: '0.04em',
+                              textShadow: '2px 2px 0 #16151a',
+                            }}
+                          >
+                            {copyDraft.heroFirstName || 'TAeOH'}
+                          </span>
+
+                          <img
+                            src={copyDraft.heroImageUrl || DEFAULT_SITE_COPY.heroImageUrl}
+                            alt="PC hero model preview"
+                            className="pointer-events-none absolute bottom-0 left-1/2 h-[128px] w-auto max-w-none origin-bottom object-contain transition-transform duration-100"
+                            style={{
+                              zIndex: modelLayer === 'back' ? 4 : 8,
+                              transform: `translate3d(calc(-50% + ${Math.round(modelX * 0.25)}px), ${Math.round(modelY * 0.25)}px, 0) scale(${modelScale})`,
+                            }}
+                          />
+
+                          <span
+                            className="pointer-events-none absolute right-5 bottom-4 uppercase transition-[font-size] duration-100"
+                            style={{
+                              zIndex: modelLayer === 'back' ? 12 : 10,
+                              fontFamily: "'Barlow Condensed', 'Anton', 'Kanit', sans-serif",
+                              fontWeight: 800,
+                              fontStyle: 'italic',
+                              fontSize: `${Math.round(30 * w2Scale)}px`,
+                              lineHeight: 0.9,
+                              letterSpacing: '0.03em',
+                              textShadow: '1.5px 1.5px 0 #a288c7',
+                            }}
+                          >
+                            <span
+                              style={{
+                                fontFamily: "'Cinzel', Georgia, serif",
+                                fontStyle: 'normal',
+                                fontWeight: 900,
+                                color: '#a288c7',
+                                textShadow: '1.5px 1.5px 0 #16151a',
+                              }}
+                            >
+                              {w2Text.slice(0, 1)}
+                            </span>
+                            <span className="text-[#1d1d1f]">{w2Text.slice(1)}</span>
+                          </span>
+                        </div>
+                      ) : stageViewport === 'tablet' ? (
+                        <div className="relative flex items-center justify-center rounded-[22px] border border-[#1d1d1f]/[0.07] bg-[#f5f5f7] p-3.5 select-none">
+                          <span className="absolute top-2.5 right-3 z-20 rounded-full bg-white/90 px-2.5 py-0.5 text-[10px] font-semibold tracking-[0.06em] text-[#6e6e73] uppercase">
+                            Tablet Preview
+                          </span>
+                          <div className="relative h-[132px] w-[206px] overflow-hidden rounded-[14px] border-2 border-[#16151a] bg-[#16151a] p-[5px] pb-[18px] shadow-[4px_4px_0_#a288c7]">
+                            <div
+                              className="relative h-full w-full overflow-hidden rounded-[9px]"
+                              style={{
+                                background:
+                                  'linear-gradient(184deg, #ccbbea 0%, #b49edb 36%, #9479c4 72%, #7055a0 100%)',
+                              }}
+                            >
+                              <span
+                                className="pointer-events-none absolute top-2 left-2.5 uppercase transition-[font-size] duration-100"
+                                style={{
+                                  zIndex: modelLayer === 'back' ? 12 : 2,
+                                  fontFamily: "'Cinzel', 'Kanit', Georgia, serif",
+                                  fontWeight: 900,
+                                  color: '#ffffff',
+                                  fontSize: `${Math.round(24 * w1Scale)}px`,
+                                  lineHeight: 0.92,
+                                  textShadow: '1.5px 1.5px 0 #16151a',
+                                }}
+                              >
+                                {copyDraft.heroFirstName || 'TAeOH'}
+                              </span>
+                              <img
+                                src={copyDraft.heroImageUrl || DEFAULT_SITE_COPY.heroImageUrl}
+                                alt="Tablet hero model preview"
+                                className="pointer-events-none absolute bottom-0 left-[28%] h-[96px] w-auto max-w-none origin-bottom object-contain transition-transform duration-100"
+                                style={{
+                                  zIndex: modelLayer === 'back' ? 4 : 8,
+                                  transform: `translate3d(calc(-50% + ${Math.round(modelX * 0.25)}px), ${Math.round(modelY * 0.25)}px, 0) scale(${modelScale})`,
+                                }}
+                              />
+                              <span
+                                className="pointer-events-none absolute right-2.5 bottom-2 uppercase transition-[font-size] duration-100"
+                                style={{
+                                  zIndex: modelLayer === 'back' ? 12 : 10,
+                                  fontFamily: "'Barlow Condensed', 'Anton', 'Kanit', sans-serif",
+                                  fontWeight: 800,
+                                  fontStyle: 'italic',
+                                  fontSize: `${Math.round(20 * w2Scale)}px`,
+                                  lineHeight: 0.9,
+                                  textShadow: '1.5px 1.5px 0 #5a4280',
+                                }}
+                              >
+                                <span
+                                  style={{
+                                    fontFamily: "'Cinzel', Georgia, serif",
+                                    fontStyle: 'normal',
+                                    fontWeight: 900,
+                                    color: '#dcd0f6',
+                                  }}
+                                >
+                                  {w2Text.slice(0, 1)}
+                                </span>
+                                <span className="text-white">{w2Text.slice(1)}</span>
+                              </span>
+                            </div>
+                          </div>
+                        </div>
+                      ) : (
+                        <div className="relative flex items-center justify-center rounded-[22px] border border-[#1d1d1f]/[0.07] bg-[#f5f5f7] p-3 select-none">
+                          <span className="absolute top-2.5 right-3 z-20 rounded-full bg-white/90 px-2.5 py-0.5 text-[10px] font-semibold tracking-[0.06em] text-[#6e6e73] uppercase">
+                            Mobile Preview
+                          </span>
+                          <div className="relative h-[166px] w-[124px] overflow-hidden rounded-[14px] border-2 border-[#16151a] bg-[#16151a] p-[5px] pb-[22px] shadow-[4px_4px_0_#a288c7]">
+                            <div
+                              className="relative h-full w-full overflow-hidden rounded-[9px]"
+                              style={{
+                                background:
+                                  'linear-gradient(184deg, #ccbbea 0%, #b49edb 36%, #9479c4 72%, #7055a0 100%)',
+                              }}
+                            >
+                              <span
+                                className="pointer-events-none absolute inset-x-0 top-2.5 text-center uppercase transition-[font-size] duration-100"
+                                style={{
+                                  zIndex: modelLayer === 'back' ? 12 : 2,
+                                  fontFamily: "'Cinzel', 'Kanit', Georgia, serif",
+                                  fontWeight: 900,
+                                  color: '#ffffff',
+                                  fontSize: `${Math.round(22 * w1Scale)}px`,
+                                  lineHeight: 0.92,
+                                  textShadow: '1.5px 1.5px 0 #16151a',
+                                }}
+                              >
+                                {copyDraft.heroFirstName || 'TAeOH'}
+                              </span>
+                              <img
+                                src={copyDraft.heroImageUrl || DEFAULT_SITE_COPY.heroImageUrl}
+                                alt="Mobile hero model preview"
+                                className="pointer-events-none absolute bottom-0 left-1/2 h-[116px] w-auto max-w-none origin-bottom object-contain transition-transform duration-100"
+                                style={{
+                                  zIndex: modelLayer === 'back' ? 4 : 8,
+                                  transform: `translate3d(calc(-50% + ${Math.round(modelX * 0.28)}px), ${Math.round(modelY * 0.28)}px, 0) scale(${modelScale})`,
+                                }}
+                              />
+                              <span
+                                className="pointer-events-none absolute right-2 bottom-2 uppercase transition-[font-size] duration-100"
+                                style={{
+                                  zIndex: modelLayer === 'back' ? 12 : 10,
+                                  fontFamily: "'Barlow Condensed', 'Anton', 'Kanit', sans-serif",
+                                  fontWeight: 800,
+                                  fontStyle: 'italic',
+                                  fontSize: `${Math.round(18 * w2Scale)}px`,
+                                  lineHeight: 0.9,
+                                  textShadow: '1.5px 1.5px 0 #7b5ea8',
+                                }}
+                              >
+                                <span
+                                  style={{
+                                    fontFamily: "'Cinzel', Georgia, serif",
+                                    fontStyle: 'normal',
+                                    fontWeight: 900,
+                                    color: '#cbb3f2',
+                                  }}
+                                >
+                                  {w2Text.slice(0, 1)}
+                                </span>
+                                <span className="text-white">{w2Text.slice(1)}</span>
+                              </span>
+                            </div>
+                          </div>
+                        </div>
+                      )}
+
+                      {/* Apple Inset Group 1: Hero Titles (Shared Text + Per-Device Font Size) */}
                       <div>
-                        <p className="mb-1.5 px-1 text-[11px] font-semibold tracking-[0.08em] text-[#6e6e73] uppercase">
-                          Hero Titles &amp; Font Size
-                        </p>
+                        <div className="mb-1.5 flex items-center justify-between px-1">
+                          <p className="text-[11px] font-semibold tracking-[0.08em] text-[#6e6e73] uppercase">
+                            Hero Titles &amp; Font Size
+                          </p>
+                          <span className="rounded-full bg-[#f2eef8] px-2 py-0.5 text-[10px] font-semibold text-[#6f5894]">
+                            Size: {deviceLabel} only
+                          </span>
+                        </div>
                         <div className="divide-y divide-[#1d1d1f]/[0.07] overflow-hidden rounded-[20px] border border-[#1d1d1f]/[0.08] bg-[#fbfbfd]">
                           {(
                             [
                               {
                                 label: 'Top Name',
                                 textKey: 'heroFirstName' as const,
-                                scaleKey: 'heroWord1Scale' as const,
+                                scaleField: 'word1Scale' as const,
                                 textVal: copyDraft.heroFirstName,
                                 scaleVal: w1Scale,
                                 placeholder: 'TAeOH',
@@ -1951,7 +2150,7 @@ export function AdminModal({
                               {
                                 label: 'Subtitle',
                                 textKey: 'heroLastName' as const,
-                                scaleKey: 'heroWord2Scale' as const,
+                                scaleField: 'word2Scale' as const,
                                 textVal: copyDraft.heroLastName,
                                 scaleVal: w2Scale,
                                 placeholder: 'VTUBER',
@@ -1978,9 +2177,7 @@ export function AdminModal({
                                   <button
                                     type="button"
                                     disabled={isDefault}
-                                    onClick={() =>
-                                      setCopyDraft(p => ({ ...p, [item.scaleKey]: '1' }))
-                                    }
+                                    onClick={() => updateStageDeviceLayout({ [item.scaleField]: 1 })}
                                     title={isDefault ? 'Default size (100%)' : 'Click to reset to 100%'}
                                     className={`shrink-0 rounded-full px-2.5 py-1 text-[11px] font-bold tabular-nums transition ${
                                       isDefault
@@ -1994,14 +2191,12 @@ export function AdminModal({
                                 <div className="flex items-center gap-2 pl-0 sm:pl-[86px]">
                                   <button
                                     type="button"
-                                    aria-label={`Decrease ${item.label} font size`}
+                                    aria-label={`Decrease ${item.label} font size for ${deviceLabel}`}
                                     onClick={() =>
-                                      setCopyDraft(p => ({
-                                        ...p,
-                                        [item.scaleKey]: String(
-                                          Math.round(Math.max(0.5, item.scaleVal - 0.05) * 100) / 100
-                                        ),
-                                      }))
+                                      updateStageDeviceLayout({
+                                        [item.scaleField]:
+                                          Math.round(Math.max(0.5, item.scaleVal - 0.05) * 100) / 100,
+                                      })
                                     }
                                     className="grid h-7 w-7 shrink-0 cursor-pointer place-items-center rounded-lg bg-[#f5f5f7] text-[#1d1d1f] transition hover:bg-[#f2eef8] hover:text-[#6f5894]"
                                   >
@@ -2014,21 +2209,21 @@ export function AdminModal({
                                     step={0.02}
                                     value={item.scaleVal}
                                     onChange={e =>
-                                      setCopyDraft(p => ({ ...p, [item.scaleKey]: e.target.value }))
+                                      updateStageDeviceLayout({
+                                        [item.scaleField]: parseFloat(e.target.value),
+                                      })
                                     }
-                                    aria-label={`${item.label} font size`}
+                                    aria-label={`${item.label} font size (${deviceLabel})`}
                                     className="h-2 min-w-0 flex-1 cursor-pointer accent-[#a288c7]"
                                   />
                                   <button
                                     type="button"
-                                    aria-label={`Increase ${item.label} font size`}
+                                    aria-label={`Increase ${item.label} font size for ${deviceLabel}`}
                                     onClick={() =>
-                                      setCopyDraft(p => ({
-                                        ...p,
-                                        [item.scaleKey]: String(
-                                          Math.round(Math.min(1.8, item.scaleVal + 0.05) * 100) / 100
-                                        ),
-                                      }))
+                                      updateStageDeviceLayout({
+                                        [item.scaleField]:
+                                          Math.round(Math.min(1.8, item.scaleVal + 0.05) * 100) / 100,
+                                      })
                                     }
                                     className="grid h-7 w-7 shrink-0 cursor-pointer place-items-center rounded-lg bg-[#f5f5f7] text-[#1d1d1f] transition hover:bg-[#f2eef8] hover:text-[#6f5894]"
                                   >
@@ -2041,15 +2236,20 @@ export function AdminModal({
                         </div>
                       </div>
 
-                      {/* Apple Inset Group 2: Model Cut-Out, Size, Layer & Progressive Position */}
+                      {/* Apple Inset Group 2: Shared Model Cut-Out + Per-Device Size, Layer & Position */}
                       <div>
-                        <p className="mb-1.5 px-1 text-[11px] font-semibold tracking-[0.08em] text-[#6e6e73] uppercase">
-                          VTuber Model
-                        </p>
+                        <div className="mb-1.5 flex items-center justify-between px-1">
+                          <p className="text-[11px] font-semibold tracking-[0.08em] text-[#6e6e73] uppercase">
+                            VTuber Model
+                          </p>
+                          <span className="rounded-full bg-[#f2eef8] px-2 py-0.5 text-[10px] font-semibold text-[#6f5894]">
+                            Layout: {deviceLabel} only
+                          </span>
+                        </div>
                         <div className="divide-y divide-[#1d1d1f]/[0.07] overflow-hidden rounded-[20px] border border-[#1d1d1f]/[0.08] bg-white">
                           <div className="p-4">
                             <PhotoUploader
-                              label="Model Cut-Out (Transparent PNG)"
+                              label="Model Cut-Out (Shared PNG)"
                               aspect="portrait"
                               preserveTransparency
                               value={copyDraft.heroImageUrl || DEFAULT_SITE_COPY.heroImageUrl}
@@ -2065,11 +2265,13 @@ export function AdminModal({
                           {/* Model Size Row */}
                           <div className="space-y-2 px-4 py-3.5">
                             <div className="flex items-center justify-between">
-                              <span className="text-[13px] font-medium text-[#1d1d1f]">Model Size</span>
+                              <span className="text-[13px] font-medium text-[#1d1d1f]">
+                                Model Size ({deviceLabel})
+                              </span>
                               <button
                                 type="button"
                                 disabled={Math.round(modelScale * 100) === 100}
-                                onClick={() => setCopyDraft(p => ({ ...p, heroImageScale: '1' }))}
+                                onClick={() => updateStageDeviceLayout({ imageScale: 1 })}
                                 className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold tabular-nums transition ${
                                   Math.round(modelScale * 100) === 100
                                     ? 'bg-[#f5f5f7] text-[#6e6e73]'
@@ -2084,12 +2286,9 @@ export function AdminModal({
                                 type="button"
                                 aria-label="Decrease model size"
                                 onClick={() =>
-                                  setCopyDraft(p => ({
-                                    ...p,
-                                    heroImageScale: String(
-                                      Math.round(Math.max(0.6, modelScale - 0.05) * 100) / 100
-                                    ),
-                                  }))
+                                  updateStageDeviceLayout({
+                                    imageScale: Math.round(Math.max(0.6, modelScale - 0.05) * 100) / 100,
+                                  })
                                 }
                                 className="grid h-7 w-7 shrink-0 cursor-pointer place-items-center rounded-lg bg-[#f5f5f7] text-[#1d1d1f] transition hover:bg-[#f2eef8]"
                               >
@@ -2102,21 +2301,18 @@ export function AdminModal({
                                 step={0.02}
                                 value={modelScale}
                                 onChange={e =>
-                                  setCopyDraft(p => ({ ...p, heroImageScale: e.target.value }))
+                                  updateStageDeviceLayout({ imageScale: parseFloat(e.target.value) })
                                 }
-                                aria-label="Model size"
+                                aria-label={`Model size (${deviceLabel})`}
                                 className="h-2 min-w-0 flex-1 cursor-pointer accent-[#a288c7]"
                               />
                               <button
                                 type="button"
                                 aria-label="Increase model size"
                                 onClick={() =>
-                                  setCopyDraft(p => ({
-                                    ...p,
-                                    heroImageScale: String(
-                                      Math.round(Math.min(1.8, modelScale + 0.05) * 100) / 100
-                                    ),
-                                  }))
+                                  updateStageDeviceLayout({
+                                    imageScale: Math.round(Math.min(1.8, modelScale + 0.05) * 100) / 100,
+                                  })
                                 }
                                 className="grid h-7 w-7 shrink-0 cursor-pointer place-items-center rounded-lg bg-[#f5f5f7] text-[#1d1d1f] transition hover:bg-[#f2eef8]"
                               >
@@ -2141,9 +2337,7 @@ export function AdminModal({
                                 <button
                                   key={opt.id}
                                   type="button"
-                                  onClick={() =>
-                                    setCopyDraft(p => ({ ...p, heroImageLayer: opt.id }))
-                                  }
+                                  onClick={() => updateStageDeviceLayout({ imageLayer: opt.id })}
                                   className={`cursor-pointer rounded-full px-3 py-1 text-[11.5px] font-semibold transition ${
                                     modelLayer === opt.id
                                       ? 'bg-white text-[#1d1d1f] shadow-xs'
@@ -2164,7 +2358,7 @@ export function AdminModal({
                               className="flex w-full cursor-pointer items-center justify-between px-4 py-3 text-left transition hover:bg-[#fbfbfd]"
                             >
                               <span className="text-[13px] font-medium text-[#1d1d1f]">
-                                Fine-tune Position (X / Y)
+                                Fine-tune Position ({deviceLabel})
                               </span>
                               <span className="inline-flex items-center gap-2">
                                 {hasPositionOffset && (
@@ -2197,7 +2391,9 @@ export function AdminModal({
                                       step={2}
                                       value={modelX}
                                       onChange={e =>
-                                        setCopyDraft(p => ({ ...p, heroImageOffsetX: e.target.value }))
+                                        updateStageDeviceLayout({
+                                          imageOffsetX: parseInt(e.target.value, 10) || 0,
+                                        })
                                       }
                                       className="w-full cursor-pointer accent-[#a288c7]"
                                     />
@@ -2216,7 +2412,9 @@ export function AdminModal({
                                       step={2}
                                       value={modelY}
                                       onChange={e =>
-                                        setCopyDraft(p => ({ ...p, heroImageOffsetY: e.target.value }))
+                                        updateStageDeviceLayout({
+                                          imageOffsetY: parseInt(e.target.value, 10) || 0,
+                                        })
                                       }
                                       className="w-full cursor-pointer accent-[#a288c7]"
                                     />
@@ -2226,15 +2424,11 @@ export function AdminModal({
                                   <button
                                     type="button"
                                     onClick={() =>
-                                      setCopyDraft(p => ({
-                                        ...p,
-                                        heroImageOffsetX: '0',
-                                        heroImageOffsetY: '0',
-                                      }))
+                                      updateStageDeviceLayout({ imageOffsetX: 0, imageOffsetY: 0 })
                                     }
                                     className="cursor-pointer text-[11.5px] font-semibold text-[#6f5894] hover:underline"
                                   >
-                                    Center model (0, 0)
+                                    Center model on {deviceLabel} (0, 0)
                                   </button>
                                 )}
                               </div>

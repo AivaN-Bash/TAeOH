@@ -30,16 +30,25 @@ import {
   ImagePlusIcon,
   LayersIcon,
   MinusIcon,
+  MonitorIcon,
   MoveIcon,
   PencilIcon,
   PlusIcon,
   RotateCcwIcon,
+  SmartphoneIcon,
+  TabletIcon,
   TypeIcon,
   XIcon,
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { TaeohSignature } from '@/components/TaeohSignature'
-import { getBangkokTodayKey } from '@/data/siteCopy'
+import {
+  DEFAULT_HERO_STAGE_LAYOUT,
+  getBangkokTodayKey,
+  type HeroResponsiveLayouts,
+  type HeroStageLayout,
+  type HeroViewport,
+} from '@/data/siteCopy'
 import { encodeTransparentCanvasSafe } from '@/lib/imageUtils'
 
 /* ------------------------------ Props ------------------------------ */
@@ -141,18 +150,11 @@ export interface TaeohHeroProps {
     offsetY?: number
     layer?: 'front' | 'back'
   }
+  stageLayouts?: HeroResponsiveLayouts
   onSaveHeroModel?: (next: {
+    viewport: HeroViewport
     src: string
-    scale: number
-    offsetX: number
-    offsetY: number
-    layer: 'front' | 'back'
-    word1Scale: number
-    word1OffsetX: number
-    word1OffsetY: number
-    word2Scale: number
-    word2OffsetX: number
-    word2OffsetY: number
+    layout: HeroStageLayout
   }) => Promise<void>
   discs?: TaeohShowcaseDisc[]
   discCard?: { href: string; open: string; close: string; folio: string }
@@ -229,18 +231,11 @@ interface HeroContextValue {
         }
       | undefined
   }
+  STAGE_LAYOUTS: HeroResponsiveLayouts
   onSaveHeroModel?: (next: {
+    viewport: HeroViewport
     src: string
-    scale: number
-    offsetX: number
-    offsetY: number
-    layer: 'front' | 'back'
-    word1Scale: number
-    word1OffsetX: number
-    word1OffsetY: number
-    word2Scale: number
-    word2OffsetX: number
-    word2OffsetY: number
+    layout: HeroStageLayout
   }) => Promise<void>
   DISCS: TaeohShowcaseDisc[]
   DISC_CARD: { href: string; open: string; close: string; folio: string }
@@ -1676,6 +1671,7 @@ const HeroStage = memo(() => {
     NAME,
     NAV_STATUS,
     REDUCED,
+    STAGE_LAYOUTS,
     isAdminLoggedIn,
     onEditSection,
     onSaveHeroModel,
@@ -1728,23 +1724,38 @@ const HeroStage = memo(() => {
   const finePointer = useMediaQuery(MEDIA.finePointer)
   const composition = useMediaQuery(MEDIA.composition)
   const isTabletUp = useMediaQuery('(min-width: 640px)')
-  const coordScale = composition ? 1 : isTabletUp ? 0.75 : 0.55
+  const currentViewport: HeroViewport = composition ? 'desktop' : isTabletUp ? 'tablet' : 'mobile'
+  const savedViewportLayout = STAGE_LAYOUTS[currentViewport]
+  const editingViewportRef = useRef<HeroViewport>(currentViewport)
+  const viewportMeta =
+    currentViewport === 'desktop'
+      ? { label: 'PC', detail: 'PC only · Tablet & Mobile unchanged', Icon: MonitorIcon }
+      : currentViewport === 'tablet'
+        ? { label: 'iPad / Tablet', detail: 'Tablet only · PC & Mobile unchanged', Icon: TabletIcon }
+        : { label: 'Mobile', detail: 'Mobile only · PC & Tablet unchanged', Icon: SmartphoneIcon }
   const mediaReduced = useMediaQuery(MEDIA.reducedMotion)
   const prefersReduced = REDUCED ?? mediaReduced
 
+  // Exit active stage edit cleanly if viewport crosses a responsive breakpoint (e.g. iPad rotation / window resize)
+  useEffect(() => {
+    if (isEditingStage && editingViewportRef.current !== currentViewport) {
+      setStageMode('off')
+    }
+  }, [isEditingStage, currentViewport])
+
   const activePortraitSrc = isEditingStage ? draftSrc : IMAGES.portrait?.src ?? '/images/vtuber-model-hd.png'
-  const activeX = isEditingStage ? draftX : IMAGES.portrait?.offsetX ?? 0
-  const activeY = isEditingStage ? draftY : IMAGES.portrait?.offsetY ?? 0
-  const activeZ = isEditingStage ? draftZ : IMAGES.portrait?.scale ?? 1
-  const activeLayer = isEditingStage ? draftLayer : IMAGES.portrait?.layer ?? 'front'
+  const activeX = isEditingStage ? draftX : savedViewportLayout.imageOffsetX
+  const activeY = isEditingStage ? draftY : savedViewportLayout.imageOffsetY
+  const activeZ = isEditingStage ? draftZ : savedViewportLayout.imageScale
+  const activeLayer = isEditingStage ? draftLayer : savedViewportLayout.imageLayer
 
-  const activeW1X = isEditingStage ? draftW1X : NAME.word1OffsetX ?? 0
-  const activeW1Y = isEditingStage ? draftW1Y : NAME.word1OffsetY ?? 0
-  const activeW1Z = isEditingStage ? draftW1Z : NAME.word1Scale ?? 1
+  const activeW1X = isEditingStage ? draftW1X : savedViewportLayout.word1OffsetX
+  const activeW1Y = isEditingStage ? draftW1Y : savedViewportLayout.word1OffsetY
+  const activeW1Z = isEditingStage ? draftW1Z : savedViewportLayout.word1Scale
 
-  const activeW2X = isEditingStage ? draftW2X : NAME.word2OffsetX ?? 0
-  const activeW2Y = isEditingStage ? draftW2Y : NAME.word2OffsetY ?? 0
-  const activeW2Z = isEditingStage ? draftW2Z : NAME.word2Scale ?? 1
+  const activeW2X = isEditingStage ? draftW2X : savedViewportLayout.word2OffsetX
+  const activeW2Y = isEditingStage ? draftW2Y : savedViewportLayout.word2OffsetY
+  const activeW2Z = isEditingStage ? draftW2Z : savedViewportLayout.word2Scale
 
   const curBoxX = selectedBox === 'word1' ? draftW1X : selectedBox === 'word2' ? draftW2X : draftX
   const curBoxY = selectedBox === 'word1' ? draftW1Y : selectedBox === 'word2' ? draftW2Y : draftY
@@ -1781,17 +1792,18 @@ const HeroStage = memo(() => {
 
   const startStageEditing = (mode: 'font' | 'stage') => {
     if (!IMAGES.portrait) return
+    editingViewportRef.current = currentViewport
     setDraftSrc(IMAGES.portrait.src)
-    setDraftX(IMAGES.portrait.offsetX ?? 0)
-    setDraftY(IMAGES.portrait.offsetY ?? 0)
-    setDraftZ(IMAGES.portrait.scale ?? 1)
-    setDraftLayer(IMAGES.portrait.layer ?? 'front')
-    setDraftW1X(NAME.word1OffsetX ?? 0)
-    setDraftW1Y(NAME.word1OffsetY ?? 0)
-    setDraftW1Z(NAME.word1Scale ?? 1)
-    setDraftW2X(NAME.word2OffsetX ?? 0)
-    setDraftW2Y(NAME.word2OffsetY ?? 0)
-    setDraftW2Z(NAME.word2Scale ?? 1)
+    setDraftX(savedViewportLayout.imageOffsetX)
+    setDraftY(savedViewportLayout.imageOffsetY)
+    setDraftZ(savedViewportLayout.imageScale)
+    setDraftLayer(savedViewportLayout.imageLayer)
+    setDraftW1X(savedViewportLayout.word1OffsetX)
+    setDraftW1Y(savedViewportLayout.word1OffsetY)
+    setDraftW1Z(savedViewportLayout.word1Scale)
+    setDraftW2X(savedViewportLayout.word2OffsetX)
+    setDraftW2Y(savedViewportLayout.word2OffsetY)
+    setDraftW2Z(savedViewportLayout.word2Scale)
     setSelectedBox(mode === 'font' ? 'word1' : 'model')
     setModelToast(null)
     setStageMode(mode)
@@ -1901,20 +1913,25 @@ const HeroStage = memo(() => {
     setModelSaving(true)
     setModelToast(null)
     try {
+      const targetVp = editingViewportRef.current
       await onSaveHeroModel({
+        viewport: targetVp,
         src: draftSrc,
-        scale: draftZ,
-        offsetX: draftX,
-        offsetY: draftY,
-        layer: draftLayer,
-        word1Scale: draftW1Z,
-        word1OffsetX: draftW1X,
-        word1OffsetY: draftW1Y,
-        word2Scale: draftW2Z,
-        word2OffsetX: draftW2X,
-        word2OffsetY: draftW2Y,
+        layout: {
+          imageScale: draftZ,
+          imageOffsetX: draftX,
+          imageOffsetY: draftY,
+          imageLayer: draftLayer,
+          word1Scale: draftW1Z,
+          word1OffsetX: draftW1X,
+          word1OffsetY: draftW1Y,
+          word2Scale: draftW2Z,
+          word2OffsetX: draftW2X,
+          word2OffsetY: draftW2Y,
+        },
       })
-      const savedLabel = stageMode === 'font' ? 'Font size saved!' : 'Stage layout saved!'
+      const vpName = targetVp === 'desktop' ? 'PC' : targetVp === 'tablet' ? 'Tablet' : 'Mobile'
+      const savedLabel = stageMode === 'font' ? `${vpName} font size saved!` : `${vpName} stage saved!`
       setStageMode('off')
       setModelToast(savedLabel)
       window.setTimeout(() => setModelToast(null), 2400)
@@ -2138,7 +2155,7 @@ const HeroStage = memo(() => {
                         stageMode === 'font' && 'rounded-xl ring-1 ring-dashed ring-[#a288c7]/65'
                       )}
                       style={{
-                        transform: `translate3d(${activeW1X * coordScale}px, ${activeW1Y * coordScale}px, 0)`,
+                        transform: `translate3d(${activeW1X}px, ${activeW1Y}px, 0)`,
                       }}
                     >
                       {isEditingStage && (
@@ -2164,7 +2181,7 @@ const HeroStage = memo(() => {
                         stageMode === 'font' && 'rounded-xl ring-1 ring-dashed ring-[#a288c7]/65'
                       )}
                       style={{
-                        transform: `translate3d(${activeW2X * coordScale}px, ${activeW2Y * coordScale}px, 0)`,
+                        transform: `translate3d(${activeW2X}px, ${activeW2Y}px, 0)`,
                       }}
                     >
                       {isEditingStage && (
@@ -2197,7 +2214,7 @@ const HeroStage = memo(() => {
                       <span
                         className="inline-block"
                         style={{
-                          transform: `translate3d(${activeW1X * coordScale}px, ${activeW1Y * coordScale}px, 0)`,
+                          transform: `translate3d(${activeW1X}px, ${activeW1Y}px, 0)`,
                         }}
                       >
                         <MaskedWord text={NAME.first} delay={0} from="below" staticRender />
@@ -2207,7 +2224,7 @@ const HeroStage = memo(() => {
                       <span
                         className="inline-block"
                         style={{
-                          transform: `translate3d(${activeW2X * coordScale}px, ${activeW2Y * coordScale}px, 0)`,
+                          transform: `translate3d(${activeW2X}px, ${activeW2Y}px, 0)`,
                         }}
                       >
                         <MaskedWord text={NAME.last} delay={0} from="above" staticRender expressive />
@@ -2225,7 +2242,7 @@ const HeroStage = memo(() => {
                   <div
                     className="ea-portrait-wrap pointer-events-none absolute inset-0"
                     style={{
-                      transform: `translate3d(${activeX * coordScale}px, ${activeY * coordScale}px, 0) scale(${activeZ})`,
+                      transform: `translate3d(${activeX}px, ${activeY}px, 0) scale(${activeZ})`,
                       transformOrigin: '50% 85%',
                     }}
                   >
@@ -2272,7 +2289,7 @@ const HeroStage = memo(() => {
                   <div
                     className="pointer-events-none absolute inset-0"
                     style={{
-                      transform: `translate3d(${activeX * coordScale}px, ${activeY * coordScale}px, 0) scale(${activeZ})`,
+                      transform: `translate3d(${activeX}px, ${activeY}px, 0) scale(${activeZ})`,
                       transformOrigin: '50% 85%',
                     }}
                   >
@@ -2408,8 +2425,8 @@ const HeroStage = memo(() => {
                     }}
                     onPointerMove={e => {
                       if (!dragStartRef.current) return
-                      const dx = Math.round((e.clientX - dragStartRef.current.px) / coordScale)
-                      const dy = Math.round((e.clientY - dragStartRef.current.py) / coordScale)
+                      const dx = Math.round(e.clientX - dragStartRef.current.px)
+                      const dy = Math.round(e.clientY - dragStartRef.current.py)
                       const nx = dragStartRef.current.startX + dx
                       const ny = dragStartRef.current.startY + dy
                       if (dragStartRef.current.box === 'word1') {
@@ -2432,7 +2449,7 @@ const HeroStage = memo(() => {
                     className="pointer-events-auto absolute inset-0 z-20 cursor-grab touch-none rounded-2xl ring-2 ring-dashed ring-[#a288c7]/80 active:cursor-grabbing"
                   >
                     <span className="pointer-events-none absolute top-3 left-1/2 max-w-[calc(100%-16px)] -translate-x-1/2 truncate rounded-full bg-[#1d1d1f]/95 px-3.5 py-1 text-[11px] font-semibold text-white not-italic shadow-md">
-                      Drag {selectedBox === 'model' ? 'Model' : selectedBox === 'word1' ? NAME.first : NAME.last} · Scroll to resize
+                      {viewportMeta.label} only · Drag {selectedBox === 'model' ? 'Model' : selectedBox === 'word1' ? NAME.first : NAME.last}
                     </span>
                   </div>
                 </>
@@ -2467,11 +2484,16 @@ const HeroStage = memo(() => {
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <span className="grid h-7 w-7 place-items-center rounded-xl bg-[#f2eef8] text-[#6f5894]">
-                  <TypeIcon className="h-4 w-4" />
+                  <viewportMeta.Icon className="h-4 w-4" />
                 </span>
                 <div>
-                  <p className="text-[12.5px] leading-tight font-bold text-[#1d1d1f]">Hero Font Size</p>
-                  <p className="text-[10.5px] leading-tight text-[#6e6e73]">Live preview · scales on PC &amp; mobile</p>
+                  <div className="flex items-center gap-1.5">
+                    <p className="text-[12.5px] leading-tight font-bold text-[#1d1d1f]">Hero Font Size</p>
+                    <span className="rounded-full bg-[#f2eef8] px-2 py-0.5 text-[10px] leading-none font-bold text-[#6f5894]">
+                      {viewportMeta.label}
+                    </span>
+                  </div>
+                  <p className="text-[10.5px] leading-tight text-[#6e6e73]">{viewportMeta.detail}</p>
                 </div>
               </div>
 
@@ -2600,29 +2622,35 @@ const HeroStage = memo(() => {
             className="fixed right-3 bottom-[max(14px,env(safe-area-inset-bottom))] left-3 z-[70] mx-auto w-auto max-w-[780px] rounded-2xl border-2 border-[#1d1d1f] bg-white p-2.5 text-[#1d1d1f] shadow-[5px_5px_0px_#a288c7,0_24px_48px_-14px_rgba(29,29,31,0.36)] sm:bottom-5 sm:p-3"
           >
             <div className="flex flex-wrap items-center justify-between gap-2">
-              {/* 3 Clean Selectable Targets: Model | TAeOH | VTUBER */}
-              <div className="inline-flex rounded-xl border border-[#1d1d1f]/12 bg-[#f5f5f7] p-0.5">
-                {(
-                  [
-                    { id: 'model', label: 'Model' },
-                    { id: 'word1', label: NAME.first },
-                    { id: 'word2', label: NAME.last },
-                  ] as const
-                ).map(item => (
-                  <button
-                    key={item.id}
-                    type="button"
-                    onClick={() => setSelectedBox(item.id)}
-                    className={cn(
-                      'h-7 cursor-pointer rounded-lg px-2.5 text-[11px] font-bold not-italic transition',
-                      selectedBox === item.id
-                        ? 'bg-[#1d1d1f] text-white shadow-xs'
-                        : 'text-[#6e6e73] hover:text-[#1d1d1f]'
-                    )}
-                  >
-                    {item.label}
-                  </button>
-                ))}
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="inline-flex h-7 items-center gap-1 rounded-xl bg-[#f2eef8] px-2 text-[10.5px] font-bold text-[#6f5894]">
+                  <viewportMeta.Icon className="h-3.5 w-3.5" />
+                  <span>{viewportMeta.label}</span>
+                </span>
+                {/* 3 Clean Selectable Targets: Model | TAeOH | VTUBER */}
+                <div className="inline-flex rounded-xl border border-[#1d1d1f]/12 bg-[#f5f5f7] p-0.5">
+                  {(
+                    [
+                      { id: 'model', label: 'Model' },
+                      { id: 'word1', label: NAME.first },
+                      { id: 'word2', label: NAME.last },
+                    ] as const
+                  ).map(item => (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => setSelectedBox(item.id)}
+                      className={cn(
+                        'h-7 cursor-pointer rounded-lg px-2.5 text-[11px] font-bold not-italic transition',
+                        selectedBox === item.id
+                          ? 'bg-[#1d1d1f] text-white shadow-xs'
+                          : 'text-[#6e6e73] hover:text-[#1d1d1f]'
+                      )}
+                    >
+                      {item.label}
+                    </button>
+                  ))}
+                </div>
               </div>
 
               {/* Live X & Y numeric inputs + Size slider for selected target */}
@@ -2929,7 +2957,7 @@ const HERO_CSS = `
 .ea-portrait-wrap { z-index: 3; }
 .ea-figure[data-layer='back'] .ea-portrait-wrap { z-index: 2; }
 .ea-figure[data-layer='back'] .ea-name-first { z-index: 4; }
-.ea-admin-stage-btn { bottom: 36cqw; left: 5.5cqw; }
+.ea-admin-stage-btn { bottom: 41.5cqw; left: 5cqw; }
 
 .ea-cheki-bg {
   position: absolute;
@@ -4373,6 +4401,7 @@ export const TaeohHero = memo(function TaeohHero({
   name,
   intro,
   portrait,
+  stageLayouts,
   discs = EMPTY_DISCS,
   discCard = DEFAULT_DISC_CARD,
   letter,
@@ -4386,6 +4415,26 @@ export const TaeohHero = memo(function TaeohHero({
   reducedMotion,
   className,
 }: TaeohHeroProps) {
+  const resolvedStageLayouts = useMemo<HeroResponsiveLayouts>(() => {
+    if (stageLayouts) return stageLayouts
+    return {
+      desktop: {
+        imageScale: portrait?.scale ?? 1,
+        imageOffsetX: portrait?.offsetX ?? 0,
+        imageOffsetY: portrait?.offsetY ?? 0,
+        imageLayer: portrait?.layer ?? 'front',
+        word1Scale: name.word1Scale ?? 1,
+        word1OffsetX: name.word1OffsetX ?? 0,
+        word1OffsetY: name.word1OffsetY ?? 0,
+        word2Scale: name.word2Scale ?? 1,
+        word2OffsetX: name.word2OffsetX ?? 0,
+        word2OffsetY: name.word2OffsetY ?? 0,
+      },
+      tablet: { ...DEFAULT_HERO_STAGE_LAYOUT },
+      mobile: { ...DEFAULT_HERO_STAGE_LAYOUT },
+    }
+  }, [stageLayouts, portrait, name])
+
   const value = useMemo<HeroContextValue>(
     () => ({
       BRAND: brand,
@@ -4394,6 +4443,7 @@ export const TaeohHero = memo(function TaeohHero({
       NAME: name,
       INTRO: intro,
       IMAGES: { portrait },
+      STAGE_LAYOUTS: resolvedStageLayouts,
       DISCS: discs,
       DISC_CARD: discCard,
       LETTER: letter ?? EMPTY_LETTER,
@@ -4415,6 +4465,7 @@ export const TaeohHero = memo(function TaeohHero({
       name,
       intro,
       portrait,
+      resolvedStageLayouts,
       discs,
       discCard,
       letter,

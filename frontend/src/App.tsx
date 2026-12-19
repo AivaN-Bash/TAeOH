@@ -25,14 +25,18 @@ const AdminModal = lazy(() =>
 )
 import { SEED_MERCH, SEED_SONGS } from '@/data/seed'
 import {
+  buildHeroLayoutPatch,
   DEFAULT_SITE_COPY,
   getBangkokTodayKey,
   mergeSiteCopy,
   OUT_OF_DATE_MERCH_CATEGORY,
+  parseHeroLayouts,
   parseMerchCategories,
   parseScheduleEvents,
   parseUpcomingEvents,
   resolveMerchCategories,
+  type HeroStageLayout,
+  type HeroViewport,
   type ScheduleEvent,
   type SiteCopy,
   type SiteCopySection,
@@ -349,43 +353,26 @@ export function App() {
     [markAdminMutation, merch, merchCategories]
   )
 
+  const siteCopyRef = useRef(siteCopy)
+  siteCopyRef.current = siteCopy
+
   const handleSaveHeroModel = useCallback(
     async (next: {
+      viewport: HeroViewport
       src: string
-      scale: number
-      offsetX: number
-      offsetY: number
-      layer: 'front' | 'back'
-      word1Scale: number
-      word1OffsetX: number
-      word1OffsetY: number
-      word2Scale: number
-      word2OffsetX: number
-      word2OffsetY: number
+      layout: HeroStageLayout
     }) => {
       markAdminMutation()
+      const prevSnapshot = siteCopyRef.current
       const updates: Partial<SiteCopy> & Record<string, string> = {
         heroImageUrl: next.src,
-        heroImageScale: String(Math.round(next.scale * 1000) / 1000),
-        heroImageOffsetX: String(Math.round(next.offsetX)),
-        heroImageOffsetY: String(Math.round(next.offsetY)),
-        heroImageLayer: next.layer,
-        heroWord1Scale: String(Math.round(next.word1Scale * 1000) / 1000),
-        heroWord1OffsetX: String(Math.round(next.word1OffsetX)),
-        heroWord1OffsetY: String(Math.round(next.word1OffsetY)),
-        heroWord2Scale: String(Math.round(next.word2Scale * 1000) / 1000),
-        heroWord2OffsetX: String(Math.round(next.word2OffsetX)),
-        heroWord2OffsetY: String(Math.round(next.word2OffsetY)),
+        ...buildHeroLayoutPatch(prevSnapshot, next.viewport, next.layout),
       }
-      let prevSnapshot: SiteCopy | null = null
-      setSiteCopy(prev => {
-        prevSnapshot = prev
-        return { ...prev, ...updates }
-      })
+      setSiteCopy(prev => ({ ...prev, ...updates }))
       try {
         await saveSiteCopy(updates)
       } catch (err) {
-        if (prevSnapshot) setSiteCopy(prevSnapshot)
+        setSiteCopy(prevSnapshot)
         throw err
       }
     },
@@ -602,6 +589,8 @@ export function App() {
   const handleEditMerchCopy = useCallback(() => openCopyEditor('merch'), [openCopyEditor])
   const handleEditScheduleCopy = useCallback(() => openCopyEditor('schedule'), [openCopyEditor])
 
+  const heroLayouts = useMemo(() => parseHeroLayouts(siteCopy), [siteCopy])
+
   const heroBrand = useMemo(
     () => ({ name: siteCopy.heroFirstName, href: '/' }),
     [siteCopy.heroFirstName]
@@ -611,35 +600,14 @@ export function App() {
     () => ({
       first: siteCopy.heroFirstName,
       last: siteCopy.heroLastName,
-      word1Scale: Number.isFinite(parseFloat(siteCopy.heroWord1Scale))
-        ? parseFloat(siteCopy.heroWord1Scale)
-        : 1,
-      word1OffsetX: Number.isFinite(parseFloat(siteCopy.heroWord1OffsetX))
-        ? parseFloat(siteCopy.heroWord1OffsetX)
-        : 0,
-      word1OffsetY: Number.isFinite(parseFloat(siteCopy.heroWord1OffsetY))
-        ? parseFloat(siteCopy.heroWord1OffsetY)
-        : 0,
-      word2Scale: Number.isFinite(parseFloat(siteCopy.heroWord2Scale))
-        ? parseFloat(siteCopy.heroWord2Scale)
-        : 1,
-      word2OffsetX: Number.isFinite(parseFloat(siteCopy.heroWord2OffsetX))
-        ? parseFloat(siteCopy.heroWord2OffsetX)
-        : 0,
-      word2OffsetY: Number.isFinite(parseFloat(siteCopy.heroWord2OffsetY))
-        ? parseFloat(siteCopy.heroWord2OffsetY)
-        : 0,
+      word1Scale: heroLayouts.desktop.word1Scale,
+      word1OffsetX: heroLayouts.desktop.word1OffsetX,
+      word1OffsetY: heroLayouts.desktop.word1OffsetY,
+      word2Scale: heroLayouts.desktop.word2Scale,
+      word2OffsetX: heroLayouts.desktop.word2OffsetX,
+      word2OffsetY: heroLayouts.desktop.word2OffsetY,
     }),
-    [
-      siteCopy.heroFirstName,
-      siteCopy.heroLastName,
-      siteCopy.heroWord1Scale,
-      siteCopy.heroWord1OffsetX,
-      siteCopy.heroWord1OffsetY,
-      siteCopy.heroWord2Scale,
-      siteCopy.heroWord2OffsetX,
-      siteCopy.heroWord2OffsetY,
-    ]
+    [siteCopy.heroFirstName, siteCopy.heroLastName, heroLayouts.desktop]
   )
 
   const heroIntro = useMemo(
@@ -731,6 +699,7 @@ export function App() {
               name={heroName}
               intro={heroIntro}
               portrait={heroPortrait}
+              stageLayouts={heroLayouts}
               onSaveHeroModel={handleSaveHeroModel}
               discs={showcaseDiscs}
               discCard={HERO_DISC_CARD}

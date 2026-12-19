@@ -2,6 +2,167 @@ import type { MerchCategory, MerchItem, MerchStatus } from '@/types'
 
 export type SiteCopySection = 'hero' | 'intro' | 'letter' | 'schedule' | 'songs' | 'merch'
 
+export type HeroViewport = 'desktop' | 'tablet' | 'mobile'
+
+export interface HeroStageLayout {
+  imageScale: number
+  imageOffsetX: number
+  imageOffsetY: number
+  imageLayer: 'front' | 'back'
+  word1Scale: number
+  word1OffsetX: number
+  word1OffsetY: number
+  word2Scale: number
+  word2OffsetX: number
+  word2OffsetY: number
+}
+
+export interface HeroResponsiveLayouts {
+  desktop: HeroStageLayout
+  tablet: HeroStageLayout
+  mobile: HeroStageLayout
+}
+
+export const DEFAULT_HERO_STAGE_LAYOUT: HeroStageLayout = {
+  imageScale: 1,
+  imageOffsetX: 0,
+  imageOffsetY: 0,
+  imageLayer: 'front',
+  word1Scale: 1,
+  word1OffsetX: 0,
+  word1OffsetY: 0,
+  word2Scale: 1,
+  word2OffsetX: 0,
+  word2OffsetY: 0,
+}
+
+export function detectHeroViewport(width?: number): HeroViewport {
+  const w = typeof width === 'number' ? width : typeof window !== 'undefined' ? window.innerWidth : 1280
+  if (w >= 900) return 'desktop'
+  if (w >= 640) return 'tablet'
+  return 'mobile'
+}
+
+function clampNum(raw: unknown, fallback: number, min: number, max: number, decimals = 3): number {
+  const n = typeof raw === 'number' ? raw : typeof raw === 'string' ? parseFloat(raw) : NaN
+  if (!Number.isFinite(n)) return fallback
+  const clamped = Math.min(max, Math.max(min, n))
+  const factor = 10 ** decimals
+  return Math.round(clamped * factor) / factor
+}
+
+function sanitizeStageLayout(
+  raw: Partial<HeroStageLayout> | null | undefined,
+  fallback: HeroStageLayout = DEFAULT_HERO_STAGE_LAYOUT
+): HeroStageLayout {
+  if (!raw || typeof raw !== 'object') return { ...fallback }
+  return {
+    imageScale: clampNum(raw.imageScale, fallback.imageScale, 0.35, 3, 3),
+    imageOffsetX: clampNum(raw.imageOffsetX, fallback.imageOffsetX, -400, 400, 0),
+    imageOffsetY: clampNum(raw.imageOffsetY, fallback.imageOffsetY, -400, 400, 0),
+    imageLayer: raw.imageLayer === 'back' ? 'back' : raw.imageLayer === 'front' ? 'front' : fallback.imageLayer,
+    word1Scale: clampNum(raw.word1Scale, fallback.word1Scale, 0.5, 1.8, 3),
+    word1OffsetX: clampNum(raw.word1OffsetX, fallback.word1OffsetX, -400, 400, 0),
+    word1OffsetY: clampNum(raw.word1OffsetY, fallback.word1OffsetY, -400, 400, 0),
+    word2Scale: clampNum(raw.word2Scale, fallback.word2Scale, 0.5, 1.8, 3),
+    word2OffsetX: clampNum(raw.word2OffsetX, fallback.word2OffsetX, -400, 400, 0),
+    word2OffsetY: clampNum(raw.word2OffsetY, fallback.word2OffsetY, -400, 400, 0),
+  }
+}
+
+export function isHeroLayoutCustomized(layout: HeroStageLayout): boolean {
+  return (
+    Math.abs(layout.imageScale - 1) > 0.005 ||
+    layout.imageOffsetX !== 0 ||
+    layout.imageOffsetY !== 0 ||
+    layout.imageLayer !== 'front' ||
+    Math.abs(layout.word1Scale - 1) > 0.005 ||
+    layout.word1OffsetX !== 0 ||
+    layout.word1OffsetY !== 0 ||
+    Math.abs(layout.word2Scale - 1) > 0.005 ||
+    layout.word2OffsetX !== 0 ||
+    layout.word2OffsetY !== 0
+  )
+}
+
+/**
+ * Parses per-viewport (desktop / tablet / mobile) hero stage layouts from siteCopy.
+ * Desktop falls back to legacy flat keys for 100% backwards compatibility;
+ * tablet & mobile always start clean at defaults unless explicitly customized.
+ */
+export function parseHeroLayouts(copy: SiteCopy): HeroResponsiveLayouts {
+  const legacyDesktop = sanitizeStageLayout({
+    imageScale: parseFloat(copy.heroImageScale),
+    imageOffsetX: parseFloat(copy.heroImageOffsetX),
+    imageOffsetY: parseFloat(copy.heroImageOffsetY),
+    imageLayer: copy.heroImageLayer === 'back' ? 'back' : 'front',
+    word1Scale: parseFloat(copy.heroWord1Scale),
+    word1OffsetX: parseFloat(copy.heroWord1OffsetX),
+    word1OffsetY: parseFloat(copy.heroWord1OffsetY),
+    word2Scale: parseFloat(copy.heroWord2Scale),
+    word2OffsetX: parseFloat(copy.heroWord2OffsetX),
+    word2OffsetY: parseFloat(copy.heroWord2OffsetY),
+  })
+
+  if (!copy.heroLayoutsJson?.trim()) {
+    return {
+      desktop: legacyDesktop,
+      tablet: { ...DEFAULT_HERO_STAGE_LAYOUT },
+      mobile: { ...DEFAULT_HERO_STAGE_LAYOUT },
+    }
+  }
+
+  try {
+    const parsed = JSON.parse(copy.heroLayoutsJson) as Partial<
+      Record<HeroViewport, Partial<HeroStageLayout>>
+    >
+    return {
+      desktop: sanitizeStageLayout(parsed?.desktop, legacyDesktop),
+      tablet: sanitizeStageLayout(parsed?.tablet, DEFAULT_HERO_STAGE_LAYOUT),
+      mobile: sanitizeStageLayout(parsed?.mobile, DEFAULT_HERO_STAGE_LAYOUT),
+    }
+  } catch {
+    return {
+      desktop: legacyDesktop,
+      tablet: { ...DEFAULT_HERO_STAGE_LAYOUT },
+      mobile: { ...DEFAULT_HERO_STAGE_LAYOUT },
+    }
+  }
+}
+
+/**
+ * Produces a SiteCopy patch updating ONLY the target viewport's stage layout
+ * (leaving the other two viewports untouched). Also keeps legacy flat keys synced with desktop.
+ */
+export function buildHeroLayoutPatch(
+  currentCopy: SiteCopy,
+  viewport: HeroViewport,
+  nextLayout: HeroStageLayout
+): Partial<SiteCopy> & Record<string, string> {
+  const existing = parseHeroLayouts(currentCopy)
+  const sanitized = sanitizeStageLayout(nextLayout)
+  const updated: HeroResponsiveLayouts = {
+    ...existing,
+    [viewport]: sanitized,
+  }
+  const patch: Partial<SiteCopy> & Record<string, string> = {
+    heroLayoutsJson: JSON.stringify(updated),
+  }
+  if (viewport === 'desktop') {
+    patch.heroImageScale = String(sanitized.imageScale)
+    patch.heroImageOffsetX = String(sanitized.imageOffsetX)
+    patch.heroImageOffsetY = String(sanitized.imageOffsetY)
+    patch.heroImageLayer = sanitized.imageLayer
+    patch.heroWord1Scale = String(sanitized.word1Scale)
+    patch.heroWord1OffsetX = String(sanitized.word1OffsetX)
+    patch.heroWord1OffsetY = String(sanitized.word1OffsetY)
+    patch.heroWord2Scale = String(sanitized.word2Scale)
+    patch.heroWord2OffsetX = String(sanitized.word2OffsetX)
+    patch.heroWord2OffsetY = String(sanitized.word2OffsetY)
+  }
+  return patch
+}
+
 export type StreamCategory = 'Game' | 'Singing' | 'Collab' | 'Chatting' | 'Special'
 
 export interface ScheduleEvent {
@@ -304,6 +465,7 @@ export interface SiteCopy {
   heroWord2Scale: string
   heroWord2OffsetX: string
   heroWord2OffsetY: string
+  heroLayoutsJson: string
 
   // Note from TAeOH (Letter)
   letterEyebrow: string
@@ -358,6 +520,7 @@ export const DEFAULT_SITE_COPY: SiteCopy = {
   heroWord2Scale: '1',
   heroWord2OffsetX: '0',
   heroWord2OffsetY: '0',
+  heroLayoutsJson: '',
 
   letterEyebrow: 'Note from TAeOH',
   letterGreeting: 'Dear Starlight,',
