@@ -1592,7 +1592,7 @@ const FeaturedDiscShowcase = memo(() => {
         </span>
       </m.button>
 
-      <figcaption className="ea-book-caption flex items-center gap-2.5">
+      <figcaption className="ea-book-caption flex items-center gap-2">
         <m.span
           className="ea-book-label text-ea-ink mr-auto shrink-0 text-[14px] font-semibold whitespace-nowrap"
           initial={{ opacity: 0, transform: 'translateX(-12px)' }}
@@ -1609,32 +1609,34 @@ const FeaturedDiscShowcase = memo(() => {
           </m.span>
         </m.span>
         <m.span
-          className="ea-book-topics text-ea-muted min-w-0 truncate text-[12.5px] whitespace-nowrap"
+          className="ea-book-topics text-ea-muted min-w-0 text-[12.5px] whitespace-nowrap"
           initial={{ opacity: 0 }}
           animate={started ? { opacity: 1 } : undefined}
           transition={reveal(reduceMotion, delays.book + 0.6, 0.8)}
         >
           <m.span
             key={safeIndex}
-            className="block truncate"
+            className="flex min-w-0 items-center"
             initial={{ opacity: 0, transform: 'translateY(6px)' }}
             animate={{ opacity: 1, transform: 'translateY(0px)' }}
           >
             {disc.topics.map((topic, position) => (
-              <Fragment key={topic}>
+              <Fragment key={`${position}-${topic}`}>
                 {position > 0 && (
-                  <span aria-hidden className="text-ea-accent">
-                    {' / '}
+                  <span aria-hidden className="text-ea-accent shrink-0 px-[3px]">
+                    /
                   </span>
                 )}
-                {topic}
+                <span className={position === 0 ? 'min-w-0 truncate' : 'shrink-0 tabular-nums'}>
+                  {topic}
+                </span>
               </Fragment>
             ))}
           </m.span>
         </m.span>
         <m.span
           className="shrink-0"
-          initial={{ opacity: 0, scale: 0.86 }}
+          initial={{ opacity: 0, scale: 0.84 }}
           animate={started ? { opacity: 1, scale: 1 } : undefined}
           transition={reveal(reduceMotion, delays.book + 0.68, 0.55)}
         >
@@ -1642,19 +1644,18 @@ const FeaturedDiscShowcase = memo(() => {
             href={listenHref}
             target={disc.youtubeId ? '_blank' : undefined}
             rel={disc.youtubeId ? 'noreferrer' : undefined}
-            title={`Listen to ${disc.title}`}
-            aria-label={`Listen to ${disc.title}`}
-            className="ea-book-listen relative after:absolute after:-inset-1.5"
+            title={`Play ${disc.title} on YouTube`}
+            aria-label={`Play ${disc.title} on YouTube`}
+            className="ea-book-listen relative after:absolute after:-inset-2"
           >
             <svg
               aria-hidden
-              viewBox="0 0 12 12"
+              viewBox="0 0 24 24"
               className="ea-book-listen-play"
               fill="currentColor"
             >
-              <path d="M2.6 1.85 C2.6 1.25 3.26 0.88 3.77 1.2 L10.35 5.35 C10.82 5.65 10.82 6.35 10.35 6.65 L3.77 10.8 C3.26 11.12 2.6 10.75 2.6 10.15 Z" />
+              <path d="M7.5 6.2A1.4 1.4 0 0 1 9.6 5l9.4 5.8a1.4 1.4 0 0 1 0 2.4L9.6 19a1.4 1.4 0 0 1-2.1-1.2V6.2Z" />
             </svg>
-            <ArrowUpRightIcon aria-hidden className="ea-book-listen-arrow" strokeWidth={2.25} />
           </a>
         </m.span>
       </figcaption>
@@ -3888,52 +3889,34 @@ const HERO_CSS = `
 
   .ea-book { position: absolute; z-index: 1; top: var(--ea-top); right: 0; width: calc(320 * var(--ea-u)); }
   .ea-book-frame { border-radius: calc(14 * var(--ea-u)); height: calc(200 * var(--ea-u)); aspect-ratio: auto; }
-  .ea-book-caption { gap: calc(10 * var(--ea-u)); margin-top: calc(8 * var(--ea-u)); }
+  .ea-book-caption { gap: calc(8 * var(--ea-u)); margin-top: calc(8 * var(--ea-u)); }
   .ea-book-label { font-size: max(12px, 14 * var(--ea-u)); }
   .ea-book-topics { font-size: max(11px, 12.5 * var(--ea-u)); }
 }
 
 .ea-link { position: relative; }
 .ea-book-listen {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 3px;
-  height: 32px;
-  padding: 0 10px 0 11px;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
   border-radius: 999px;
-  border: 1px solid rgba(29, 29, 31, 0.14);
-  background: #ffffff;
-  color: #1d1d1f;
-  box-shadow:
-    0 2px 7px -2px rgba(29, 29, 31, 0.16),
-    0 1px 2px rgba(29, 29, 31, 0.05),
-    inset 0 1px 0 rgba(255, 255, 255, 0.92);
+  background: #1d1d1f;
+  color: #ffffff;
+  box-shadow: 0 1px 2px rgba(29, 29, 31, 0.16);
   touch-action: manipulation;
   transition:
     transform 200ms cubic-bezier(0.22, 1, 0.36, 1),
     background-color 200ms cubic-bezier(0.22, 1, 0.36, 1),
-    border-color 200ms ease,
-    color 200ms ease,
     box-shadow 220ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 .ea-book-listen-play {
-  width: 9.5px;
-  height: 9.5px;
-  flex-shrink: 0;
-  transition: transform 200ms cubic-bezier(0.22, 1, 0.36, 1);
-}
-.ea-book-listen-arrow {
   width: 11px;
   height: 11px;
-  flex-shrink: 0;
-  color: #8d72b5;
-  transition:
-    transform 200ms cubic-bezier(0.22, 1, 0.36, 1),
-    color 200ms ease;
+  transform: translateX(0.75px);
 }
 .ea-book-listen:active {
-  transform: scale(0.93);
+  transform: scale(0.92);
   transition-duration: 90ms;
 }
 .ea-book-listen:focus-visible {
@@ -3942,8 +3925,12 @@ const HERO_CSS = `
 }
 @media (min-width: 1024px) and (min-aspect-ratio: 5/4) {
   .ea-book-listen {
-    height: clamp(26px, 29 * var(--ea-u, 1px), 30px);
-    padding: 0 9px 0 10px;
+    width: clamp(24px, 27 * var(--ea-u, 1px), 28px);
+    height: clamp(24px, 27 * var(--ea-u, 1px), 28px);
+  }
+  .ea-book-listen-play {
+    width: clamp(9.5px, 10.5 * var(--ea-u, 1px), 11px);
+    height: clamp(9.5px, 10.5 * var(--ea-u, 1px), 11px);
   }
 }
 @media (hover: hover) {
@@ -3954,20 +3941,12 @@ const HERO_CSS = `
   }
   .ea-link:hover::after { transform: scaleX(1); transform-origin: left; }
   .ea-book-listen:hover {
-    background: #1d1d1f;
-    border-color: #1d1d1f;
-    color: #ffffff;
-    transform: translateY(-1px) scale(1.05);
-    box-shadow:
-      0 8px 18px -6px rgba(111, 88, 148, 0.48),
-      0 2px 6px -2px rgba(29, 29, 31, 0.24);
-  }
-  .ea-book-listen:hover .ea-book-listen-arrow {
-    color: #cbb3f2;
-    transform: translate(1.5px, -1.5px);
+    background: #a288c7;
+    transform: scale(1.08);
+    box-shadow: 0 5px 14px -3px rgba(162, 136, 199, 0.6);
   }
   .ea-book-listen:active {
-    transform: translateY(0) scale(0.94);
+    transform: scale(0.93);
   }
 }
 
