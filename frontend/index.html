@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <meta
       name="viewport"
-      content="width=device-width, initial-scale=1.0, viewport-fit=cover"
+      content="width=device-width, initial-scale=1.0, minimum-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
     />
     <title>TAeOH テオ — VTuber Music &amp; Merch Archive</title>
     <meta
@@ -179,6 +179,30 @@
             }
           }
         )
+
+        // Lock pinch-zoom on touchscreen phones & tablets (including iOS/iPadOS Safari which ignores user-scalable=no)
+        // without interfering with 1-finger vertical scroll, horizontal carousel swipes, or rapid taps.
+        try {
+          var isTouchDevice =
+            (window.matchMedia && window.matchMedia('(any-pointer: coarse)').matches) ||
+            ('ontouchstart' in window && navigator.maxTouchPoints > 0)
+          if (isTouchDevice) {
+            var blockPinch = function (ev) {
+              ev.preventDefault()
+            }
+            document.addEventListener('gesturestart', blockPinch, { passive: false })
+            document.addEventListener('gesturechange', blockPinch, { passive: false })
+            document.addEventListener(
+              'touchstart',
+              function (ev) {
+                if (ev.touches && ev.touches.length > 1) {
+                  ev.preventDefault()
+                }
+              },
+              { passive: false }
+            )
+          }
+        } catch (e) {}
 
         window.addEventListener(
           'load',
