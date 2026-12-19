@@ -596,18 +596,6 @@ export const LiveScheduleSection = memo(function LiveScheduleSection({
                                   : 'border-[#1d1d1f]/20 bg-[#fbfafd] text-[#1d1d1f] shadow-[3px_3px_0px_#dcd0ef] hover:border-[#1d1d1f] hover:bg-white hover:shadow-[4px_4px_0px_#a288c7]'
                             }`}
                           >
-                            {/* Subtle Persona diagonal Starlight ribbon accent in upper-right corner */}
-                            <span
-                              aria-hidden="true"
-                              className={`pointer-events-none absolute -top-5 -right-7 h-12 w-24 rotate-12 transition-opacity duration-200 ${
-                                isSelected
-                                  ? 'bg-gradient-to-r from-[#a288c7]/25 to-[#cbb3f2]/15 opacity-100'
-                                  : isNext
-                                    ? 'bg-gradient-to-r from-[#ede5f9] to-[#f7effc] opacity-95 group-hover:opacity-100'
-                                    : 'bg-gradient-to-r from-[#f2eef8] to-transparent opacity-60 group-hover:opacity-100'
-                              }`}
-                            />
-
                             {/* Stacked Persona Tear-Off Date Block (mirrors Live Schedule header tile) */}
                             <span
                               className={`relative z-10 flex h-[44px] w-[44px] shrink-0 flex-col overflow-hidden rounded-[11px] border transition-colors duration-200 sm:h-[46px] sm:w-[46px] ${
@@ -693,10 +681,10 @@ export const LiveScheduleSection = memo(function LiveScheduleSection({
                             {/* Right Directional Cue */}
                             <span
                               aria-hidden="true"
-                              className={`relative z-10 grid h-8 w-8 shrink-0 place-items-center rounded-full border transition-[transform,background-color,border-color,color] duration-200 ${
+                              className={`relative z-10 grid h-8 w-8 shrink-0 place-items-center rounded-full transition-[transform,background-color,color] duration-200 ${
                                 isSelected
-                                  ? 'border-[#a288c7]/60 bg-[#a288c7] text-white'
-                                  : 'border-[#1d1d1f]/12 bg-[#f2eef8] text-[#5a4280] group-hover:translate-x-0.5 group-hover:border-[#16151a] group-hover:bg-[#16151a] group-hover:text-white'
+                                  ? 'bg-[#a288c7] text-white'
+                                  : 'bg-[#f2eef8] text-[#5a4280] group-hover:translate-x-0.5 group-hover:bg-[#16151a] group-hover:text-white'
                               }`}
                             >
                               {isSelected ? (
