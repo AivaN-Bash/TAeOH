@@ -1546,15 +1546,15 @@ const FeaturedDiscShowcase = memo(() => {
                 animate={{
                   x: `${offset * 78}%`,
                   scale: isCenter ? 1 : 0.82,
-                  rotate: isCenter ? -1 : offset * 7,
+                  rotate: isCenter ? 0 : offset * 7,
                   opacity: isCenter ? 1 : isVisible ? 0.55 : 0,
                   zIndex: isCenter ? 20 : isVisible ? 10 : 0,
                 }}
                 transition={slideSpring}
                 style={isCenter ? { rotateX, rotateY } : undefined}
-                className="pointer-events-none absolute flex h-[86%] aspect-[4/4.5] flex-col rounded-[14px] border border-[#1d1d1f]/[0.07] bg-white p-[6px] pb-0 shadow-[0_14px_34px_-12px_rgba(29,29,31,0.28)]"
+                className="pointer-events-none absolute flex h-[86cqh] w-[76.44cqh] flex-col overflow-hidden rounded-[14px] border border-[#1d1d1f]/[0.07] bg-white p-[6px] pb-0 shadow-[0_14px_34px_-12px_rgba(29,29,31,0.28)]"
               >
-                <span className="relative min-h-0 flex-1 overflow-hidden rounded-[10px] bg-[#1d1d1f]">
+                <span className="relative min-h-0 w-full flex-1 overflow-hidden rounded-[10px] bg-[#1d1d1f]">
                   {item.imageUrl ? (
                     <img
                       src={item.imageUrl}
@@ -1567,8 +1567,8 @@ const FeaturedDiscShowcase = memo(() => {
                     <span className="block h-full w-full bg-gradient-to-br from-[#a288c7] to-[#1d1d1f]" />
                   )}
                 </span>
-                <span className="flex h-[clamp(28px,15.5cqh,36px)] shrink-0 items-center justify-center px-2">
-                  <span className="block w-full truncate text-center text-[clamp(11.5px,6.4cqh,14px)] leading-[1.3] font-bold tracking-[-0.01em] text-[#1d1d1f] not-italic">
+                <span className="flex h-[clamp(28px,15.5cqh,36px)] w-full min-w-0 shrink-0 items-center justify-center overflow-hidden px-2">
+                  <span className="block w-full min-w-0 truncate text-center text-[clamp(11.5px,6.4cqh,14px)] leading-[1.3] font-bold tracking-[-0.01em] text-[#1d1d1f] not-italic">
                     {itemTitle}
                   </span>
                 </span>
