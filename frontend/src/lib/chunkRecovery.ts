@@ -1,8 +1,15 @@
 import { lazy, type ComponentType } from 'react'
 
 const RELOAD_STORAGE_KEY = 'taeoh_deploy_reload_ts'
+const BOOT_RELOAD_STORAGE_KEY = 'taeoh_boot_reload_ts'
 const RELOAD_COOLDOWN_MS = 15_000
 const CACHE_BUST_PARAM = '__taeoh_v'
+
+let reloadInFlight = false
+
+export function isChunkReloadInFlight(): boolean {
+  return reloadInFlight
+}
 
 /**
  * Strips the transient cache-bust query parameter after a deployment recovery reload
@@ -21,14 +28,34 @@ export function clearBootReloadParam(): void {
   }
 }
 
-function buildFreshNavigationUrl(): string {
+function buildFreshNavigationUrl(targetPathname?: string): string {
   try {
     const url = new URL(window.location.href)
+    if (targetPathname) {
+      url.pathname = targetPathname
+      url.search = ''
+      url.hash = ''
+    }
     url.searchParams.set(CACHE_BUST_PARAM, String(Date.now()))
     return url.toString()
   } catch {
-    return `${window.location.pathname}?${CACHE_BUST_PARAM}=${Date.now()}`
+    return `${targetPathname || window.location.pathname}?${CACHE_BUST_PARAM}=${Date.now()}`
   }
+}
+
+/**
+ * Manual user-initiated recovery reload: clears cooldown guards and fetches fresh HTML.
+ */
+export function forceFreshReload(targetPathname?: string): void {
+  if (typeof window === 'undefined') return
+  reloadInFlight = true
+  try {
+    window.sessionStorage.removeItem(RELOAD_STORAGE_KEY)
+    window.sessionStorage.removeItem(BOOT_RELOAD_STORAGE_KEY)
+  } catch {
+    // Ignore storage restrictions
+  }
+  window.location.replace(buildFreshNavigationUrl(targetPathname))
 }
 
 export function isChunkLoadError(error: unknown): boolean {
@@ -39,17 +66,18 @@ export function isChunkLoadError(error: unknown): boolean {
       : typeof error === 'string'
         ? error
         : String(error)
-  return /Failed to fetch dynamically imported module|Importing a module script failed|error loading dynamically imported module|ChunkLoadError|Loading chunk [\d]+ failed|Loading CSS chunk|Unable to preload CSS/i.test(
+  return /Failed to fetch dynamically imported module|Importing a module script failed|error loading dynamically imported module|Failed to load module script|TypeError:\s*Load failed|ChunkLoadError|Loading chunk [\d]+ failed|Loading CSS chunk|Unable to preload CSS/i.test(
     msg
   )
 }
 
 /**
  * Performs a single guarded cache-busting reload when a fresh deployment replaces hashed /assets/* chunks.
- * Uses a 15-second sessionStorage cooldown so offline users never enter a reload loop.
+ * Returns true if a reload is already in flight so concurrent React.lazy sections never race into ErrorBoundary.
  */
 export function triggerSafeChunkReload(): boolean {
   if (typeof window === 'undefined') return false
+  if (reloadInFlight) return true
   try {
     const raw = window.sessionStorage.getItem(RELOAD_STORAGE_KEY)
     const lastTs = raw ? Number(raw) : 0
@@ -63,6 +91,7 @@ export function triggerSafeChunkReload(): boolean {
       return false
     }
   }
+  reloadInFlight = true
   window.location.replace(buildFreshNavigationUrl())
   return true
 }
@@ -146,12 +175,26 @@ export function lazyWithRetry<T extends ComponentType<any>>(
   return lazy(async () => {
     try {
       return await loader()
-    } catch (err) {
-      if (isChunkLoadError(err) && triggerSafeChunkReload()) {
-        // Keep Suspense fallback mounted briefly while the browser reloads into the new deploy
+    } catch (firstErr) {
+      if (isChunkReloadInFlight()) {
         return new Promise<{ default: T }>(() => {})
       }
-      throw err
+      // Transient mobile hiccup or edge propagation: retry once briefly before reloading
+      if (isChunkLoadError(firstErr)) {
+        await new Promise(resolve => window.setTimeout(resolve, 250))
+        if (isChunkReloadInFlight()) {
+          return new Promise<{ default: T }>(() => {})
+        }
+        try {
+          return await loader()
+        } catch (retryErr) {
+          if (isChunkLoadError(retryErr) && triggerSafeChunkReload()) {
+            return new Promise<{ default: T }>(() => {})
+          }
+          throw retryErr
+        }
+      }
+      throw firstErr
     }
   })
 }

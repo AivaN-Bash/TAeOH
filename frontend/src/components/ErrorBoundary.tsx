@@ -1,12 +1,18 @@
 import { Component, type ErrorInfo, type ReactNode } from 'react'
 import { ArrowLeftIcon, RefreshCwIcon, WrenchIcon } from 'lucide-react'
 import { TaeohLogo } from '@/components/TaeohLogo'
-import { isChunkLoadError, triggerSafeChunkReload } from '@/lib/chunkRecovery'
+import {
+  forceFreshReload,
+  isChunkLoadError,
+  isChunkReloadInFlight,
+  triggerSafeChunkReload,
+} from '@/lib/chunkRecovery'
 
 interface StatusScreenProps {
   badge?: string
   title?: string
   description?: string
+  detail?: string
   onGoHome?: () => void
   onReload?: () => void
 }
@@ -15,6 +21,7 @@ export function StatusScreen({
   badge = 'WORK IN PROGRESS',
   title = 'STAGE UNDER CONSTRUCTION',
   description = 'This page is currently being crafted or encountered an unexpected hiccup. Head back home or refresh to continue exploring.',
+  detail,
   onGoHome,
   onReload,
 }: StatusScreenProps) {
@@ -68,6 +75,11 @@ export function StatusScreen({
           <p className="mt-3 text-[15px] leading-relaxed text-[#6e6e73]">
             {description}
           </p>
+          {detail && (
+            <p className="mt-3 truncate rounded-xl bg-[#f5f5f7] px-3 py-1.5 font-mono text-[11px] text-[#6e6e73]">
+              {detail}
+            </p>
+          )}
         </div>
 
         <div className="relative mt-8 flex flex-wrap gap-3">
@@ -77,7 +89,7 @@ export function StatusScreen({
               if (onGoHome) {
                 onGoHome()
               } else {
-                window.location.href = '/'
+                forceFreshReload('/')
               }
             }}
             className="inline-flex h-11 items-center gap-2 rounded-full bg-[#1d1d1f] px-6 text-xs font-bold tracking-[0.12em] text-white uppercase transition hover:bg-[#a288c7]"
@@ -91,7 +103,7 @@ export function StatusScreen({
               if (onReload) {
                 onReload()
               } else {
-                window.location.reload()
+                forceFreshReload()
               }
             }}
             className="inline-flex h-11 items-center gap-2 rounded-full border border-[#1d1d1f]/20 bg-[#f5f5f7] px-5 text-xs font-bold tracking-[0.12em] text-[#1d1d1f] uppercase transition hover:border-[#a288c7] hover:text-[#a288c7]"
@@ -107,33 +119,53 @@ export function StatusScreen({
 
 interface ErrorBoundaryState {
   hasError: boolean
+  reloadingForUpdate: boolean
+  errorDetail: string
 }
 
 export class ErrorBoundary extends Component<{ children: ReactNode }, ErrorBoundaryState> {
-  state: ErrorBoundaryState = { hasError: false }
+  state: ErrorBoundaryState = { hasError: false, reloadingForUpdate: false, errorDetail: '' }
 
-  static getDerivedStateFromError(): ErrorBoundaryState {
-    return { hasError: true }
+  static getDerivedStateFromError(error: unknown): ErrorBoundaryState {
+    const chunkReload = isChunkReloadInFlight() || isChunkLoadError(error)
+    const msg =
+      error instanceof Error
+        ? error.message
+        : typeof error === 'string'
+          ? error
+          : ''
+    return {
+      hasError: true,
+      reloadingForUpdate: chunkReload,
+      errorDetail: msg.slice(0, 140),
+    }
   }
 
   componentDidCatch(error: Error, info: ErrorInfo) {
     console.error('TAeOH UI ErrorBoundary caught:', error, info)
-    if (isChunkLoadError(error)) {
-      triggerSafeChunkReload()
+    if (isChunkReloadInFlight() || isChunkLoadError(error)) {
+      const triggered = triggerSafeChunkReload()
+      if (!triggered) {
+        // Cooldown prevented auto-reload (e.g. offline): show the manual recovery card
+        this.setState({ reloadingForUpdate: false })
+      }
     }
   }
 
   render() {
     if (this.state.hasError) {
+      if (this.state.reloadingForUpdate) {
+        return <div className="min-h-screen w-full bg-[#f5f5f7]" />
+      }
       return (
         <StatusScreen
           badge="RECOVERY MODE"
           title="SOMETHING WENT OFF-BEAT"
           description="We caught an unexpected glitch so the page won't go blank. Tap Reload or Back to Home to jump right back in."
+          detail={this.state.errorDetail || undefined}
           onGoHome={() => {
-            this.setState({ hasError: false })
-            window.history.pushState({}, '', '/')
-            window.location.reload()
+            this.setState({ hasError: false, reloadingForUpdate: false, errorDetail: '' })
+            forceFreshReload('/')
           }}
         />
       )
