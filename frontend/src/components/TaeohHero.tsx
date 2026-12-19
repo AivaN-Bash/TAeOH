@@ -1592,9 +1592,9 @@ const FeaturedDiscShowcase = memo(() => {
         </span>
       </m.button>
 
-      <figcaption className="ea-book-caption flex items-center gap-3">
+      <figcaption className="ea-book-caption flex items-center gap-2.5">
         <m.span
-          className="ea-book-label text-ea-ink mr-auto text-[14px] font-semibold whitespace-nowrap"
+          className="ea-book-label text-ea-ink mr-auto shrink-0 text-[14px] font-semibold whitespace-nowrap"
           initial={{ opacity: 0, transform: 'translateX(-12px)' }}
           animate={started ? { opacity: 1, transform: 'translateX(0px)' } : undefined}
           transition={reveal(reduceMotion, delays.book + 0.45, 0.8)}
@@ -1609,14 +1609,14 @@ const FeaturedDiscShowcase = memo(() => {
           </m.span>
         </m.span>
         <m.span
-          className="ea-book-topics text-ea-muted text-[12.5px] whitespace-nowrap"
+          className="ea-book-topics text-ea-muted min-w-0 truncate text-[12.5px] whitespace-nowrap"
           initial={{ opacity: 0 }}
           animate={started ? { opacity: 1 } : undefined}
           transition={reveal(reduceMotion, delays.book + 0.6, 0.8)}
         >
           <m.span
             key={safeIndex}
-            className="block"
+            className="block truncate"
             initial={{ opacity: 0, transform: 'translateY(6px)' }}
             animate={{ opacity: 1, transform: 'translateY(0px)' }}
           >
@@ -1632,21 +1632,31 @@ const FeaturedDiscShowcase = memo(() => {
             ))}
           </m.span>
         </m.span>
-        <m.a
-          href={listenHref}
-          target={disc.youtubeId ? '_blank' : undefined}
-          rel={disc.youtubeId ? 'noreferrer' : undefined}
-          aria-label={`Listen to ${disc.title}`}
-          className="ea-book-arrow relative shrink-0 rounded-full after:absolute after:-inset-2"
-          initial={{ transform: 'scale(0) rotate(-90deg)' }}
-          animate={started ? { transform: 'scale(1) rotate(0deg)' } : undefined}
-          transition={reveal(reduceMotion, delays.book + 0.7, 0.7)}
+        <m.span
+          className="shrink-0"
+          initial={{ opacity: 0, scale: 0.86 }}
+          animate={started ? { opacity: 1, scale: 1 } : undefined}
+          transition={reveal(reduceMotion, delays.book + 0.68, 0.55)}
         >
-          <span className="ea-cta-mark ea-cta-diagonal">
-            <ArrowUpRightIcon aria-hidden className="ea-cta-arrow ea-cta-arrow-out" strokeWidth={2} />
-            <ArrowUpRightIcon aria-hidden className="ea-cta-arrow ea-cta-arrow-in" strokeWidth={2} />
-          </span>
-        </m.a>
+          <a
+            href={listenHref}
+            target={disc.youtubeId ? '_blank' : undefined}
+            rel={disc.youtubeId ? 'noreferrer' : undefined}
+            title={`Listen to ${disc.title}`}
+            aria-label={`Listen to ${disc.title}`}
+            className="ea-book-listen relative after:absolute after:-inset-1.5"
+          >
+            <svg
+              aria-hidden
+              viewBox="0 0 12 12"
+              className="ea-book-listen-play"
+              fill="currentColor"
+            >
+              <path d="M2.6 1.85 C2.6 1.25 3.26 0.88 3.77 1.2 L10.35 5.35 C10.82 5.65 10.82 6.35 10.35 6.65 L3.77 10.8 C3.26 11.12 2.6 10.75 2.6 10.15 Z" />
+            </svg>
+            <ArrowUpRightIcon aria-hidden className="ea-book-listen-arrow" strokeWidth={2.25} />
+          </a>
+        </m.span>
       </figcaption>
     </figure>
   )
@@ -3884,7 +3894,58 @@ const HERO_CSS = `
 }
 
 .ea-link { position: relative; }
-.ea-book-arrow .ea-cta-mark { --ea-cta-mark: clamp(22px, 28 * var(--ea-u, 1px), 28px); }
+.ea-book-listen {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  height: 32px;
+  padding: 0 10px 0 11px;
+  border-radius: 999px;
+  border: 1px solid rgba(29, 29, 31, 0.14);
+  background: #ffffff;
+  color: #1d1d1f;
+  box-shadow:
+    0 2px 7px -2px rgba(29, 29, 31, 0.16),
+    0 1px 2px rgba(29, 29, 31, 0.05),
+    inset 0 1px 0 rgba(255, 255, 255, 0.92);
+  touch-action: manipulation;
+  transition:
+    transform 200ms cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 200ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 200ms ease,
+    color 200ms ease,
+    box-shadow 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.ea-book-listen-play {
+  width: 9.5px;
+  height: 9.5px;
+  flex-shrink: 0;
+  transition: transform 200ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.ea-book-listen-arrow {
+  width: 11px;
+  height: 11px;
+  flex-shrink: 0;
+  color: #8d72b5;
+  transition:
+    transform 200ms cubic-bezier(0.22, 1, 0.36, 1),
+    color 200ms ease;
+}
+.ea-book-listen:active {
+  transform: scale(0.93);
+  transition-duration: 90ms;
+}
+.ea-book-listen:focus-visible {
+  outline: 2px solid #a288c7;
+  outline-offset: 2px;
+}
+@media (min-width: 1024px) and (min-aspect-ratio: 5/4) {
+  .ea-book-listen {
+    height: clamp(26px, 29 * var(--ea-u, 1px), 30px);
+    padding: 0 9px 0 10px;
+  }
+}
 @media (hover: hover) {
   .ea-link::after {
     content: ''; position: absolute; inset-inline: 0; bottom: calc(50% - 0.95em); height: 1px;
@@ -3892,8 +3953,22 @@ const HERO_CSS = `
     transition: transform 0.45s cubic-bezier(0.16, 1, 0.3, 1);
   }
   .ea-link:hover::after { transform: scaleX(1); transform-origin: left; }
-  .ea-book:hover .ea-book-arrow .ea-cta-arrow-out { transform: translate(160%, -160%); }
-  .ea-book:hover .ea-book-arrow .ea-cta-arrow-in { transform: translate(0, 0); }
+  .ea-book-listen:hover {
+    background: #1d1d1f;
+    border-color: #1d1d1f;
+    color: #ffffff;
+    transform: translateY(-1px) scale(1.05);
+    box-shadow:
+      0 8px 18px -6px rgba(111, 88, 148, 0.48),
+      0 2px 6px -2px rgba(29, 29, 31, 0.24);
+  }
+  .ea-book-listen:hover .ea-book-listen-arrow {
+    color: #cbb3f2;
+    transform: translate(1.5px, -1.5px);
+  }
+  .ea-book-listen:active {
+    transform: translateY(0) scale(0.94);
+  }
 }
 
 @keyframes ea-crest-spin {
