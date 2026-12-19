@@ -267,7 +267,7 @@ async function apiFetch<T>(
           continue
         }
         const text = await res.text().catch(() => res.statusText)
-        if (res.status === 401 || res.status === 403) {
+        if ((res.status === 401 || res.status === 403) && isAdminPath) {
           setStoredToken(null)
           throw new Error(`HTTP ${res.status}: Session expired — please Sign Out and Sign In again.`)
         }
@@ -325,15 +325,25 @@ async function apiFetch<T>(
 }
 
 async function fetchDirectLegacyBundle(): Promise<BootstrapPayload> {
-  const [songs, merch, siteCopy] = await Promise.all([
+  const [songs, merch, upcomingEvents, siteCopy] = await Promise.all([
     apiFetch<Song[]>('/api/songs', undefined, { timeoutMs: 25000, retriesOnWake: 0 }),
     apiFetch<MerchItem[]>('/api/merch', undefined, { timeoutMs: 25000, retriesOnWake: 0 }),
+    apiFetch<UpcomingEvent[]>('/api/upcoming-events', undefined, {
+      timeoutMs: 25000,
+      retriesOnWake: 0,
+    }).catch(() => undefined),
     apiFetch<Record<string, string>>('/api/site-copy', undefined, {
       timeoutMs: 25000,
       retriesOnWake: 0,
     }).catch(() => ({})),
   ])
-  return { songs, merch, siteCopy, generatedAt: Date.now() }
+  return {
+    songs,
+    merch,
+    ...(Array.isArray(upcomingEvents) ? { upcomingEvents } : {}),
+    siteCopy,
+    generatedAt: Date.now(),
+  }
 }
 
 /**

@@ -75,8 +75,11 @@ public class SongController {
         }
 
         Song saved = songRepository.save(song);
-        if (isFeatured && request.displayOrder() != null) {
-            repackFeaturedSongs(saved.getId(), request.displayOrder());
+        if (isFeatured) {
+            repackFeaturedSongs(
+                    request.displayOrder() != null && request.displayOrder() < HIDDEN_ORDER ? saved.getId() : null,
+                    request.displayOrder()
+            );
         }
         catalogCacheService.invalidateSongs();
         return saved;
@@ -138,7 +141,7 @@ public class SongController {
 
     @PatchMapping("/api/admin/songs/{id}/featured")
     @Transactional
-    public Song toggleFeatured(@PathVariable Long id, @RequestBody FeaturedToggleRequest request) {
+    public Song toggleFeatured(@PathVariable Long id, @Valid @RequestBody FeaturedToggleRequest request) {
         List<Song> all = songRepository.findAllByOrderByDisplayOrderAscIdAsc();
         Song target = null;
         List<Song> featured = new ArrayList<>();
@@ -154,7 +157,7 @@ public class SongController {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Song not found");
         }
 
-        boolean nextFeatured = request.featured();
+        boolean nextFeatured = Boolean.TRUE.equals(request.featured());
         List<Song> dirty = new ArrayList<>();
 
         if (target.isFeatured() != nextFeatured) {

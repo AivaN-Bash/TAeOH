@@ -45,14 +45,14 @@ public class MerchController {
         item.setEditionLabel(request.editionLabel() != null && !request.editionLabel().isBlank()
                 ? request.editionLabel().trim()
                 : "LIMITED EDITION");
-        if (request.category() != null && !request.category().isBlank()) {
-            item.setCategory(request.category().trim());
-        } else if (item.getCategory() == null || item.getCategory().isBlank()) {
-            item.setCategory("Collectibles");
-        }
+        List<String> cats = normalizeCategories(request.categories(), request.category());
+        List<String> stats = normalizeStatuses(request.statuses(), request.status());
+        item.setCategory(cats.get(0));
+        item.setCategories(cats);
         item.setDescription(request.description().trim());
         item.setPrice(request.price().trim());
-        item.setStatus(request.status().trim());
+        item.setStatus(pickPrimaryStatus(stats));
+        item.setStatuses(stats);
         item.setImageUrl(request.imageUrl().trim());
         item.setGoogleFormUrl(request.googleFormUrl().trim());
         item.setFeatured(isFeatured);
@@ -66,8 +66,11 @@ public class MerchController {
         }
 
         MerchItem saved = merchItemRepository.save(item);
-        if (isFeatured && request.displayOrder() != null) {
-            repackFeaturedMerch(saved.getId(), request.displayOrder());
+        if (isFeatured) {
+            repackFeaturedMerch(
+                    request.displayOrder() != null && request.displayOrder() < HIDDEN_ORDER ? saved.getId() : null,
+                    request.displayOrder()
+            );
         }
         catalogCacheService.invalidateMerch();
         return saved;
@@ -86,14 +89,20 @@ public class MerchController {
         item.setEditionLabel(request.editionLabel() != null && !request.editionLabel().isBlank()
                 ? request.editionLabel().trim()
                 : "LIMITED EDITION");
-        if (request.category() != null && !request.category().isBlank()) {
-            item.setCategory(request.category().trim());
-        } else if (item.getCategory() == null || item.getCategory().isBlank()) {
-            item.setCategory("Collectibles");
-        }
+        List<String> cats = normalizeCategories(
+                request.categories(),
+                request.category() != null && !request.category().isBlank() ? request.category() : item.getCategory()
+        );
+        List<String> stats = normalizeStatuses(
+                request.statuses(),
+                request.status() != null && !request.status().isBlank() ? request.status() : item.getStatus()
+        );
+        item.setCategory(cats.get(0));
+        item.setCategories(cats);
         item.setDescription(request.description().trim());
         item.setPrice(request.price().trim());
-        item.setStatus(request.status().trim());
+        item.setStatus(pickPrimaryStatus(stats));
+        item.setStatuses(stats);
         item.setImageUrl(request.imageUrl().trim());
         item.setGoogleFormUrl(request.googleFormUrl().trim());
         item.setFeatured(nextFeatured);
@@ -125,7 +134,7 @@ public class MerchController {
 
     @PatchMapping("/api/admin/merch/{id}/featured")
     @Transactional
-    public MerchItem toggleFeatured(@PathVariable Long id, @RequestBody FeaturedToggleRequest request) {
+    public MerchItem toggleFeatured(@PathVariable Long id, @Valid @RequestBody FeaturedToggleRequest request) {
         List<MerchItem> all = merchItemRepository.findAllByOrderByDisplayOrderAscIdAsc();
         MerchItem target = null;
         List<MerchItem> featured = new ArrayList<>();
@@ -141,7 +150,7 @@ public class MerchController {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Merch item not found");
         }
 
-        boolean nextFeatured = request.featured();
+        boolean nextFeatured = Boolean.TRUE.equals(request.featured());
         List<MerchItem> dirty = new ArrayList<>();
 
         if (target.isFeatured() != nextFeatured) {
@@ -239,11 +248,24 @@ public class MerchController {
         List<MerchItem> all = merchItemRepository.findAllByOrderByDisplayOrderAscIdAsc();
         List<MerchItem> dirty = new ArrayList<>();
         for (MerchItem item : all) {
-            boolean matchesCategory = item.getCategory() != null
-                    && item.getCategory().trim().equalsIgnoreCase(fromCat);
+            List<String> curCats = (item.getCategories() != null && !item.getCategories().isEmpty())
+                    ? item.getCategories().stream().filter(Objects::nonNull).map(String::trim).filter(s -> !s.isEmpty()).toList()
+                    : List.of(item.getCategory() != null && !item.getCategory().isBlank() ? item.getCategory().trim() : "Collectibles");
+            boolean matchesCategory = (item.getCategory() != null && item.getCategory().trim().equalsIgnoreCase(fromCat))
+                    || curCats.stream().anyMatch(c -> c.equalsIgnoreCase(fromCat));
             boolean matchesId = item.getId() != null && explicitIds.contains(item.getId());
             if (matchesCategory || matchesId) {
-                item.setCategory(toCat);
+                List<String> replaced = new ArrayList<>();
+                for (String c : curCats) {
+                    String nextC = c.equalsIgnoreCase(fromCat) ? toCat : c;
+                    if (replaced.stream().noneMatch(x -> x.equalsIgnoreCase(nextC))) {
+                        replaced.add(nextC);
+                    }
+                    if (replaced.size() >= 3) break;
+                }
+                List<String> finalCats = replaced.isEmpty() ? List.of(toCat) : replaced;
+                item.setCategory(finalCats.get(0));
+                item.setCategories(new ArrayList<>(finalCats));
                 dirty.add(item);
             }
         }
@@ -297,5 +319,49 @@ public class MerchController {
         if (!dirty.isEmpty()) {
             merchItemRepository.saveAll(dirty);
         }
+    }
+
+    private static List<String> normalizeCategories(List<String> rawList, String fallbackSingle) {
+        List<String> source = (rawList != null && !rawList.isEmpty())
+                ? rawList
+                : (fallbackSingle != null && !fallbackSingle.isBlank() ? List.of(fallbackSingle) : List.of("Collectibles"));
+        List<String> clean = new ArrayList<>();
+        for (String item : source) {
+            if (item == null) continue;
+            String s = item.trim();
+            if (s.length() > 60) s = s.substring(0, 60);
+            if (s.isEmpty()) continue;
+            String candidate = s;
+            if (clean.stream().noneMatch(x -> x.equalsIgnoreCase(candidate))) {
+                clean.add(candidate);
+            }
+            if (clean.size() >= 3) break;
+        }
+        return clean.isEmpty() ? new ArrayList<>(List.of("Collectibles")) : clean;
+    }
+
+    private static List<String> normalizeStatuses(List<String> rawList, String fallbackSingle) {
+        java.util.Set<String> valid = java.util.Set.of("AVAILABLE", "PRE_ORDER", "LIMITED", "COMING_SOON", "SOLD_OUT");
+        List<String> source = (rawList != null && !rawList.isEmpty())
+                ? rawList
+                : (fallbackSingle != null && !fallbackSingle.isBlank() ? List.of(fallbackSingle) : List.of("PRE_ORDER"));
+        List<String> clean = new ArrayList<>();
+        for (String item : source) {
+            if (item == null) continue;
+            String s = item.trim();
+            if (!valid.contains(s)) continue;
+            if (!clean.contains(s)) {
+                clean.add(s);
+            }
+            if (clean.size() >= 3) break;
+        }
+        return clean.isEmpty() ? new ArrayList<>(List.of("PRE_ORDER")) : clean;
+    }
+
+    private static String pickPrimaryStatus(List<String> statuses) {
+        for (String p : List.of("SOLD_OUT", "COMING_SOON", "LIMITED", "PRE_ORDER", "AVAILABLE")) {
+            if (statuses.contains(p)) return p;
+        }
+        return statuses.isEmpty() ? "PRE_ORDER" : statuses.get(0);
     }
 }

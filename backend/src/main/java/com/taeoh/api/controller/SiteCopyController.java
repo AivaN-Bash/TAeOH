@@ -1,5 +1,6 @@
 package com.taeoh.api.controller;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.taeoh.api.dto.CatalogDtos;
 import com.taeoh.api.entity.SiteSetting;
 import com.taeoh.api.repository.SiteSettingRepository;
@@ -20,13 +21,16 @@ public class SiteCopyController {
 
     private final SiteSettingRepository siteSettingRepository;
     private final CatalogCacheService catalogCacheService;
+    private final ObjectMapper objectMapper;
 
     public SiteCopyController(
             SiteSettingRepository siteSettingRepository,
-            CatalogCacheService catalogCacheService
+            CatalogCacheService catalogCacheService,
+            ObjectMapper objectMapper
     ) {
         this.siteSettingRepository = siteSettingRepository;
         this.catalogCacheService = catalogCacheService;
+        this.objectMapper = objectMapper;
     }
 
     @GetMapping("/api/site-copy")
@@ -48,12 +52,25 @@ public class SiteCopyController {
             if (CatalogCacheService.NEAREST_UPCOMING_EVENT_ID_KEY.equals(key)) {
                 continue;
             }
-            if (key == null || key.isBlank() || key.length() > 120 || !key.matches("^[a-zA-Z0-9_.-]+$")) {
+            if (key == null
+                    || key.isBlank()
+                    || key.length() > 120
+                    || "__proto__".equals(key)
+                    || "constructor".equals(key)
+                    || "prototype".equals(key)
+                    || !key.matches("^[a-zA-Z0-9_.-]+$")) {
                 throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid setting key");
             }
             int maxLen = key.endsWith("ImageUrl") ? 850_000 : key.endsWith("Json") ? 6_000_000 : 2000;
             if (val == null || val.length() > maxLen) {
                 throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Setting value too long");
+            }
+            if (key.endsWith("Json") && !val.isBlank()) {
+                try {
+                    objectMapper.readTree(val);
+                } catch (Exception ex) {
+                    throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid JSON setting value");
+                }
             }
             if (key.endsWith("ImageUrl") && !val.isBlank() && !CatalogDtos.isSafeImageUri(val)) {
                 throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid or unsafe image URL");

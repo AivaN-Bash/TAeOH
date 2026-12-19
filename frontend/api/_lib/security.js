@@ -136,6 +136,7 @@ export function clearLoginFailures(ip) {
 export async function verifyAdminCredentials(sql, username, password) {
   const defaultUsername = (process.env.ADMIN_USERNAME || 'admin').trim()
   const envPassword = (process.env.ADMIN_PASSWORD || '').trim()
+  const hasRealEnvPassword = Boolean(envPassword && envPassword !== 'change-me-in-env')
 
   const rows = await sql`
     SELECT id, username, password_hash, role
@@ -145,8 +146,8 @@ export async function verifyAdminCredentials(sql, username, password) {
   `
   let admin = rows[0] || null
 
-  // Auto-seed or sync admin password if ADMIN_PASSWORD env is configured (matches DataSeeder.java)
-  if (!admin && username === defaultUsername && envPassword && envPassword !== 'change-me-in-env') {
+  // First-boot auto-seed if admin user doesn't exist yet and ADMIN_PASSWORD is configured
+  if (!admin && username === defaultUsername && hasRealEnvPassword) {
     const newHash = await bcrypt.hash(envPassword, 10)
     const inserted = await sql`
       INSERT INTO public.admin_users (username, password_hash, role, created_at)
@@ -155,22 +156,24 @@ export async function verifyAdminCredentials(sql, username, password) {
       RETURNING id, username, password_hash, role
     `
     admin = inserted[0] || null
-  } else if (
-    admin &&
-    username === defaultUsername &&
-    envPassword &&
-    envPassword !== 'change-me-in-env'
-  ) {
-    const matchesEnv = await bcrypt.compare(envPassword, admin.password_hash)
-    if (!matchesEnv) {
+  }
+
+  // Single BCrypt verification in the common path (constant-time dummy check for unknown usernames)
+  const hashToCheck = admin ? admin.password_hash : DUMMY_BCRYPT_HASH
+  let ok = await bcrypt.compare(password, hashToCheck)
+
+  // If ADMIN_PASSWORD was rotated in env, verify against envPassword and sync DB hash once
+  if (!ok && admin && username === defaultUsername && hasRealEnvPassword) {
+    const a = Buffer.from(password, 'utf8')
+    const b = Buffer.from(envPassword, 'utf8')
+    if (a.length === b.length && crypto.timingSafeEqual(a, b)) {
       const updatedHash = await bcrypt.hash(envPassword, 10)
       await sql`UPDATE public.admin_users SET password_hash = ${updatedHash} WHERE id = ${admin.id}`
       admin.password_hash = updatedHash
+      ok = true
     }
   }
 
-  const hashToCheck = admin ? admin.password_hash : DUMMY_BCRYPT_HASH
-  const ok = await bcrypt.compare(password, hashToCheck)
   if (!admin || !ok) return null
   return admin
 }

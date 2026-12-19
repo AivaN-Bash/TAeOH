@@ -1505,7 +1505,6 @@ const FeaturedDiscShowcase = memo(() => {
   const formattedDuration = /^\d:\d{2}$/.test(rawDuration) ? `0${rawDuration}` : rawDuration
   const scrubberStatic = Boolean(reduceMotion) || total <= 1
   const scrubberPaused = hovered || !started || !onScreen
-  const trackOrdinal = `${String(safeIndex + 1).padStart(2, '0')}/${String(total).padStart(2, '0')}`
 
   return (
     <figure className="ea-book">
@@ -1710,9 +1709,6 @@ const FeaturedDiscShowcase = memo(() => {
               {formattedDuration}
             </span>
           )}
-          <span className="ea-scrubber-index hidden text-[#8d72b5] min-[360px]:inline">
-            {trackOrdinal}
-          </span>
         </m.div>
       </figcaption>
     </figure>
@@ -3949,7 +3945,7 @@ const HERO_CSS = `
   .ea-book-row { gap: calc(7 * var(--ea-u)); }
   .ea-book-label { font-size: max(12px, 13.5 * var(--ea-u)); }
   .ea-book-topics { font-size: max(11px, 12.5 * var(--ea-u)); }
-  .ea-scrubber-time, .ea-scrubber-index { font-size: max(9px, 9.5 * var(--ea-u)); }
+  .ea-scrubber-time { font-size: max(9px, 9.5 * var(--ea-u)); }
 }
 
 .ea-link { position: relative; }
@@ -3994,8 +3990,7 @@ const HERO_CSS = `
   height: 2.5px;
   border-radius: 999px;
 }
-.ea-scrubber-time,
-.ea-scrubber-index {
+.ea-scrubber-time {
   flex-shrink: 0;
   font-family: var(--font-ea-mono);
   font-size: 10px;

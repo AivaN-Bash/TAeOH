@@ -8,6 +8,7 @@ import {
   mapSong,
   mapUpcomingEvent,
   withDbRetry,
+  withSchemaRecovery,
 } from './_lib/db.js'
 import {
   checkLoginRateLimit,
@@ -79,6 +80,25 @@ function yearFromDate(normDate) {
   return Number.isInteger(y) && y >= 2000 && y <= 2100 ? y : null
 }
 
+async function batchUpdateDisplayOrder(sql, tableName, ids, orders) {
+  if (ids.length === 0) return
+  if (tableName === 'songs') {
+    await sql`
+      UPDATE public.songs AS t
+      SET display_order = v.ord, updated_at = NOW()
+      FROM unnest(${ids}::bigint[], ${orders}::integer[]) AS v(id, ord)
+      WHERE t.id = v.id
+    `
+  } else {
+    await sql`
+      UPDATE public.merch_items AS t
+      SET display_order = v.ord, updated_at = NOW()
+      FROM unnest(${ids}::bigint[], ${orders}::integer[]) AS v(id, ord)
+      WHERE t.id = v.id
+    `
+  }
+}
+
 async function repackFeaturedTable(sql, tableName, pinnedId, requestedPos) {
   const rows =
     tableName === 'songs'
@@ -100,16 +120,43 @@ async function repackFeaturedTable(sql, tableName, pinnedId, requestedPos) {
     featured.splice(idx, 0, pinned)
   }
 
+  const dirtyIds = []
+  const dirtyOrders = []
   for (let i = 0; i < featured.length; i++) {
     const expected = i + 1
     if (Number(featured[i].display_order) !== expected) {
-      if (tableName === 'songs') {
-        await sql`UPDATE public.songs SET display_order = ${expected}, updated_at = NOW() WHERE id = ${featured[i].id}`
-      } else {
-        await sql`UPDATE public.merch_items SET display_order = ${expected}, updated_at = NOW() WHERE id = ${featured[i].id}`
-      }
+      dirtyIds.push(Number(featured[i].id))
+      dirtyOrders.push(expected)
     }
   }
+  await batchUpdateDisplayOrder(sql, tableName, dirtyIds, dirtyOrders)
+}
+
+async function swapFeaturedOrder(sql, tableName, id, reqOrder) {
+  const featured =
+    tableName === 'songs'
+      ? await sql`SELECT id, display_order FROM public.songs WHERE featured = TRUE ORDER BY display_order ASC, id ASC`
+      : await sql`SELECT id, display_order FROM public.merch_items WHERE featured = TRUE ORDER BY display_order ASC, id ASC`
+
+  const oldIdx = featured.findIndex(r => Number(r.id) === id)
+  if (oldIdx < 0 || featured.length <= 1) return
+
+  const nextOrders = featured.map((_, i) => i + 1)
+  const newIdx = Math.max(0, Math.min(featured.length - 1, reqOrder - 1))
+  if (newIdx !== oldIdx) {
+    nextOrders[oldIdx] = newIdx + 1
+    nextOrders[newIdx] = oldIdx + 1
+  }
+
+  const dirtyIds = []
+  const dirtyOrders = []
+  for (let i = 0; i < featured.length; i++) {
+    if (Number(featured[i].display_order) !== nextOrders[i]) {
+      dirtyIds.push(Number(featured[i].id))
+      dirtyOrders.push(nextOrders[i])
+    }
+  }
+  await batchUpdateDisplayOrder(sql, tableName, dirtyIds, dirtyOrders)
 }
 
 export default async function handler(req, res) {
@@ -122,18 +169,28 @@ export default async function handler(req, res) {
   const { pathname, searchParams, cleanPathAndQuery } = resolveRequestPathAndQuery(req)
   const method = (req.method || 'GET').toUpperCase()
 
-  // Health endpoint wakes Neon immediately when Admin Studio opens (0ms cold wait on Save!)
+  // Health endpoint wakes Neon immediately when Admin Studio opens and honestly reports DB status
   if (pathname === '/api/health' && method === 'GET') {
     if (hasDatabaseConfig()) {
       const sql = getSql()
-      await withDbRetry(() => sql`SELECT 1`).catch(() => {})
       res.setHeader('Cache-Control', 'no-store')
       res.setHeader('X-TAeOH-Engine', 'vercel-sin1-neon')
-      return res.status(200).json({
-        status: 'UP',
-        engine: 'vercel-sin1-neon',
-        region: process.env.VERCEL_REGION || 'sin1',
-      })
+      try {
+        await withDbRetry(() => sql`SELECT 1`)
+        return res.status(200).json({
+          status: 'UP',
+          db: 'up',
+          engine: 'vercel-sin1-neon',
+          region: process.env.VERCEL_REGION || 'sin1',
+        })
+      } catch {
+        return res.status(503).json({
+          status: 'DEGRADED',
+          db: 'down',
+          engine: 'vercel-sin1-neon',
+          region: process.env.VERCEL_REGION || 'sin1',
+        })
+      }
     }
     return proxyToRenderFallback(req, res, cleanPathAndQuery)
   }
@@ -185,7 +242,7 @@ export default async function handler(req, res) {
     if (pathname === '/api/songs' && method === 'GET') {
       const q = (searchParams.get('q') || '').trim()
       const cat = (searchParams.get('category') || '').trim().toLowerCase()
-      const rows = await withDbRetry(() => {
+      const rows = await withSchemaRecovery(sql, () => {
         if (q) {
           const pattern = `%${escapeLike(q)}%`
           return sql`
@@ -206,7 +263,8 @@ export default async function handler(req, res) {
 
     // 3. PUBLIC MERCH LIST
     if (pathname === '/api/merch' && method === 'GET') {
-      const rows = await withDbRetry(
+      const rows = await withSchemaRecovery(
+        sql,
         () => sql`SELECT * FROM public.merch_items ORDER BY display_order ASC, id ASC`
       )
       res.setHeader('Cache-Control', isCacheBust ? 'no-store' : PUBLIC_READ_CACHE_CONTROL)
@@ -215,14 +273,14 @@ export default async function handler(req, res) {
 
     // 4. PUBLIC UPCOMING EVENTS LIST
     if (pathname === '/api/upcoming-events' && method === 'GET') {
-      const events = await withDbRetry(() => loadActiveUpcomingEvents(sql))
+      const events = await withSchemaRecovery(sql, () => loadActiveUpcomingEvents(sql))
       res.setHeader('Cache-Control', isCacheBust ? 'no-store' : PUBLIC_READ_CACHE_CONTROL)
       return res.status(200).json(events)
     }
 
     // 5. PUBLIC SITE COPY
     if (pathname === '/api/site-copy' && method === 'GET') {
-      const [settingRows, upcomingEvents] = await withDbRetry(() =>
+      const [settingRows, upcomingEvents] = await withSchemaRecovery(sql, () =>
         Promise.all([
           sql`SELECT setting_key, setting_value FROM public.site_settings`,
           loadActiveUpcomingEvents(sql),
@@ -289,8 +347,13 @@ export default async function handler(req, res) {
           RETURNING *
         `
         const saved = inserted[0]
-        if (isFeatured && Number.isInteger(b.displayOrder)) {
-          await repackFeaturedTable(sql, 'songs', saved.id, b.displayOrder)
+        if (isFeatured) {
+          await repackFeaturedTable(
+            sql,
+            'songs',
+            Number.isInteger(b.displayOrder) && b.displayOrder < HIDDEN_ORDER ? saved.id : null,
+            b.displayOrder
+          )
           const refreshed = await sql`SELECT * FROM public.songs WHERE id = ${saved.id}`
           return res.status(201).json(mapSong(refreshed[0] || saved))
         }
@@ -368,7 +431,10 @@ export default async function handler(req, res) {
 
         if (subAction === 'featured' && method === 'PATCH') {
           const b = parseJsonBody(req)
-          const nextFeatured = Boolean(b?.featured)
+          if (!b || typeof b.featured !== 'boolean') {
+            return res.status(400).json({ error: 'featured boolean is required' })
+          }
+          const nextFeatured = b.featured
           const existing = await sql`SELECT * FROM public.songs WHERE id = ${id}`
           if (existing.length === 0) return res.status(404).json({ error: 'Song not found' })
           if (nextFeatured) {
@@ -388,18 +454,10 @@ export default async function handler(req, res) {
           if (!Number.isInteger(reqOrder) || reqOrder < 1 || reqOrder > 9999) {
             return res.status(400).json({ error: 'Invalid displayOrder' })
           }
-          const featured = await sql`SELECT * FROM public.songs WHERE featured = TRUE ORDER BY display_order ASC, id ASC`
-          const oldIdx = featured.findIndex(r => Number(r.id) === id)
-          if (oldIdx >= 0 && featured.length > 1) {
-            const newIdx = Math.max(0, Math.min(featured.length - 1, reqOrder - 1))
-            if (newIdx !== oldIdx) {
-              const targetAtNew = featured[newIdx]
-              await sql`UPDATE public.songs SET display_order = ${newIdx + 1}, updated_at = NOW() WHERE id = ${id}`
-              await sql`UPDATE public.songs SET display_order = ${oldIdx + 1}, updated_at = NOW() WHERE id = ${targetAtNew.id}`
-            }
-          }
+          const exists = await sql`SELECT id FROM public.songs WHERE id = ${id}`
+          if (exists.length === 0) return res.status(404).json({ error: 'Song not found' })
+          await swapFeaturedOrder(sql, 'songs', id, reqOrder)
           const refreshed = await sql`SELECT * FROM public.songs WHERE id = ${id}`
-          if (refreshed.length === 0) return res.status(404).json({ error: 'Song not found' })
           return res.status(200).json(mapSong(refreshed[0]))
         }
 
@@ -492,8 +550,13 @@ export default async function handler(req, res) {
           RETURNING *
         `
         const saved = inserted[0]
-        if (isFeatured && Number.isInteger(b.displayOrder)) {
-          await repackFeaturedTable(sql, 'merch_items', saved.id, b.displayOrder)
+        if (isFeatured) {
+          await repackFeaturedTable(
+            sql,
+            'merch_items',
+            Number.isInteger(b.displayOrder) && b.displayOrder < HIDDEN_ORDER ? saved.id : null,
+            b.displayOrder
+          )
           const refreshed = await sql`SELECT * FROM public.merch_items WHERE id = ${saved.id}`
           return res.status(201).json(mapMerch(refreshed[0] || saved))
         }
@@ -568,7 +631,10 @@ export default async function handler(req, res) {
 
         if (subAction === 'featured' && method === 'PATCH') {
           const b = parseJsonBody(req)
-          const nextFeatured = Boolean(b?.featured)
+          if (!b || typeof b.featured !== 'boolean') {
+            return res.status(400).json({ error: 'featured boolean is required' })
+          }
+          const nextFeatured = b.featured
           const existing = await sql`SELECT * FROM public.merch_items WHERE id = ${id}`
           if (existing.length === 0) return res.status(404).json({ error: 'Merch item not found' })
           if (nextFeatured) {
@@ -588,18 +654,10 @@ export default async function handler(req, res) {
           if (!Number.isInteger(reqOrder) || reqOrder < 1 || reqOrder > 9999) {
             return res.status(400).json({ error: 'Invalid displayOrder' })
           }
-          const featured = await sql`SELECT * FROM public.merch_items WHERE featured = TRUE ORDER BY display_order ASC, id ASC`
-          const oldIdx = featured.findIndex(r => Number(r.id) === id)
-          if (oldIdx >= 0 && featured.length > 1) {
-            const newIdx = Math.max(0, Math.min(featured.length - 1, reqOrder - 1))
-            if (newIdx !== oldIdx) {
-              const targetAtNew = featured[newIdx]
-              await sql`UPDATE public.merch_items SET display_order = ${newIdx + 1}, updated_at = NOW() WHERE id = ${id}`
-              await sql`UPDATE public.merch_items SET display_order = ${oldIdx + 1}, updated_at = NOW() WHERE id = ${targetAtNew.id}`
-            }
-          }
+          const exists = await sql`SELECT id FROM public.merch_items WHERE id = ${id}`
+          if (exists.length === 0) return res.status(404).json({ error: 'Merch item not found' })
+          await swapFeaturedOrder(sql, 'merch_items', id, reqOrder)
           const refreshed = await sql`SELECT * FROM public.merch_items WHERE id = ${id}`
-          if (refreshed.length === 0) return res.status(404).json({ error: 'Merch item not found' })
           return res.status(200).json(mapMerch(refreshed[0]))
         }
 
@@ -678,7 +736,8 @@ export default async function handler(req, res) {
         }
 
         if (method === 'DELETE') {
-          await sql`DELETE FROM public.upcoming_events WHERE id = ${id}`
+          const deleted = await sql`DELETE FROM public.upcoming_events WHERE id = ${id} RETURNING id`
+          if (deleted.length === 0) return res.status(404).json({ error: 'Upcoming event not found' })
           await sql`
             INSERT INTO public.site_settings (setting_key, setting_value, updated_at)
             VALUES ('upcomingEventsTableSeeded', 'true', NOW())
@@ -688,7 +747,7 @@ export default async function handler(req, res) {
         }
       }
 
-      // 10. ADMIN SITE COPY UPSERT
+      // 10. ADMIN SITE COPY UPSERT (validate all first, then single atomic batched SQL upsert)
       if (pathname === '/api/admin/site-copy' && method === 'PUT') {
         const updates = parseJsonBody(req)
         if (!updates || typeof updates !== 'object' || Array.isArray(updates)) {
@@ -699,6 +758,8 @@ export default async function handler(req, res) {
           return res.status(400).json({ error: 'Invalid site copy payload' })
         }
 
+        const keys = []
+        const vals = []
         const response = {}
         for (const [key, val] of entries) {
           if (key === 'nearestUpcomingEventId') continue
@@ -730,13 +791,19 @@ export default async function handler(req, res) {
             return res.status(400).json({ error: 'Invalid or unsafe image URL' })
           }
 
+          keys.push(key)
+          vals.push(val)
+          response[key] = val
+        }
+
+        if (keys.length > 0) {
           await sql`
             INSERT INTO public.site_settings (setting_key, setting_value, updated_at)
-            VALUES (${key}, ${val}, NOW())
+            SELECT k, v, NOW()
+            FROM unnest(${keys}::varchar[], ${vals}::text[]) AS t(k, v)
             ON CONFLICT (setting_key)
             DO UPDATE SET setting_value = EXCLUDED.setting_value, updated_at = NOW()
           `
-          response[key] = val
         }
 
         if ('upcomingEventsJson' in response) {
@@ -783,6 +850,20 @@ function validateSongBody(b) {
   }
   if (!Array.isArray(b.categories) || b.categories.length === 0 || b.categories.length > 10) {
     return 'At least one song category is required'
+  }
+  const cleanCats = b.categories.map(c => (typeof c === 'string' ? c.trim() : '')).filter(Boolean)
+  if (cleanCats.length === 0 || cleanCats.some(c => c.length > 40)) {
+    return 'Each song category must be a non-empty label (max 40 chars)'
+  }
+  if (b.releaseYear !== undefined && b.releaseYear !== null) {
+    if (!Number.isInteger(b.releaseYear) || b.releaseYear < 2000 || b.releaseYear > 2100) {
+      return 'releaseYear must be an integer between 2000 and 2100'
+    }
+  }
+  if (b.displayOrder !== undefined && b.displayOrder !== null) {
+    if (!Number.isInteger(b.displayOrder) || b.displayOrder < 1 || b.displayOrder > 9999) {
+      return 'displayOrder must be an integer between 1 and 9999'
+    }
   }
   if (b.releaseDate && !/^(?:\d{4}-\d{2}-\d{2})?$/.test(String(b.releaseDate).trim())) {
     return 'releaseDate must be YYYY-MM-DD'
@@ -837,15 +918,23 @@ function validateMerchBody(b) {
   if (!b.price || typeof b.price !== 'string' || !b.price.trim() || b.price.length > 60) {
     return 'Price is required'
   }
-  const statuses = normalizeMerchStatuses(b.statuses, b.status)
-  if (statuses.length === 0) {
-    return 'At least 1 valid merch status is required'
-  }
-  if (Array.isArray(b.statuses) && b.statuses.length > 3) {
-    return 'Maximum of 3 statuses allowed per item'
+  if (Array.isArray(b.statuses)) {
+    if (b.statuses.length === 0 || b.statuses.length > 3) {
+      return 'Select between 1 and 3 valid merch statuses'
+    }
+    if (b.statuses.some(s => !VALID_MERCH_STATUS.has(String(s || '').trim()))) {
+      return 'Invalid merch status value'
+    }
+  } else if (!b.status || !VALID_MERCH_STATUS.has(String(b.status).trim())) {
+    return 'Valid merch status is required'
   }
   if (Array.isArray(b.categories) && b.categories.length > 3) {
     return 'Maximum of 3 merch types allowed per item'
+  }
+  if (b.displayOrder !== undefined && b.displayOrder !== null) {
+    if (!Number.isInteger(b.displayOrder) || b.displayOrder < 1 || b.displayOrder > 9999) {
+      return 'displayOrder must be an integer between 1 and 9999'
+    }
   }
   if (!isSafeImageUri(b.imageUrl)) {
     return 'imageUrl must be a safe /path, http(s) URL, or data:image base64 URI'

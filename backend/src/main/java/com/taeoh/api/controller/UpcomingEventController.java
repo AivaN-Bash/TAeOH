@@ -1,7 +1,9 @@
 package com.taeoh.api.controller;
 
 import com.taeoh.api.dto.CatalogDtos.UpcomingEventRequest;
+import com.taeoh.api.entity.SiteSetting;
 import com.taeoh.api.entity.UpcomingEventItem;
+import com.taeoh.api.repository.SiteSettingRepository;
 import com.taeoh.api.repository.UpcomingEventRepository;
 import com.taeoh.api.service.CatalogCacheService;
 import jakarta.validation.Valid;
@@ -18,13 +20,16 @@ public class UpcomingEventController {
     private static final int MAX_UPCOMING_EVENTS = 30;
 
     private final UpcomingEventRepository upcomingEventRepository;
+    private final SiteSettingRepository siteSettingRepository;
     private final CatalogCacheService catalogCacheService;
 
     public UpcomingEventController(
             UpcomingEventRepository upcomingEventRepository,
+            SiteSettingRepository siteSettingRepository,
             CatalogCacheService catalogCacheService
     ) {
         this.upcomingEventRepository = upcomingEventRepository;
+        this.siteSettingRepository = siteSettingRepository;
         this.catalogCacheService = catalogCacheService;
     }
 
@@ -46,6 +51,7 @@ public class UpcomingEventController {
         UpcomingEventItem item = new UpcomingEventItem();
         applyRequest(item, request);
         UpcomingEventItem saved = upcomingEventRepository.save(item);
+        markUpcomingTableSeeded();
         catalogCacheService.invalidateUpcomingEvents();
         return saved;
     }
@@ -60,6 +66,7 @@ public class UpcomingEventController {
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Upcoming event not found"));
         applyRequest(item, request);
         UpcomingEventItem saved = upcomingEventRepository.save(item);
+        markUpcomingTableSeeded();
         catalogCacheService.invalidateUpcomingEvents();
         return saved;
     }
@@ -71,7 +78,16 @@ public class UpcomingEventController {
         UpcomingEventItem existing = upcomingEventRepository.findById(id)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Upcoming event not found"));
         upcomingEventRepository.delete(existing);
+        markUpcomingTableSeeded();
         catalogCacheService.invalidateUpcomingEvents();
+    }
+
+    private void markUpcomingTableSeeded() {
+        SiteSetting flag = siteSettingRepository.findById("upcomingEventsTableSeeded")
+                .orElseGet(() -> new SiteSetting("upcomingEventsTableSeeded", "true"));
+        flag.setValue("true");
+        siteSettingRepository.save(flag);
+        catalogCacheService.invalidateSiteSettings();
     }
 
     private static void applyRequest(UpcomingEventItem item, UpcomingEventRequest request) {

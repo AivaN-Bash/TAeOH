@@ -40,7 +40,9 @@ public class CatalogDtos {
             if (Character.isWhitespace(trimmed.charAt(i))) return false;
         }
         String lower = trimmed.toLowerCase(Locale.ROOT);
-        return lower.startsWith("/") || lower.startsWith("https://") || lower.startsWith("http://");
+        return (lower.startsWith("/") && !lower.startsWith("//"))
+                || lower.startsWith("https://")
+                || lower.startsWith("http://");
     }
 
     public record SongRequest(
@@ -66,16 +68,21 @@ public class CatalogDtos {
 
     public record MerchRequest(
             @NotBlank @Size(max = 200) String name,
-            @Size(max = 80) String editionLabel,
+            @Size(max = 120) String editionLabel,
             @Size(max = 60) String category,
+            @Size(max = 3) List<@NotBlank @Size(max = 60) String> categories,
             @NotBlank @Size(max = 2000) String description,
             @NotBlank @Size(max = 60) String price,
-            @NotBlank
             @Pattern(
                     regexp = "^(AVAILABLE|PRE_ORDER|LIMITED|COMING_SOON|SOLD_OUT)$",
                     message = "must be AVAILABLE, PRE_ORDER, LIMITED, COMING_SOON, or SOLD_OUT"
             )
             String status,
+            @Size(max = 3)
+            List<@NotBlank @Pattern(
+                    regexp = "^(AVAILABLE|PRE_ORDER|LIMITED|COMING_SOON|SOLD_OUT)$",
+                    message = "must be AVAILABLE, PRE_ORDER, LIMITED, COMING_SOON, or SOLD_OUT"
+            ) String> statuses,
             @NotBlank @Size(max = 850_000) String imageUrl,
             @NotBlank
             @Size(max = 1000)
@@ -88,9 +95,16 @@ public class CatalogDtos {
         public boolean isImageUrlSafe() {
             return isSafeImageUri(imageUrl);
         }
+
+        @AssertTrue(message = "at least one valid merch status is required")
+        public boolean hasValidStatus() {
+            boolean hasList = statuses != null && !statuses.isEmpty();
+            boolean hasSingle = status != null && !status.isBlank();
+            return hasList || hasSingle;
+        }
     }
 
-    public record FeaturedToggleRequest(boolean featured) {}
+    public record FeaturedToggleRequest(@NotNull Boolean featured) {}
 
     public record OrderRequest(@NotNull @Min(1) @Max(9999) Integer displayOrder) {}
 
@@ -113,7 +127,7 @@ public class CatalogDtos {
             @Size(max = 80) String ctaLabel,
             @NotBlank
             @Size(max = 1000)
-            @Pattern(regexp = "^\\s*(?:https?://[^\\s]+|/[^\\s]*)\\s*$", message = "must be a valid http(s) URL or /path")
+            @Pattern(regexp = "^\\s*(?:https?://[^\\s]+|/(?:[^/\\s][^\\s]*)?)\\s*$", message = "must be a valid http(s) URL or /path")
             String ctaUrl
     ) {
         @AssertTrue(message = "imageUrl must be a safe /path, http(s) URL, or data:image base64 URI")

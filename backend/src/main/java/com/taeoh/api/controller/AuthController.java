@@ -85,9 +85,13 @@ public class AuthController {
     }
 
     private static String extractClientIp(HttpServletRequest req) {
+        String realIp = req.getHeader("X-Real-IP");
+        if (realIp != null && !realIp.isBlank()) {
+            int comma = realIp.indexOf(',');
+            return (comma > 0 ? realIp.substring(0, comma) : realIp).trim();
+        }
         String xff = req.getHeader("X-Forwarded-For");
         if (xff != null && !xff.isBlank()) {
-            // Take the first public hop reported by reverse proxy
             int comma = xff.indexOf(',');
             return (comma > 0 ? xff.substring(0, comma) : xff).trim();
         }

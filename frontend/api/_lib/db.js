@@ -108,6 +108,23 @@ export async function withDbRetry(fn, retries = 1) {
 }
 
 /**
+ * Runs a DB query with transient retry and automatic one-time schema migration if a table/column
+ * is missing on a freshly provisioned database (42P01 / 42703).
+ */
+export async function withSchemaRecovery(sql, fn) {
+  try {
+    return await withDbRetry(fn)
+  } catch (err) {
+    const code = String(err?.code || '')
+    if (code === '42P01' || code === '42703') {
+      await ensureSchema(sql)
+      return await fn()
+    }
+    throw err
+  }
+}
+
+/**
  * Idempotent one-time schema check per warm serverless container.
  * Fast-paths in 1 lightweight query (~30ms) when schema is already migrated,
  * and never drops or overwrites existing rows.
@@ -121,17 +138,35 @@ export async function ensureSchema(sql) {
       const check = await sql`
         SELECT
           to_regclass('public.upcoming_events') IS NOT NULL AS has_upcoming,
+          to_regclass('public.site_settings') IS NOT NULL AS has_settings,
           EXISTS (
             SELECT 1 FROM information_schema.columns
             WHERE table_schema = 'public' AND table_name = 'merch_items' AND column_name = 'statuses'
           ) AS has_merch_statuses,
           EXISTS (
             SELECT 1 FROM information_schema.columns
+            WHERE table_schema = 'public' AND table_name = 'merch_items' AND column_name = 'categories'
+          ) AS has_merch_categories,
+          EXISTS (
+            SELECT 1 FROM information_schema.columns
             WHERE table_schema = 'public' AND table_name = 'songs' AND column_name = 'release_date'
-          ) AS has_song_release_date
+          ) AS has_song_release_date,
+          NOT EXISTS (
+            SELECT 1 FROM pg_constraint
+            WHERE conname = 'merch_items_status_check'
+              AND conrelid = to_regclass('public.merch_items')
+              AND pg_get_constraintdef(oid) NOT LIKE '%SOLD_OUT%'
+          ) AS has_sold_out_check
       `
       const row = check[0]
-      if (row?.has_upcoming && row?.has_merch_statuses && row?.has_song_release_date) {
+      if (
+        row?.has_upcoming &&
+        row?.has_settings &&
+        row?.has_merch_statuses &&
+        row?.has_merch_categories &&
+        row?.has_song_release_date &&
+        row?.has_sold_out_check
+      ) {
         return
       }
       await sql`
@@ -186,6 +221,12 @@ export async function ensureSchema(sql) {
       await sql`ALTER TABLE IF EXISTS public.merch_items ADD COLUMN IF NOT EXISTS statuses TEXT[]`
       await sql`ALTER TABLE IF EXISTS public.merch_items ADD COLUMN IF NOT EXISTS featured BOOLEAN NOT NULL DEFAULT TRUE`
       await sql`ALTER TABLE IF EXISTS public.merch_items ADD COLUMN IF NOT EXISTS display_order INTEGER NOT NULL DEFAULT 0`
+      await sql`ALTER TABLE IF EXISTS public.merch_items DROP CONSTRAINT IF EXISTS merch_items_status_check`
+      await sql`
+        ALTER TABLE IF EXISTS public.merch_items
+        ADD CONSTRAINT merch_items_status_check
+        CHECK (status IN ('AVAILABLE', 'PRE_ORDER', 'LIMITED', 'COMING_SOON', 'SOLD_OUT'))
+      `
 
       await sql`
         CREATE TABLE IF NOT EXISTS public.site_settings (

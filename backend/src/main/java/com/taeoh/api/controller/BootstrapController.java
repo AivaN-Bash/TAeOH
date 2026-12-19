@@ -41,7 +41,11 @@ public class BootstrapController {
     public ResponseEntity<BootstrapResponse> getBootstrap(
             @RequestHeader(value = "If-None-Match", required = false) String ifNoneMatch
     ) {
+        List<UpcomingEventItem> upcomingEvents = catalogCacheService.getUpcomingEvents();
         Map<String, String> siteCopy = catalogCacheService.getSiteCopyWithComputed();
+        if (!upcomingEvents.isEmpty() || "true".equals(siteCopy.get("upcomingEventsTableSeeded"))) {
+            siteCopy.remove(CatalogCacheService.UPCOMING_EVENTS_KEY);
+        }
         String nearestId = siteCopy.getOrDefault(CatalogCacheService.NEAREST_UPCOMING_EVENT_ID_KEY, "none");
         String token = "r" + catalogCacheService.getRevision() + "-" + nearestId;
         String etag = "W/\"" + token + "\"";
@@ -56,7 +60,7 @@ public class BootstrapController {
         BootstrapResponse payload = new BootstrapResponse(
                 catalogCacheService.getSongs(),
                 catalogCacheService.getMerch(),
-                catalogCacheService.getUpcomingEvents(),
+                upcomingEvents,
                 siteCopy,
                 System.currentTimeMillis()
         );
