@@ -2,6 +2,34 @@ import { lazy, type ComponentType } from 'react'
 
 const RELOAD_STORAGE_KEY = 'taeoh_deploy_reload_ts'
 const RELOAD_COOLDOWN_MS = 15_000
+const CACHE_BUST_PARAM = '__taeoh_v'
+
+/**
+ * Strips the transient cache-bust query parameter after a deployment recovery reload
+ * so the address bar stays clean.
+ */
+export function clearBootReloadParam(): void {
+  if (typeof window === 'undefined') return
+  try {
+    const url = new URL(window.location.href)
+    if (!url.searchParams.has(CACHE_BUST_PARAM)) return
+    url.searchParams.delete(CACHE_BUST_PARAM)
+    const clean = `${url.pathname}${url.search}${url.hash}` || '/'
+    window.history.replaceState(window.history.state, '', clean)
+  } catch {
+    // Ignore history API restrictions
+  }
+}
+
+function buildFreshNavigationUrl(): string {
+  try {
+    const url = new URL(window.location.href)
+    url.searchParams.set(CACHE_BUST_PARAM, String(Date.now()))
+    return url.toString()
+  } catch {
+    return `${window.location.pathname}?${CACHE_BUST_PARAM}=${Date.now()}`
+  }
+}
 
 export function isChunkLoadError(error: unknown): boolean {
   if (!error) return false
@@ -17,7 +45,7 @@ export function isChunkLoadError(error: unknown): boolean {
 }
 
 /**
- * Performs a single guarded reload when a fresh deployment replaces hashed /assets/* chunks.
+ * Performs a single guarded cache-busting reload when a fresh deployment replaces hashed /assets/* chunks.
  * Uses a 15-second sessionStorage cooldown so offline users never enter a reload loop.
  */
 export function triggerSafeChunkReload(): boolean {
@@ -31,9 +59,11 @@ export function triggerSafeChunkReload(): boolean {
     }
     window.sessionStorage.setItem(RELOAD_STORAGE_KEY, String(now))
   } catch {
-    // sessionStorage blocked (e.g. private browsing) — allow one reload via location hash guard
+    if (window.location.search.includes(`${CACHE_BUST_PARAM}=`)) {
+      return false
+    }
   }
-  window.location.reload()
+  window.location.replace(buildFreshNavigationUrl())
   return true
 }
 

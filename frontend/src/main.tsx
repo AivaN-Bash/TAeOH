@@ -3,8 +3,10 @@ import { createRoot } from 'react-dom/client'
 import './index.css'
 import App from './App'
 import { ErrorBoundary } from '@/components/ErrorBoundary'
-import { installChunkRecoveryListeners } from '@/lib/chunkRecovery'
+import { clearBootReloadParam, installChunkRecoveryListeners } from '@/lib/chunkRecovery'
 
+;(window as Window & { __TAEOH_MOUNTED__?: boolean }).__TAEOH_MOUNTED__ = true
+clearBootReloadParam()
 installChunkRecoveryListeners()
 
 createRoot(document.getElementById('root')!).render(
