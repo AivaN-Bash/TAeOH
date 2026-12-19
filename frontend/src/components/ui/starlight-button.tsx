@@ -12,7 +12,7 @@ type StarlightButtonProps =
 
 const STARLIGHT_CLASSES = cn(
   'group relative inline-flex h-12 cursor-pointer items-center justify-center gap-2.5 rounded-full px-7 text-[13px] font-semibold tracking-[0.04em] text-white transition duration-200 hover:brightness-110 active:scale-[0.98]',
-  '[background-clip:padding-box,border-box,border-box] [background-origin:border-box] [border:2px_solid_transparent]',
+  '[-webkit-background-clip:padding-box,border-box,border-box] [background-clip:padding-box,border-box,border-box] [-webkit-background-origin:border-box] [background-origin:border-box] [border:2px_solid_transparent]',
   // Static Apple-Purple / Indigo / Lilac / Rose prism border (button stays completely stationary)
   'bg-[linear-gradient(#1d1d1f,#1d1d1f),linear-gradient(#1d1d1f_55%,rgba(29,29,31,0.5)_85%,rgba(29,29,31,0)),linear-gradient(90deg,#a288c7,#9da8e8,#d4c4ec,#e5b8dc,#a288c7)]',
   // Soft static underglow (zero animation or blur repaint)

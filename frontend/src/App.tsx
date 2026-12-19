@@ -424,7 +424,11 @@ export function App() {
       window.history.pushState({}, '', targetPath)
     }
     setPage(next)
-    window.scrollTo({ top: 0, behavior: 'smooth' })
+    try {
+      window.scrollTo({ top: 0, behavior: 'smooth' })
+    } catch {
+      window.scrollTo(0, 0)
+    }
   }, [])
 
   useEffect(() => {
@@ -586,15 +590,24 @@ export function App() {
     }))
   }, [homeSongs, songs])
 
-  // Pause all infinite CSS animations site-wide when the browser tab is hidden
+  // Pause all infinite CSS animations site-wide when the browser tab is hidden,
+  // and always resync on BFCache pageshow restores (Safari, Firefox, Zen, Vivaldi, Chrome)
   useEffect(() => {
     const syncTabVisibility = () => {
       document.documentElement.classList.toggle('is-tab-hidden', document.hidden)
     }
+    const onPageShow = (ev: PageTransitionEvent) => {
+      if (ev.persisted) {
+        document.documentElement.classList.remove('ea-booting')
+      }
+      syncTabVisibility()
+    }
     syncTabVisibility()
     document.addEventListener('visibilitychange', syncTabVisibility)
+    window.addEventListener('pageshow', onPageShow)
     return () => {
       document.removeEventListener('visibilitychange', syncTabVisibility)
+      window.removeEventListener('pageshow', onPageShow)
       document.documentElement.classList.remove('is-tab-hidden')
     }
   }, [])

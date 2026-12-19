@@ -40,6 +40,7 @@ html {
   -moz-osx-font-smoothing: grayscale;
   text-rendering: optimizeLegibility;
   -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
   overflow-x: clip;
   overscroll-behavior-x: none;
   touch-action: pan-y;
@@ -54,17 +55,13 @@ body {
   -webkit-tap-highlight-color: transparent;
 }
 
-/* Skip layout/paint for off-screen heavy sections until near viewport */
-#upcoming-events {
-  content-visibility: auto;
-  contain-intrinsic-size: auto 620px;
-}
-
-#songs,
-#merch,
-#schedule {
-  content-visibility: auto;
-  contain-intrinsic-size: auto 760px;
+/* Prevent Mobile Safari from auto-zooming on input focus while keeping desktop typography untouched */
+@media (hover: none) and (pointer: coarse) {
+  input:not([type='range']):not([type='checkbox']):not([type='radio']),
+  textarea,
+  select {
+    font-size: max(16px, 1em);
+  }
 }
 
 /* Keep horizontal snap carousels buttery smooth on mobile */
@@ -90,9 +87,15 @@ a {
   cursor: pointer;
   touch-action: none;
 }
+.apple-slider::-webkit-slider-runnable-track {
+  height: 6px;
+  border-radius: 9999px;
+  background: #e4dfee;
+}
 .apple-slider::-webkit-slider-thumb {
   -webkit-appearance: none;
   appearance: none;
+  margin-top: -8px;
   width: 22px;
   height: 22px;
   border-radius: 9999px;
@@ -170,10 +173,10 @@ a {
     #c94b8c 100%
   );
   background-size: 200% 100%;
+  color: #7848e8;
   -webkit-background-clip: text;
   background-clip: text;
-  color: transparent;
-  contain: paint;
+  -webkit-text-fill-color: transparent;
   animation: script-prism-flow 6.5s linear infinite;
 }
 
@@ -192,7 +195,6 @@ a {
   -webkit-background-clip: text;
   background-clip: text;
   -webkit-text-fill-color: transparent;
-  contain: paint;
   animation: script-prism-flow 6.5s linear infinite;
 }
 
@@ -238,7 +240,9 @@ a {
   .p5-prism-tile {
     position: relative;
     overflow: hidden;
+    overflow: clip;
     isolation: isolate;
+    transform: translateZ(0);
   }
 
   .p5-prism-frame::before,
@@ -437,7 +441,9 @@ a {
   .p5-prism-day > button {
     position: relative;
     overflow: hidden;
+    overflow: clip;
     isolation: isolate;
+    transform: translateZ(0);
     background: transparent !important;
     color: #ffffff !important;
     font-weight: 700;

@@ -416,7 +416,8 @@ const HangingEventCard = memo(function HangingEventCard({
           className="relative -mt-1 w-[15px] shadow-sm"
           style={{
             height: `${24 + extraDrop}px`,
-            background: `repeating-linear-gradient(135deg, rgba(255,255,255,0.2) 0 1px, transparent 1px 3px), linear-gradient(90deg, color-mix(in srgb, ${ribbonColor} 78%, #1d1d1f), ${ribbonColor} 45%, color-mix(in srgb, ${ribbonColor} 85%, white) 55%, ${ribbonColor})`,
+            backgroundColor: ribbonColor,
+            backgroundImage: `repeating-linear-gradient(135deg, rgba(255,255,255,0.2) 0 1px, transparent 1px 3px), linear-gradient(90deg, color-mix(in srgb, ${ribbonColor} 78%, #1d1d1f), ${ribbonColor} 45%, color-mix(in srgb, ${ribbonColor} 85%, white) 55%, ${ribbonColor})`,
           }}
         >
           <span className="absolute inset-y-0 right-[2px] left-[2px] border-x border-dashed border-white/40" />
@@ -454,7 +455,10 @@ const HangingEventCard = memo(function HangingEventCard({
           <span
             aria-hidden="true"
             className="z-20 -mb-2.5 h-[14px] w-[32px] rounded-t-md bg-gradient-to-b from-[#d4d4d8] to-[#71717a] shadow-sm"
-            style={{ clipPath: 'polygon(22% 0, 78% 0, 100% 75%, 94% 100%, 6% 100%, 0 75%)' }}
+            style={{
+              WebkitClipPath: 'polygon(22% 0, 78% 0, 100% 75%, 94% 100%, 6% 100%, 0 75%)',
+              clipPath: 'polygon(22% 0, 78% 0, 100% 75%, 94% 100%, 6% 100%, 0 75%)',
+            }}
           />
 
           {/* Event Card — Nearest Event Features Vivid Dual-Wave Prism Aura */}
@@ -667,21 +671,35 @@ export const UpcomingEventsSection = memo(function UpcomingEventsSection({
     }
   }, [syncCarouselMetrics, events.length])
 
+  const scrollRailTo = (el: HTMLDivElement, left: number) => {
+    const clamped = Math.max(0, Math.min(el.scrollWidth - el.clientWidth, left))
+    try {
+      el.scrollTo({ left: clamped, behavior: 'smooth' })
+    } catch {
+      el.scrollLeft = clamped
+    }
+  }
+
+  const centerCardInRail = (el: HTMLDivElement, card: HTMLElement) => {
+    const targetLeft = card.offsetLeft - (el.clientWidth - card.clientWidth) / 2
+    scrollRailTo(el, targetLeft)
+  }
+
   const slideByDirection = (dir: -1 | 1) => {
     const el = railRef.current
     if (!el) return
     if (isDesktopViewport) {
       // Whole-row slide on desktop (4 cards per row)
       const step = Math.max(320, el.clientWidth * 0.96)
-      el.scrollBy({ left: dir * step, behavior: 'smooth' })
+      scrollRailTo(el, el.scrollLeft + dir * step)
     } else {
-      // Card-by-card on phone, multi-card on tablet
+      // Card-by-card on phone, multi-card on tablet (horizontal-only so Mobile Safari never scrolls vertically)
       const targetIdx = Math.max(0, Math.min(events.length - 1, pageIdx + dir))
       const card = el.children[targetIdx] as HTMLElement | undefined
       if (card) {
-        card.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' })
+        centerCardInRail(el, card)
       } else {
-        el.scrollBy({ left: dir * Math.max(260, el.clientWidth * 0.85), behavior: 'smooth' })
+        scrollRailTo(el, el.scrollLeft + dir * Math.max(260, el.clientWidth * 0.85))
       }
     }
   }
@@ -692,14 +710,14 @@ export const UpcomingEventsSection = memo(function UpcomingEventsSection({
     if (isDesktopViewport) {
       const firstCardOfRow = el.children[targetPage * 4] as HTMLElement | undefined
       if (firstCardOfRow) {
-        el.scrollTo({ left: firstCardOfRow.offsetLeft - 16, behavior: 'smooth' })
+        scrollRailTo(el, firstCardOfRow.offsetLeft - 16)
       } else {
-        el.scrollTo({ left: targetPage * el.clientWidth, behavior: 'smooth' })
+        scrollRailTo(el, targetPage * el.clientWidth)
       }
     } else {
       const card = el.children[targetPage] as HTMLElement | undefined
       if (card) {
-        card.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' })
+        centerCardInRail(el, card)
       }
     }
   }

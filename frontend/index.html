@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <meta
       name="viewport"
-      content="width=device-width, initial-scale=1.0, minimum-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
+      content="width=device-width, initial-scale=1.0, viewport-fit=cover"
     />
     <title>TAeOH テオ — VTuber Music &amp; Merch Archive</title>
     <meta
@@ -169,6 +169,16 @@
           if (window.__TAEOH_MOUNTED__ || (root && root.childElementCount > 0)) return
           recoverBoot(true)
         }
+
+        window.addEventListener(
+          'pageshow',
+          function (ev) {
+            if (ev && ev.persisted) {
+              document.documentElement.classList.remove('ea-booting')
+              document.documentElement.classList.remove('is-tab-hidden')
+            }
+          }
+        )
 
         window.addEventListener(
           'load',

@@ -184,7 +184,7 @@ export function TypedDateInput({
             }}
             placeholder="DD"
             aria-label="Day (DD)"
-            className="w-[34px] rounded-md bg-transparent py-1 text-center text-[#1d1d1f] placeholder:font-medium placeholder:text-[#86868b] focus:bg-[#f2eef8] focus:text-[#6f5894] focus:outline-none"
+            className="w-[38px] rounded-md bg-transparent py-1 text-center text-[#1d1d1f] placeholder:font-medium placeholder:text-[#86868b] focus:bg-[#f2eef8] focus:text-[#6f5894] focus:outline-none"
           />
           <span className="text-[#86868b] select-none">/</span>
           <input
@@ -217,7 +217,7 @@ export function TypedDateInput({
             }}
             placeholder="MM"
             aria-label="Month (MM)"
-            className="w-[36px] rounded-md bg-transparent py-1 text-center text-[#1d1d1f] placeholder:font-medium placeholder:text-[#86868b] focus:bg-[#f2eef8] focus:text-[#6f5894] focus:outline-none"
+            className="w-[40px] rounded-md bg-transparent py-1 text-center text-[#1d1d1f] placeholder:font-medium placeholder:text-[#86868b] focus:bg-[#f2eef8] focus:text-[#6f5894] focus:outline-none"
           />
           <span className="text-[#86868b] select-none">/</span>
           <input
@@ -239,7 +239,7 @@ export function TypedDateInput({
             }}
             placeholder="YYYY"
             aria-label="Year (YYYY)"
-            className="w-[52px] rounded-md bg-transparent py-1 text-center text-[#1d1d1f] placeholder:font-medium placeholder:text-[#86868b] focus:bg-[#f2eef8] focus:text-[#6f5894] focus:outline-none"
+            className="w-[60px] rounded-md bg-transparent py-1 text-center text-[#1d1d1f] placeholder:font-medium placeholder:text-[#86868b] focus:bg-[#f2eef8] focus:text-[#6f5894] focus:outline-none"
           />
         </div>
 

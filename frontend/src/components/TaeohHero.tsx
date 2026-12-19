@@ -285,16 +285,23 @@ const useHeroOnScreen = () => useContext(OnScreenContext)
 const useMediaQuery = (query: string) => {
   const subscribe = useCallback(
     (onChange: () => void) => {
+      if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
+        return () => {}
+      }
       const list = window.matchMedia(query)
-      list.addEventListener('change', onChange)
-      return () => list.removeEventListener('change', onChange)
+      if (typeof list.addEventListener === 'function') {
+        list.addEventListener('change', onChange)
+        return () => list.removeEventListener('change', onChange)
+      }
+      list.addListener(onChange)
+      return () => list.removeListener(onChange)
     },
     [query]
   )
 
   return useSyncExternalStore(
     subscribe,
-    () => window.matchMedia(query).matches,
+    () => (typeof window !== 'undefined' && typeof window.matchMedia === 'function' ? window.matchMedia(query).matches : false),
     () => false
   )
 }
@@ -309,7 +316,7 @@ const reveal = (reduceMotion: boolean | null, delay: number, duration = 1): Tran
  */
 const PurpleInkFilters = memo((props: SVGProps<SVGSVGElement>) => {
   return (
-    <svg width="0" height="0" aria-hidden focusable="false" className="absolute" {...props}>
+    <svg width="0" height="0" aria-hidden focusable="false" className="pointer-events-none absolute overflow-hidden" {...props}>
       <filter id="ea-ink-duotone" colorInterpolationFilters="sRGB">
         <feColorMatrix
           type="matrix"
@@ -342,21 +349,28 @@ type MaskedWordProps = {
 let sharedKerningCtx: CanvasRenderingContext2D | null = null
 
 const measureKerning = (element: HTMLElement, text: string, skipFirstPair = false) => {
-  if (!sharedKerningCtx && typeof document !== 'undefined') {
-    sharedKerningCtx = document.createElement('canvas').getContext('2d')
-  }
-  const context = sharedKerningCtx
-  if (!context) return []
-  const style = getComputedStyle(element)
-  const shown = style.textTransform === 'uppercase' ? text.toUpperCase() : text
-  context.font = `${style.fontStyle} ${style.fontWeight} 100px ${style.fontFamily}`
-  const width = (value: string) => context.measureText(value).width
+  try {
+    if (!sharedKerningCtx && typeof document !== 'undefined') {
+      sharedKerningCtx = document.createElement('canvas').getContext('2d')
+    }
+    const context = sharedKerningCtx
+    if (!context) return []
+    const style = getComputedStyle(element)
+    const shown = style.textTransform === 'uppercase' ? text.toUpperCase() : text
+    context.font = `${style.fontStyle} ${style.fontWeight} 100px ${style.fontFamily}`
+    const width = (value: string) => context.measureText(value).width
 
-  return [...shown].map((letter, index) => {
-    if (skipFirstPair && index === 0) return 0
-    const next = shown[index + 1]
-    return next ? (width(letter + next) - width(letter) - width(next)) / 100 : 0
-  })
+    return [...shown].map((letter, index) => {
+      if (skipFirstPair && index === 0) return 0
+      const next = shown[index + 1]
+      if (!next) return 0
+      const raw = (width(letter + next) - width(letter) - width(next)) / 100
+      return Number.isFinite(raw) ? Math.max(-0.22, Math.min(0.22, raw)) : 0
+    })
+  } catch {
+    // Privacy shields (Brave Strict / Helium / Firefox RFP) may block or restrict Canvas 2D reads
+    return []
+  }
 }
 
 const MaskedWord = memo(({ text, delay, from, reverse = false, staticRender = false, expressive = false }: MaskedWordProps) => {
@@ -380,8 +394,12 @@ const MaskedWord = memo(({ text, delay, from, reverse = false, staticRender = fa
           : next
       )
     }
-    if (document.fonts.status === 'loaded') apply()
-    document.fonts.ready.then(apply)
+    if (typeof document !== 'undefined' && document.fonts) {
+      if (document.fonts.status === 'loaded') apply()
+      document.fonts.ready.then(apply).catch(() => {})
+    } else {
+      apply()
+    }
     return () => {
       active = false
     }
@@ -1557,7 +1575,7 @@ const FeaturedDiscShowcase = memo(() => {
                 }}
                 transition={slideSpring}
                 style={isCenter ? { rotateX, rotateY } : undefined}
-                className="pointer-events-none absolute flex h-[89cqh] w-[79.1cqh] flex-col overflow-hidden rounded-[14px] border border-[#1d1d1f]/[0.07] bg-white p-[6px] pb-0 shadow-[0_14px_34px_-12px_rgba(29,29,31,0.28)]"
+                className="pointer-events-none absolute flex h-[89cqh] w-[79.1cqh] transform-gpu flex-col overflow-hidden rounded-[14px] border border-[#1d1d1f]/[0.07] bg-white p-[6px] pb-0 shadow-[0_14px_34px_-12px_rgba(29,29,31,0.28)] [backface-visibility:hidden] [-webkit-backface-visibility:hidden]"
               >
                 <span className="relative min-h-0 w-full flex-1 overflow-hidden rounded-[10px] bg-[#1d1d1f]">
                   {item.imageUrl ? (
@@ -2056,20 +2074,29 @@ const HeroStage = memo(() => {
     if (!section) return
     let visible = true
     const update = () => setOnScreen(visible && !document.hidden)
-    const observer = new IntersectionObserver(([entry]) => {
-      visible = entry.isIntersecting
-      update()
-    })
-    observer.observe(section)
+    let observer: IntersectionObserver | null = null
+    if (typeof IntersectionObserver !== 'undefined') {
+      observer = new IntersectionObserver(([entry]) => {
+        visible = entry.isIntersecting
+        update()
+      })
+      observer.observe(section)
+    }
     const clearCanvasRect = () => {
       canvasRectRef.current = null
     }
+    const onPageShow = () => {
+      clearCanvasRect()
+      update()
+    }
     document.addEventListener('visibilitychange', update)
+    window.addEventListener('pageshow', onPageShow)
     window.addEventListener('scroll', clearCanvasRect, { passive: true })
     window.addEventListener('resize', clearCanvasRect, { passive: true })
     return () => {
-      observer.disconnect()
+      observer?.disconnect()
       document.removeEventListener('visibilitychange', update)
+      window.removeEventListener('pageshow', onPageShow)
       window.removeEventListener('scroll', clearCanvasRect)
       window.removeEventListener('resize', clearCanvasRect)
     }
@@ -2911,7 +2938,7 @@ const HERO_CSS = `
 .bg-ea-ink { background-color: var(--color-ea-ink); }
 .bg-ea-accent { background-color: var(--color-ea-accent); }
 .text-ea-page { color: var(--color-ea-page); }
-.text-ea-page\\/70 { color: color-mix(in oklab, var(--color-ea-page) 70%, transparent); }
+.text-ea-page\\/70 { color: rgba(245, 245, 247, 0.7); color: color-mix(in oklab, var(--color-ea-page) 70%, transparent); }
 .text-ea-ink { color: var(--color-ea-ink); }
 .text-ea-accent { color: var(--color-ea-accent); }
 .text-ea-muted { color: var(--color-ea-muted); }
@@ -2926,7 +2953,9 @@ const HERO_CSS = `
   --ea-nav-h: 76px;
   --ea-w: min(100cqw - 2 * var(--ea-gutter), 1440px);
   container-type: inline-size;
+  min-height: calc(100vh - var(--ea-nav-h));
   min-height: calc(100svh - var(--ea-nav-h));
+  overflow: hidden;
   overflow: clip;
 }
 @media (min-width: 640px) { .ea-hero { --ea-gutter: 24px; } }
@@ -3035,9 +3064,11 @@ const HERO_CSS = `
   margin-right: 5px;
   margin-bottom: 5px;
   overflow: hidden;
+  overflow: clip;
   border-radius: 20px;
   border: 2px solid #16151a;
   background: #16151a;
+  transform: translateZ(0);
   box-shadow: 5px 5px 0px #a288c7, 0 20px 38px -18px rgba(22, 21, 26, 0.34);
 }
 .ea-layer { display: contents; }
@@ -3051,7 +3082,9 @@ const HERO_CSS = `
   inset: 3.1cqw 3.1cqw 18.5cqw 3.1cqw;
   z-index: 1;
   overflow: hidden;
-  contain: strict;
+  overflow: clip;
+  contain: layout paint style;
+  transform: translateZ(0);
   border-radius: 10px;
   background:
     url('/images/film-grain.png') 0 0 / 96px 96px repeat,
@@ -3265,6 +3298,7 @@ const HERO_CSS = `
   border-color: #16151a;
   border-width: 3.1cqw 3.1cqw 18.5cqw 3.1cqw;
   overflow: hidden;
+  -webkit-clip-path: inset(0 round 18px);
   clip-path: inset(0 round 18px);
   pointer-events: none;
 }
@@ -3341,7 +3375,7 @@ const HERO_CSS = `
 .ea-ink-portrait { filter: url(#ea-ink-duotone); }
 
 .ea-name { position: static; margin: 0; line-height: 0.9; --ea-mask-top: -0.14em; --ea-mask-bottom: -0.14em; }
-.ea-letter-mask { clip-path: inset(var(--ea-mask-top) -0.35em var(--ea-mask-bottom) -0.35em); }
+.ea-letter-mask { -webkit-clip-path: inset(var(--ea-mask-top) -0.35em var(--ea-mask-bottom) -0.35em); clip-path: inset(var(--ea-mask-top) -0.35em var(--ea-mask-bottom) -0.35em); }
 
 .ea-name-first {
   position: absolute;
@@ -3587,7 +3621,7 @@ const HERO_CSS = `
   }
   .ea-admin-stage-btn { bottom: 12.6cqw; left: 3.4cqw; }
   .ea-cheki-bg { inset: 2cqw 2cqw 11cqw 2cqw; border-radius: 12px; }
-  .ea-cheki-mask { border-radius: 20px; border-width: 2cqw 2cqw 11cqw 2cqw; clip-path: inset(0 round 20px); }
+  .ea-cheki-mask { border-radius: 20px; border-width: 2cqw 2cqw 11cqw 2cqw; -webkit-clip-path: inset(0 round 20px); clip-path: inset(0 round 20px); }
   .ea-cheki-frame { border-radius: 12px; }
   .ea-cheki-bg {
     background:
@@ -3933,10 +3967,11 @@ const HERO_CSS = `
 }
 .ea-envelope-flap-stage {
   inset: 0 0 auto; z-index: 4; width: 100%; aspect-ratio: 324 / 124;
-  perspective: 900px; pointer-events: none;
+  -webkit-perspective: 900px; perspective: 900px; pointer-events: none;
 }
 .ea-envelope-flap {
   position: absolute; inset: 0; display: block; transform-origin: top center;
+  -webkit-backface-visibility: hidden; backface-visibility: hidden;
 }
 .ea-envelope-flap-svg { width: 100%; height: 100%; display: block; }
 .ea-wax-seal {
@@ -4006,11 +4041,15 @@ const HERO_CSS = `
   .ea-layer-portrait > .ea-portrait-wrap { inset: var(--ea-bleed-y) var(--ea-bleed-x); }
   .ea-layer-base {
     --ea-spot: radial-gradient(circle var(--ea-spot-r, 0px) at calc(var(--ea-spot-x, 0px) + var(--ea-bleed-x, 0px)) calc(var(--ea-spot-y, 0px) + var(--ea-bleed-y, 0px)), transparent calc(var(--ea-spot-r, 0px) - 1px), #000 calc(var(--ea-spot-r, 0px) + 1px));
-    mask-image: var(--ea-spot); -webkit-mask-image: var(--ea-spot);
+    -webkit-mask-image: var(--ea-spot); mask-image: var(--ea-spot);
+    -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat;
+    -webkit-mask-size: 100% 100%; mask-size: 100% 100%;
   }
   .ea-layer-ink {
     --ea-spot: radial-gradient(circle var(--ea-spot-r, 0px) at calc(var(--ea-spot-x, 0px) + var(--ea-bleed-x, 0px)) calc(var(--ea-spot-y, 0px) + var(--ea-bleed-y, 0px)), #000 calc(var(--ea-spot-r, 0px) + 1px), transparent calc(var(--ea-spot-r, 0px) + 2px));
-    mask-image: var(--ea-spot); -webkit-mask-image: var(--ea-spot);
+    -webkit-mask-image: var(--ea-spot); mask-image: var(--ea-spot);
+    -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat;
+    -webkit-mask-size: 100% 100%; mask-size: 100% 100%;
   }
   .ea-name { position: absolute; inset: var(--ea-bleed-y) var(--ea-bleed-x); display: block; line-height: 1; padding-top: 0; }
   .ea-name-first, .ea-name-last { position: absolute; z-index: auto; white-space: nowrap; will-change: transform; }
@@ -4255,6 +4294,7 @@ const HERO_CSS = `
 }
 
 .ea-splash {
+  --ea-slit: clamp(128px, min(25vh, 38vw), 200px);
   --ea-slit: clamp(128px, min(25svh, 38vw), 200px);
   position: fixed;
   inset: 0;
@@ -4272,13 +4312,13 @@ const HERO_CSS = `
 }
 .ea-splash.is-opening { pointer-events: none; }
 @media (max-height: 480px) {
-  .ea-splash { --ea-slit: clamp(92px, 28svh, 136px); }
+  .ea-splash { --ea-slit: clamp(92px, 28vh, 136px); --ea-slit: clamp(92px, 28svh, 136px); }
 }
 @media (min-width: 640px) and (min-height: 481px) {
-  .ea-splash { --ea-slit: clamp(160px, 24svh, 224px); }
+  .ea-splash { --ea-slit: clamp(160px, 24vh, 224px); --ea-slit: clamp(160px, 24svh, 224px); }
 }
 @media (min-width: 900px) and (min-height: 481px) {
-  .ea-splash { --ea-slit: clamp(168px, min(30svh, 22vw), 276px); }
+  .ea-splash { --ea-slit: clamp(168px, min(30vh, 22vw), 276px); --ea-slit: clamp(168px, min(30svh, 22vw), 276px); }
 }
 
 .ea-splash-stage {
@@ -4503,6 +4543,7 @@ const HERO_CSS = `
   font-family: var(--font-ea-hero-first);
   font-weight: 900;
   font-style: normal;
+  font-size: clamp(40px, min(14vw, 13.5vh), 108px);
   font-size: clamp(40px, min(14vw, 13.5svh), 108px);
   line-height: 0.92;
   letter-spacing: 0.055em;
@@ -4529,6 +4570,7 @@ const HERO_CSS = `
   position: absolute;
   left: 0;
   right: 0;
+  top: calc(50% + var(--ea-slit) * 0.5 + clamp(16px, 2.6vh, 28px));
   top: calc(50% + var(--ea-slit) * 0.5 + clamp(16px, 2.6svh, 28px));
   display: flex;
   align-items: center;
@@ -4541,6 +4583,7 @@ const HERO_CSS = `
   gap: 7px;
   color: rgba(245, 245, 247, 0.84);
   font-family: var(--font-ea-body);
+  font-size: clamp(10px, min(2.9vw, 1.9vh), 13px);
   font-size: clamp(10px, min(2.9vw, 1.9svh), 13px);
   font-weight: 500;
   font-style: normal;
@@ -4563,6 +4606,7 @@ const HERO_CSS = `
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
+  padding: clamp(6px, 0.9vh, 9px) clamp(18px, 3.6vw, 30px) clamp(6px, 0.9vh, 9px) clamp(20px, 3.8vw, 32px);
   padding: clamp(6px, 0.9svh, 9px) clamp(18px, 3.6vw, 30px) clamp(6px, 0.9svh, 9px) clamp(20px, 3.8vw, 32px);
   margin-right: 4px;
   will-change: transform, opacity;
@@ -4595,6 +4639,7 @@ const HERO_CSS = `
   font-family: var(--font-ea-hero-last);
   font-weight: 800;
   font-style: italic;
+  font-size: clamp(20px, min(6vw, 5.2vh), 44px);
   font-size: clamp(20px, min(6vw, 5.2svh), 44px);
   line-height: 0.96;
   letter-spacing: 0.06em;
