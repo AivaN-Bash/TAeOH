@@ -1018,46 +1018,47 @@ const Envelope = ({ date }: { date: string }) => {
         </defs>
 
         <g clipPath={`url(#${pocketClip})`}>
-          {/* Left fold — shaded concentric rings */}
+          {/* Left fold — soft dusk-lavender concentric rings (blends harmoniously with lavender skies) */}
           <g clipPath={`url(#${leftClip})`}>
-            <rect x="0" y="0" width="324" height="200" fill="#16151a" />
+            <rect x="0" y="0" width="324" height="200" fill="#dcd1ef" />
             {ringRadii.map(r => (
-              <circle key={`l-${r}`} cx="162" cy="112" r={r} stroke="#8f73ba" strokeWidth="14" />
+              <circle key={`l-${r}`} cx="162" cy="112" r={r} stroke="#c2afe2" strokeWidth="12" />
             ))}
           </g>
 
-          {/* Right fold — shaded concentric rings */}
+          {/* Right fold — soft dusk-lavender concentric rings */}
           <g clipPath={`url(#${rightClip})`}>
-            <rect x="0" y="0" width="324" height="200" fill="#16151a" />
+            <rect x="0" y="0" width="324" height="200" fill="#dcd1ef" />
             {ringRadii.map(r => (
-              <circle key={`r-${r}`} cx="162" cy="112" r={r} stroke="#8f73ba" strokeWidth="14" />
+              <circle key={`r-${r}`} cx="162" cy="112" r={r} stroke="#c2afe2" strokeWidth="12" />
             ))}
           </g>
 
-          {/* Bottom fold — brighter lit concentric rings */}
+          {/* Bottom fold — luminous sunlit starlight-lilac rings */}
           <g clipPath={`url(#${bottomClip})`}>
-            <rect x="0" y="0" width="324" height="200" fill="#16151a" />
+            <rect x="0" y="0" width="324" height="200" fill="#ece5f8" />
             {ringRadii.map(r => (
-              <circle key={`b-${r}`} cx="162" cy="112" r={r} stroke="#b69be0" strokeWidth="14" />
+              <circle key={`b-${r}`} cx="162" cy="112" r={r} stroke="#d5c5ef" strokeWidth="12" />
             ))}
             {/* Crisp white inner highlight along bottom-fold crease */}
-            <polyline points="0,202 162,99 324,202" stroke="#ffffff" strokeOpacity="0.45" strokeWidth="1.5" />
+            <polyline points="0,202 162,99 324,202" stroke="#ffffff" strokeOpacity="0.88" strokeWidth="1.6" />
           </g>
 
-          {/* Razor-sharp graphic crease lines */}
-          <polyline points="0,0 162,116 324,0" stroke="#16151a" strokeWidth="3.5" strokeLinejoin="round" />
-          <polyline points="0,200 162,96 324,200" stroke="#16151a" strokeWidth="3.5" strokeLinejoin="round" />
+          {/* Delicate plum-lavender editorial crease lines (replaces heavy black stripes) */}
+          <polyline points="0,0 162,116 324,0" stroke="#6f5894" strokeOpacity="0.42" strokeWidth="1.75" strokeLinejoin="round" />
+          <polyline points="0,200 162,96 324,200" stroke="#6f5894" strokeOpacity="0.48" strokeWidth="1.75" strokeLinejoin="round" />
 
           {/* Subtle starlight diamond accents balancing opposite folds */}
-          <path d="M26 170 L28.5 174.5 L33 177 L28.5 179.5 L26 184 L23.5 179.5 L19 177 L23.5 174.5 Z" fill="#ffffff" fillOpacity="0.92" />
-          <path d="M298 68 L299.8 71.2 L303 73 L299.8 74.8 L298 78 L296.2 74.8 L293 73 L296.2 71.2 Z" fill="#ffffff" fillOpacity="0.82" />
+          <path d="M26 170 L28.5 174.5 L33 177 L28.5 179.5 L26 184 L23.5 179.5 L19 177 L23.5 174.5 Z" fill="#6f5894" fillOpacity="0.62" />
+          <path d="M298 68 L299.8 71.2 L303 73 L299.8 74.8 L298 78 L296.2 74.8 L293 73 L296.2 71.2 Z" fill="#ffffff" fillOpacity="0.92" />
         </g>
 
-        {/* Crisp outer ink frame on left, bottom, and right (top stays open for sliding card) */}
+        {/* Refined plum-ink outer frame on left, bottom, and right (top stays open for sliding card) */}
         <path
           d="M1.25 9 V191 A7.75 7.75 0 0 0 9 198.75 H315 A7.75 7.75 0 0 0 322.75 191 V9"
-          stroke="#16151a"
-          strokeWidth="2.5"
+          stroke="#5c4680"
+          strokeOpacity="0.65"
+          strokeWidth="2"
         />
       </svg>
 
@@ -1080,26 +1081,26 @@ const Envelope = ({ date }: { date: string }) => {
                 <path d="M0 9 A9 9 0 0 1 9 0 H315 A9 9 0 0 1 324 9 V12 L162 118 L0 12 Z" />
               </clipPath>
             </defs>
-            {/* Flat vector drop shadow below the flap tip (zero filter: drop-shadow lag) */}
-            <polygon points="0,12 324,12 162,123" fill="#0d0b12" fillOpacity="0.58" />
+            {/* Soft twilight-plum drop shadow below flap tip */}
+            <polygon points="0,12 324,12 162,123" fill="#4b356e" fillOpacity="0.22" />
             <g clipPath={`url(#${flapClip})`}>
-              <rect x="0" y="0" width="324" height="124" fill="#16151a" />
-              {/* Faint ghost rings tying the obsidian flap into the bullseye below */}
-              <circle cx="162" cy="112" r="58" stroke="#cbb3f2" strokeOpacity="0.12" strokeWidth="14" />
-              <circle cx="162" cy="112" r="114" stroke="#cbb3f2" strokeOpacity="0.1" strokeWidth="14" />
+              <rect x="0" y="0" width="324" height="124" fill="#5b4482" />
+              {/* Faint ghost rings tying the twilight-violet flap into the lavender pocket below */}
+              <circle cx="162" cy="112" r="58" stroke="#ffffff" strokeOpacity="0.1" strokeWidth="12" />
+              <circle cx="162" cy="112" r="114" stroke="#ffffff" strokeOpacity="0.08" strokeWidth="12" />
               {/* Crisp white inner calling-card V-trim */}
-              <polyline points="14,9 310,9 162,107 14,9" stroke="#ffffff" strokeWidth="2.2" strokeLinejoin="miter" />
-              <polyline points="28,15 296,15 162,99 28,15" stroke="#cbb3f2" strokeOpacity="0.45" strokeWidth="1" />
+              <polyline points="14,9 310,9 162,107 14,9" stroke="#ffffff" strokeOpacity="0.88" strokeWidth="1.9" strokeLinejoin="miter" />
+              <polyline points="28,15 296,15 162,99 28,15" stroke="#dfd3f5" strokeOpacity="0.5" strokeWidth="1" />
               {/* Tiny centered starlight crest on upper flap */}
-              <path d="M162 29 L164.5 34.5 L170 37 L164.5 39.5 L162 45 L159.5 39.5 L154 37 L159.5 34.5 Z" fill="#cbb3f2" />
+              <path d="M162 29 L164.5 34.5 L170 37 L164.5 39.5 L162 45 L159.5 39.5 L154 37 L159.5 34.5 Z" fill="#efe8fb" />
             </g>
-            {/* Top outer ink border joining cleanly once folded shut */}
-            <path d="M1.25 12 V9 A7.75 7.75 0 0 1 9 1.25 H315 A7.75 7.75 0 0 1 322.75 9 V12 L162 117.5 Z" stroke="#16151a" strokeWidth="2.5" strokeLinejoin="round" />
+            {/* Top outer plum-ink border joining cleanly once folded shut */}
+            <path d="M1.25 12 V9 A7.75 7.75 0 0 1 9 1.25 H315 A7.75 7.75 0 0 1 322.75 9 V12 L162 117.5 Z" stroke="#473368" strokeOpacity="0.72" strokeWidth="2" strokeLinejoin="round" />
           </svg>
         </m.span>
       </span>
 
-      {/* Bespoke Persona 5-inspired beveled starlight crest seal */}
+      {/* Bespoke Persona 5-inspired beveled starlight crest seal (softened twilight palette) */}
       <m.span
         className="ea-wax-seal"
         initial={{ transform: 'scale(2.15) rotate(-18deg)', opacity: 0 }}
@@ -1112,17 +1113,18 @@ const Envelope = ({ date }: { date: string }) => {
           fill="none"
           xmlns="http://www.w3.org/2000/svg"
         >
-          {/* Hard ink drop silhouette */}
+          {/* Soft twilight-plum drop silhouette */}
           <polygon
             points="45.2,6.8 66.2,22.8 84.2,45.8 66.2,68.8 45.2,84.8 24.2,68.8 6.2,45.8 24.2,22.8"
-            fill="#16151a"
+            fill="#473368"
+            fillOpacity="0.32"
           />
-          {/* Counter-angled lavender cutout back-crest (P5R layered paper tension) */}
+          {/* Counter-angled lavender cutout back-crest */}
           <polygon
             points="42,2 64,18.5 82,42 64,65.5 42,82 20,65.5 2,42 20,18.5"
-            fill="#a288c7"
-            stroke="#16151a"
-            strokeWidth="2.4"
+            fill="#b69ce0"
+            stroke="#5a4280"
+            strokeWidth="2"
             strokeLinejoin="miter"
             transform="rotate(11 42 42) translate(1.5 2)"
           />
@@ -1130,26 +1132,26 @@ const Envelope = ({ date }: { date: string }) => {
           <polygon
             points="42,3 63,19 81,42 63,65 42,81 21,65 3,42 21,19"
             fill="#ffffff"
-            stroke="#16151a"
-            strokeWidth="2.6"
+            stroke="#5a4280"
+            strokeWidth="2.1"
             strokeLinejoin="miter"
           />
-          {/* Solid obsidian beveled core */}
+          {/* Deep twilight-violet beveled core */}
           <polygon
             points="42,10.5 59,23.5 73.5,42 59,60.5 42,73.5 25,60.5 10.5,42 25,23.5"
-            fill="#16151a"
+            fill="#32234d"
           />
           {/* Razor-sharp lavender inner hairline frame */}
           <polygon
             points="42,15 55.5,25.5 68.5,42 55.5,58.5 42,69 28.5,58.5 15.5,42 28.5,25.5"
-            stroke="#cbb3f2"
+            stroke="#d4c4ef"
             strokeWidth="1.25"
             strokeLinejoin="miter"
           />
           {/* Crown 4-point concave starlight spark */}
           <path
             d="M42 19.2 L43.1 22 L45.9 23.1 L43.1 24.2 L42 27 L40.9 24.2 L38.1 23.1 L40.9 22 Z"
-            fill="#cbb3f2"
+            fill="#dfd3f5"
           />
           {LETTER.seal.trim().toUpperCase() === 'T' ? (
             <>
@@ -1555,7 +1557,7 @@ const FeaturedDiscShowcase = memo(() => {
                 }}
                 transition={slideSpring}
                 style={isCenter ? { rotateX, rotateY } : undefined}
-                className="pointer-events-none absolute flex h-[86cqh] w-[76.44cqh] flex-col overflow-hidden rounded-[14px] border border-[#1d1d1f]/[0.07] bg-white p-[6px] pb-0 shadow-[0_14px_34px_-12px_rgba(29,29,31,0.28)]"
+                className="pointer-events-none absolute flex h-[89cqh] w-[79.1cqh] flex-col overflow-hidden rounded-[14px] border border-[#1d1d1f]/[0.07] bg-white p-[6px] pb-0 shadow-[0_14px_34px_-12px_rgba(29,29,31,0.28)]"
               >
                 <span className="relative min-h-0 w-full flex-1 overflow-hidden rounded-[10px] bg-[#1d1d1f]">
                   {item.imageUrl ? (
@@ -1570,8 +1572,8 @@ const FeaturedDiscShowcase = memo(() => {
                     <span className="block h-full w-full bg-gradient-to-br from-[#a288c7] to-[#1d1d1f]" />
                   )}
                 </span>
-                <span className="flex h-[clamp(28px,15.5cqh,36px)] w-full min-w-0 shrink-0 items-center justify-center overflow-hidden px-2">
-                  <span className="block w-full min-w-0 truncate text-center text-[clamp(11.5px,6.4cqh,14px)] leading-[1.3] font-bold tracking-[-0.01em] text-[#1d1d1f] not-italic">
+                <span className="flex h-[clamp(30px,16.5cqh,38px)] w-full min-w-0 shrink-0 items-center justify-center overflow-hidden px-2">
+                  <span className="block w-full min-w-0 truncate text-center text-[clamp(12.5px,7cqh,15px)] leading-[1.3] font-bold tracking-[-0.01em] text-[#1d1d1f] not-italic">
                     {itemTitle}
                   </span>
                 </span>
@@ -1599,11 +1601,11 @@ const FeaturedDiscShowcase = memo(() => {
         </span>
       </m.button>
 
-      <figcaption className="ea-book-caption flex flex-col gap-1.5">
+      <figcaption className="ea-book-caption flex flex-col gap-2">
         {/* Row 1: Release label + full-width flowing prism artist + symmetrical obsidian Play circle */}
-        <div className="ea-book-row flex items-center gap-2">
+        <div className="ea-book-row flex items-center gap-2.5">
           <m.span
-            className="ea-book-label text-ea-ink shrink-0 text-[13.5px] leading-none font-semibold whitespace-nowrap"
+            className="ea-book-label text-ea-ink shrink-0 text-[15px] leading-none font-semibold whitespace-nowrap"
             initial={{ opacity: 0, transform: 'translateX(-12px)' }}
             animate={started ? { opacity: 1, transform: 'translateX(0px)' } : undefined}
             transition={reveal(reduceMotion, delays.book + 0.45, 0.8)}
@@ -1620,7 +1622,7 @@ const FeaturedDiscShowcase = memo(() => {
 
           {artistText && (
             <m.span
-              className="ea-book-topics mr-auto flex min-w-0 items-center gap-1.5 text-[12.5px] leading-none font-semibold whitespace-nowrap"
+              className="ea-book-topics mr-auto flex min-w-0 items-center gap-1.5 text-[14px] leading-none font-semibold whitespace-nowrap"
               initial={{ opacity: 0 }}
               animate={started ? { opacity: 1 } : undefined}
               transition={reveal(reduceMotion, delays.book + 0.56, 0.8)}
@@ -3772,27 +3774,27 @@ const HERO_CSS = `
 .ea-seal-date { color: #5a4280; font-weight: 800; }
 .ea-envelope {
   position: relative; display: block; width: min(90%, 306px); aspect-ratio: 324 / 200;
-  border-radius: 9px; background: #121017;
-  transform: rotate(-1.8deg);
-  box-shadow: 6px 6px 0px #a288c7, 0 20px 36px -18px rgba(29, 29, 31, 0.36);
+  border-radius: 9px; background: #dfd4f2;
+  transform: rotate(-1.5deg);
+  box-shadow: 4.5px 4.5px 0px #cbb3f2, 0 18px 34px -18px rgba(94, 73, 133, 0.24);
   container-type: inline-size;
 }
 .ea-envelope > span, .ea-envelope > svg { position: absolute; }
 .ea-envelope-cavity {
   inset: 0; z-index: 1; border-radius: 9px; overflow: hidden;
-  background: repeating-linear-gradient(-38deg, #16151a 0 6px, #241c33 6px 12px);
+  background: repeating-linear-gradient(-38deg, #d6c8ed 0 6px, #e6dcf5 6px 12px);
 }
 .ea-envelope-letter {
   inset: 6% 7% auto; z-index: 2; height: 84%; border-radius: 5px; overflow: hidden;
-  border: 2px solid #16151a;
+  border: 1.75px solid rgba(90, 66, 128, 0.55);
   background:
-    repeating-linear-gradient(to bottom, transparent 0 8.5cqw, rgba(29, 29, 31, 0.24) 8.5cqw 9.4cqw) 12% 38% / 68% 42% no-repeat,
+    repeating-linear-gradient(to bottom, transparent 0 8.5cqw, rgba(90, 66, 128, 0.18) 8.5cqw 9.4cqw) 12% 38% / 68% 42% no-repeat,
     #ffffff;
-  box-shadow: 0 4px 10px rgba(16, 14, 22, 0.26);
+  box-shadow: 0 4px 10px rgba(71, 51, 104, 0.14);
 }
 .ea-envelope-letter-bar {
   position: absolute; inset: 0 0 auto; height: 14%;
-  background: linear-gradient(90deg, #16151a 0 72%, #a288c7 72% 100%);
+  background: linear-gradient(90deg, #5b4482 0 72%, #cbb3f2 72% 100%);
 }
 .ea-envelope-pocket {
   inset: 0; z-index: 3; width: 100%; height: 100%; display: block;
@@ -3818,10 +3820,10 @@ const HERO_CSS = `
 }
 .ea-postmark::before {
   content: ''; position: absolute; inset: 0; z-index: -1; border-radius: 1.4cqw;
-  background: #16151a linear-gradient(90deg, #cbb3f2 0, #cbb3f2 1.2cqw, #16151a 1.2cqw, #16151a 100%);
+  background: #32234d linear-gradient(90deg, #d4c4ef 0, #d4c4ef 1.2cqw, #32234d 1.2cqw, #32234d 100%);
   background-clip: padding-box;
   border: 0.7cqw solid #ffffff;
-  box-shadow: 1.1cqw 1.2cqw 0px #16151a;
+  box-shadow: 1cqw 1.1cqw 0px rgba(71, 51, 104, 0.36);
   transform: skewX(-8deg);
 }
 .ea-postmark-inner {
@@ -3959,13 +3961,19 @@ const HERO_CSS = `
   .ea-intro-description { margin-top: calc(18 * var(--ea-u)); font-size: clamp(14.5px, 4.6cqw, 16px); line-height: 1.54; }
   .ea-intro-desc-lead { font-size: clamp(16px, 5cqw, 17.5px); margin-bottom: 7px; }
 
-  .ea-book { position: absolute; z-index: 1; top: var(--ea-top); right: 0; width: calc(320 * var(--ea-u)); }
-  .ea-book-frame { border-radius: calc(14 * var(--ea-u)); height: calc(192 * var(--ea-u)); aspect-ratio: auto; }
-  .ea-book-caption { gap: calc(5 * var(--ea-u)); margin-top: calc(6 * var(--ea-u)); }
-  .ea-book-row { gap: calc(7 * var(--ea-u)); }
-  .ea-book-label { font-size: max(12px, 13.5 * var(--ea-u)); }
-  .ea-book-topics { font-size: max(11px, 12.5 * var(--ea-u)); }
-  .ea-scrubber-time { font-size: max(9px, 9.5 * var(--ea-u)); }
+  .ea-book {
+    position: absolute;
+    z-index: 1;
+    top: calc(var(--ea-top) - 10 * var(--ea-u));
+    right: 0;
+    width: clamp(296px, calc(376 * var(--ea-u)), calc(100cqw - 820 * var(--ea-u)));
+  }
+  .ea-book-frame { border-radius: calc(14 * var(--ea-u)); height: calc(184 * var(--ea-u)); aspect-ratio: auto; }
+  .ea-book-caption { gap: calc(8 * var(--ea-u)); margin-top: calc(10 * var(--ea-u)); }
+  .ea-book-row { gap: calc(8 * var(--ea-u)); }
+  .ea-book-label { font-size: max(13.5px, 15 * var(--ea-u)); }
+  .ea-book-topics { font-size: max(12.5px, 14 * var(--ea-u)); }
+  .ea-scrubber-time { font-size: max(11px, 11.5 * var(--ea-u)); }
 }
 
 .ea-link { position: relative; }
@@ -3973,8 +3981,8 @@ const HERO_CSS = `
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 30px;
-  height: 30px;
+  width: 32px;
+  height: 32px;
   border-radius: 999px;
   background: #1d1d1f;
   color: #ffffff;
@@ -3987,8 +3995,8 @@ const HERO_CSS = `
 }
 .ea-book-listen-play {
   display: block;
-  width: 17px;
-  height: 17px;
+  width: 18px;
+  height: 18px;
 }
 .ea-book-listen:active {
   transform: scale(0.92);
@@ -4001,30 +4009,30 @@ const HERO_CSS = `
 .ea-scrubber-swatches {
   display: inline-flex;
   align-items: center;
-  gap: 2.5px;
+  gap: 3px;
   flex-shrink: 0;
 }
 .ea-scrubber-swatches > span {
   display: block;
-  width: 5.5px;
-  height: 2.5px;
+  width: 7px;
+  height: 3px;
   border-radius: 999px;
 }
 .ea-scrubber-time {
   flex-shrink: 0;
   font-family: var(--font-ea-mono);
-  font-size: 10px;
+  font-size: 11.5px;
   line-height: 1;
-  letter-spacing: 0.03em;
+  letter-spacing: 0.04em;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
 .ea-scrubber-track {
   position: relative;
   flex: 1;
-  min-width: 48px;
-  height: 2px;
-  margin-inline: 5px;
+  min-width: 52px;
+  height: 2.5px;
+  margin-inline: 7px;
   border-radius: 999px;
   background: rgba(29, 29, 31, 0.13);
 }
@@ -4059,8 +4067,8 @@ const HERO_CSS = `
   position: absolute;
   right: 0;
   top: 50%;
-  width: 11px;
-  height: 11px;
+  width: 13px;
+  height: 13px;
   transform: translate(50%, -50%);
   filter: drop-shadow(0 0 2.5px rgba(162, 136, 199, 0.55));
 }
@@ -4086,12 +4094,12 @@ const HERO_CSS = `
 }
 @media (min-width: 1024px) and (min-aspect-ratio: 5/4) {
   .ea-book-listen {
-    width: clamp(24px, 27 * var(--ea-u, 1px), 28px);
-    height: clamp(24px, 27 * var(--ea-u, 1px), 28px);
+    width: clamp(28px, 31 * var(--ea-u, 1px), 33px);
+    height: clamp(28px, 31 * var(--ea-u, 1px), 33px);
   }
   .ea-book-listen-play {
-    width: clamp(14px, 15.5 * var(--ea-u, 1px), 16px);
-    height: clamp(14px, 15.5 * var(--ea-u, 1px), 16px);
+    width: clamp(16px, 17.5 * var(--ea-u, 1px), 19px);
+    height: clamp(16px, 17.5 * var(--ea-u, 1px), 19px);
   }
 }
 @media (hover: hover) {
