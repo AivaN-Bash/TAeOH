@@ -83,11 +83,9 @@ export const LiveScheduleSection = memo(function LiveScheduleSection({
     [events, todayKey]
   )
 
-  // Default to the next upcoming live date if available, otherwise today (Bangkok time)
-  const [selectedDate, setSelectedDate] = useState<Date>(() =>
-    upcomingEvents[0] ? parseDateKey(upcomingEvents[0].date) : parseDateKey(todayKey)
-  )
-  const [displayMonth, setDisplayMonth] = useState<Date>(() => selectedDate)
+  // Always open on Today (Asia/Bangkok) so visitors immediately see today's status & current month
+  const [selectedDate, setSelectedDate] = useState<Date>(() => parseDateKey(todayKey))
+  const [displayMonth, setDisplayMonth] = useState<Date>(() => parseDateKey(todayKey))
 
   // Effortless inline calendar edit mode (admin only)
   const [calendarEditing, setCalendarEditing] = useState(false)
@@ -254,7 +252,7 @@ export const LiveScheduleSection = memo(function LiveScheduleSection({
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2 self-start sm:self-end">
+          <div className="flex shrink-0 flex-wrap items-center gap-2 self-start sm:flex-nowrap sm:self-end">
             {isAdminLoggedIn && onSaveScheduleEvents && (
               <button
                 type="button"
@@ -316,23 +314,23 @@ export const LiveScheduleSection = memo(function LiveScheduleSection({
               }}
               modifiersClassNames={{
                 hasLive:
-                  'font-bold [&>button]:bg-[#1d1d1f] [&>button]:!text-white [&>button]:shadow-[2px_2px_0px_#a288c7] [&>button]:ring-0 hover:[&>button]:bg-[#2c2a33] hover:[&>button]:!text-white [&[data-outside]>button]:bg-[#1d1d1f]/80 [&[data-outside]>button]:!text-white/95 [&[data-selected]>button]:bg-[#a288c7] [&[data-selected]>button]:!text-white [&[data-selected]>button]:ring-2 [&[data-selected]>button]:ring-[#1d1d1f] [&[data-selected]>button]:shadow-[3px_3px_0px_#1d1d1f,0_0_18px_rgba(162,136,199,0.75)] [&[data-selected]>button]:hover:bg-[#8d72b5] [&[data-selected]>button]:hover:!text-white',
+                  'font-bold [&>button]:bg-[#1d1d1f] [&>button]:!text-white [&>button]:shadow-[0_3px_10px_-3px_rgba(29,29,31,0.38)] [&>button]:ring-0 hover:[&>button]:bg-[#2e2b36] hover:[&>button]:!text-white [&[data-outside]>button]:bg-[#1d1d1f]/70 [&[data-outside]>button]:!text-white/95 [&[data-selected]>button]:bg-[#a288c7] [&[data-selected]>button]:!text-white [&[data-selected]>button]:ring-2 [&[data-selected]>button]:ring-[#1d1d1f] [&[data-selected]>button]:ring-offset-2 [&[data-selected]>button]:ring-offset-[#fbfafd] [&[data-selected]>button]:shadow-[0_4px_14px_-2px_rgba(162,136,199,0.6)] [&[data-selected]>button]:hover:bg-[#8d72b5] [&[data-selected]>button]:hover:!text-white',
                 todayLive: 'p5-prism-day [&>button]:ring-0',
               }}
             />
 
             {/* Minimal Legend */}
-            <div className="mt-3 flex flex-wrap items-center justify-center gap-3.5 text-[11px] font-medium text-[#6e6e73]">
+            <div className="mt-4 flex flex-wrap items-center justify-center gap-4 text-[11px] font-medium text-[#6e6e73] not-italic">
               <span className="inline-flex items-center gap-1.5">
-                <span className="h-2.5 w-2.5 rounded-[4px] bg-[#ecebef] ring-1 ring-[#1d1d1f]/25" />
+                <span className="h-2.5 w-2.5 rounded-full bg-[#f2eef8] ring-[1.5px] ring-[#a288c7]" />
                 Today
               </span>
               <span className="inline-flex items-center gap-1.5">
-                <span className="h-2.5 w-2.5 rounded-[4px] bg-[#a288c7] shadow-[1.5px_1.5px_0px_#1d1d1f]" />
+                <span className="h-2.5 w-2.5 rounded-full bg-[#a288c7]" />
                 Selected
               </span>
               <span className="inline-flex items-center gap-1.5">
-                <span className="h-2.5 w-2.5 rounded-[4px] bg-[#1d1d1f] shadow-[1.5px_1.5px_0px_#a288c7]" />
+                <span className="h-2.5 w-2.5 rounded-full bg-[#1d1d1f]" />
                 Live Stream
               </span>
             </div>
