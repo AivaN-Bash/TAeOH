@@ -601,6 +601,8 @@ html.is-tab-hidden .ea-letter-live-dot::after,
 html.is-tab-hidden .ea-letter-stamp-sheen::before,
 html.is-tab-hidden .ea-letter-stamp.is-rest.is-ready,
 html.is-tab-hidden .ea-splash-crest-star,
+html.is-tab-hidden .ea-scrubber-fill,
+html.is-tab-hidden .ea-scrubber-head-rail,
 [data-offscreen="true"] .animate-prism,
 [data-offscreen="true"] .script-prism-text,
 [data-offscreen="true"] .prism-meta-text,
@@ -619,6 +621,8 @@ html.is-tab-hidden .ea-splash-crest-star,
 [data-offscreen="true"] .ea-letter-caret,
 [data-offscreen="true"] .ea-letter-live-dot::after,
 [data-offscreen="true"] .ea-letter-stamp-sheen::before,
-[data-offscreen="true"] .ea-letter-stamp.is-rest.is-ready {
+[data-offscreen="true"] .ea-letter-stamp.is-rest.is-ready,
+[data-offscreen="true"] .ea-scrubber-fill,
+[data-offscreen="true"] .ea-scrubber-head-rail {
   animation-play-state: paused !important;
 }

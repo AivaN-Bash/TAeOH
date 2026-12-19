@@ -1447,7 +1447,7 @@ const FeaturedDiscShowcase = memo(() => {
 
   useEffect(() => {
     shownRef.current = null
-  }, [hovered])
+  }, [safeIndex])
 
   if (!disc) return null
 
@@ -1462,7 +1462,9 @@ const FeaturedDiscShowcase = memo(() => {
   }
 
   const handlePointerEnter = (event: ReactPointerEvent<HTMLButtonElement>) => {
-    setHovered(true)
+    if (event.pointerType === 'mouse') {
+      setHovered(true)
+    }
     if (turnActive) {
       cardRectRef.current = event.currentTarget.getBoundingClientRect()
     }
@@ -1497,6 +1499,13 @@ const FeaturedDiscShowcase = memo(() => {
     if (diff < -total / 2) diff += total
     return diff
   }
+
+  const artistText = disc.topics[0] ?? ''
+  const rawDuration = disc.topics[1] ?? ''
+  const formattedDuration = /^\d:\d{2}$/.test(rawDuration) ? `0${rawDuration}` : rawDuration
+  const scrubberStatic = Boolean(reduceMotion) || total <= 1
+  const scrubberPaused = hovered || !started || !onScreen
+  const trackOrdinal = `${String(safeIndex + 1).padStart(2, '0')}/${String(total).padStart(2, '0')}`
 
   return (
     <figure className="ea-book">
@@ -1588,78 +1597,123 @@ const FeaturedDiscShowcase = memo(() => {
         </span>
       </m.button>
 
-      <figcaption className="ea-book-caption flex items-center gap-2.5">
-        <m.span
-          className="ea-book-label text-ea-ink mr-auto shrink-0 text-[14px] leading-none font-semibold whitespace-nowrap"
-          initial={{ opacity: 0, transform: 'translateX(-12px)' }}
-          animate={started ? { opacity: 1, transform: 'translateX(0px)' } : undefined}
-          transition={reveal(reduceMotion, delays.book + 0.45, 0.8)}
-        >
+      <figcaption className="ea-book-caption flex flex-col gap-1.5">
+        {/* Row 1: Release label + full-width flowing prism artist + symmetrical obsidian Play circle */}
+        <div className="ea-book-row flex items-center gap-2">
           <m.span
-            key={safeIndex}
-            className="block leading-none"
-            initial={{ opacity: 0, transform: 'translateY(6px)' }}
-            animate={{ opacity: 1, transform: 'translateY(0px)' }}
+            className="ea-book-label text-ea-ink shrink-0 text-[13.5px] leading-none font-semibold whitespace-nowrap"
+            initial={{ opacity: 0, transform: 'translateX(-12px)' }}
+            animate={started ? { opacity: 1, transform: 'translateX(0px)' } : undefined}
+            transition={reveal(reduceMotion, delays.book + 0.45, 0.8)}
           >
-            {disc.label}
-          </m.span>
-        </m.span>
-        <m.span
-          className="ea-book-topics min-w-0 text-[12.5px] leading-none font-semibold whitespace-nowrap"
-          initial={{ opacity: 0 }}
-          animate={started ? { opacity: 1 } : undefined}
-          transition={reveal(reduceMotion, delays.book + 0.6, 0.8)}
-        >
-          <m.span
-            key={safeIndex}
-            className="flex min-w-0 items-center leading-none"
-            initial={{ opacity: 0, transform: 'translateY(6px)' }}
-            animate={{ opacity: 1, transform: 'translateY(0px)' }}
-          >
-            {disc.topics.map((topic, position) => (
-              <Fragment key={`${position}-${topic}`}>
-                {position > 0 && (
-                  <span aria-hidden className="shrink-0 px-[3px] text-[#8d72b5]/75">
-                    /
-                  </span>
-                )}
-                <span
-                  className={
-                    position === 0
-                      ? 'prism-meta-text inline-block min-w-0 truncate pr-[0.12em] leading-[1.25]'
-                      : 'prism-meta-text inline-block shrink-0 pr-[0.12em] leading-[1.25] tabular-nums'
-                  }
-                >
-                  {topic}
-                </span>
-              </Fragment>
-            ))}
-          </m.span>
-        </m.span>
-        <m.span
-          className="flex shrink-0 items-center"
-          initial={{ opacity: 0, scale: 0.84 }}
-          animate={started ? { opacity: 1, scale: 1 } : undefined}
-          transition={reveal(reduceMotion, delays.book + 0.68, 0.55)}
-        >
-          <a
-            href={listenHref}
-            target={disc.youtubeId ? '_blank' : undefined}
-            rel={disc.youtubeId ? 'noreferrer' : undefined}
-            title={`Play ${disc.title} on YouTube`}
-            aria-label={`Play ${disc.title} on YouTube`}
-            className="ea-book-listen relative after:absolute after:-inset-2"
-          >
-            <svg
-              aria-hidden
-              viewBox="0 0 16 16"
-              className="ea-book-listen-play"
-              fill="currentColor"
+            <m.span
+              key={safeIndex}
+              className="block leading-none"
+              initial={{ opacity: 0, transform: 'translateY(6px)' }}
+              animate={{ opacity: 1, transform: 'translateY(0px)' }}
             >
-              <path d="M4.8 4.1 Q4.8 2.85 5.88 3.48 L12.62 7.38 Q13.7 8 12.62 8.62 L5.88 12.52 Q4.8 13.15 4.8 11.9 Z" />
-            </svg>
-          </a>
-        </m.span>
+              {disc.label}
+            </m.span>
+          </m.span>
+
+          {artistText && (
+            <m.span
+              className="ea-book-topics mr-auto flex min-w-0 items-center gap-1.5 text-[12.5px] leading-none font-semibold whitespace-nowrap"
+              initial={{ opacity: 0 }}
+              animate={started ? { opacity: 1 } : undefined}
+              transition={reveal(reduceMotion, delays.book + 0.56, 0.8)}
+            >
+              <span aria-hidden className="shrink-0 text-[#a288c7]">
+                ·
+              </span>
+              <m.span
+                key={safeIndex}
+                className="prism-meta-text inline-block min-w-0 truncate pr-[0.12em] leading-[1.25]"
+                initial={{ opacity: 0, transform: 'translateY(6px)' }}
+                animate={{ opacity: 1, transform: 'translateY(0px)' }}
+              >
+                {artistText}
+              </m.span>
+            </m.span>
+          )}
+
+          <m.span
+            className="ml-auto flex shrink-0 items-center"
+            initial={{ opacity: 0, scale: 0.84 }}
+            animate={started ? { opacity: 1, scale: 1 } : undefined}
+            transition={reveal(reduceMotion, delays.book + 0.64, 0.55)}
+          >
+            <a
+              href={listenHref}
+              target={disc.youtubeId ? '_blank' : undefined}
+              rel={disc.youtubeId ? 'noreferrer' : undefined}
+              title={`Play ${disc.title} on YouTube`}
+              aria-label={`Play ${disc.title} on YouTube`}
+              className="ea-book-listen relative after:absolute after:-inset-2"
+            >
+              <svg
+                aria-hidden
+                viewBox="0 0 16 16"
+                className="ea-book-listen-play"
+                fill="currentColor"
+              >
+                <path d="M4.8 4.1 Q4.8 2.85 5.88 3.48 L12.62 7.38 Q13.7 8 12.62 8.62 L5.88 12.52 Q4.8 13.15 4.8 11.9 Z" />
+              </svg>
+            </a>
+          </m.span>
+        </div>
+
+        {/* Row 2: Adapted TAeOH Starlight Audio Scrubber — live 60fps cycle indicator synced to Polaroid snap */}
+        <m.div
+          className="ea-book-scrubber flex items-center gap-2 select-none"
+          aria-hidden
+          initial={{ opacity: 0, y: 4 }}
+          animate={started ? { opacity: 1, y: 0 } : undefined}
+          transition={reveal(reduceMotion, delays.book + 0.68, 0.65)}
+        >
+          <span className="ea-scrubber-swatches" aria-hidden>
+            <span className="bg-[#a288c7]" />
+            <span className="bg-[#e278ab]" />
+            <span className="bg-[#6b8ee6]" />
+          </span>
+
+          <span className="ea-scrubber-time text-[#6e6e73]">00:00</span>
+
+          <span
+            key={safeIndex}
+            className={cn(
+              'ea-scrubber-track',
+              scrubberStatic && 'is-static',
+              scrubberPaused && 'is-paused'
+            )}
+            style={{ '--ea-cycle-dur': `${MOTION.bookCycle}s` } as CSSProperties}
+          >
+            <span className="ea-scrubber-fill-clip">
+              <span className="ea-scrubber-fill" />
+            </span>
+            <span className="ea-scrubber-head-rail">
+              <svg viewBox="0 0 14 14" className="ea-scrubber-star" fill="none">
+                <path
+                  d="M7 0.4 L8.65 5.35 L13.6 7 L8.65 8.65 L7 13.6 L5.35 8.65 L0.4 7 L5.35 5.35 Z"
+                  fill="#6f5894"
+                />
+                <path
+                  d="M7 4.2 L7.75 6.25 L9.8 7 L7.75 7.75 L7 9.8 L6.25 7.75 L4.2 7 L6.25 6.25 Z"
+                  fill="#ffffff"
+                />
+              </svg>
+            </span>
+          </span>
+
+          {formattedDuration && (
+            <span className="ea-scrubber-time font-semibold text-[#3f3159]">
+              {formattedDuration}
+            </span>
+          )}
+          <span className="ea-scrubber-index hidden text-[#8d72b5] min-[360px]:inline">
+            {trackOrdinal}
+          </span>
+        </m.div>
       </figcaption>
     </figure>
   )
@@ -3890,10 +3944,12 @@ const HERO_CSS = `
   .ea-intro-desc-lead { font-size: clamp(16px, 5cqw, 17.5px); margin-bottom: 7px; }
 
   .ea-book { position: absolute; z-index: 1; top: var(--ea-top); right: 0; width: calc(320 * var(--ea-u)); }
-  .ea-book-frame { border-radius: calc(14 * var(--ea-u)); height: calc(200 * var(--ea-u)); aspect-ratio: auto; }
-  .ea-book-caption { gap: calc(8 * var(--ea-u)); margin-top: calc(8 * var(--ea-u)); }
-  .ea-book-label { font-size: max(12px, 14 * var(--ea-u)); }
+  .ea-book-frame { border-radius: calc(14 * var(--ea-u)); height: calc(192 * var(--ea-u)); aspect-ratio: auto; }
+  .ea-book-caption { gap: calc(5 * var(--ea-u)); margin-top: calc(6 * var(--ea-u)); }
+  .ea-book-row { gap: calc(7 * var(--ea-u)); }
+  .ea-book-label { font-size: max(12px, 13.5 * var(--ea-u)); }
   .ea-book-topics { font-size: max(11px, 12.5 * var(--ea-u)); }
+  .ea-scrubber-time, .ea-scrubber-index { font-size: max(9px, 9.5 * var(--ea-u)); }
 }
 
 .ea-link { position: relative; }
@@ -3925,6 +3981,93 @@ const HERO_CSS = `
 .ea-book-listen:focus-visible {
   outline: 2px solid #a288c7;
   outline-offset: 2px;
+}
+.ea-scrubber-swatches {
+  display: inline-flex;
+  align-items: center;
+  gap: 2.5px;
+  flex-shrink: 0;
+}
+.ea-scrubber-swatches > span {
+  display: block;
+  width: 5.5px;
+  height: 2.5px;
+  border-radius: 999px;
+}
+.ea-scrubber-time,
+.ea-scrubber-index {
+  flex-shrink: 0;
+  font-family: var(--font-ea-mono);
+  font-size: 10px;
+  line-height: 1;
+  letter-spacing: 0.03em;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.ea-scrubber-track {
+  position: relative;
+  flex: 1;
+  min-width: 48px;
+  height: 2px;
+  margin-inline: 5px;
+  border-radius: 999px;
+  background: rgba(29, 29, 31, 0.13);
+}
+.ea-scrubber-fill-clip {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: 999px;
+}
+.ea-scrubber-fill {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #9b7fd1 0%, #c86ba4 55%, #5b82e3 100%);
+  transform-origin: left center;
+  transform: scaleX(0);
+  will-change: transform;
+  animation: ea-scrub-fill var(--ea-cycle-dur, 3.6s) linear forwards;
+}
+.ea-scrubber-head-rail {
+  position: absolute;
+  inset-block: 0;
+  left: 0;
+  width: 100%;
+  pointer-events: none;
+  transform: translate3d(-100%, 0, 0);
+  will-change: transform;
+  animation: ea-scrub-head var(--ea-cycle-dur, 3.6s) linear forwards;
+}
+.ea-scrubber-star {
+  position: absolute;
+  right: 0;
+  top: 50%;
+  width: 11px;
+  height: 11px;
+  transform: translate(50%, -50%);
+  filter: drop-shadow(0 0 2.5px rgba(162, 136, 199, 0.55));
+}
+.ea-scrubber-track.is-paused .ea-scrubber-fill,
+.ea-scrubber-track.is-paused .ea-scrubber-head-rail {
+  animation-play-state: paused;
+}
+.ea-scrubber-track.is-static .ea-scrubber-fill {
+  animation: none;
+  transform: scaleX(0.58);
+}
+.ea-scrubber-track.is-static .ea-scrubber-head-rail {
+  animation: none;
+  transform: translate3d(-42%, 0, 0);
+}
+@keyframes ea-scrub-fill {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
+@keyframes ea-scrub-head {
+  from { transform: translate3d(-100%, 0, 0); }
+  to { transform: translate3d(0%, 0, 0); }
 }
 @media (min-width: 1024px) and (min-aspect-ratio: 5/4) {
   .ea-book-listen {
