@@ -187,13 +187,13 @@ const DEFAULT_MOTION: TaeohMotion = {
 }
 
 const DEFAULT_SPLASH: TaeohSplash = {
-  drawAt: 0.04,
-  drawDuration: 0.3,
+  drawAt: 0.06,
+  drawDuration: 0.38,
   floodAt: 0.06,
-  floodDuration: 0.68,
-  openAt: 0.68,
-  openDuration: 0.42,
-  fontTimeout: 0.32,
+  floodDuration: 0.84,
+  openAt: 0.84,
+  openDuration: 0.48,
+  fontTimeout: 0.34,
 }
 
 const MEDIA = {
@@ -637,7 +637,7 @@ const InkSplash = ({ onOpen }: { onOpen: () => void }) => {
     clearBootingClass()
     setOpening(true)
     onOpen()
-    doneTimerRef.current = window.setTimeout(() => setDone(true), Math.round((SPLASH.openDuration + 0.14) * 1000))
+    doneTimerRef.current = window.setTimeout(() => setDone(true), Math.round((SPLASH.openDuration + 0.1) * 1000))
   }, [onOpen, SPLASH.openDuration])
 
   useEffect(() => {
@@ -660,15 +660,22 @@ const InkSplash = ({ onOpen }: { onOpen: () => void }) => {
     }
     const imgLoad = new Promise<void>(resolve => {
       const img = new Image()
-      img.onload = () => resolve()
+      const finish = () => {
+        if (typeof img.decode === 'function') {
+          img.decode().then(resolve, resolve)
+        } else {
+          resolve()
+        }
+      }
+      img.onload = finish
       img.onerror = () => resolve()
       img.src = cutinSrc
-      if (img.complete) resolve()
+      if (img.complete) finish()
     })
     const timeout = new Promise<void>(resolve => window.setTimeout(resolve, SPLASH.fontTimeout * 1000))
     Promise.race([Promise.all([fontLoad, imgLoad]), timeout]).then(() => {
       if (!active) return
-      // Double-rAF guarantees the closed blades commit before snapping open into the cut-in slit.
+      // Double-rAF guarantees the closed blades commit before smoothly snapping into the cut-in slit.
       raf1 = window.requestAnimationFrame(() => {
         raf2 = window.requestAnimationFrame(() => {
           if (active) setSlit(true)
@@ -723,12 +730,13 @@ const InkSplash = ({ onOpen }: { onOpen: () => void }) => {
               alt=""
               width={isDefaultPortrait ? 1160 : undefined}
               height={isDefaultPortrait ? 320 : undefined}
-              decoding="sync"
+              decoding="async"
               fetchPriority="high"
               className={cn('ea-splash-eye', !isDefaultPortrait && 'is-custom')}
             />
             {isDefaultPortrait && <span className="ea-splash-eye-fade" />}
           </div>
+          <span className="ea-splash-flash" />
         </div>
 
         <div className="ea-splash-blade ea-splash-blade-top">
@@ -782,9 +790,9 @@ const InkSplash = ({ onOpen }: { onOpen: () => void }) => {
               </div>
               <m.span
                 className="ea-splash-sparks"
-                initial={{ opacity: 0, scale: 0.2, rotate: -32 }}
+                initial={{ opacity: 0, scale: 0.25, rotate: -28 }}
                 animate={slit ? { opacity: 1, scale: 1, rotate: 0 } : undefined}
-                transition={{ delay: SPLASH.drawAt + 0.12, duration: 0.22, ease: EASE }}
+                transition={{ delay: SPLASH.drawAt + 0.14, duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
               >
                 <svg viewBox="0 0 28 34" className="h-full w-full overflow-visible" fill="none">
                   <path d="M12 0L14.8 9.2L24 12L14.8 14.8L12 24L9.2 14.8L0 12L9.2 9.2Z" fill="#cbb3f2" />
@@ -797,9 +805,9 @@ const InkSplash = ({ onOpen }: { onOpen: () => void }) => {
           {/* Bold "SNAP!" camera-shutter comic SFX in the open right lavender wing (desktop/wide tablet only) */}
           <m.div
             className="ea-splash-sfx"
-            initial={{ opacity: 0, x: 26, scale: 0.84 }}
+            initial={{ opacity: 0, x: 24, scale: 0.84 }}
             animate={slit ? { opacity: 1, x: 0, scale: 1 } : undefined}
-            transition={{ delay: SPLASH.drawAt + 0.08, duration: 0.26, ease: EASE }}
+            transition={{ delay: SPLASH.drawAt + 0.1, duration: 0.32, ease: EASE }}
           >
             <svg viewBox="0 0 242 133" className="h-full w-full overflow-visible">
               <path
@@ -826,9 +834,9 @@ const InkSplash = ({ onOpen }: { onOpen: () => void }) => {
           <div className="ea-splash-meta-bot">
             <m.span
               className="ea-splash-rec"
-              initial={{ opacity: 0, x: -12 }}
+              initial={{ opacity: 0, x: -14 }}
               animate={slit ? { opacity: 1, x: 0 } : undefined}
-              transition={{ delay: SPLASH.drawAt + 0.09, duration: 0.26, ease: EASE }}
+              transition={{ delay: SPLASH.drawAt + 0.1, duration: 0.34, ease: EASE }}
             >
               <span className="ea-splash-rec-dot" />
               <span className="hidden sm:inline">{`FRAME 05 · ${archiveShort}`}</span>
@@ -839,7 +847,7 @@ const InkSplash = ({ onOpen }: { onOpen: () => void }) => {
               className="ea-splash-ribbon"
               initial={{ opacity: 0, x: 18, scale: 0.94 }}
               animate={slit ? { opacity: 1, x: 0, scale: 1 } : undefined}
-              transition={{ delay: SPLASH.drawAt + 0.06, duration: 0.28, ease: EASE }}
+              transition={{ delay: SPLASH.drawAt + 0.08, duration: 0.36, ease: EASE }}
             >
               <span className="ea-splash-last">{lastUpper}</span>
             </m.div>
@@ -4292,10 +4300,23 @@ const HERO_CSS = `
 @keyframes ea-crest-spin {
   to { transform: rotate(360deg); }
 }
+@keyframes ea-splash-flash-sweep {
+  0% { transform: translate3d(-18%, -50%, 0) scaleX(0.32) scaleY(1.8); opacity: 0; }
+  22% { opacity: 0.92; }
+  100% { transform: translate3d(12%, -50%, 0) scaleX(1.18) scaleY(0.35); opacity: 0; }
+}
+@keyframes ea-splash-lines-drift-l {
+  0% { transform: translate3d(0, 0, 0); }
+  100% { transform: translate3d(-18px, 0, 0); }
+}
+@keyframes ea-splash-lines-drift-r {
+  0% { transform: translate3d(0, 0, 0); }
+  100% { transform: translate3d(18px, 0, 0); }
+}
 
 .ea-splash {
-  --ea-slit: clamp(128px, min(25vh, 38vw), 200px);
-  --ea-slit: clamp(128px, min(25svh, 38vw), 200px);
+  --ea-slit: clamp(134px, min(26vh, 40vw), 204px);
+  --ea-slit: clamp(134px, min(26svh, 40vw), 204px);
   position: fixed;
   inset: 0;
   z-index: 50;
@@ -4309,23 +4330,26 @@ const HERO_CSS = `
   -webkit-user-select: none;
   cursor: pointer;
   overflow: hidden;
+  contain: layout style paint;
 }
 .ea-splash.is-opening { pointer-events: none; }
 @media (max-height: 480px) {
-  .ea-splash { --ea-slit: clamp(92px, 28vh, 136px); --ea-slit: clamp(92px, 28svh, 136px); }
+  .ea-splash { --ea-slit: clamp(94px, 28vh, 138px); --ea-slit: clamp(94px, 28svh, 138px); }
 }
 @media (min-width: 640px) and (min-height: 481px) {
-  .ea-splash { --ea-slit: clamp(160px, 24vh, 224px); --ea-slit: clamp(160px, 24svh, 224px); }
+  .ea-splash { --ea-slit: clamp(164px, 25vh, 228px); --ea-slit: clamp(164px, 25svh, 228px); }
 }
 @media (min-width: 900px) and (min-height: 481px) {
-  .ea-splash { --ea-slit: clamp(168px, min(30vh, 22vw), 276px); --ea-slit: clamp(168px, min(30svh, 22vw), 276px); }
+  .ea-splash { --ea-slit: clamp(172px, min(30vh, 22.5vw), 280px); --ea-slit: clamp(172px, min(30svh, 22.5vw), 280px); }
 }
 
 .ea-splash-stage {
   position: absolute;
   z-index: 1;
-  inset: -36% -26%;
-  transform: rotate(-5.5deg);
+  inset: -38% -28%;
+  transform: rotate(-5.5deg) translateZ(0);
+  -webkit-backface-visibility: hidden;
+  backface-visibility: hidden;
   pointer-events: none;
 }
 .ea-splash-slit {
@@ -4334,50 +4358,83 @@ const HERO_CSS = `
   left: 0;
   right: 0;
   top: 50%;
-  height: calc(var(--ea-slit) * 1.12 + 48px);
-  margin-top: calc((var(--ea-slit) * 1.12 + 48px) / -2);
+  height: calc(var(--ea-slit) * 1.14 + 52px);
+  margin-top: calc((var(--ea-slit) * 1.14 + 52px) / -2);
   display: flex;
   align-items: center;
   justify-content: center;
-  background: #8566b8;
+  background: #8666b9;
   overflow: hidden;
   opacity: 0;
-  will-change: opacity;
+  transform: translate3d(0, 0, 0);
+  will-change: opacity, transform;
 }
 .ea-splash.is-slit .ea-splash-slit {
   opacity: 1;
-  transition: opacity 0.05s linear;
+  transition: opacity 0.1s ease-out;
 }
 .ea-splash-speedlines {
   position: absolute;
   z-index: 1;
   top: 0;
   bottom: 0;
-  width: 34%;
+  width: 36%;
   pointer-events: none;
+  will-change: transform;
 }
 .ea-splash-speedlines-l {
-  left: 0;
+  left: -18px;
   background:
-    linear-gradient(90deg, rgba(133, 102, 184, 0) 0%, #8566b8 100%),
-    repeating-linear-gradient(to bottom, transparent 0 18px, rgba(255, 255, 255, 0.11) 18px 20px, transparent 20px 44px, rgba(22, 21, 26, 0.09) 44px 46px);
+    linear-gradient(90deg, rgba(134, 102, 185, 0) 0%, #8666b9 100%),
+    repeating-linear-gradient(to bottom, transparent 0 18px, rgba(255, 255, 255, 0.13) 18px 20px, transparent 20px 44px, rgba(22, 21, 26, 0.08) 44px 46px);
 }
 .ea-splash-speedlines-r {
-  right: 0;
+  right: -18px;
   background:
-    linear-gradient(270deg, rgba(133, 102, 184, 0) 0%, #8566b8 100%),
-    repeating-linear-gradient(to bottom, transparent 0 18px, rgba(255, 255, 255, 0.11) 18px 20px, transparent 20px 44px, rgba(22, 21, 26, 0.09) 44px 46px);
+    linear-gradient(270deg, rgba(134, 102, 185, 0) 0%, #8666b9 100%),
+    repeating-linear-gradient(to bottom, transparent 0 18px, rgba(255, 255, 255, 0.13) 18px 20px, transparent 20px 44px, rgba(22, 21, 26, 0.08) 44px 46px);
+}
+.ea-splash.is-slit .ea-splash-speedlines-l {
+  animation: ea-splash-lines-drift-l 1.6s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+.ea-splash.is-slit .ea-splash-speedlines-r {
+  animation: ea-splash-lines-drift-r 1.6s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+.ea-splash-flash {
+  position: absolute;
+  z-index: 3;
+  left: 0;
+  right: 0;
+  top: 50%;
+  height: 16px;
+  pointer-events: none;
+  opacity: 0;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(241, 232, 255, 0.65) 20%,
+    rgba(255, 255, 255, 0.96) 50%,
+    rgba(225, 208, 255, 0.65) 80%,
+    transparent 100%
+  );
+  transform: translate3d(-18%, -50%, 0) scaleX(0.32);
+  will-change: transform, opacity;
+}
+.ea-splash.is-slit .ea-splash-flash {
+  animation: ea-splash-flash-sweep 0.4s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 .ea-splash-eye-wrap {
   position: relative;
   z-index: 2;
-  height: calc(var(--ea-slit) * 1.06);
+  height: calc(var(--ea-slit) * 1.07);
   aspect-ratio: 1160 / 320;
   flex-shrink: 0;
   display: flex;
   align-items: center;
   justify-content: center;
-  transform: translate3d(42px, 0, 0) scale(1.07);
+  transform: translate3d(34px, 0, 0) scale(1.075);
+  -webkit-backface-visibility: hidden;
+  backface-visibility: hidden;
   will-change: transform;
 }
 .ea-splash-eye-wrap.is-custom {
@@ -4386,8 +4443,8 @@ const HERO_CSS = `
   aspect-ratio: auto;
 }
 .ea-splash.is-slit .ea-splash-eye-wrap {
-  transform: translate3d(0, 0, 0) scale(1);
-  transition: transform 0.38s cubic-bezier(0.16, 1, 0.3, 1);
+  transform: translate3d(0, 0, 0) scale(1.005);
+  transition: transform 0.62s cubic-bezier(0.12, 0.94, 0.22, 1);
 }
 .ea-splash-eye {
   display: block;
@@ -4402,7 +4459,7 @@ const HERO_CSS = `
   position: absolute;
   inset: 0;
   pointer-events: none;
-  background: linear-gradient(90deg, #8566b8 0%, transparent 12%, transparent 88%, #8566b8 100%);
+  background: linear-gradient(90deg, #8666b9 0%, transparent 13%, transparent 87%, #8666b9 100%);
 }
 
 .ea-splash-blade {
@@ -4410,9 +4467,11 @@ const HERO_CSS = `
   z-index: 2;
   left: 0;
   right: 0;
-  height: 50.8%;
+  height: 51%;
   background: #16151a;
   transform: translate3d(0, 0, 0);
+  -webkit-backface-visibility: hidden;
+  backface-visibility: hidden;
   will-change: transform;
 }
 .ea-splash-blade-top { top: 0; }
@@ -4421,10 +4480,11 @@ const HERO_CSS = `
   position: absolute;
   left: 0;
   width: 100%;
+  height: clamp(20px, 3.2vh, 34px);
   height: clamp(20px, 3.2svh, 34px);
   display: block;
   opacity: 0;
-  transition: opacity 0.05s linear;
+  transition: opacity 0.14s ease-out;
   pointer-events: none;
 }
 .ea-splash-tear-top { top: calc(100% - 2px); }
@@ -4432,29 +4492,30 @@ const HERO_CSS = `
 .ea-splash.is-slit .ea-splash-tear { opacity: 1; }
 .ea-splash.is-slit .ea-splash-blade-top {
   transform: translate3d(0, calc(var(--ea-slit) * -0.52), 0);
-  transition: transform 0.26s cubic-bezier(0.16, 1, 0.3, 1);
+  transition: transform 0.34s cubic-bezier(0.16, 1, 0.3, 1);
 }
 .ea-splash.is-slit .ea-splash-blade-bottom {
   transform: translate3d(0, calc(var(--ea-slit) * 0.52), 0);
-  transition: transform 0.26s cubic-bezier(0.16, 1, 0.3, 1);
+  transition: transform 0.34s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .ea-splash-vf {
   position: absolute;
   z-index: 2;
   inset:
-    calc(env(safe-area-inset-top, 0px) + 14px)
-    calc(env(safe-area-inset-right, 0px) + 16px)
-    calc(env(safe-area-inset-bottom, 0px) + 14px)
-    calc(env(safe-area-inset-left, 0px) + 16px);
+    calc(env(safe-area-inset-top, 0px) + 12px)
+    calc(env(safe-area-inset-right, 0px) + 14px)
+    calc(env(safe-area-inset-bottom, 0px) + 12px)
+    calc(env(safe-area-inset-left, 0px) + 14px);
   pointer-events: none;
-  transition: opacity 0.12s ease-out;
+  transition: opacity 0.2s cubic-bezier(0.32, 0, 0.67, 0), transform 0.24s cubic-bezier(0.32, 0, 0.67, 0);
+  will-change: opacity, transform;
 }
 .ea-splash-corner {
   position: absolute;
   width: 15px;
   height: 15px;
-  border-color: rgba(255, 255, 255, 0.24);
+  border-color: rgba(255, 255, 255, 0.26);
   border-style: solid;
   border-width: 0;
 }
@@ -4470,9 +4531,10 @@ const HERO_CSS = `
   align-items: center;
   justify-content: space-between;
   gap: 14px;
-  padding: 26px 28px 0;
+  padding: 20px 22px 0;
   pointer-events: none;
-  transition: opacity 0.12s ease-out;
+  transition: opacity 0.18s cubic-bezier(0.32, 0, 0.67, 0), transform 0.22s cubic-bezier(0.32, 0, 0.67, 0);
+  will-change: opacity, transform;
 }
 .ea-splash-kicker {
   display: inline-flex;
@@ -4510,20 +4572,23 @@ const HERO_CSS = `
   align-items: center;
   justify-content: center;
   pointer-events: none;
-  transition: opacity 0.14s ease-out, transform 0.18s cubic-bezier(0.16, 1, 0.3, 1);
+  transition: opacity 0.2s cubic-bezier(0.32, 0, 0.67, 0), transform 0.26s cubic-bezier(0.22, 1, 0.36, 1);
   will-change: opacity, transform;
 }
 .ea-splash-overlay {
   position: relative;
-  width: min(82vw, 350px);
+  width: min(84vw, 356px);
   height: 100%;
-  transform: rotate(-5.5deg);
+  transform: rotate(-5.5deg) translateZ(0);
+  -webkit-backface-visibility: hidden;
+  backface-visibility: hidden;
 }
 .ea-splash-meta-top {
   position: absolute;
   left: 0;
   right: 0;
-  bottom: calc(50% + var(--ea-slit) * 0.5 + clamp(16px, 2.6svh, 28px));
+  bottom: calc(50% + var(--ea-slit) * 0.5 + clamp(18px, 2.8vh, 28px));
+  bottom: calc(50% + var(--ea-slit) * 0.5 + clamp(18px, 2.8svh, 28px));
   display: flex;
   justify-content: center;
 }
@@ -4570,8 +4635,8 @@ const HERO_CSS = `
   position: absolute;
   left: 0;
   right: 0;
-  top: calc(50% + var(--ea-slit) * 0.5 + clamp(16px, 2.6vh, 28px));
-  top: calc(50% + var(--ea-slit) * 0.5 + clamp(16px, 2.6svh, 28px));
+  top: calc(50% + var(--ea-slit) * 0.5 + clamp(18px, 2.8vh, 28px));
+  top: calc(50% + var(--ea-slit) * 0.5 + clamp(18px, 2.8svh, 28px));
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -4627,6 +4692,7 @@ const HERO_CSS = `
 .ea-splash-ribbon::after {
   z-index: -1;
   background: linear-gradient(90deg, #16151a 0 8px, #bfa5e6 8px 100%);
+  -webkit-background-clip: padding-box;
   background-clip: padding-box;
   border: 2px solid #16151a;
   transform: skewX(-12deg);
@@ -4654,12 +4720,13 @@ const HERO_CSS = `
   align-items: flex-end;
   justify-content: space-between;
   gap: 14px;
-  padding: 0 28px 26px;
+  padding: 0 22px 22px;
   pointer-events: none;
-  transition: opacity 0.12s ease-out;
+  transition: opacity 0.18s cubic-bezier(0.32, 0, 0.67, 0), transform 0.22s cubic-bezier(0.32, 0, 0.67, 0);
+  will-change: opacity, transform;
 }
 .ea-splash-hint {
-  color: rgba(245, 245, 247, 0.54);
+  color: rgba(245, 245, 247, 0.56);
   font-family: var(--font-ea-mono);
   font-size: 10px;
   font-weight: 600;
@@ -4740,7 +4807,7 @@ const HERO_CSS = `
 @media (min-width: 900px) {
   .ea-splash-overlay { width: min(88vw, 1280px); }
   .ea-splash-meta-top { justify-content: flex-start; }
-  .ea-splash.is-slit .ea-splash-eye-wrap { transform: translate3d(-3vw, 0, 0) scale(1); }
+  .ea-splash.is-slit .ea-splash-eye-wrap { transform: translate3d(-2.5vw, 0, 0) scale(1.005); }
 }
 @media (min-width: 960px) {
   .ea-splash-sfx {
@@ -4754,30 +4821,43 @@ const HERO_CSS = `
   }
 }
 
-/* Exit state placed after .is-slit & breakpoints so the torn blades always rip cleanly open */
-.ea-splash.is-opening .ea-splash-vf,
-.ea-splash.is-opening .ea-splash-top,
-.ea-splash.is-opening .ea-splash-bottom,
+/* Exit state placed after .is-slit & breakpoints so the torn blades sweep wide in one fluid motion */
+.ea-splash.is-opening .ea-splash-vf {
+  opacity: 0;
+  transform: scale(1.02);
+}
+.ea-splash.is-opening .ea-splash-top {
+  opacity: 0;
+  transform: translate3d(0, -8px, 0);
+}
+.ea-splash.is-opening .ea-splash-bottom {
+  opacity: 0;
+  transform: translate3d(0, 8px, 0);
+}
 .ea-splash.is-opening .ea-splash-slit {
   opacity: 0;
-  transition: opacity 0.14s ease-out;
+  transform: scale(1.035);
+  transition: opacity 0.24s cubic-bezier(0.32, 0, 0.67, 0) 0.03s, transform 0.3s cubic-bezier(0.22, 1, 0.36, 1);
 }
 .ea-splash.is-opening .ea-splash-overlay-wrap {
   opacity: 0;
-  transform: scale(1.04);
+  transform: scale(1.035);
 }
 .ea-splash.is-opening .ea-splash-tear { opacity: 1; }
 .ea-splash.is-opening .ea-splash-blade-top {
-  transform: translate3d(0, -118%, 0);
-  transition: transform 0.42s cubic-bezier(0.76, 0, 0.24, 1) 0.04s;
+  transform: translate3d(0, -124%, 0);
+  transition: transform 0.48s cubic-bezier(0.7, 0, 0.18, 1) 0.02s;
 }
 .ea-splash.is-opening .ea-splash-blade-bottom {
-  transform: translate3d(0, 118%, 0);
-  transition: transform 0.42s cubic-bezier(0.76, 0, 0.24, 1) 0.04s;
+  transform: translate3d(0, 124%, 0);
+  transition: transform 0.48s cubic-bezier(0.7, 0, 0.18, 1) 0.02s;
 }
 @media (prefers-reduced-motion: reduce) {
   .ea-splash { display: none; }
-  .ea-splash-crest-star { animation: none; }
+  .ea-splash-crest-star,
+  .ea-splash-flash,
+  .ea-splash-speedlines-l,
+  .ea-splash-speedlines-r { animation: none; }
 }
 .ea-has-cursor, .ea-has-cursor * { cursor: none; }
 
