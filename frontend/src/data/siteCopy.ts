@@ -1,6 +1,6 @@
 import type { MerchCategory, MerchItem, MerchStatus } from '@/types'
 
-export type SiteCopySection = 'hero' | 'letter' | 'schedule' | 'songs' | 'merch'
+export type SiteCopySection = 'hero' | 'intro' | 'letter' | 'schedule' | 'songs' | 'merch'
 
 export type StreamCategory = 'Game' | 'Singing' | 'Collab' | 'Chatting' | 'Special'
 

@@ -1,10 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
 import {
   CheckCircle2Icon,
+  ChevronDownIcon,
   HistoryIcon,
   HomeIcon,
+  LayersIcon,
   LockIcon,
   LogOutIcon,
+  MinusIcon,
   PencilIcon,
   PlusIcon,
   RotateCcwIcon,
@@ -210,6 +213,7 @@ export function AdminModal({
   const [editingSongId, setEditingSongId] = useState<number | null>(null)
   const [editingMerchId, setEditingMerchId] = useState<number | null>(null)
   const [confirmDelete, setConfirmDelete] = useState(false)
+  const [showStagePosition, setShowStagePosition] = useState(false)
 
   // Live Schedule event draft state
   const [editingEventId, setEditingEventId] = useState<string | null>(null)
@@ -789,13 +793,19 @@ export function AdminModal({
       hero: [
         'heroFirstName',
         'heroLastName',
+        'heroImageUrl',
+        'heroImageScale',
+        'heroImageOffsetX',
+        'heroImageOffsetY',
+        'heroImageLayer',
         'heroWord1Scale',
+        'heroWord1OffsetX',
+        'heroWord1OffsetY',
         'heroWord2Scale',
-        'heroRoles',
-        'heroHeadlineLine1',
-        'heroHeadlineLine2',
-        'heroDescription',
+        'heroWord2OffsetX',
+        'heroWord2OffsetY',
       ],
+      intro: ['heroRoles', 'heroHeadlineLine1', 'heroHeadlineLine2', 'heroDescription'],
       letter: ['letterEyebrow', 'letterGreeting', 'letterStamp', 'letterMessage1', 'letterMessage2', 'letterMessage3'],
       schedule: ['scheduleTitle', 'scheduleSubtitle', 'scheduleEventsJson'],
       songs: ['homeSongsTitle', 'pageSongsTitle'],
@@ -1809,12 +1819,13 @@ export function AdminModal({
             {/* SITE TEXT EDITOR */}
             {tab === 'copy' && (
               <form onSubmit={handleSaveSiteCopy} className="mt-5 space-y-5">
-                {/* Clean Section Picker */}
+                {/* Clean Apple-Style Page Switcher */}
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex flex-wrap gap-1.5">
                     {(
                       [
-                        { id: 'hero', label: 'Hero' },
+                        { id: 'hero', label: 'Hero Stage' },
+                        { id: 'intro', label: 'Intro & Bio' },
                         { id: 'letter', label: 'Note Letter' },
                         { id: 'schedule', label: 'Schedule' },
                         { id: 'songs', label: 'Songs' },
@@ -1825,9 +1836,9 @@ export function AdminModal({
                         key={sec.id}
                         type="button"
                         onClick={() => setCopySection(sec.id)}
-                        className={`rounded-full px-3.5 py-1.5 text-[12px] font-semibold transition ${
+                        className={`cursor-pointer rounded-full px-3.5 py-1.5 text-[12px] font-semibold transition ${
                           copySection === sec.id
-                            ? 'bg-[#a288c7] text-white'
+                            ? 'bg-[#1d1d1f] text-white shadow-xs'
                             : 'bg-[#f5f5f7] text-[#6e6e73] hover:text-[#1d1d1f]'
                         }`}
                       >
@@ -1838,264 +1849,548 @@ export function AdminModal({
                   <button
                     type="button"
                     onClick={handleResetCopySection}
-                    className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11.5px] font-medium text-[#6e6e73] transition hover:bg-[#f5f5f7] hover:text-[#1d1d1f]"
+                    className="inline-flex cursor-pointer items-center gap-1 rounded-full px-2.5 py-1 text-[11.5px] font-medium text-[#6e6e73] transition hover:bg-[#f5f5f7] hover:text-[#1d1d1f]"
                   >
                     <RotateCcwIcon className="h-3 w-3" />
-                    Reset Section
+                    Reset
                   </button>
                 </div>
 
-                {copySection === 'hero' && (
-                  <div className="space-y-4">
-                    {/* Center VTuber Model (Transparent PNG + Crop / Zoom / Move X·Y) */}
-                    <div className="space-y-3 rounded-2xl border border-[#1d1d1f]/10 bg-[#fbfbfd] p-4">
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <div>
-                          <p className="text-[13.5px] font-bold text-[#1d1d1f]">
-                            Center VTuber Model (Transparent PNG)
-                          </p>
-                          <p className="text-[11.5px] text-[#6e6e73]">
-                            PNG transparency is preserved automatically — crop, zoom, or fine-tune stage X/Y position.
-                          </p>
-                        </div>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setCopyDraft(p => ({
-                              ...p,
-                              heroImageUrl: DEFAULT_SITE_COPY.heroImageUrl,
-                              heroImageScale: '1',
-                              heroImageOffsetX: '0',
-                              heroImageOffsetY: '0',
-                              heroImageLayer: 'front',
-                              heroWord1Scale: '1',
-                              heroWord1OffsetX: '0',
-                              heroWord1OffsetY: '0',
-                              heroWord2Scale: '1',
-                              heroWord2OffsetX: '0',
-                              heroWord2OffsetY: '0',
-                            }))
-                          }
-                          className="rounded-full bg-[#f2eef8] px-3 py-1 text-[11px] font-semibold text-[#6f5894] transition hover:bg-[#a288c7] hover:text-white"
+                {/* DEDICATED PAGE 1: HERO STAGE (Model + Display Titles & Font Sizes) */}
+                {copySection === 'hero' && (() => {
+                  const modelScale = Math.min(1.8, Math.max(0.6, parseFloat(copyDraft.heroImageScale || '1') || 1))
+                  const modelX = parseInt(copyDraft.heroImageOffsetX || '0', 10) || 0
+                  const modelY = parseInt(copyDraft.heroImageOffsetY || '0', 10) || 0
+                  const modelLayer = copyDraft.heroImageLayer === 'back' ? 'back' : 'front'
+                  const w1Scale = Math.min(1.8, Math.max(0.5, parseFloat(copyDraft.heroWord1Scale || '1') || 1))
+                  const w2Scale = Math.min(1.8, Math.max(0.5, parseFloat(copyDraft.heroWord2Scale || '1') || 1))
+                  const w2Text = (copyDraft.heroLastName || 'VTUBER').trim()
+                  const hasPositionOffset = modelX !== 0 || modelY !== 0
+
+                  return (
+                    <div className="space-y-4">
+                      {/* Calm Live Stage Preview Card */}
+                      <div className="relative h-[138px] overflow-hidden rounded-[22px] border border-[#1d1d1f]/[0.07] bg-[#f5f5f7] px-5 select-none">
+                        <span className="absolute top-2.5 right-3 z-20 rounded-full bg-white/90 px-2.5 py-0.5 text-[10px] font-semibold tracking-[0.06em] text-[#6e6e73] uppercase">
+                          Live Preview
+                        </span>
+
+                        {/* Top Display Name */}
+                        <span
+                          className="pointer-events-none absolute top-4 left-5 uppercase transition-[font-size] duration-100"
+                          style={{
+                            zIndex: modelLayer === 'back' ? 12 : 2,
+                            fontFamily: "'Cinzel', 'Kanit', Georgia, serif",
+                            fontWeight: 900,
+                            color: '#a288c7',
+                            fontSize: `${Math.round(38 * w1Scale)}px`,
+                            lineHeight: 0.95,
+                            letterSpacing: '0.04em',
+                            textShadow: '2px 2px 0 #16151a',
+                          }}
                         >
-                          Reset Default Model
-                        </button>
-                      </div>
+                          {copyDraft.heroFirstName || 'TAeOH'}
+                        </span>
 
-                      <PhotoUploader
-                        label="Model Cut-Out Image"
-                        aspect="portrait"
-                        preserveTransparency
-                        value={copyDraft.heroImageUrl || DEFAULT_SITE_COPY.heroImageUrl}
-                        onChange={url =>
-                          setCopyDraft(p => ({
-                            ...p,
-                            heroImageUrl: url || DEFAULT_SITE_COPY.heroImageUrl,
-                          }))
-                        }
-                      />
-
-                      <div className="grid grid-cols-1 gap-2.5 pt-1 sm:grid-cols-3">
-                        <div className="rounded-xl border border-[#1d1d1f]/10 bg-white px-3 py-2">
-                          <div className="mb-1 flex items-center justify-between text-[11px] font-semibold">
-                            <span className="text-[#1d1d1f]">Stage Zoom</span>
-                            <span className="text-[#6f5894] tabular-nums">
-                              {(parseFloat(copyDraft.heroImageScale || '1') || 1).toFixed(2)}x
-                            </span>
-                          </div>
-                          <input
-                            type="range"
-                            min={0.6}
-                            max={1.8}
-                            step={0.02}
-                            value={parseFloat(copyDraft.heroImageScale || '1') || 1}
-                            onChange={e =>
-                              setCopyDraft(p => ({ ...p, heroImageScale: e.target.value }))
-                            }
-                            className="w-full accent-[#a288c7]"
-                          />
-                        </div>
-
-                        <div className="rounded-xl border border-[#1d1d1f]/10 bg-white px-3 py-2">
-                          <div className="mb-1 flex items-center justify-between text-[11px] font-semibold">
-                            <span className="text-[#1d1d1f]">Move X (Left ↔ Right)</span>
-                            <span className="text-[#6f5894] tabular-nums">
-                              {parseInt(copyDraft.heroImageOffsetX || '0', 10) || 0}px
-                            </span>
-                          </div>
-                          <input
-                            type="range"
-                            min={-180}
-                            max={180}
-                            step={2}
-                            value={parseInt(copyDraft.heroImageOffsetX || '0', 10) || 0}
-                            onChange={e =>
-                              setCopyDraft(p => ({ ...p, heroImageOffsetX: e.target.value }))
-                            }
-                            className="w-full accent-[#a288c7]"
-                          />
-                        </div>
-
-                        <div className="rounded-xl border border-[#1d1d1f]/10 bg-white px-3 py-2">
-                          <div className="mb-1 flex items-center justify-between text-[11px] font-semibold">
-                            <span className="text-[#1d1d1f]">Move Y (Up ↕ Down)</span>
-                            <span className="text-[#6f5894] tabular-nums">
-                              {parseInt(copyDraft.heroImageOffsetY || '0', 10) || 0}px
-                            </span>
-                          </div>
-                          <input
-                            type="range"
-                            min={-180}
-                            max={180}
-                            step={2}
-                            value={parseInt(copyDraft.heroImageOffsetY || '0', 10) || 0}
-                            onChange={e =>
-                              setCopyDraft(p => ({ ...p, heroImageOffsetY: e.target.value }))
-                            }
-                            className="w-full accent-[#a288c7]"
-                          />
-                        </div>
-                      </div>
-                    </div>
-
-                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                      <div className="space-y-2 rounded-2xl border border-[#1d1d1f]/10 bg-[#fbfbfd] p-3">
-                        <label className="block text-[12.5px] font-semibold text-[#1d1d1f]">
-                          Display Name (Top)
-                        </label>
-                        <input
-                          required
-                          value={copyDraft.heroFirstName}
-                          onChange={e => setCopyDraft(p => ({ ...p, heroFirstName: e.target.value }))}
-                          className="h-10 w-full rounded-xl border border-[#d2d2d7] bg-white px-3.5 text-[14px] focus:border-[#a288c7] focus:outline-none"
+                        {/* Center VTuber Model Preview */}
+                        <img
+                          src={copyDraft.heroImageUrl || DEFAULT_SITE_COPY.heroImageUrl}
+                          alt="Hero model preview"
+                          className="pointer-events-none absolute bottom-0 left-1/2 h-[126px] w-auto max-w-none origin-bottom object-contain transition-transform duration-100"
+                          style={{
+                            zIndex: modelLayer === 'back' ? 4 : 8,
+                            transform: `translate3d(calc(-50% + ${Math.round(modelX * 0.25)}px), ${Math.round(modelY * 0.25)}px, 0) scale(${modelScale})`,
+                          }}
                         />
-                        {(() => {
-                          const scale = Math.min(
-                            1.8,
-                            Math.max(0.5, parseFloat(copyDraft.heroWord1Scale || '1') || 1)
-                          )
-                          const pct = Math.round(scale * 100)
-                          return (
-                            <div className="pt-0.5">
-                              <div className="mb-1 flex items-center justify-between text-[11px] font-semibold">
-                                <span className="text-[#6e6e73]">Font Size</span>
-                                <button
-                                  type="button"
-                                  disabled={pct === 100}
-                                  onClick={() => setCopyDraft(p => ({ ...p, heroWord1Scale: '1' }))}
-                                  title={pct === 100 ? 'Default (100%)' : 'Reset to 100%'}
-                                  className="text-[#6f5894] tabular-nums transition hover:underline disabled:cursor-default disabled:text-[#6e6e73] disabled:no-underline"
-                                >
-                                  {pct}%{pct !== 100 ? ' · Reset' : ''}
-                                </button>
+
+                        {/* Right Display Subtitle */}
+                        <span
+                          className="pointer-events-none absolute right-5 bottom-4 uppercase transition-[font-size] duration-100"
+                          style={{
+                            zIndex: modelLayer === 'back' ? 12 : 10,
+                            fontFamily: "'Barlow Condensed', 'Anton', 'Kanit', sans-serif",
+                            fontWeight: 800,
+                            fontStyle: 'italic',
+                            fontSize: `${Math.round(30 * w2Scale)}px`,
+                            lineHeight: 0.9,
+                            letterSpacing: '0.03em',
+                            textShadow: '1.5px 1.5px 0 #a288c7',
+                          }}
+                        >
+                          <span
+                            style={{
+                              fontFamily: "'Cinzel', Georgia, serif",
+                              fontStyle: 'normal',
+                              fontWeight: 900,
+                              color: '#a288c7',
+                              textShadow: '1.5px 1.5px 0 #16151a',
+                            }}
+                          >
+                            {w2Text.slice(0, 1)}
+                          </span>
+                          <span className="text-[#1d1d1f]">{w2Text.slice(1)}</span>
+                        </span>
+                      </div>
+
+                      {/* Apple Inset Group 1: Hero Titles & Font Sizes */}
+                      <div>
+                        <p className="mb-1.5 px-1 text-[11px] font-semibold tracking-[0.08em] text-[#6e6e73] uppercase">
+                          Hero Titles &amp; Font Size
+                        </p>
+                        <div className="divide-y divide-[#1d1d1f]/[0.07] overflow-hidden rounded-[20px] border border-[#1d1d1f]/[0.08] bg-[#fbfbfd]">
+                          {(
+                            [
+                              {
+                                label: 'Top Name',
+                                textKey: 'heroFirstName' as const,
+                                scaleKey: 'heroWord1Scale' as const,
+                                textVal: copyDraft.heroFirstName,
+                                scaleVal: w1Scale,
+                                placeholder: 'TAeOH',
+                              },
+                              {
+                                label: 'Subtitle',
+                                textKey: 'heroLastName' as const,
+                                scaleKey: 'heroWord2Scale' as const,
+                                textVal: copyDraft.heroLastName,
+                                scaleVal: w2Scale,
+                                placeholder: 'VTUBER',
+                              },
+                            ] as const
+                          ).map(item => {
+                            const pct = Math.round(item.scaleVal * 100)
+                            const isDefault = pct === 100
+                            return (
+                              <div key={item.textKey} className="space-y-2.5 bg-white px-4 py-3.5">
+                                <div className="flex items-center gap-3">
+                                  <span className="w-[74px] shrink-0 text-[12.5px] font-medium text-[#6e6e73]">
+                                    {item.label}
+                                  </span>
+                                  <input
+                                    required
+                                    value={item.textVal}
+                                    placeholder={item.placeholder}
+                                    onChange={e =>
+                                      setCopyDraft(p => ({ ...p, [item.textKey]: e.target.value }))
+                                    }
+                                    className="h-9 min-w-0 flex-1 rounded-xl border border-[#1d1d1f]/10 bg-[#f5f5f7] px-3 text-[14px] font-semibold text-[#1d1d1f] transition focus:border-[#a288c7] focus:bg-white focus:outline-none"
+                                  />
+                                  <button
+                                    type="button"
+                                    disabled={isDefault}
+                                    onClick={() =>
+                                      setCopyDraft(p => ({ ...p, [item.scaleKey]: '1' }))
+                                    }
+                                    title={isDefault ? 'Default size (100%)' : 'Click to reset to 100%'}
+                                    className={`shrink-0 rounded-full px-2.5 py-1 text-[11px] font-bold tabular-nums transition ${
+                                      isDefault
+                                        ? 'bg-[#f5f5f7] text-[#6e6e73]'
+                                        : 'cursor-pointer bg-[#a288c7] text-white hover:bg-[#8d72b5]'
+                                    }`}
+                                  >
+                                    {pct}%
+                                  </button>
+                                </div>
+                                <div className="flex items-center gap-2 pl-0 sm:pl-[86px]">
+                                  <button
+                                    type="button"
+                                    aria-label={`Decrease ${item.label} font size`}
+                                    onClick={() =>
+                                      setCopyDraft(p => ({
+                                        ...p,
+                                        [item.scaleKey]: String(
+                                          Math.round(Math.max(0.5, item.scaleVal - 0.05) * 100) / 100
+                                        ),
+                                      }))
+                                    }
+                                    className="grid h-7 w-7 shrink-0 cursor-pointer place-items-center rounded-lg bg-[#f5f5f7] text-[#1d1d1f] transition hover:bg-[#f2eef8] hover:text-[#6f5894]"
+                                  >
+                                    <MinusIcon className="h-3.5 w-3.5" />
+                                  </button>
+                                  <input
+                                    type="range"
+                                    min={0.5}
+                                    max={1.8}
+                                    step={0.02}
+                                    value={item.scaleVal}
+                                    onChange={e =>
+                                      setCopyDraft(p => ({ ...p, [item.scaleKey]: e.target.value }))
+                                    }
+                                    aria-label={`${item.label} font size`}
+                                    className="h-2 min-w-0 flex-1 cursor-pointer accent-[#a288c7]"
+                                  />
+                                  <button
+                                    type="button"
+                                    aria-label={`Increase ${item.label} font size`}
+                                    onClick={() =>
+                                      setCopyDraft(p => ({
+                                        ...p,
+                                        [item.scaleKey]: String(
+                                          Math.round(Math.min(1.8, item.scaleVal + 0.05) * 100) / 100
+                                        ),
+                                      }))
+                                    }
+                                    className="grid h-7 w-7 shrink-0 cursor-pointer place-items-center rounded-lg bg-[#f5f5f7] text-[#1d1d1f] transition hover:bg-[#f2eef8] hover:text-[#6f5894]"
+                                  >
+                                    <PlusIcon className="h-3.5 w-3.5" />
+                                  </button>
+                                </div>
                               </div>
+                            )
+                          })}
+                        </div>
+                      </div>
+
+                      {/* Apple Inset Group 2: Model Cut-Out, Size, Layer & Progressive Position */}
+                      <div>
+                        <p className="mb-1.5 px-1 text-[11px] font-semibold tracking-[0.08em] text-[#6e6e73] uppercase">
+                          VTuber Model
+                        </p>
+                        <div className="divide-y divide-[#1d1d1f]/[0.07] overflow-hidden rounded-[20px] border border-[#1d1d1f]/[0.08] bg-white">
+                          <div className="p-4">
+                            <PhotoUploader
+                              label="Model Cut-Out (Transparent PNG)"
+                              aspect="portrait"
+                              preserveTransparency
+                              value={copyDraft.heroImageUrl || DEFAULT_SITE_COPY.heroImageUrl}
+                              onChange={url =>
+                                setCopyDraft(p => ({
+                                  ...p,
+                                  heroImageUrl: url || DEFAULT_SITE_COPY.heroImageUrl,
+                                }))
+                              }
+                            />
+                          </div>
+
+                          {/* Model Size Row */}
+                          <div className="space-y-2 px-4 py-3.5">
+                            <div className="flex items-center justify-between">
+                              <span className="text-[13px] font-medium text-[#1d1d1f]">Model Size</span>
+                              <button
+                                type="button"
+                                disabled={Math.round(modelScale * 100) === 100}
+                                onClick={() => setCopyDraft(p => ({ ...p, heroImageScale: '1' }))}
+                                className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold tabular-nums transition ${
+                                  Math.round(modelScale * 100) === 100
+                                    ? 'bg-[#f5f5f7] text-[#6e6e73]'
+                                    : 'cursor-pointer bg-[#a288c7] text-white hover:bg-[#8d72b5]'
+                                }`}
+                              >
+                                {Math.round(modelScale * 100)}%
+                              </button>
+                            </div>
+                            <div className="flex items-center gap-2">
+                              <button
+                                type="button"
+                                aria-label="Decrease model size"
+                                onClick={() =>
+                                  setCopyDraft(p => ({
+                                    ...p,
+                                    heroImageScale: String(
+                                      Math.round(Math.max(0.6, modelScale - 0.05) * 100) / 100
+                                    ),
+                                  }))
+                                }
+                                className="grid h-7 w-7 shrink-0 cursor-pointer place-items-center rounded-lg bg-[#f5f5f7] text-[#1d1d1f] transition hover:bg-[#f2eef8]"
+                              >
+                                <MinusIcon className="h-3.5 w-3.5" />
+                              </button>
                               <input
                                 type="range"
-                                min={0.5}
+                                min={0.6}
                                 max={1.8}
                                 step={0.02}
-                                value={scale}
+                                value={modelScale}
                                 onChange={e =>
-                                  setCopyDraft(p => ({ ...p, heroWord1Scale: e.target.value }))
+                                  setCopyDraft(p => ({ ...p, heroImageScale: e.target.value }))
                                 }
-                                aria-label="Display Name font size"
-                                className="w-full cursor-pointer accent-[#a288c7]"
+                                aria-label="Model size"
+                                className="h-2 min-w-0 flex-1 cursor-pointer accent-[#a288c7]"
                               />
+                              <button
+                                type="button"
+                                aria-label="Increase model size"
+                                onClick={() =>
+                                  setCopyDraft(p => ({
+                                    ...p,
+                                    heroImageScale: String(
+                                      Math.round(Math.min(1.8, modelScale + 0.05) * 100) / 100
+                                    ),
+                                  }))
+                                }
+                                className="grid h-7 w-7 shrink-0 cursor-pointer place-items-center rounded-lg bg-[#f5f5f7] text-[#1d1d1f] transition hover:bg-[#f2eef8]"
+                              >
+                                <PlusIcon className="h-3.5 w-3.5" />
+                              </button>
                             </div>
-                          )
-                        })()}
+                          </div>
+
+                          {/* Depth Layer Row */}
+                          <div className="flex items-center justify-between gap-3 px-4 py-3">
+                            <div className="flex items-center gap-2">
+                              <LayersIcon className="h-4 w-4 text-[#a288c7]" />
+                              <span className="text-[13px] font-medium text-[#1d1d1f]">Layer Order</span>
+                            </div>
+                            <div className="inline-flex rounded-full bg-[#f5f5f7] p-0.5">
+                              {(
+                                [
+                                  { id: 'front', label: 'In Front' },
+                                  { id: 'back', label: 'Behind Text' },
+                                ] as const
+                              ).map(opt => (
+                                <button
+                                  key={opt.id}
+                                  type="button"
+                                  onClick={() =>
+                                    setCopyDraft(p => ({ ...p, heroImageLayer: opt.id }))
+                                  }
+                                  className={`cursor-pointer rounded-full px-3 py-1 text-[11.5px] font-semibold transition ${
+                                    modelLayer === opt.id
+                                      ? 'bg-white text-[#1d1d1f] shadow-xs'
+                                      : 'text-[#6e6e73] hover:text-[#1d1d1f]'
+                                  }`}
+                                >
+                                  {opt.label}
+                                </button>
+                              ))}
+                            </div>
+                          </div>
+
+                          {/* Collapsible Fine-Tune Position (Progressive Disclosure) */}
+                          <div>
+                            <button
+                              type="button"
+                              onClick={() => setShowStagePosition(v => !v)}
+                              className="flex w-full cursor-pointer items-center justify-between px-4 py-3 text-left transition hover:bg-[#fbfbfd]"
+                            >
+                              <span className="text-[13px] font-medium text-[#1d1d1f]">
+                                Fine-tune Position (X / Y)
+                              </span>
+                              <span className="inline-flex items-center gap-2">
+                                {hasPositionOffset && (
+                                  <span className="rounded-full bg-[#f2eef8] px-2 py-0.5 text-[10.5px] font-semibold text-[#6f5894] tabular-nums">
+                                    {modelX}, {modelY}px
+                                  </span>
+                                )}
+                                <ChevronDownIcon
+                                  className={`h-4 w-4 text-[#6e6e73] transition-transform duration-200 ${
+                                    showStagePosition ? 'rotate-180' : ''
+                                  }`}
+                                />
+                              </span>
+                            </button>
+
+                            {showStagePosition && (
+                              <div className="space-y-3 border-t border-[#1d1d1f]/[0.06] bg-[#fbfbfd] px-4 py-3.5">
+                                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                                  <div>
+                                    <div className="mb-1 flex items-center justify-between text-[11.5px] font-medium">
+                                      <span className="text-[#6e6e73]">Left ↔ Right</span>
+                                      <span className="font-semibold text-[#1d1d1f] tabular-nums">
+                                        {modelX}px
+                                      </span>
+                                    </div>
+                                    <input
+                                      type="range"
+                                      min={-180}
+                                      max={180}
+                                      step={2}
+                                      value={modelX}
+                                      onChange={e =>
+                                        setCopyDraft(p => ({ ...p, heroImageOffsetX: e.target.value }))
+                                      }
+                                      className="w-full cursor-pointer accent-[#a288c7]"
+                                    />
+                                  </div>
+                                  <div>
+                                    <div className="mb-1 flex items-center justify-between text-[11.5px] font-medium">
+                                      <span className="text-[#6e6e73]">Up ↕ Down</span>
+                                      <span className="font-semibold text-[#1d1d1f] tabular-nums">
+                                        {modelY}px
+                                      </span>
+                                    </div>
+                                    <input
+                                      type="range"
+                                      min={-180}
+                                      max={180}
+                                      step={2}
+                                      value={modelY}
+                                      onChange={e =>
+                                        setCopyDraft(p => ({ ...p, heroImageOffsetY: e.target.value }))
+                                      }
+                                      className="w-full cursor-pointer accent-[#a288c7]"
+                                    />
+                                  </div>
+                                </div>
+                                {hasPositionOffset && (
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      setCopyDraft(p => ({
+                                        ...p,
+                                        heroImageOffsetX: '0',
+                                        heroImageOffsetY: '0',
+                                      }))
+                                    }
+                                    className="cursor-pointer text-[11.5px] font-semibold text-[#6f5894] hover:underline"
+                                  >
+                                    Center model (0, 0)
+                                  </button>
+                                )}
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  )
+                })()}
+
+                {/* DEDICATED PAGE 2: INTRO & BIO (Roles, Editorial Headline & Story) */}
+                {copySection === 'intro' && (() => {
+                  const roles = copyDraft.heroRoles
+                    .split('/')
+                    .map(r => r.trim())
+                    .filter(Boolean)
+                  const [primaryRole, ...secondaryRoles] = roles
+                  const trimmedDesc = copyDraft.heroDescription.trim()
+                  const bilingualMatch = trimmedDesc.match(
+                    /^([\u0E00-\u0E7F][^\n]*?[?？])\s+([A-Za-z].+)$/s
+                  )
+
+                  return (
+                    <div className="space-y-4">
+                      {/* Live Editorial Intro Preview Card */}
+                      <div className="relative rounded-[22px] border border-[#1d1d1f]/[0.07] bg-[#f5f5f7] p-4 sm:p-5">
+                        <span className="absolute top-3 right-3.5 rounded-full bg-white/90 px-2.5 py-0.5 text-[10px] font-semibold tracking-[0.06em] text-[#6e6e73] uppercase">
+                          Live Preview
+                        </span>
+
+                        {roles.length > 0 && (
+                          <div className="mb-3 flex flex-wrap items-center gap-2 border-b border-[#1d1d1f]/12 pb-2.5 pr-24 font-mono text-[10px] font-semibold tracking-[0.1em] uppercase">
+                            {primaryRole && (
+                              <span className="inline-flex -skew-x-10 items-center gap-1 rounded-[3px] bg-[#16151a] px-2 py-0.5 text-white shadow-[2px_2px_0_#a288c7]">
+                                <span className="skew-x-10 text-[#cbb3f2]">✦</span>
+                                <span className="skew-x-10">{primaryRole}</span>
+                              </span>
+                            )}
+                            {secondaryRoles.length > 0 && (
+                              <span className="text-[#5a4280]">
+                                {secondaryRoles.join(' / ')}
+                              </span>
+                            )}
+                          </div>
+                        )}
+
+                        <p
+                          className="m-0 text-[24px] leading-[1.06] font-extrabold tracking-[-0.02em] sm:text-[28px]"
+                          style={{ fontFamily: "'Playfair Display', 'Kanit', Georgia, serif" }}
+                        >
+                          <span className="block text-[#16151a]">
+                            {copyDraft.heroHeadlineLine1 || 'Songs sung under'}
+                          </span>
+                          <span className="block text-[#5f448a] italic">
+                            {copyDraft.heroHeadlineLine2 || 'lavender skies.'}
+                          </span>
+                        </p>
+
+                        <div
+                          className="mt-3 text-[13px] leading-relaxed"
+                          style={{ fontFamily: "'Kanit', ui-sans-serif, sans-serif" }}
+                        >
+                          {bilingualMatch ? (
+                            <>
+                              <p className="font-medium text-[#16151a]">{bilingualMatch[1]}</p>
+                              <p className="mt-1 text-[#3d3a46]">{bilingualMatch[2]}</p>
+                            </>
+                          ) : (
+                            <p className="text-[#3d3a46]">{copyDraft.heroDescription}</p>
+                          )}
+                        </div>
                       </div>
 
-                      <div className="space-y-2 rounded-2xl border border-[#1d1d1f]/10 bg-[#fbfbfd] p-3">
-                        <label className="block text-[12.5px] font-semibold text-[#1d1d1f]">
-                          Display Subtitle
-                        </label>
-                        <input
-                          required
-                          value={copyDraft.heroLastName}
-                          onChange={e => setCopyDraft(p => ({ ...p, heroLastName: e.target.value }))}
-                          className="h-10 w-full rounded-xl border border-[#d2d2d7] bg-white px-3.5 text-[14px] focus:border-[#a288c7] focus:outline-none"
-                        />
-                        {(() => {
-                          const scale = Math.min(
-                            1.8,
-                            Math.max(0.5, parseFloat(copyDraft.heroWord2Scale || '1') || 1)
-                          )
-                          const pct = Math.round(scale * 100)
-                          return (
-                            <div className="pt-0.5">
-                              <div className="mb-1 flex items-center justify-between text-[11px] font-semibold">
-                                <span className="text-[#6e6e73]">Font Size</span>
-                                <button
-                                  type="button"
-                                  disabled={pct === 100}
-                                  onClick={() => setCopyDraft(p => ({ ...p, heroWord2Scale: '1' }))}
-                                  title={pct === 100 ? 'Default (100%)' : 'Reset to 100%'}
-                                  className="text-[#6f5894] tabular-nums transition hover:underline disabled:cursor-default disabled:text-[#6e6e73] disabled:no-underline"
-                                >
-                                  {pct}%{pct !== 100 ? ' · Reset' : ''}
-                                </button>
-                              </div>
-                              <input
-                                type="range"
-                                min={0.5}
-                                max={1.8}
-                                step={0.02}
-                                value={scale}
-                                onChange={e =>
-                                  setCopyDraft(p => ({ ...p, heroWord2Scale: e.target.value }))
-                                }
-                                aria-label="Display Subtitle font size"
-                                className="w-full cursor-pointer accent-[#a288c7]"
-                              />
-                            </div>
-                          )
-                        })()}
-                      </div>
-                    </div>
-                    <div>
-                      <label className="mb-1.5 block text-[13px] font-medium text-[#1d1d1f]">
-                        Roles <span className="font-normal text-[#6e6e73]">(separated by /)</span>
-                      </label>
-                      <input
-                        required
-                        value={copyDraft.heroRoles}
-                        onChange={e => setCopyDraft(p => ({ ...p, heroRoles: e.target.value }))}
-                        className="h-11 w-full rounded-2xl border border-[#d2d2d7] bg-[#fbfbfd] px-4 text-[14px] focus:border-[#a288c7] focus:bg-white focus:outline-none"
-                      />
-                    </div>
-                    <div className="grid grid-cols-2 gap-3">
+                      {/* Apple Inset Group 1: Editorial Headline */}
                       <div>
-                        <label className="mb-1.5 block text-[13px] font-medium text-[#1d1d1f]">Headline Line 1</label>
-                        <input
-                          required
-                          value={copyDraft.heroHeadlineLine1}
-                          onChange={e => setCopyDraft(p => ({ ...p, heroHeadlineLine1: e.target.value }))}
-                          className="h-11 w-full rounded-2xl border border-[#d2d2d7] bg-[#fbfbfd] px-4 text-[14px] focus:border-[#a288c7] focus:bg-white focus:outline-none"
-                        />
+                        <p className="mb-1.5 px-1 text-[11px] font-semibold tracking-[0.08em] text-[#6e6e73] uppercase">
+                          Headline
+                        </p>
+                        <div className="divide-y divide-[#1d1d1f]/[0.07] overflow-hidden rounded-[20px] border border-[#1d1d1f]/[0.08] bg-white">
+                          <label className="flex flex-col gap-1 px-4 py-3 sm:flex-row sm:items-center sm:gap-3">
+                            <span className="w-[104px] shrink-0 text-[12.5px] font-medium text-[#6e6e73]">
+                              Line 1 <span className="text-[11px] opacity-75">(Dark)</span>
+                            </span>
+                            <input
+                              required
+                              value={copyDraft.heroHeadlineLine1}
+                              placeholder="Songs sung under"
+                              onChange={e =>
+                                setCopyDraft(p => ({ ...p, heroHeadlineLine1: e.target.value }))
+                              }
+                              className="h-9 min-w-0 flex-1 rounded-xl border border-transparent bg-[#f5f5f7] px-3 text-[14px] font-medium text-[#1d1d1f] transition focus:border-[#a288c7] focus:bg-white focus:outline-none"
+                            />
+                          </label>
+                          <label className="flex flex-col gap-1 px-4 py-3 sm:flex-row sm:items-center sm:gap-3">
+                            <span className="w-[104px] shrink-0 text-[12.5px] font-medium text-[#6f5894]">
+                              Line 2 <span className="text-[11px] italic opacity-85">(Italic)</span>
+                            </span>
+                            <input
+                              required
+                              value={copyDraft.heroHeadlineLine2}
+                              placeholder="lavender skies."
+                              onChange={e =>
+                                setCopyDraft(p => ({ ...p, heroHeadlineLine2: e.target.value }))
+                              }
+                              className="h-9 min-w-0 flex-1 rounded-xl border border-transparent bg-[#f5f5f7] px-3 text-[14px] font-medium text-[#5f448a] italic transition focus:border-[#a288c7] focus:bg-white focus:outline-none"
+                            />
+                          </label>
+                        </div>
                       </div>
+
+                      {/* Apple Inset Group 2: Bio / Story */}
                       <div>
-                        <label className="mb-1.5 block text-[13px] font-medium text-[#1d1d1f]">Headline Line 2</label>
-                        <input
-                          required
-                          value={copyDraft.heroHeadlineLine2}
-                          onChange={e => setCopyDraft(p => ({ ...p, heroHeadlineLine2: e.target.value }))}
-                          className="h-11 w-full rounded-2xl border border-[#d2d2d7] bg-[#fbfbfd] px-4 text-[14px] focus:border-[#a288c7] focus:bg-white focus:outline-none"
-                        />
+                        <p className="mb-1.5 px-1 text-[11px] font-semibold tracking-[0.08em] text-[#6e6e73] uppercase">
+                          Bio &amp; Story
+                        </p>
+                        <div className="overflow-hidden rounded-[20px] border border-[#1d1d1f]/[0.08] bg-white p-3.5">
+                          <textarea
+                            required
+                            rows={3}
+                            value={copyDraft.heroDescription}
+                            onChange={e =>
+                              setCopyDraft(p => ({ ...p, heroDescription: e.target.value }))
+                            }
+                            placeholder="คุณพร้อมเป็นส่วนหนึ่งในเรื่องราวของผมหรือยังครับ? Explore covers, Thai adaptations..."
+                            className="w-full resize-none rounded-xl border border-transparent bg-[#f5f5f7] p-3 text-[14px] leading-relaxed text-[#1d1d1f] transition focus:border-[#a288c7] focus:bg-white focus:outline-none"
+                          />
+                          <p className="mt-2 px-1 text-[11px] text-[#6e6e73]">
+                            A Thai line ending with <span className="font-semibold text-[#1d1d1f]">?</span> followed by English automatically styles as bold lead + subtitle.
+                          </p>
+                        </div>
+                      </div>
+
+                      {/* Apple Inset Group 3: Role Tags */}
+                      <div>
+                        <p className="mb-1.5 px-1 text-[11px] font-semibold tracking-[0.08em] text-[#6e6e73] uppercase">
+                          Role Badges
+                        </p>
+                        <div className="overflow-hidden rounded-[20px] border border-[#1d1d1f]/[0.08] bg-white p-3.5">
+                          <input
+                            required
+                            value={copyDraft.heroRoles}
+                            placeholder="VTUBER / VOCALIST / STORYTELLER"
+                            onChange={e =>
+                              setCopyDraft(p => ({ ...p, heroRoles: e.target.value }))
+                            }
+                            className="h-10 w-full rounded-xl border border-transparent bg-[#f5f5f7] px-3.5 text-[13.5px] font-semibold tracking-[0.04em] text-[#1d1d1f] uppercase transition focus:border-[#a288c7] focus:bg-white focus:outline-none"
+                          />
+                          <p className="mt-2 px-1 text-[11px] text-[#6e6e73]">
+                            Separate roles with <span className="font-semibold text-[#1d1d1f]">/</span> — the first role becomes the highlighted <span className="font-semibold text-[#6f5894]">✦ badge</span>.
+                          </p>
+                        </div>
                       </div>
                     </div>
-                    <div>
-                      <label className="mb-1.5 block text-[13px] font-medium text-[#1d1d1f]">Bio / Intro Description</label>
-                      <textarea
-                        required
-                        rows={3}
-                        value={copyDraft.heroDescription}
-                        onChange={e => setCopyDraft(p => ({ ...p, heroDescription: e.target.value }))}
-                        className="w-full rounded-2xl border border-[#d2d2d7] bg-[#fbfbfd] p-4 text-[14px] focus:border-[#a288c7] focus:bg-white focus:outline-none"
-                      />
-                    </div>
-                  </div>
-                )}
+                  )
+                })()}
 
                 {copySection === 'letter' && (
                   <div className="space-y-4">
@@ -2463,36 +2758,45 @@ export function AdminModal({
                   </div>
                 )}
 
-                <div className="space-y-2.5 pt-1">
-                  <button
-                    type="submit"
-                    disabled={loading}
-                    className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-full bg-[#1d1d1f] text-[14px] font-semibold text-white transition hover:bg-[#a288c7] disabled:opacity-50"
-                  >
-                    <SaveIcon className="h-4 w-4" />
-                    {loading ? 'Saving...' : 'Save Site Text'}
-                  </button>
+                {(() => {
+                  const hasChanges = JSON.stringify(copyDraft) !== JSON.stringify(siteCopy)
+                  return (
+                    <div className="sticky -bottom-6 -mx-6 mt-2 space-y-2 border-t border-[#1d1d1f]/[0.07] bg-white px-6 pt-3 pb-[max(16px,env(safe-area-inset-bottom))] sm:-bottom-8 sm:-mx-8 sm:px-8 sm:pb-6">
+                      <button
+                        type="submit"
+                        disabled={loading || !hasChanges}
+                        className={`inline-flex h-11.5 w-full cursor-pointer items-center justify-center gap-2 rounded-full text-[14px] font-semibold transition disabled:cursor-default ${
+                          hasChanges
+                            ? 'bg-[#a288c7] text-white shadow-sm hover:bg-[#8d72b5]'
+                            : 'bg-[#f5f5f7] text-[#6e6e73]'
+                        }`}
+                      >
+                        <SaveIcon className="h-4 w-4" />
+                        {loading ? 'Saving...' : hasChanges ? 'Save Changes' : 'All Changes Saved'}
+                      </button>
 
-                  <div className="grid grid-cols-2 gap-2.5">
-                    <button
-                      type="button"
-                      onClick={handleLoadPreviousCopy}
-                      disabled={!previousCopy && JSON.stringify(copyDraft) === JSON.stringify(siteCopy)}
-                      className="inline-flex h-10 items-center justify-center gap-1.5 rounded-full bg-[#f5f5f7] px-3 text-[12px] font-semibold text-[#1d1d1f] transition hover:bg-[#f2eef8] hover:text-[#6f5894] disabled:opacity-40"
-                    >
-                      <HistoryIcon className="h-3.5 w-3.5" />
-                      Load Previous
-                    </button>
-                    <button
-                      type="button"
-                      onClick={handleResetAllToDefault}
-                      className="inline-flex h-10 items-center justify-center gap-1.5 rounded-full bg-[#f5f5f7] px-3 text-[12px] font-semibold text-[#6e6e73] transition hover:bg-red-50 hover:text-red-600"
-                    >
-                      <RotateCcwIcon className="h-3.5 w-3.5" />
-                      Reset All to Default
-                    </button>
-                  </div>
-                </div>
+                      <div className="grid grid-cols-2 gap-2">
+                        <button
+                          type="button"
+                          onClick={handleLoadPreviousCopy}
+                          disabled={!previousCopy && !hasChanges}
+                          className="inline-flex h-9 cursor-pointer items-center justify-center gap-1.5 rounded-full bg-[#f5f5f7] px-3 text-[12px] font-semibold text-[#1d1d1f] transition hover:bg-[#f2eef8] hover:text-[#6f5894] disabled:cursor-default disabled:opacity-40"
+                        >
+                          <HistoryIcon className="h-3.5 w-3.5" />
+                          {hasChanges ? 'Discard Draft' : 'Load Previous'}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={handleResetAllToDefault}
+                          className="inline-flex h-9 cursor-pointer items-center justify-center gap-1.5 rounded-full bg-[#f5f5f7] px-3 text-[12px] font-semibold text-[#6e6e73] transition hover:bg-red-50 hover:text-red-600"
+                        >
+                          <RotateCcwIcon className="h-3.5 w-3.5" />
+                          Reset All
+                        </button>
+                      </div>
+                    </div>
+                  )
+                })()}
               </form>
             )}
           </div>

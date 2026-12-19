@@ -163,7 +163,7 @@ export interface TaeohHeroProps {
   onOpenAdmin?: () => void
   isAdminLoggedIn?: boolean
   editMode?: boolean
-  onEditSection?: (section: 'hero' | 'letter') => void
+  onEditSection?: (section: 'hero' | 'intro' | 'letter') => void
   reducedMotion?: boolean
   className?: string
 }
@@ -253,7 +253,7 @@ interface HeroContextValue {
   onOpenAdmin?: () => void
   isAdminLoggedIn?: boolean
   editMode?: boolean
-  onEditSection?: (section: 'hero' | 'letter') => void
+  onEditSection?: (section: 'hero' | 'intro' | 'letter') => void
 }
 
 const EMPTY_LETTER: TaeohLetter = {
@@ -886,11 +886,11 @@ const VtuberIntro = memo(({ compact }: { compact: boolean }) => {
       {(isAdminLoggedIn || editMode) && onEditSection && (
         <button
           type="button"
-          onClick={() => onEditSection('hero')}
-          className="ea-intro-edit-btn mb-3 inline-flex items-center gap-1.5 rounded-full border border-[#a288c7] bg-white/95 px-2.5 py-1 text-[11px] font-semibold text-[#6f5894] not-italic shadow-sm transition hover:bg-[#a288c7] hover:text-white"
+          onClick={() => onEditSection('intro')}
+          className="ea-intro-edit-btn mb-3 inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-[#a288c7] bg-white/95 px-2.5 py-1 text-[11px] font-semibold text-[#6f5894] not-italic shadow-sm transition hover:bg-[#a288c7] hover:text-white"
         >
           <PencilIcon className="h-3 w-3" />
-          Edit Hero
+          Edit Intro
         </button>
       )}
       {INTRO.roles.length > 0 && (
@@ -1677,6 +1677,7 @@ const HeroStage = memo(() => {
     NAV_STATUS,
     REDUCED,
     isAdminLoggedIn,
+    onEditSection,
     onSaveHeroModel,
   } = useHeroCtx()
   const [shouldPlaySplash] = useState(() => !hasSplashPlayed)
@@ -2328,26 +2329,41 @@ const HeroStage = memo(() => {
                 </>
               )}
 
-              {/* Seamless On-Stage Admin Triggers: Quick Font Size + Stage Position */}
+              {/* Seamless On-Stage Admin Triggers: Dedicated Hero Stage Page + Quick Font Size + Drag */}
               {isAdminLoggedIn && IMAGES.portrait && onSaveHeroModel && !isEditingStage && (
                 <div className="ea-admin-stage-btn pointer-events-auto absolute z-30 flex flex-wrap items-center gap-1.5">
                   <div className="inline-flex items-center overflow-hidden rounded-full border border-[#1d1d1f]/20 bg-white/95 p-0.5 shadow-[3px_3px_0px_#1d1d1f]">
+                    {onEditSection && (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => onEditSection('hero')}
+                          className="group inline-flex h-6.5 cursor-pointer items-center gap-1 rounded-full px-2.5 text-[10px] font-bold tracking-[0.04em] text-[#1d1d1f] uppercase not-italic transition hover:bg-[#1d1d1f] hover:text-white sm:h-7 sm:gap-1.5 sm:px-3 sm:text-[10.5px]"
+                        >
+                          <PencilIcon className="h-3 w-3 text-[#6f5894] transition-colors group-hover:text-white" />
+                          <span className="sm:hidden">Edit</span>
+                          <span className="hidden sm:inline">Edit Stage</span>
+                        </button>
+                        <span aria-hidden className="h-3.5 w-px bg-[#1d1d1f]/15" />
+                      </>
+                    )}
                     <button
                       type="button"
                       onClick={() => startStageEditing('font')}
-                      className="group inline-flex h-6.5 cursor-pointer items-center gap-1.5 rounded-full px-2.5 text-[10px] font-bold tracking-[0.04em] text-[#1d1d1f] uppercase not-italic transition hover:bg-[#a288c7] hover:text-white sm:h-7 sm:px-3 sm:text-[10.5px]"
+                      className="group inline-flex h-6.5 cursor-pointer items-center gap-1 rounded-full px-2.5 text-[10px] font-bold tracking-[0.04em] text-[#1d1d1f] uppercase not-italic transition hover:bg-[#a288c7] hover:text-white sm:h-7 sm:gap-1.5 sm:px-3 sm:text-[10.5px]"
                     >
                       <TypeIcon className="h-3.5 w-3.5 text-[#6f5894] transition-colors group-hover:text-white" />
-                      <span>Font Size</span>
+                      <span className="sm:hidden">Size</span>
+                      <span className="hidden sm:inline">Font Size</span>
                     </button>
                     <span aria-hidden className="h-3.5 w-px bg-[#1d1d1f]/15" />
                     <button
                       type="button"
                       onClick={() => startStageEditing('stage')}
-                      className="inline-flex h-6.5 cursor-pointer items-center gap-1.5 rounded-full px-2.5 text-[10px] font-bold tracking-[0.04em] text-[#6f5894] uppercase not-italic transition hover:bg-[#1d1d1f] hover:text-white sm:h-7 sm:px-3 sm:text-[10.5px]"
+                      className="inline-flex h-6.5 cursor-pointer items-center gap-1 rounded-full px-2.5 text-[10px] font-bold tracking-[0.04em] text-[#6f5894] uppercase not-italic transition hover:bg-[#1d1d1f] hover:text-white sm:h-7 sm:gap-1.5 sm:px-3 sm:text-[10.5px]"
                     >
                       <MoveIcon className="h-3.5 w-3.5" />
-                      <span>Stage</span>
+                      <span>Move</span>
                     </button>
                   </div>
                   {modelToast && (
