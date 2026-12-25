@@ -78,3 +78,18 @@ CREATE TABLE IF NOT EXISTS public.admin_users (
   role VARCHAR(60) NOT NULL DEFAULT 'ROLE_ADMIN',
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+
+-- 6. Fan Art Gallery table (Polaroid artworks with artist credit & description)
+CREATE TABLE IF NOT EXISTS public.gallery_items (
+  id BIGSERIAL PRIMARY KEY,
+  title VARCHAR(200) NOT NULL,
+  artist VARCHAR(160) NOT NULL,
+  artist_url VARCHAR(1000) NOT NULL DEFAULT '',
+  description TEXT NOT NULL DEFAULT '',
+  image_url TEXT NOT NULL,
+  display_order INTEGER NOT NULL DEFAULT 0,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_gallery_items_order ON public.gallery_items (display_order ASC, id DESC);

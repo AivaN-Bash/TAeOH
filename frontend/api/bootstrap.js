@@ -4,6 +4,7 @@ import {
   getSql,
   hasDatabaseConfig,
   loadActiveUpcomingEvents,
+  loadGalleryItems,
   mapMerch,
   mapSong,
   withDbRetry,
@@ -24,10 +25,11 @@ function sleep(ms) {
 }
 
 async function queryBootstrapFromNeon(sql) {
-  const [songRows, merchRows, upcomingEvents, settingRows] = await Promise.all([
+  const [songRows, merchRows, upcomingEvents, galleryItems, settingRows] = await Promise.all([
     sql`SELECT * FROM public.songs ORDER BY display_order ASC, id ASC`,
     sql`SELECT * FROM public.merch_items ORDER BY display_order ASC, id ASC`,
     loadActiveUpcomingEvents(sql),
+    loadGalleryItems(sql),
     sql`SELECT setting_key, setting_value FROM public.site_settings`,
   ])
 
@@ -105,6 +107,7 @@ async function queryBootstrapFromNeon(sql) {
     songs,
     merch,
     upcomingEvents: finalUpcoming,
+    galleryItems,
     siteCopy,
     generatedAt: Date.now(),
   }

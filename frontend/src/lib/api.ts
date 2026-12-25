@@ -4,6 +4,8 @@ import type {
   AuthResponse,
   CreateMerchPayload,
   CreateSongPayload,
+  GalleryItem,
+  GalleryItemPayload,
   MerchItem,
   Song,
 } from '@/types'
@@ -30,6 +32,7 @@ export interface CatalogSnapshot {
   songs: Song[]
   merch: MerchItem[]
   upcomingEvents?: UpcomingEvent[]
+  galleryItems?: GalleryItem[]
   siteCopy: Record<string, string>
   savedAt: number
 }
@@ -38,6 +41,7 @@ export interface BootstrapPayload {
   songs: Song[]
   merch: MerchItem[]
   upcomingEvents?: UpcomingEvent[]
+  galleryItems?: GalleryItem[]
   siteCopy: Record<string, string>
   generatedAt?: number
 }
@@ -121,6 +125,7 @@ export function readCachedSnapshot(): CatalogSnapshot | null {
       songs: parsed.songs,
       merch: parsed.merch,
       ...(Array.isArray(parsed.upcomingEvents) ? { upcomingEvents: parsed.upcomingEvents } : {}),
+      ...(Array.isArray(parsed.galleryItems) ? { galleryItems: parsed.galleryItems } : {}),
       siteCopy: parsed.siteCopy && typeof parsed.siteCopy === 'object' ? parsed.siteCopy : {},
       savedAt: typeof parsed.savedAt === 'number' ? parsed.savedAt : 0,
     }
@@ -133,19 +138,23 @@ export function writeCachedSnapshot(partial: {
   songs?: Song[]
   merch?: MerchItem[]
   upcomingEvents?: UpcomingEvent[]
+  galleryItems?: GalleryItem[]
   siteCopy?: Record<string, string>
 }) {
   const hasAll =
     partial.songs !== undefined &&
     partial.merch !== undefined &&
     partial.upcomingEvents !== undefined &&
+    partial.galleryItems !== undefined &&
     partial.siteCopy !== undefined
   const prev = hasAll ? null : readCachedSnapshot()
   const resolvedUpcoming = partial.upcomingEvents !== undefined ? partial.upcomingEvents : prev?.upcomingEvents
+  const resolvedGallery = partial.galleryItems !== undefined ? partial.galleryItems : prev?.galleryItems
   const next: CatalogSnapshot = {
     songs: partial.songs ?? prev?.songs ?? SEED_SONGS,
     merch: partial.merch ?? prev?.merch ?? SEED_MERCH,
     ...(resolvedUpcoming !== undefined ? { upcomingEvents: resolvedUpcoming } : {}),
+    ...(resolvedGallery !== undefined ? { galleryItems: resolvedGallery } : {}),
     siteCopy: partial.siteCopy ?? prev?.siteCopy ?? {},
     savedAt: Date.now(),
   }
@@ -168,6 +177,14 @@ export function writeCachedSnapshot(partial: {
               upcomingEvents: next.upcomingEvents.map(ev => ({
                 ...ev,
                 imageUrl: ev.imageUrl?.startsWith('data:') ? '/images/Song_1.jpg' : ev.imageUrl,
+              })),
+            }
+          : {}),
+        ...(next.galleryItems
+          ? {
+              galleryItems: next.galleryItems.map(g => ({
+                ...g,
+                imageUrl: g.imageUrl?.startsWith('data:') ? '/images/Body.jpg' : g.imageUrl,
               })),
             }
           : {}),
@@ -383,6 +400,7 @@ export async function fetchBootstrap(options?: {
           songs: primaryData.songs,
           merch: primaryData.merch,
           ...(Array.isArray(primaryData.upcomingEvents) ? { upcomingEvents: primaryData.upcomingEvents } : {}),
+          ...(Array.isArray(primaryData.galleryItems) ? { galleryItems: primaryData.galleryItems } : {}),
           siteCopy: primaryData.siteCopy ?? {},
         })
         return {
@@ -390,6 +408,7 @@ export async function fetchBootstrap(options?: {
             songs: primaryData.songs,
             merch: primaryData.merch,
             ...(Array.isArray(primaryData.upcomingEvents) ? { upcomingEvents: primaryData.upcomingEvents } : {}),
+            ...(Array.isArray(primaryData.galleryItems) ? { galleryItems: primaryData.galleryItems } : {}),
             siteCopy: primaryData.siteCopy ?? {},
             generatedAt: primaryData.generatedAt,
           },
@@ -414,6 +433,7 @@ export async function fetchBootstrap(options?: {
           songs: directData.songs,
           merch: directData.merch,
           ...(Array.isArray(directData.upcomingEvents) ? { upcomingEvents: directData.upcomingEvents } : {}),
+          ...(Array.isArray(directData.galleryItems) ? { galleryItems: directData.galleryItems } : {}),
           siteCopy: directData.siteCopy ?? {},
         })
         return {
@@ -421,6 +441,7 @@ export async function fetchBootstrap(options?: {
             songs: directData.songs,
             merch: directData.merch,
             ...(Array.isArray(directData.upcomingEvents) ? { upcomingEvents: directData.upcomingEvents } : {}),
+            ...(Array.isArray(directData.galleryItems) ? { galleryItems: directData.galleryItems } : {}),
             siteCopy: directData.siteCopy ?? {},
             generatedAt: directData.generatedAt,
           },
@@ -447,6 +468,7 @@ export async function fetchBootstrap(options?: {
         songs: cached.songs,
         merch: cached.merch,
         ...(Array.isArray(cached.upcomingEvents) ? { upcomingEvents: cached.upcomingEvents } : {}),
+        ...(Array.isArray(cached.galleryItems) ? { galleryItems: cached.galleryItems } : {}),
         siteCopy: cached.siteCopy,
         generatedAt: cached.savedAt,
       },
@@ -703,6 +725,54 @@ export async function deleteUpcomingEvent(id: string): Promise<void> {
   }
   await apiFetch<void>(
     `/api/admin/upcoming-events/${encodeURIComponent(id)}`,
+    {
+      method: 'DELETE',
+    },
+    { timeoutMs: 40000, retriesOnWake: 1 }
+  )
+  scheduleEdgeCacheRefresh()
+}
+
+export async function createGalleryItem(payload: GalleryItemPayload): Promise<GalleryItem> {
+  const created = await apiFetch<GalleryItem>(
+    '/api/admin/gallery',
+    {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    },
+    { timeoutMs: 45000, retriesOnWake: 0 }
+  )
+  scheduleEdgeCacheRefresh()
+  return { ...created, id: String(created.id) }
+}
+
+export async function updateGalleryItem(
+  id: string,
+  payload: GalleryItemPayload
+): Promise<GalleryItem> {
+  // Editing a placeholder promotes it cleanly into a real PostgreSQL artwork row
+  if (!/^\d+$/.test(id)) {
+    return createGalleryItem(payload)
+  }
+  const updated = await apiFetch<GalleryItem>(
+    `/api/admin/gallery/${encodeURIComponent(id)}`,
+    {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    },
+    { timeoutMs: 45000, retriesOnWake: 1 }
+  )
+  scheduleEdgeCacheRefresh()
+  return { ...updated, id: String(updated.id) }
+}
+
+export async function deleteGalleryItem(id: string): Promise<void> {
+  if (!/^\d+$/.test(id)) {
+    scheduleEdgeCacheRefresh()
+    return
+  }
+  await apiFetch<void>(
+    `/api/admin/gallery/${encodeURIComponent(id)}`,
     {
       method: 'DELETE',
     },

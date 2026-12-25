@@ -12,6 +12,7 @@ const loadUpcomingEvents = () => import('@/components/UpcomingEventsSection')
 const loadSongsSection = () => import('@/components/SongsSection')
 const loadMerchSection = () => import('@/components/MerchSection')
 const loadLiveSchedule = () => import('@/components/LiveScheduleSection')
+const loadGallerySection = () => import('@/components/GallerySection')
 
 const UpcomingEventsSection = lazyWithRetry(() =>
   loadUpcomingEvents().then(m => ({ default: m.UpcomingEventsSection }))
@@ -24,6 +25,9 @@ const MerchSection = lazyWithRetry(() =>
 )
 const LiveScheduleSection = lazyWithRetry(() =>
   loadLiveSchedule().then(m => ({ default: m.LiveScheduleSection }))
+)
+const GallerySection = lazyWithRetry(() =>
+  loadGallerySection().then(m => ({ default: m.GallerySection }))
 )
 const AdminModal = lazyWithRetry(() =>
   import('@/components/AdminModal').then(m => ({ default: m.AdminModal }))
@@ -48,25 +52,29 @@ import {
   type UpcomingEvent,
 } from '@/data/siteCopy'
 import {
+  createGalleryItem,
   createUpcomingEvent,
+  deleteGalleryItem,
   deleteUpcomingEvent,
   fetchBootstrap,
   hasValidStoredToken,
   readCachedSnapshot,
   reassignMerchCategory,
   saveSiteCopy,
+  updateGalleryItem,
   updateMerch,
   updateUpcomingEvent,
   writeCachedSnapshot,
   type UpcomingEventPayload,
 } from '@/lib/api'
-import type { MerchItem, Song } from '@/types'
+import type { GalleryItem, GalleryItemPayload, MerchItem, Song } from '@/types'
 
 function routeFromPath(pathname: string): PageRoute {
   const lower = pathname.toLowerCase()
   if (lower === '/' || lower === '' || lower === '/index.html') return 'home'
   if (lower === '/songs' || lower.startsWith('/songs/')) return 'songs'
   if (lower === '/merch' || lower.startsWith('/merch/')) return 'merch'
+  if (lower === '/gallery' || lower.startsWith('/gallery/')) return 'gallery'
   return 'not-found'
 }
 
@@ -131,6 +139,9 @@ export function App() {
     }
     return parseUpcomingEvents(initialSnapshot?.siteCopy?.upcomingEventsJson)
   })
+  const [galleryItems, setGalleryItems] = useState<GalleryItem[]>(() =>
+    Array.isArray(initialSnapshot?.galleryItems) ? initialSnapshot.galleryItems : []
+  )
   const [dataSource, setDataSource] = useState<'api' | 'local'>(() =>
     initialSnapshot ? 'api' : 'local'
   )
@@ -306,6 +317,47 @@ export function App() {
     [markAdminMutation, upcomingEvents]
   )
 
+  const handleCreateGalleryItem = useCallback(
+    async (payload: GalleryItemPayload): Promise<GalleryItem> => {
+      markAdminMutation()
+      const created = await createGalleryItem(payload)
+      setGalleryItems(prev => [...prev, created])
+      return created
+    },
+    [markAdminMutation]
+  )
+
+  const handleUpdateGalleryItem = useCallback(
+    async (id: string, payload: GalleryItemPayload): Promise<GalleryItem> => {
+      markAdminMutation()
+      const updated = await updateGalleryItem(id, payload)
+      setGalleryItems(prev => {
+        const exists = prev.some(item => item.id === id)
+        return exists ? prev.map(item => (item.id === id ? updated : item)) : [...prev, updated]
+      })
+      return updated
+    },
+    [markAdminMutation]
+  )
+
+  const handleDeleteGalleryItem = useCallback(
+    async (id: string): Promise<void> => {
+      markAdminMutation()
+      let snapshot: GalleryItem[] = []
+      setGalleryItems(prev => {
+        snapshot = prev
+        return prev.filter(item => item.id !== id)
+      })
+      try {
+        await deleteGalleryItem(id)
+      } catch (err) {
+        setGalleryItems(snapshot)
+        throw err
+      }
+    },
+    [markAdminMutation]
+  )
+
   const merchCategories = useMemo(
     () => parseMerchCategories(siteCopy.merchCategoriesJson),
     [siteCopy.merchCategoriesJson]
@@ -470,6 +522,9 @@ export function App() {
       } else {
         setUpcomingEvents(parseUpcomingEvents(mergedCopy.upcomingEventsJson))
       }
+      if (Array.isArray(res.data.galleryItems)) {
+        setGalleryItems(res.data.galleryItems)
+      }
       setDataSource('api')
       setHasRealSnapshot(true)
     }
@@ -495,6 +550,9 @@ export function App() {
           } else {
             setUpcomingEvents(parseUpcomingEvents(mergedCopy.upcomingEventsJson))
           }
+          if (Array.isArray(direct.data.galleryItems)) {
+            setGalleryItems(direct.data.galleryItems)
+          }
           setDataSource('api')
           setHasRealSnapshot(true)
           break
@@ -518,9 +576,10 @@ export function App() {
       songs,
       merch,
       upcomingEvents,
+      galleryItems,
       siteCopy: siteCopy as unknown as Record<string, string>,
     })
-  }, [hasRealSnapshot, songs, merch, upcomingEvents, siteCopy])
+  }, [hasRealSnapshot, songs, merch, upcomingEvents, galleryItems, siteCopy])
 
   const homeSongs = useMemo(() => songs.filter(s => Boolean(s.featured)), [songs])
   const homeMerch = useMemo(() => merch.filter(m => m.featured ?? true), [merch])
@@ -635,6 +694,7 @@ export function App() {
       void loadSongsSection().catch(() => {})
       void loadMerchSection().catch(() => {})
       void loadLiveSchedule().catch(() => {})
+      void loadGallerySection().catch(() => {})
     }
     const win = window as Window & {
       requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number
@@ -915,6 +975,34 @@ export function App() {
                   onEditMerchItem={openMerchItemEditor}
                   editMode={isAdminLoggedIn && editMode}
                   onEditSection={handleEditMerchCopy}
+                />
+              </Suspense>
+              <BrandStrip onNavigate={navigate} />
+            </m.main>
+          )}
+
+          {page === 'gallery' && (
+            <m.main
+              key="page-gallery"
+              initial={prefersReducedMotion ? false : { opacity: 0, y: 14 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={prefersReducedMotion ? undefined : { opacity: 0, y: -8 }}
+              transition={
+                prefersReducedMotion
+                  ? { duration: 0 }
+                  : { duration: 0.34, ease: [0.22, 1, 0.36, 1] }
+              }
+            >
+              <Suspense
+                fallback={<section id="gallery" className="min-h-[calc(100svh-56px)] bg-[#f5f5f7]" />}
+              >
+                <GallerySection
+                  items={galleryItems}
+                  siteCopy={siteCopy}
+                  isAdminLoggedIn={isAdminLoggedIn}
+                  onCreateItem={handleCreateGalleryItem}
+                  onUpdateItem={handleUpdateGalleryItem}
+                  onDeleteItem={handleDeleteGalleryItem}
                 />
               </Suspense>
               <BrandStrip onNavigate={navigate} />

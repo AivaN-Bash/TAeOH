@@ -1,4 +1,4 @@
-import type { MerchCategory, MerchItem, MerchStatus } from '@/types'
+import type { GalleryItem, MerchCategory, MerchItem, MerchStatus } from '@/types'
 
 export type SiteCopySection = 'hero' | 'intro' | 'letter' | 'schedule' | 'songs' | 'merch'
 
@@ -499,7 +499,74 @@ export interface SiteCopy {
   dropAlertTitle: string
   dropAlertSubtitle: string
   dropAlertButton: string
+
+  // Fan Art Gallery Section
+  galleryPageTitle: string
+  galleryPageSubtitle: string
 }
+
+export const DEFAULT_GALLERY_PLACEHOLDERS: GalleryItem[] = [
+  {
+    id: 'placeholder-1',
+    title: 'Golden Filigree Key Visual',
+    artist: 'TAeOH Official',
+    artistUrl: 'https://x.com/taeotsunaide',
+    description:
+      'Placeholder Polaroid using TAeOH’s official key visual — sign in to Admin to replace with real fan art illustrations and artist credits.',
+    imageUrl: '/images/Body.jpg',
+    displayOrder: 1,
+  },
+  {
+    id: 'placeholder-2',
+    title: 'Under Lavender Skies',
+    artist: 'Starlight Archive',
+    artistUrl: 'https://x.com/taeotsunaide',
+    description:
+      'A placeholder Polaroid snapshot from TAeOH’s music showcase. Upload community fan art with illustrator names and stories anytime.',
+    imageUrl: '/images/Song_1.jpg',
+    displayOrder: 2,
+  },
+  {
+    id: 'placeholder-3',
+    title: 'Starlight Stage Encore',
+    artist: 'Starlight Archive',
+    artistUrl: 'https://x.com/taeotsunaide',
+    description:
+      'Placeholder spotlight frame — tap any Polaroid in the flowing strip or symmetrical grid below to expand the full artwork and artist note.',
+    imageUrl: '/images/Song_2.jpg',
+    displayOrder: 3,
+  },
+  {
+    id: 'placeholder-4',
+    title: 'Midnight Serenade',
+    artist: 'Starlight Archive',
+    artistUrl: 'https://x.com/taeotsunaide',
+    description:
+      'Placeholder artwork celebrating late-night acoustic covers and singing streams with Starlight Dreamers.',
+    imageUrl: '/images/Song_3.jpg',
+    displayOrder: 4,
+  },
+  {
+    id: 'placeholder-5',
+    title: 'Twilight Duet',
+    artist: 'Starlight Archive',
+    artistUrl: 'https://x.com/taeotsunaide',
+    description:
+      'Placeholder Polaroid card highlighting special collaborations, cover releases, and memorable stage moments.',
+    imageUrl: '/images/Song_4.jpg',
+    displayOrder: 5,
+  },
+  {
+    id: 'placeholder-6',
+    title: 'On Air Broadcast Desk',
+    artist: 'Starlight Archive',
+    artistUrl: 'https://x.com/taeotsunaide',
+    description:
+      'Placeholder Polaroid from TAeOH’s broadcast room — ready to be replaced by community illustrations as submissions arrive.',
+    imageUrl: '/images/live-schedule.jpg',
+    displayOrder: 6,
+  },
+]
 
 export const DEFAULT_SITE_COPY: SiteCopy = {
   heroFirstName: 'TAeOH',
@@ -553,6 +620,10 @@ export const DEFAULT_SITE_COPY: SiteCopy = {
   dropAlertTitle: 'Want early access to the next TAeOH drop?',
   dropAlertSubtitle: 'Pre-register via Google Form to reserve limited acrylic stands & vinyls.',
   dropAlertButton: 'Open Order Form',
+
+  galleryPageTitle: 'FAN ART GALLERY',
+  galleryPageSubtitle:
+    'Polaroid memories and cherished illustrations drawn by Starlight Dreamers. Tap any Polaroid to inspect the full artwork and artist credit.',
 }
 
 export function mergeSiteCopy(overrides?: Record<string, string> | null): SiteCopy {

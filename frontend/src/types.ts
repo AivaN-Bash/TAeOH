@@ -69,3 +69,23 @@ export interface CreateMerchPayload {
   featured?: boolean
   displayOrder?: number
 }
+
+export interface GalleryItem {
+  id: string
+  title: string
+  artist: string
+  artistUrl?: string
+  description: string
+  imageUrl: string
+  displayOrder?: number
+  createdAt?: string
+  updatedAt?: string
+}
+
+export type GalleryItemPayload = {
+  title: string
+  artist: string
+  artistUrl?: string
+  description: string
+  imageUrl: string
+}

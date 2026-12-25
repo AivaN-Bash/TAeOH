@@ -4,6 +4,8 @@ import {
   getSql,
   hasDatabaseConfig,
   loadActiveUpcomingEvents,
+  loadGalleryItems,
+  mapGalleryItem,
   mapMerch,
   mapSong,
   mapUpcomingEvent,
@@ -276,6 +278,13 @@ export default async function handler(req, res) {
       const events = await withSchemaRecovery(sql, () => loadActiveUpcomingEvents(sql))
       res.setHeader('Cache-Control', isCacheBust ? 'no-store' : PUBLIC_READ_CACHE_CONTROL)
       return res.status(200).json(events)
+    }
+
+    // 4b. PUBLIC FAN ART GALLERY LIST
+    if (pathname === '/api/gallery' && method === 'GET') {
+      const items = await withSchemaRecovery(sql, () => loadGalleryItems(sql))
+      res.setHeader('Cache-Control', isCacheBust ? 'no-store' : PUBLIC_READ_CACHE_CONTROL)
+      return res.status(200).json(items)
     }
 
     // 5. PUBLIC SITE COPY
@@ -747,6 +756,68 @@ export default async function handler(req, res) {
         }
       }
 
+      // 9b. ADMIN FAN ART GALLERY CRUD
+      if (pathname === '/api/admin/gallery' && method === 'POST') {
+        const b = parseJsonBody(req)
+        const vErr = validateGalleryBody(b)
+        if (vErr) return res.status(400).json({ error: vErr })
+
+        const countRows = await sql`SELECT COUNT(*)::int AS cnt FROM public.gallery_items`
+        if ((countRows[0]?.cnt ?? 0) >= 60) {
+          return res.status(400).json({ error: 'Maximum of 60 gallery artworks reached' })
+        }
+
+        const inserted = await sql`
+          INSERT INTO public.gallery_items (
+            title, artist, artist_url, description, image_url, display_order, created_at, updated_at
+          ) VALUES (
+            ${b.title.trim()},
+            ${b.artist.trim()},
+            ${String(b.artistUrl || '').trim()},
+            ${String(b.description || '').trim()},
+            ${b.imageUrl.trim()},
+            ${(countRows[0]?.cnt ?? 0) + 1},
+            NOW(),
+            NOW()
+          )
+          RETURNING *
+        `
+        return res.status(201).json(mapGalleryItem(inserted[0]))
+      }
+
+      const galleryIdMatch = /^\/api\/admin\/gallery\/(\d{1,15})$/.exec(pathname)
+      if (galleryIdMatch) {
+        const id = Number(galleryIdMatch[1])
+        if (!Number.isSafeInteger(id) || id <= 0) {
+          return res.status(400).json({ error: 'Invalid gallery item ID' })
+        }
+        if (method === 'PUT') {
+          const b = parseJsonBody(req)
+          const vErr = validateGalleryBody(b)
+          if (vErr) return res.status(400).json({ error: vErr })
+
+          const updated = await sql`
+            UPDATE public.gallery_items
+            SET title = ${b.title.trim()},
+                artist = ${b.artist.trim()},
+                artist_url = ${String(b.artistUrl || '').trim()},
+                description = ${String(b.description || '').trim()},
+                image_url = ${b.imageUrl.trim()},
+                updated_at = NOW()
+            WHERE id = ${id}
+            RETURNING *
+          `
+          if (updated.length === 0) return res.status(404).json({ error: 'Gallery item not found' })
+          return res.status(200).json(mapGalleryItem(updated[0]))
+        }
+
+        if (method === 'DELETE') {
+          const deleted = await sql`DELETE FROM public.gallery_items WHERE id = ${id} RETURNING id`
+          if (deleted.length === 0) return res.status(404).json({ error: 'Gallery item not found' })
+          return res.status(204).end()
+        }
+      }
+
       // 10. ADMIN SITE COPY UPSERT (validate all first, then single atomic batched SQL upsert)
       if (pathname === '/api/admin/site-copy' && method === 'PUT') {
         const updates = parseJsonBody(req)
@@ -975,6 +1046,29 @@ function validateUpcomingEventBody(b) {
     !/^\s*(?:https?:\/\/\S+|\/(?:[^/\s]\S*)?)\s*$/.test(String(b.ctaUrl))
   ) {
     return 'ctaUrl must be a valid http(s) URL or /path'
+  }
+  return null
+}
+
+function validateGalleryBody(b) {
+  if (!b || typeof b !== 'object') return 'Invalid gallery payload'
+  if (!b.title || typeof b.title !== 'string' || !b.title.trim() || b.title.length > 200) {
+    return 'Artwork title is required (max 200 chars)'
+  }
+  if (!b.artist || typeof b.artist !== 'string' || !b.artist.trim() || b.artist.length > 160) {
+    return 'Artist credit is required (max 160 chars)'
+  }
+  if (b.artistUrl && String(b.artistUrl).trim()) {
+    const cleanUrl = String(b.artistUrl).trim()
+    if (cleanUrl.length > 1000 || !/^https?:\/\/\S+$/.test(cleanUrl)) {
+      return 'artistUrl must be a valid http(s) URL'
+    }
+  }
+  if (b.description && String(b.description).length > 1500) {
+    return 'Description is too long (max 1500 chars)'
+  }
+  if (!isSafeImageUri(b.imageUrl)) {
+    return 'imageUrl must be a safe /path, http(s) URL, or data:image base64 URI'
   }
   return null
 }

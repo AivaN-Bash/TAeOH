@@ -618,13 +618,50 @@ summary {
   animation: apple-content-swap 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
+/* Slow, silky Polaroid Filmstream marquee for Fan Art Gallery (pure GPU translate3d) */
+@keyframes gallery-polaroid-flow {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+.gallery-polaroid-track {
+  will-change: transform;
+  animation: gallery-polaroid-flow 48s linear infinite;
+}
+
+.gallery-marquee:hover .gallery-polaroid-track,
+.gallery-marquee:focus-within .gallery-polaroid-track,
+.gallery-marquee[data-paused="true"] .gallery-polaroid-track {
+  animation-play-state: paused;
+}
+
+.gallery-flow-card {
+  transform: rotate(var(--polaroid-tilt, 0deg));
+  transition:
+    transform 0.34s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@media (hover: hover) {
+  .gallery-flow-card:hover {
+    transform: rotate(0deg) translate3d(0, -6px, 0) scale(1.025);
+    box-shadow: 6px 6px 0px #a288c7, 0 22px 36px -14px rgba(29, 29, 31, 0.28);
+    z-index: 5;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .animate-card-settle-a,
   .animate-card-settle-b,
   .animate-wave-slow,
   .animate-wave-fast,
   .animate-prism,
-  .apple-content-swap {
+  .apple-content-swap,
+  .gallery-polaroid-track {
     animation: none;
   }
   .apple-reveal,
@@ -666,6 +703,7 @@ html.is-tab-hidden .ea-cheki-aura::after,
 html.is-tab-hidden .ea-cheki-sheen,
 html.is-tab-hidden .ea-cheki-mote,
 html.is-tab-hidden .ea-cheki-focus,
+html.is-tab-hidden .gallery-polaroid-track,
 [data-offscreen="true"] .animate-prism,
 [data-offscreen="true"] .script-prism-text,
 [data-offscreen="true"] .prism-meta-text,
@@ -691,6 +729,7 @@ html.is-tab-hidden .ea-cheki-focus,
 [data-offscreen="true"] .ea-cheki-aura::after,
 [data-offscreen="true"] .ea-cheki-sheen,
 [data-offscreen="true"] .ea-cheki-mote,
-[data-offscreen="true"] .ea-cheki-focus {
+[data-offscreen="true"] .ea-cheki-focus,
+[data-offscreen="true"] .gallery-polaroid-track {
   animation-play-state: paused !important;
 }

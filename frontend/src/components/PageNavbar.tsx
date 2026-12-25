@@ -4,7 +4,7 @@ import { ArrowUpRightIcon, ChevronDownIcon, HeartIcon, LockIcon, MenuIcon, XIcon
 import { TaeohLogo } from '@/components/TaeohLogo'
 import { cn } from '@/lib/utils'
 
-export type PageRoute = 'home' | 'songs' | 'merch' | 'not-found'
+export type PageRoute = 'home' | 'songs' | 'merch' | 'gallery' | 'not-found'
 
 interface PageNavbarProps {
   currentPage: PageRoute
@@ -89,6 +89,7 @@ export const PageNavbar = memo(function PageNavbar({
               { id: 'home', label: 'Home' },
               { id: 'songs', label: 'Songs' },
               { id: 'merch', label: 'Merchandise' },
+              { id: 'gallery', label: 'Gallery' },
             ] as const
           ).map(item => {
             const active = currentPage === item.id
@@ -290,6 +291,7 @@ export const PageNavbar = memo(function PageNavbar({
                   { id: 'home', label: 'Home' },
                   { id: 'songs', label: 'Songs & Covers' },
                   { id: 'merch', label: 'Merchandise' },
+                  { id: 'gallery', label: 'Fan Art Gallery' },
                 ] as const
               ).map(item => (
                 <button
