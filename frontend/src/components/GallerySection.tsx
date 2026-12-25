@@ -5,13 +5,13 @@ import {
   ChevronLeftIcon,
   ChevronRightIcon,
   Maximize2Icon,
-  Minimize2Icon,
   PencilIcon,
   PlusIcon,
   SparklesIcon,
   Trash2Icon,
   XIcon,
 } from 'lucide-react'
+import { FullscreenArtViewer } from '@/components/FullscreenArtViewer'
 import { GalleryArtworkStudio, getGalleryFraming, getGalleryImageStyle } from '@/components/GalleryArtworkStudio'
 import { HandwritingHighlightBadge } from '@/components/HandwritingHighlightBadge'
 import { ScrollReveal } from '@/components/ScrollReveal'
@@ -901,7 +901,6 @@ export const GallerySection = memo(function GallerySection({
 
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [fullscreenOpen, setFullscreenOpen] = useState(false)
-  const [fullscreenFitOverride, setFullscreenFitOverride] = useState<'auto' | 'cover' | 'contain'>('auto')
 
   // Admin editor sheet state
   const [editorOpen, setEditorOpen] = useState(false)
@@ -918,7 +917,6 @@ export const GallerySection = memo(function GallerySection({
 
   const closeLightbox = useCallback(() => {
     setFullscreenOpen(false)
-    setFullscreenFitOverride('auto')
     setSelectedId(null)
   }, [])
 
@@ -926,7 +924,6 @@ export const GallerySection = memo(function GallerySection({
     (delta: -1 | 1) => {
       if (displayItems.length <= 1 || selectedIndex < 0) return
       const nextIdx = (selectedIndex + delta + displayItems.length) % displayItems.length
-      setFullscreenFitOverride('auto')
       setSelectedId(displayItems[nextIdx].id)
     },
     [displayItems, selectedIndex]
@@ -943,7 +940,6 @@ export const GallerySection = memo(function GallerySection({
       if (e.key === 'Escape') {
         if (fullscreenOpen) {
           setFullscreenOpen(false)
-          setFullscreenFitOverride('auto')
         } else {
           closeLightbox()
         }
@@ -1271,10 +1267,7 @@ export const GallerySection = memo(function GallerySection({
                   initial={prefersReduced ? false : { opacity: 0, scale: 0.985 }}
                   animate={{ opacity: 1, scale: 1 }}
                   transition={{ duration: prefersReduced ? 0 : 0.22, ease: APPLE_EASE }}
-                  onClick={() => {
-                    setFullscreenFitOverride('auto')
-                    setFullscreenOpen(true)
-                  }}
+                  onClick={() => setFullscreenOpen(true)}
                   title="Tap to view full screen"
                   className="h-full w-full cursor-zoom-in"
                 >
@@ -1291,10 +1284,7 @@ export const GallerySection = memo(function GallerySection({
                 <div className="absolute top-3 right-3 z-20 flex items-center gap-2">
                   <button
                     type="button"
-                    onClick={() => {
-                      setFullscreenFitOverride('auto')
-                      setFullscreenOpen(true)
-                    }}
+                    onClick={() => setFullscreenOpen(true)}
                     aria-label="Expand full screen"
                     title="Full screen"
                     className="grid h-9 w-9 cursor-pointer place-items-center rounded-full border border-white/15 bg-[#16151a]/85 text-white shadow-lg transition hover:bg-[#a288c7] active:scale-95"
@@ -1397,145 +1387,19 @@ export const GallerySection = memo(function GallerySection({
         )}
       </AnimatePresence>
 
-      {/* 4b. True Full-Screen Edge-to-Edge Artwork Viewer */}
+      {/* 4b. Apple-Motion Full-Screen Artwork Viewer (Pinch-Zoom, Double-Tap, Inertia Pan, Swipe & Pull-to-Dismiss) */}
       <AnimatePresence>
-        {selectedItem && fullscreenOpen && (() => {
-          const effectiveFit =
-            fullscreenFitOverride === 'auto'
-              ? selectedItem.imageFit === 'contain'
-                ? 'contain'
-                : 'cover'
-              : fullscreenFitOverride
-          return (
-            <m.div
-              key="gallery-fullscreen"
-              role="dialog"
-              aria-modal="true"
-              aria-label={`Full screen view: ${selectedItem.title}`}
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              transition={{ duration: prefersReduced ? 0 : 0.2 }}
-              onClick={() => {
-                setFullscreenOpen(false)
-                setFullscreenFitOverride('auto')
-              }}
-              className="fixed inset-0 z-[110] flex items-center justify-center bg-[#090710]/96 backdrop-blur-md"
-            >
-              <div
-                onClick={e => e.stopPropagation()}
-                className="relative h-full w-full overflow-hidden"
-              >
-                <m.div
-                  key={`fs-${selectedItem.id}`}
-                  initial={prefersReduced ? false : { opacity: 0, scale: 0.985 }}
-                  animate={{ opacity: 1, scale: 1 }}
-                  transition={{ duration: prefersReduced ? 0 : 0.22, ease: APPLE_EASE }}
-                  className="h-full w-full"
-                >
-                  <img
-                    src={selectedItem.imageUrl}
-                    alt={`${selectedItem.title} by ${selectedItem.artist}`}
-                    style={getGalleryImageStyle({ ...selectedItem, imageFit: effectiveFit })}
-                    className="h-full w-full select-none"
-                    draggable={false}
-                  />
-                </m.div>
-
-                {/* Top-Right Full-Screen Controls */}
-                <div className="absolute top-[max(14px,env(safe-area-inset-top))] right-[max(14px,env(safe-area-inset-right))] z-30 flex items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setFullscreenFitOverride(effectiveFit === 'cover' ? 'contain' : 'cover')
-                    }
-                    className="inline-flex h-10 cursor-pointer items-center rounded-full border border-white/18 bg-[#12101a]/82 px-3.5 text-[11.5px] font-bold tracking-[0.04em] text-white shadow-lg backdrop-blur-md transition hover:bg-[#a288c7] active:scale-95"
-                  >
-                    {effectiveFit === 'cover' ? 'Fit Whole Art' : 'Fill Screen'}
-                  </button>
-                  {canAdminManage && (
-                    <button
-                      type="button"
-                      onClick={() => openEditSheet(selectedItem)}
-                      className="inline-flex h-10 cursor-pointer items-center gap-1.5 rounded-full border border-white/18 bg-[#12101a]/82 px-3.5 text-[11.5px] font-bold tracking-[0.04em] text-white shadow-lg backdrop-blur-md transition hover:bg-[#a288c7] active:scale-95"
-                    >
-                      <PencilIcon className="h-3.5 w-3.5" />
-                      <span className="hidden sm:inline">Adjust</span>
-                    </button>
-                  )}
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setFullscreenOpen(false)
-                      setFullscreenFitOverride('auto')
-                    }}
-                    aria-label="Exit full screen"
-                    title="Exit full screen"
-                    className="grid h-10 w-10 cursor-pointer place-items-center rounded-full border border-white/18 bg-[#12101a]/82 text-white shadow-lg backdrop-blur-md transition hover:bg-[#a288c7] active:scale-95"
-                  >
-                    <Minimize2Icon className="h-4.5 w-4.5" />
-                  </button>
-                </div>
-
-                {/* Prev / Next Navigation in Full Screen */}
-                {displayItems.length > 1 && (
-                  <>
-                    <button
-                      type="button"
-                      onClick={() => stepSelected(-1)}
-                      aria-label="Previous fan art"
-                      className="absolute top-1/2 left-[max(14px,env(safe-area-inset-left))] z-30 grid h-11 w-11 -translate-y-1/2 cursor-pointer place-items-center rounded-full border border-white/18 bg-[#12101a]/80 text-white shadow-lg backdrop-blur-md transition hover:bg-[#a288c7] active:scale-95"
-                    >
-                      <ChevronLeftIcon className="h-5 w-5" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => stepSelected(1)}
-                      aria-label="Next fan art"
-                      className="absolute top-1/2 right-[max(14px,env(safe-area-inset-right))] z-30 grid h-11 w-11 -translate-y-1/2 cursor-pointer place-items-center rounded-full border border-white/18 bg-[#12101a]/80 text-white shadow-lg backdrop-blur-md transition hover:bg-[#a288c7] active:scale-95"
-                    >
-                      <ChevronRightIcon className="h-5 w-5" />
-                    </button>
-                  </>
-                )}
-
-                {/* Subtle Bottom Artwork Caption Pill */}
-                <div className="pointer-events-none absolute inset-x-0 bottom-0 z-20 bg-gradient-to-t from-[#090710]/88 via-[#090710]/45 to-transparent px-5 pt-12 pb-[max(18px,env(safe-area-inset-bottom))] sm:px-8">
-                  <div className="pointer-events-auto mx-auto flex max-w-[960px] flex-wrap items-end justify-between gap-3">
-                    <div className="min-w-0">
-                      <h3 className="truncate text-[18px] leading-tight font-bold text-white sm:text-[22px]">
-                        {selectedItem.title}
-                      </h3>
-                      <p className="mt-1 flex items-baseline gap-1.5">
-                        <span className="gallery-artby-label shrink-0 text-[9.5px] text-white/75">
-                          Art by
-                        </span>
-                        <span
-                          aria-hidden="true"
-                          className="h-1 w-1 shrink-0 -translate-y-[2px] rotate-45 bg-[#c4b1e1]"
-                        />
-                        <span className="gallery-artist-name--dark text-[16px] sm:text-[17px]">
-                          {selectedItem.artist}
-                        </span>
-                      </p>
-                    </div>
-                    {selectedItem.artistUrl && (
-                      <a
-                        href={selectedItem.artistUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1 rounded-full border border-white/25 bg-white/12 px-3.5 py-1.5 text-[11.5px] font-bold text-white backdrop-blur-md transition hover:bg-[#a288c7]"
-                      >
-                        <span>Artist Link</span>
-                        <ArrowUpRightIcon className="h-3.5 w-3.5" />
-                      </a>
-                    )}
-                  </div>
-                </div>
-              </div>
-            </m.div>
-          )
-        })()}
+        {selectedItem && fullscreenOpen && (
+          <FullscreenArtViewer
+            item={selectedItem}
+            canStep={displayItems.length > 1}
+            canAdminManage={canAdminManage}
+            prefersReduced={Boolean(prefersReduced)}
+            onStep={stepSelected}
+            onClose={() => setFullscreenOpen(false)}
+            onEdit={openEditSheet}
+          />
+        )}
       </AnimatePresence>
 
       {/* 5. Effortless Apple-Style Admin Fan Art Studio with Live Popup, Carousel & Collection Previews */}
