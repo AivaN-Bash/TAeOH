@@ -12,6 +12,7 @@ import {
   SparklesIcon,
   Trash2Icon,
 } from 'lucide-react'
+import { HandwritingHighlightBadge } from '@/components/HandwritingHighlightBadge'
 import { ScrollReveal } from '@/components/ScrollReveal'
 import { TypedDateInput } from '@/components/TypedDateInput'
 import {
@@ -867,8 +868,18 @@ export const UpcomingEventsSection = memo(function UpcomingEventsSection({
               <h2 className="font-impact text-[clamp(34px,5.5vw,58px)] leading-[0.92] tracking-[0.015em] text-[#1d1d1f] uppercase [text-shadow:0.04em_0.04em_0_#a288c7]">
                 {siteCopy.upcomingTitle}
               </h2>
-              <span className="font-script script-prism-text inline-block rotate-0 pr-1 text-[21px] leading-tight font-bold select-none sm:-rotate-3 sm:text-[clamp(23px,3.2vw,31px)]">
-                {events.length > 0 ? `Live Countdowns · ${events.length} Active` : 'Live Countdowns'}
+              <span className="font-script inline-flex flex-wrap items-baseline gap-x-2 gap-y-1 text-[21px] leading-tight font-bold select-none sm:text-[clamp(23px,2.9vw,30px)]">
+                {events.length > 0 ? (
+                  <>
+                    <span className="script-prism-text">Live Countdowns ·</span>
+                    <HandwritingHighlightBadge text={`${events.length} Active`} variant="obsidian" />
+                  </>
+                ) : (
+                  <>
+                    <span className="script-prism-text">Live</span>
+                    <HandwritingHighlightBadge text="Countdowns" variant="obsidian" />
+                  </>
+                )}
               </span>
             </div>
             <p className="mt-2 text-[13.5px] leading-relaxed text-[#6e6e73] sm:text-[14.5px]">

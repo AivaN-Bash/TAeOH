@@ -13,6 +13,7 @@ import {
   UsersIcon,
 } from 'lucide-react'
 import { Calendar } from '@/components/ui/calendar'
+import { HandwritingHighlightBadge } from '@/components/HandwritingHighlightBadge'
 import { ScrollReveal } from '@/components/ScrollReveal'
 import {
   DEFAULT_SITE_COPY,
@@ -243,8 +244,9 @@ export const LiveScheduleSection = memo(function LiveScheduleSection({
                   {siteCopy.scheduleTitle}
                 </h2>
               </div>
-              <span className="font-script script-prism-text inline-block rotate-0 pr-1 text-[21px] leading-tight font-bold select-none sm:-rotate-3 sm:pl-1 sm:text-[clamp(22px,3vw,29px)]">
-                On Air · Starlight Calendar
+              <span className="font-script inline-flex flex-wrap items-baseline gap-x-2 gap-y-1 text-[21px] leading-tight font-bold select-none sm:pl-1 sm:text-[clamp(22px,2.8vw,28px)]">
+                <span className="script-prism-text">On Air ·</span>
+                <HandwritingHighlightBadge text="Starlight Calendar" variant="obsidian" />
               </span>
             </div>
             <p className="mt-2 text-[13px] leading-relaxed text-[#6e6e73] sm:text-[14px]">

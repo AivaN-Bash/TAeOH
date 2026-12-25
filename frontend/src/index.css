@@ -658,6 +658,27 @@ summary {
   transition: transform 0.5s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
+/* Compact highlight card variants for live-written section script badges */
+.gallery-badge-paper {
+  background: linear-gradient(180deg, #ffffff 0%, #f8f5fd 100%);
+  border: 1.5px solid #1b1629;
+  box-shadow:
+    3.5px 3.5px 0px #1b1629,
+    0 8px 18px -8px rgba(24, 16, 44, 0.28);
+  transform-origin: left center;
+  transition: transform 0.48s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.gallery-badge-obsidian {
+  background: linear-gradient(180deg, #221e2e 0%, #16131f 100%);
+  border: 1.5px solid #16131f;
+  box-shadow:
+    3.5px 3.5px 0px #a288c7,
+    0 10px 20px -10px rgba(24, 16, 44, 0.28);
+  transform-origin: left center;
+  transition: transform 0.48s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
 /* Hanging Polaroid Sunlit Lavender-Pearl Gallery Wall (cohesive with Hero/Upcoming Events + top/bottom prism frame) */
 .gallery-exhibition-wall {
   background-color: #f4f0fa;

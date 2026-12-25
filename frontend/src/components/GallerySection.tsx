@@ -10,6 +10,7 @@ import {
   Trash2Icon,
   XIcon,
 } from 'lucide-react'
+import { HandwritingHighlightBadge } from '@/components/HandwritingHighlightBadge'
 import { ScrollReveal } from '@/components/ScrollReveal'
 import {
   COLLECTION_ASPECT,
@@ -64,65 +65,102 @@ const CollectionHandwritingTitle = memo(function CollectionHandwritingTitle({
   prefersReduced: boolean
 }) {
   const hostRef = useRef<HTMLDivElement>(null)
-  const [drawn, setDrawn] = useState(prefersReduced)
+  const [inView, setInView] = useState(false)
+  const [tabVisible, setTabVisible] = useState(() =>
+    typeof document === 'undefined' ? true : !document.hidden
+  )
+  const [revealed, setRevealed] = useState(prefersReduced)
+  const [phase, setPhase] = useState<'hidden' | 'writing' | 'fading'>(() =>
+    prefersReduced ? 'writing' : 'hidden'
+  )
 
   useEffect(() => {
     if (prefersReduced) {
-      setDrawn(true)
+      setRevealed(true)
+      setPhase('writing')
       return undefined
     }
     const el = hostRef.current
-    if (!el || drawn) return undefined
-
-    let raf1 = 0
-    let raf2 = 0
-
-    const triggerDraw = () => {
-      // Two frames commit the initial hidden dashoffset before CSS transitions enable
-      raf1 = requestAnimationFrame(() => {
-        raf2 = requestAnimationFrame(() => setDrawn(true))
-      })
-    }
+    if (!el) return undefined
 
     const rect = el.getBoundingClientRect()
-    if (rect.top <= window.innerHeight * 0.96 && rect.bottom >= 0) {
-      triggerDraw()
-      return () => {
-        cancelAnimationFrame(raf1)
-        cancelAnimationFrame(raf2)
-      }
+    if (rect.top <= window.innerHeight * 0.98 && rect.bottom >= 0) {
+      setInView(true)
     }
 
     if (typeof IntersectionObserver === 'undefined') {
-      triggerDraw()
+      setInView(true)
       return undefined
     }
 
     const obs = new IntersectionObserver(
       entries => {
         for (const entry of entries) {
-          if (entry.isIntersecting) {
-            obs.disconnect()
-            triggerDraw()
-            break
-          }
+          setInView(entry.isIntersecting)
         }
       },
-      { threshold: 0.15 }
+      { threshold: 0.1 }
     )
     obs.observe(el)
+    return () => obs.disconnect()
+  }, [prefersReduced])
 
-    return () => {
-      obs.disconnect()
-      cancelAnimationFrame(raf1)
-      cancelAnimationFrame(raf2)
-    }
-  }, [prefersReduced, drawn])
+  useEffect(() => {
+    if (prefersReduced) return undefined
+    const onVis = () => setTabVisible(!document.hidden)
+    document.addEventListener('visibilitychange', onVis)
+    return () => document.removeEventListener('visibilitychange', onVis)
+  }, [prefersReduced])
 
   const contourCount = COLLECTION_CONTOURS.length
   const writeDuration = 1.28
   const writeDelay = 0.08
   const eachContour = (writeDuration / contourCount) * 2.4
+
+  // Smooth write -> 5s hold -> gentle ink fade -> rewrite loop (pauses off-screen & when tab hidden)
+  useEffect(() => {
+    if (prefersReduced) {
+      setRevealed(true)
+      setPhase('writing')
+      return undefined
+    }
+    if (!inView || !tabVisible) return undefined
+
+    let raf1 = 0
+    let raf2 = 0
+    let timer = 0
+
+    if (phase === 'hidden') {
+      raf1 = requestAnimationFrame(() => {
+        raf2 = requestAnimationFrame(() => {
+          setRevealed(true)
+          setPhase('writing')
+        })
+      })
+    } else if (phase === 'writing') {
+      // Total write duration including ink flourish & bird quill (~2.05s) + 5000ms hold
+      const totalWriteMs = Math.round(
+        (writeDelay + writeDuration * 0.86 + QUILL_STROKES.length * 0.078 + 0.34) * 1000
+      )
+      timer = window.setTimeout(() => {
+        setPhase('fading')
+      }, totalWriteMs + 5000)
+    } else if (phase === 'fading') {
+      timer = window.setTimeout(() => {
+        setPhase('hidden')
+      }, 380)
+    }
+
+    return () => {
+      cancelAnimationFrame(raf1)
+      cancelAnimationFrame(raf2)
+      window.clearTimeout(timer)
+    }
+  }, [prefersReduced, inView, tabVisible, phase, writeDuration, writeDelay])
+
+  const isWriting = phase === 'writing'
+  const isFading = phase === 'fading'
+  const drawn = isWriting || isFading
 
   return (
     <div ref={hostRef} className="mb-7 flex flex-col items-center text-center not-italic sm:mb-9 lg:mb-10">
@@ -137,7 +175,7 @@ const CollectionHandwritingTitle = memo(function CollectionHandwritingTitle({
             aria-hidden="true"
             className="gallery-highlight-swipe pointer-events-none absolute inset-x-0 top-[0.23em] bottom-[-0.03em] z-0 rounded-[6px]"
             style={{
-              transform: drawn ? 'rotate(-1deg) scaleX(1)' : 'rotate(-1deg) scaleX(0)',
+              transform: revealed ? 'rotate(-1deg) scaleX(1)' : 'rotate(-1deg) scaleX(0)',
               transition: prefersReduced ? 'none' : undefined,
             }}
           />
@@ -161,99 +199,106 @@ const CollectionHandwritingTitle = memo(function CollectionHandwritingTitle({
               </linearGradient>
             </defs>
 
-            {/* Unified filled silhouette fades in cleanly once contours cross the word (keeps counters crisp) */}
-            <path
-              d={COLLECTION_FULL_PATH}
-              fill="currentColor"
-              stroke="none"
+            <g
               style={{
-                opacity: drawn ? 1 : 0,
-                transition:
-                  drawn && !prefersReduced
-                    ? `opacity 0.44s ease-out ${(writeDelay + writeDuration * 0.68).toFixed(3)}s`
-                    : 'none',
+                opacity: isFading || phase === 'hidden' ? 0 : 1,
+                transition: isFading && !prefersReduced ? 'opacity 0.36s ease-out' : 'none',
               }}
-            />
+            >
+              {/* Unified filled silhouette fades in cleanly once contours cross the word (keeps counters crisp) */}
+              <path
+                d={COLLECTION_FULL_PATH}
+                fill="currentColor"
+                stroke="none"
+                style={{
+                  opacity: drawn ? 1 : 0,
+                  transition:
+                    isWriting && !prefersReduced
+                      ? `opacity 0.44s ease-out ${(writeDelay + writeDuration * 0.68).toFixed(3)}s`
+                      : 'none',
+                }}
+              />
 
-            {/* Per-contour progressive left-to-right calligraphy pen strokes */}
-            {COLLECTION_CONTOURS.map((d, i) => {
-              const len = (COLLECTION_CONTOUR_LENGTHS[i] || 120) + 2
-              const start = writeDelay + (i / contourCount) * writeDuration
-              return (
-                <path
-                  key={`c-${i}`}
-                  d={d}
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth={2.15}
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  style={{
-                    strokeDasharray: len,
-                    strokeDashoffset: drawn ? 0 : len,
-                    transition:
-                      drawn && !prefersReduced
-                        ? `stroke-dashoffset ${eachContour.toFixed(3)}s ease-out ${start.toFixed(3)}s`
-                        : 'none',
-                  }}
-                />
-              )
-            })}
+              {/* Per-contour progressive left-to-right calligraphy pen strokes */}
+              {COLLECTION_CONTOURS.map((d, i) => {
+                const len = (COLLECTION_CONTOUR_LENGTHS[i] || 120) + 2
+                const start = writeDelay + (i / contourCount) * writeDuration
+                return (
+                  <path
+                    key={`c-${i}`}
+                    d={d}
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth={2.15}
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    style={{
+                      strokeDasharray: len,
+                      strokeDashoffset: drawn ? 0 : len,
+                      transition:
+                        isWriting && !prefersReduced
+                          ? `stroke-dashoffset ${eachContour.toFixed(3)}s ease-out ${start.toFixed(3)}s`
+                          : 'none',
+                    }}
+                  />
+                )
+              })}
 
-            {/* Subtle pearl-white to lavender feather body shading (makes upper plume pop cleanly over lavender wall) */}
-            <path
-              d={QUILL_FEATHER_FILL}
-              fill="url(#taeoh-quill-plume)"
-              stroke="none"
-              style={{
-                opacity: drawn ? 1 : 0,
-                transition:
-                  drawn && !prefersReduced
-                    ? `opacity 0.36s ease-out ${(writeDelay + writeDuration * 0.88 + 0.34).toFixed(3)}s`
-                    : 'none',
-              }}
-            />
+              {/* Subtle pearl-white to lavender feather body shading (makes upper plume pop cleanly over lavender wall) */}
+              <path
+                d={QUILL_FEATHER_FILL}
+                fill="url(#taeoh-quill-plume)"
+                stroke="none"
+                style={{
+                  opacity: drawn ? 1 : 0,
+                  transition:
+                    isWriting && !prefersReduced
+                      ? `opacity 0.36s ease-out ${(writeDelay + writeDuration * 0.88 + 0.34).toFixed(3)}s`
+                      : 'none',
+                }}
+              />
 
-            {/* Crisp dark ink-dipped calligraphy nib tip */}
-            <path
-              d={QUILL_NIB_FILL}
-              fill="currentColor"
-              stroke="none"
-              style={{
-                opacity: drawn ? 1 : 0,
-                transition:
-                  drawn && !prefersReduced
-                    ? `opacity 0.28s ease-out ${(writeDelay + writeDuration * 0.88 + 0.24).toFixed(3)}s`
-                    : 'none',
-              }}
-            />
+              {/* Crisp dark ink-dipped calligraphy nib tip */}
+              <path
+                d={QUILL_NIB_FILL}
+                fill="currentColor"
+                stroke="none"
+                style={{
+                  opacity: drawn ? 1 : 0,
+                  transition:
+                    isWriting && !prefersReduced
+                      ? `opacity 0.28s ease-out ${(writeDelay + writeDuration * 0.88 + 0.24).toFixed(3)}s`
+                      : 'none',
+                }}
+              />
 
-            {/* Hand-drawn curling ink tail & Bird Quill feather sketching itself at the end */}
-            {QUILL_STROKES.map((d, i) => {
-              const len = (QUILL_STROKE_LENGTHS[i] || 60) + 2
-              const strokeW = i === 1 ? 2.9 : i === 0 ? 2.55 : i <= 3 ? 2.35 : 1.55
-              const start = writeDelay + writeDuration * 0.86 + i * 0.078
-              const dur = i <= 3 ? 0.34 : 0.22
-              return (
-                <path
-                  key={`q-${i}`}
-                  d={d}
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth={strokeW}
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  style={{
-                    strokeDasharray: len,
-                    strokeDashoffset: drawn ? 0 : len,
-                    transition:
-                      drawn && !prefersReduced
-                        ? `stroke-dashoffset ${dur.toFixed(3)}s cubic-bezier(0.22, 1, 0.36, 1) ${start.toFixed(3)}s`
-                        : 'none',
-                  }}
-                />
-              )
-            })}
+              {/* Hand-drawn curling ink tail & Bird Quill feather sketching itself at the end */}
+              {QUILL_STROKES.map((d, i) => {
+                const len = (QUILL_STROKE_LENGTHS[i] || 60) + 2
+                const strokeW = i === 1 ? 2.9 : i === 0 ? 2.55 : i <= 3 ? 2.35 : 1.55
+                const start = writeDelay + writeDuration * 0.86 + i * 0.078
+                const dur = i <= 3 ? 0.34 : 0.22
+                return (
+                  <path
+                    key={`q-${i}`}
+                    d={d}
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth={strokeW}
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    style={{
+                      strokeDasharray: len,
+                      strokeDashoffset: drawn ? 0 : len,
+                      transition:
+                        isWriting && !prefersReduced
+                          ? `stroke-dashoffset ${dur.toFixed(3)}s cubic-bezier(0.22, 1, 0.36, 1) ${start.toFixed(3)}s`
+                          : 'none',
+                    }}
+                  />
+                )
+              })}
+            </g>
           </svg>
         </span>
       </h2>
@@ -955,8 +1000,9 @@ export const GallerySection = memo(function GallerySection({
               <h1 className="font-impact text-[clamp(44px,7vw,92px)] leading-[0.9] tracking-[0.01em] text-white uppercase [text-shadow:0.06em_0.06em_0_#1d1d1f,0_10px_22px_rgba(29,29,31,0.28)]">
                 {siteCopy.galleryPageTitle}
               </h1>
-              <span className="font-script inline-block rotate-0 pr-1 text-[23px] leading-tight font-bold text-white select-none sm:-rotate-3 sm:text-[clamp(25px,3.6vw,35px)]">
-                Starlight Polaroids
+              <span className="font-script inline-flex flex-wrap items-baseline gap-x-2 gap-y-1 text-[23px] leading-tight font-bold text-white select-none sm:text-[clamp(25px,3.2vw,33px)]">
+                <span>Starlight</span>
+                <HandwritingHighlightBadge text="Polaroids" variant="paper" />
               </span>
             </div>
             {isUsingPlaceholders && canAdminManage && (
