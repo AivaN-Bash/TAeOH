@@ -954,6 +954,22 @@ export const GallerySection = memo(function GallerySection({
     return () => window.removeEventListener('keydown', onKeyDown)
   }, [selectedItem, fullscreenOpen, editorOpen, saving, stepSelected, closeLightbox])
 
+  // Silently preload adjacent artworks while Lightbox/Full-Screen is open for 0ms instant swiping
+  useEffect(() => {
+    if (selectedIndex < 0 || displayItems.length <= 1) return
+    const neighbors = [
+      displayItems[(selectedIndex + 1) % displayItems.length],
+      displayItems[(selectedIndex - 1 + displayItems.length) % displayItems.length],
+    ]
+    for (const neighbor of neighbors) {
+      const src = neighbor?.imageUrl?.trim()
+      if (!src || src.startsWith('data:')) continue
+      const img = new Image()
+      img.decoding = 'async'
+      img.src = src
+    }
+  }, [selectedIndex, displayItems])
+
   // Lock body scroll cleanly while Lightbox or Admin Sheet is open
   useEffect(() => {
     if (!selectedItem && !editorOpen) return undefined

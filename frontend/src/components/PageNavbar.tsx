@@ -41,6 +41,7 @@ export const PageNavbar = memo(function PageNavbar({
   const [mobileOpen, setMobileOpen] = useState(false)
   const [donateOpen, setDonateOpen] = useState(false)
   const [scrolled, setScrolled] = useState(false)
+  const headerRef = useRef<HTMLElement>(null)
   const donateRef = useRef<HTMLDivElement>(null)
   const prefersReduced = useReducedMotion()
 
@@ -64,14 +65,21 @@ export const PageNavbar = memo(function PageNavbar({
   }, [])
 
   useEffect(() => {
-    if (!donateOpen) return
+    if (!donateOpen && !mobileOpen) return
     const onPointerDown = (e: PointerEvent) => {
-      if (donateRef.current && !donateRef.current.contains(e.target as Node)) {
+      const target = e.target as Node
+      if (donateOpen && donateRef.current && !donateRef.current.contains(target)) {
         setDonateOpen(false)
+      }
+      if (mobileOpen && headerRef.current && !headerRef.current.contains(target)) {
+        setMobileOpen(false)
       }
     }
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setDonateOpen(false)
+      if (e.key === 'Escape') {
+        setDonateOpen(false)
+        setMobileOpen(false)
+      }
     }
     document.addEventListener('pointerdown', onPointerDown)
     document.addEventListener('keydown', onKeyDown)
@@ -79,7 +87,7 @@ export const PageNavbar = memo(function PageNavbar({
       document.removeEventListener('pointerdown', onPointerDown)
       document.removeEventListener('keydown', onKeyDown)
     }
-  }, [donateOpen])
+  }, [donateOpen, mobileOpen])
 
   const go = (page: PageRoute) => {
     setMobileOpen(false)
@@ -89,6 +97,7 @@ export const PageNavbar = memo(function PageNavbar({
 
   return (
     <header
+      ref={headerRef}
       className={cn(
         'sticky top-0 z-40 w-full border-b transition-[background-color,box-shadow,border-color] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] lg:static lg:border-[#1d1d1f]/[0.08] lg:bg-[#f5f5f7] lg:shadow-none lg:backdrop-blur-none',
         scrolled || mobileOpen
@@ -124,6 +133,7 @@ export const PageNavbar = memo(function PageNavbar({
               <button
                 key={item.id}
                 type="button"
+                aria-current={active ? 'page' : undefined}
                 onClick={() => go(item.id)}
                 className={cn(
                   'relative h-9 cursor-pointer rounded-full px-4 text-[12px] font-bold tracking-[0.1em] uppercase transition-colors duration-200',
@@ -324,6 +334,7 @@ export const PageNavbar = memo(function PageNavbar({
                 <m.button
                   key={item.id}
                   type="button"
+                  aria-current={currentPage === item.id ? 'page' : undefined}
                   initial={prefersReduced ? false : { opacity: 0, x: -10 }}
                   animate={{ opacity: 1, x: 0 }}
                   transition={

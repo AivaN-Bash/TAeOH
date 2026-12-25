@@ -734,9 +734,8 @@ const InkSplash = ({ onOpen }: { onOpen: () => void }) => {
               height={isDefaultPortrait ? 320 : undefined}
               decoding="async"
               fetchPriority="high"
-              className={cn('ea-splash-eye', !isDefaultPortrait && 'is-custom')}
+              className={cn('ea-splash-eye', isDefaultPortrait ? 'is-default' : 'is-custom')}
             />
-            {isDefaultPortrait && <span className="ea-splash-eye-fade" />}
             {/* Crisp P5R-style geometric starlight catchlight glint locked right onto TAeOH's right iris */}
             {isDefaultPortrait && (
               <span className="ea-splash-glint">
@@ -4572,22 +4571,12 @@ const HERO_CSS = `
   object-fit: cover;
   filter: contrast(1.06) saturate(1.08);
 }
+.ea-splash-eye.is-default {
+  mask-image: linear-gradient(90deg, transparent 0%, #000 14%, #000 86%, transparent 100%);
+  -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 14%, #000 86%, transparent 100%);
+}
 .ea-splash-eye.is-custom {
   object-position: 50% 21%;
-}
-.ea-splash-eye-fade {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  background: linear-gradient(
-    90deg,
-    #7755b0 0%,
-    rgba(134, 102, 185, 0.65) 6%,
-    transparent 16%,
-    transparent 84%,
-    rgba(134, 102, 185, 0.65) 94%,
-    #7755b0 100%
-  );
 }
 .ea-splash-glint {
   position: absolute;

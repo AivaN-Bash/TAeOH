@@ -68,6 +68,14 @@ const PAGE_ORDER: Record<PageRoute, number> = {
   'not-found': 4,
 }
 
+const PAGE_TITLES: Record<PageRoute, string> = {
+  home: 'TAeOH テオ — VTuber · Music, Live Schedule & Merch',
+  songs: 'Songs & Covers — TAeOH テオ',
+  merch: 'Merchandise — TAeOH テオ',
+  gallery: 'Fan Art Gallery — TAeOH テオ',
+  'not-found': 'Page Not Found — TAeOH テオ',
+}
+
 const PAGE_VARIANTS = {
   enter: (dir: number) => ({
     opacity: 0,
@@ -527,6 +535,10 @@ export function App() {
     }
     refreshAppleScroll()
   }, [])
+
+  useEffect(() => {
+    document.title = PAGE_TITLES[page] || PAGE_TITLES.home
+  }, [page])
 
   useEffect(() => {
     const onPop = () => {
