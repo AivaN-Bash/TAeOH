@@ -17,7 +17,8 @@ import {
   COLLECTION_CONTOURS,
   COLLECTION_FULL_PATH,
   COLLECTION_VIEWBOX,
-  QUILL_DOT,
+  QUILL_FEATHER_FILL,
+  QUILL_NIB_FILL,
   QUILL_STROKE_LENGTHS,
   QUILL_STROKES,
 } from '@/data/collectionHeadingPaths'
@@ -131,10 +132,10 @@ const CollectionHandwritingTitle = memo(function CollectionHandwritingTitle({
         </span>
 
         {/* High-contrast bright paper highlight swipe + live-inked Playfair calligraphy + TAeOH Bird Quill */}
-        <span className="relative inline-block px-[0.22em]">
+        <span className="relative inline-block pr-[0.18em] pl-[0.22em]">
           <span
             aria-hidden="true"
-            className="gallery-highlight-swipe pointer-events-none absolute inset-x-0 top-[0.18em] bottom-[-0.04em] z-0 rounded-[5px]"
+            className="gallery-highlight-swipe pointer-events-none absolute inset-x-0 top-[0.23em] bottom-[-0.03em] z-0 rounded-[6px]"
             style={{
               transform: drawn ? 'rotate(-1deg) scaleX(1)' : 'rotate(-1deg) scaleX(0)',
               transition: prefersReduced ? 'none' : undefined,
@@ -152,6 +153,14 @@ const CollectionHandwritingTitle = memo(function CollectionHandwritingTitle({
               verticalAlign: '-0.14em',
             }}
           >
+            <defs>
+              <linearGradient id="taeoh-quill-plume" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0%" stopColor="#ffffff" />
+                <stop offset="58%" stopColor="#f6f1fc" />
+                <stop offset="100%" stopColor="#e5dcf5" />
+              </linearGradient>
+            </defs>
+
             {/* Unified filled silhouette fades in cleanly once contours cross the word (keeps counters crisp) */}
             <path
               d={COLLECTION_FULL_PATH}
@@ -191,11 +200,39 @@ const CollectionHandwritingTitle = memo(function CollectionHandwritingTitle({
               )
             })}
 
+            {/* Subtle pearl-white to lavender feather body shading (makes upper plume pop cleanly over lavender wall) */}
+            <path
+              d={QUILL_FEATHER_FILL}
+              fill="url(#taeoh-quill-plume)"
+              stroke="none"
+              style={{
+                opacity: drawn ? 1 : 0,
+                transition:
+                  drawn && !prefersReduced
+                    ? `opacity 0.36s ease-out ${(writeDelay + writeDuration * 0.88 + 0.34).toFixed(3)}s`
+                    : 'none',
+              }}
+            />
+
+            {/* Crisp dark ink-dipped calligraphy nib tip */}
+            <path
+              d={QUILL_NIB_FILL}
+              fill="currentColor"
+              stroke="none"
+              style={{
+                opacity: drawn ? 1 : 0,
+                transition:
+                  drawn && !prefersReduced
+                    ? `opacity 0.28s ease-out ${(writeDelay + writeDuration * 0.88 + 0.24).toFixed(3)}s`
+                    : 'none',
+              }}
+            />
+
             {/* Hand-drawn curling ink tail & Bird Quill feather sketching itself at the end */}
             {QUILL_STROKES.map((d, i) => {
               const len = (QUILL_STROKE_LENGTHS[i] || 60) + 2
-              const strokeW = i === 1 ? 3.1 : i === 0 ? 2.6 : i <= 3 ? 2.45 : 1.7
-              const start = writeDelay + writeDuration * 0.88 + i * 0.085
+              const strokeW = i === 1 ? 2.9 : i === 0 ? 2.55 : i <= 3 ? 2.35 : 1.55
+              const start = writeDelay + writeDuration * 0.86 + i * 0.078
               const dur = i <= 3 ? 0.34 : 0.22
               return (
                 <path
@@ -217,28 +254,6 @@ const CollectionHandwritingTitle = memo(function CollectionHandwritingTitle({
                 />
               )
             })}
-
-            {/* Signature TAeOH lavender ink dot resting beside the quill nib */}
-            <g
-              style={{
-                opacity: drawn ? 1 : 0,
-                transition:
-                  drawn && !prefersReduced
-                    ? `opacity 0.35s ease-out ${(writeDelay + writeDuration + 0.45).toFixed(3)}s`
-                    : 'none',
-              }}
-            >
-              <circle cx={QUILL_DOT.cx} cy={QUILL_DOT.cy} r={QUILL_DOT.r + 3.2} fill="#fdfcff" />
-              <circle
-                cx={QUILL_DOT.cx}
-                cy={QUILL_DOT.cy}
-                r={QUILL_DOT.r}
-                fill="#a288c7"
-                stroke="#171421"
-                strokeOpacity="0.22"
-                strokeWidth="1.2"
-              />
-            </g>
           </svg>
         </span>
       </h2>

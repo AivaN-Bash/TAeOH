@@ -650,11 +650,12 @@ summary {
 /* Editorial bright highlight swipe behind live-written "Collection" + Bird Quill */
 .gallery-highlight-swipe {
   background: linear-gradient(180deg, #ffffff 0%, #f9f6fd 100%);
+  border: 1.5px solid #1b1629;
   box-shadow:
-    3px 3.5px 0px #1b1629,
-    0 10px 22px -10px rgba(24, 16, 44, 0.32);
+    4px 4px 0px #1b1629,
+    0 12px 24px -10px rgba(24, 16, 44, 0.34);
   transform-origin: left center;
-  transition: transform 0.52s cubic-bezier(0.22, 1, 0.36, 1);
+  transition: transform 0.5s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 /* Hanging Polaroid Sunlit Lavender-Pearl Gallery Wall (cohesive with Hero/Upcoming Events + top/bottom prism frame) */
