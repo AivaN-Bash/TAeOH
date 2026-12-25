@@ -606,9 +606,6 @@ const StarMark = ({ className }: { className?: string }) => (
   </svg>
 )
 
-const SNAP_SFX_PATH =
-  'M31.3 112.9L22.2 112.5L16.8 109.2L14.7 102.6L15.8 92.6L17.5 84.9L33.1 83.1L31 92.9L30.8 97.1L33.4 98.3L36.8 96.8L38.5 92.6L39 86.6L37.6 82.2L33.8 77.5L28.2 71.6L24 64.2L24 55.3L27.1 46.4L32 39.4L38.7 34.8L46.9 32.6L55.8 33.1L61.1 36.8L62.8 43.6L61.6 53.7L45.7 55.5L46.7 50.1L46.4 47.8L44.1 47.1L41.1 48.5L39.7 51.3L39.7 54.8L42.4 58.8L49.5 66.5L53.4 71.6L55.5 77.9L55.7 82.1L55 87.1L51.6 97.1L46.9 105L40.3 110.4L31.3 112.9ZM55.1 109.6L72.5 30.5L88.7 28.7L87.7 65.8L96.1 27.8L111.3 26.3L93.8 105.2L78.4 106.9L79.3 68.2L70.5 107.8ZM98.7 104.7L123.7 24.9L150.5 21.9L140.7 100.1L125.7 101.7L127.4 89.1L118 90.1L114.1 103.1ZM121.8 77.4L129 76.6L134.4 36.8L133.7 36.9ZM145.6 99.6L162.9 20.5L183.8 18.2L189.5 18.4L193.6 20L196 23.1L197.2 27.7L197.2 33.4L196.2 40.4L192 53L189 57.9L185.2 61.8L180.4 64.6L174.5 65.8L168 66.5L161.2 97.8ZM171.2 52.3L172 52.3L175.7 51.3L178 49.2L180.6 41.8L181.1 35L179.9 33.3L177.1 33.1L175.4 33.3ZM195.8 73L205.3 15.9L221.4 14L205.6 71.9ZM188 94.8L190.9 81.6L207 79.8L204.1 93.1Z'
-
 const TORN_TOP_WHITE =
   'M0 6H1200V18L1162 20L1144 13L1128 24L1096 22L1068 17L1052 29L1038 19L1012 16L964 19L938 12L918 28L902 18L874 21L824 15L796 24L782 14L758 19L712 16L678 27L664 15L642 33L626 19L592 17L546 22L518 12L498 29L482 18L448 20L398 14L366 25L348 16L312 19L268 15L242 31L226 18L192 21L148 14L118 26L98 17L58 20L26 15L0 21Z'
 const TORN_TOP_INK =
@@ -709,7 +706,6 @@ const InkSplash = ({ onOpen }: { onOpen: () => void }) => {
   if (done) return null
 
   const firstUpper = NAME.first.toUpperCase()
-  const lastUpper = NAME.last.toUpperCase()
   const kicker = NAV_STATUS.detail.trim() || 'STARLIGHT ARCHIVE'
   const archiveShort = kicker.replace(/\s+ARCHIVE$/i, '').trim() || 'STARLIGHT'
 
@@ -802,35 +798,6 @@ const InkSplash = ({ onOpen }: { onOpen: () => void }) => {
             </div>
           </div>
 
-          {/* Bold "SNAP!" camera-shutter comic SFX in the open right lavender wing (desktop/wide tablet only) */}
-          <m.div
-            className="ea-splash-sfx"
-            initial={{ opacity: 0, x: 24, scale: 0.84 }}
-            animate={slit ? { opacity: 1, x: 0, scale: 1 } : undefined}
-            transition={{ delay: SPLASH.drawAt + 0.1, duration: 0.32, ease: EASE }}
-          >
-            <svg viewBox="0 0 242 133" className="h-full w-full overflow-visible">
-              <path
-                d={SNAP_SFX_PATH}
-                transform="translate(5 6)"
-                fill="#16151a"
-                stroke="#16151a"
-                strokeWidth="16"
-                strokeLinejoin="round"
-                fillRule="evenodd"
-              />
-              <path
-                d={SNAP_SFX_PATH}
-                fill="none"
-                stroke="#16151a"
-                strokeWidth="16"
-                strokeLinejoin="round"
-                fillRule="evenodd"
-              />
-              <path d={SNAP_SFX_PATH} fill="#f5f5f7" fillRule="evenodd" />
-            </svg>
-          </m.div>
-
           <div className="ea-splash-meta-bot">
             <m.span
               className="ea-splash-rec"
@@ -842,15 +809,6 @@ const InkSplash = ({ onOpen }: { onOpen: () => void }) => {
               <span className="hidden sm:inline">{`FRAME 05 · ${archiveShort}`}</span>
               <span className="sm:hidden">FRAME 05</span>
             </m.span>
-
-            <m.div
-              className="ea-splash-ribbon"
-              initial={{ opacity: 0, x: 18, scale: 0.94 }}
-              animate={slit ? { opacity: 1, x: 0, scale: 1 } : undefined}
-              transition={{ delay: SPLASH.drawAt + 0.08, duration: 0.36, ease: EASE }}
-            >
-              <span className="ea-splash-last">{lastUpper}</span>
-            </m.div>
           </div>
         </div>
       </div>
@@ -4626,11 +4584,6 @@ const HERO_CSS = `
   pointer-events: none;
   will-change: transform, opacity;
 }
-.ea-splash-sfx {
-  display: none;
-  pointer-events: none;
-  will-change: transform, opacity;
-}
 .ea-splash-meta-bot {
   position: absolute;
   left: 0;
@@ -4639,7 +4592,7 @@ const HERO_CSS = `
   top: calc(50% + var(--ea-slit) * 0.5 + clamp(18px, 2.8svh, 28px));
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-start;
   gap: 12px;
 }
 .ea-splash-rec {
@@ -4663,53 +4616,6 @@ const HERO_CSS = `
   flex-shrink: 0;
   border-radius: 50%;
   background: #cbb3f2;
-}
-.ea-splash-ribbon {
-  position: relative;
-  isolation: isolate;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-  padding: clamp(6px, 0.9vh, 9px) clamp(18px, 3.6vw, 30px) clamp(6px, 0.9vh, 9px) clamp(20px, 3.8vw, 32px);
-  padding: clamp(6px, 0.9svh, 9px) clamp(18px, 3.6vw, 30px) clamp(6px, 0.9svh, 9px) clamp(20px, 3.8vw, 32px);
-  margin-right: 4px;
-  will-change: transform, opacity;
-}
-.ea-splash-ribbon::before,
-.ea-splash-ribbon::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  border-radius: 3px;
-  pointer-events: none;
-}
-.ea-splash-ribbon::before {
-  z-index: -2;
-  background: #f5f5f7;
-  transform: translate(3.5px, 3.5px) skewX(-12deg);
-}
-.ea-splash-ribbon::after {
-  z-index: -1;
-  background: linear-gradient(90deg, #16151a 0 8px, #bfa5e6 8px 100%);
-  -webkit-background-clip: padding-box;
-  background-clip: padding-box;
-  border: 2px solid #16151a;
-  transform: skewX(-12deg);
-}
-.ea-splash-last {
-  position: relative;
-  z-index: 1;
-  display: block;
-  color: #16151a;
-  font-family: var(--font-ea-hero-last);
-  font-weight: 800;
-  font-style: italic;
-  font-size: clamp(20px, min(6vw, 5.2vh), 44px);
-  font-size: clamp(20px, min(6vw, 5.2svh), 44px);
-  line-height: 0.96;
-  letter-spacing: 0.06em;
-  white-space: nowrap;
 }
 
 .ea-splash-bottom {
@@ -4807,18 +4713,7 @@ const HERO_CSS = `
 @media (min-width: 900px) {
   .ea-splash-overlay { width: min(88vw, 1280px); }
   .ea-splash-meta-top { justify-content: flex-start; }
-  .ea-splash.is-slit .ea-splash-eye-wrap { transform: translate3d(-2.5vw, 0, 0) scale(1.005); }
-}
-@media (min-width: 960px) {
-  .ea-splash-sfx {
-    display: block;
-    position: absolute;
-    top: 50%;
-    right: clamp(-6px, 0.8vw, 14px);
-    width: clamp(138px, 16vw, 240px);
-    aspect-ratio: 242 / 133;
-    margin-top: calc(clamp(138px, 16vw, 240px) * -0.275);
-  }
+  .ea-splash.is-slit .ea-splash-eye-wrap { transform: translate3d(0, 0, 0) scale(1.005); }
 }
 
 /* Exit state placed after .is-slit & breakpoints so the torn blades sweep wide in one fluid motion */
