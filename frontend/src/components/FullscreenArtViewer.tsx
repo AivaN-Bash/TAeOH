@@ -1,21 +1,36 @@
 import { memo, useCallback, useEffect, useRef, useState } from 'react'
-import { m } from 'motion/react'
+import { AnimatePresence, m } from 'motion/react'
 import {
   ArrowUpRightIcon,
   ChevronLeftIcon,
   ChevronRightIcon,
+  Maximize2Icon,
   Minimize2Icon,
   PencilIcon,
+  ScanIcon,
   ZoomInIcon,
   ZoomOutIcon,
 } from 'lucide-react'
-import { getGalleryImageStyle } from '@/components/GalleryArtworkStudio'
+import { getGalleryFraming } from '@/components/GalleryArtworkStudio'
 import { cn } from '@/lib/utils'
 import type { GalleryItem } from '@/types'
 
 const MIN_SCALE = 1
-const MAX_SCALE = 4
+const BASE_MAX_SCALE = 4
 const ZOOM_STEP = 0.65
+const APPLE_EASE = [0.22, 1, 0.36, 1] as const
+
+const SLIDE_VARIANTS = {
+  enter: (dir: number) =>
+    dir === 0
+      ? { opacity: 0, scale: 0.92, y: 12, x: 0 }
+      : { opacity: 0, scale: 0.96, y: 0, x: dir * 52 },
+  center: { opacity: 1, scale: 1, y: 0, x: 0 },
+  exit: (dir: number) =>
+    dir === 0
+      ? { opacity: 0, scale: 0.95, y: 8, x: 0 }
+      : { opacity: 0, scale: 0.96, y: 0, x: -dir * 42 },
+}
 
 function clamp(v: number, lo: number, hi: number): number {
   return Math.max(lo, Math.min(hi, v))
@@ -41,13 +56,13 @@ interface FullscreenArtViewerProps {
 }
 
 /**
- * Apple iOS Photos-inspired Full-Screen Artwork Viewer:
- * - True 2-finger focal-point pinch-to-zoom (1x–4x) with rubber-band bounce & seamless 2->1 finger handoff
- * - Smart 1-thumb double-tap / double-click focal zoom (fills tall phone screen in Fit Whole Art mode)
- * - Exact aspect-aware boundary clamping for both "Fit Whole Art" (contain) and "Fill Screen" (cover)
- * - 60/120Hz zero-re-render GPU transform panning with inertia momentum glide
- * - 1-finger horizontal swipe for Next/Prev & vertical pull-down-to-dismiss at 1x zoom
- * - Desktop wheel/trackpad focal zoom, +/-/0 keyboard shortcuts, and tactile Apple [- 100% +] zoom pill
+ * Apple Motion Full-Screen Artwork Viewer:
+ * - Always opens on full uncropped "Whole Art" (100% visible on PC, tablet & mobile)
+ *   backed by a subtle artwork-tinted ambient blur aura.
+ * - Silky 120fps spring scale-morph between "Whole Art" (1x) and edge-to-edge "Fill Screen"
+ *   (computed mathematically from naturalWidth/naturalHeight — zero harsh object-fit snapping!).
+ * - True 2-finger focal pinch-to-zoom, 1-thumb smart double-tap zoom, aspect-aware inertia panning,
+ *   1-finger swipe browse, pull-down-to-dismiss, and tactile [- 100% +] zoom pill.
  */
 export const FullscreenArtViewer = memo(function FullscreenArtViewer({
   item,
@@ -59,25 +74,21 @@ export const FullscreenArtViewer = memo(function FullscreenArtViewer({
   onEdit,
 }: FullscreenArtViewerProps) {
   const backdropRef = useRef<HTMLDivElement>(null)
+  const auraRef = useRef<HTMLDivElement>(null)
   const stageRef = useRef<HTMLDivElement>(null)
   const contentRef = useRef<HTMLDivElement>(null)
   const imgRef = useRef<HTMLImageElement>(null)
 
-  const [fitOverride, setFitOverride] = useState<'auto' | 'cover' | 'contain'>('auto')
+  // Always start on Whole Art so the entire illustration is visible first on mobile & PC
+  const [viewMode, setViewMode] = useState<'whole' | 'fill'>('whole')
   const [zoomPercent, setZoomPercent] = useState(100)
+  const [maxScaleState, setMaxScaleState] = useState(BASE_MAX_SCALE)
   const [chromeVisible, setChromeVisible] = useState(true)
   const [showHint, setShowHint] = useState(true)
   const [isDraggingMouse, setIsDraggingMouse] = useState(false)
+  const [slideDir, setSlideDir] = useState<1 | -1 | 0>(0)
 
-  // Determine active fit mode (honors user toggle, else item's saved imageFit)
-  const effectiveFit: 'cover' | 'contain' =
-    fitOverride === 'auto'
-      ? item.imageFit === 'contain'
-        ? 'contain'
-        : 'cover'
-      : fitOverride
-
-  // Live mutable transform & physics state (0 React re-renders during 60/120Hz gestures)
+  // Mutable 60/120Hz gesture & spring state (0 React re-renders during live pinch/pan)
   const txRef = useRef({
     scale: 1,
     x: 0,
@@ -89,8 +100,9 @@ export const FullscreenArtViewer = memo(function FullscreenArtViewer({
   const rafRef = useRef<number | null>(null)
   const tapTimerRef = useRef<number | null>(null)
   const lastTapRef = useRef<{ time: number; x: number; y: number } | null>(null)
-  const fitRef = useRef(effectiveFit)
-  fitRef.current = effectiveFit
+
+  const itemRef = useRef(item)
+  itemRef.current = item
   const canStepRef = useRef(canStep)
   canStepRef.current = canStep
   const onStepRef = useRef(onStep)
@@ -117,47 +129,59 @@ export const FullscreenArtViewer = memo(function FullscreenArtViewer({
   }, [])
 
   /**
-   * Exact Apple UIScrollView bounds calculation:
-   * In 'contain' (Whole Art), computes the actual rendered image rect inside the viewport
-   * so you NEVER pan into dead black bars!
+   * Computes exact Whole-Art (contain) rect, exact Fill-Screen (cover) scale multiplier,
+   * and dynamic max zoom ceiling for the current artwork & viewport.
    */
+  const getMetrics = useCallback(() => {
+    const { vw, vh } = getStageSize()
+    let { w: nw, h: nh } = naturalRef.current
+    const el = imgRef.current
+    if ((nw <= 0 || nh <= 0) && el && el.naturalWidth > 0 && el.naturalHeight > 0) {
+      nw = el.naturalWidth
+      nh = el.naturalHeight
+      naturalRef.current = { w: nw, h: nh }
+    }
+    if (nw > 0 && nh > 0) {
+      const containRatio = Math.min(vw / nw, vh / nh)
+      const coverRatio = Math.max(vw / nw, vh / nh)
+      const baseW = nw * containRatio
+      const baseH = nh * containRatio
+      const fillScale = clamp(coverRatio / containRatio, 1, 6.2)
+      const maxScale = Math.max(BASE_MAX_SCALE, Math.min(7.5, Math.ceil(fillScale * 1.75 * 10) / 10))
+      return { vw, vh, baseW, baseH, fillScale, maxScale }
+    }
+    return { vw, vh, baseW: vw, baseH: vh, fillScale: 1, maxScale: BASE_MAX_SCALE }
+  }, [getStageSize])
+
   const getPanBounds = useCallback(
     (scale: number) => {
-      const { vw, vh } = getStageSize()
-      const { w: nw, h: nh } = naturalRef.current
-      if (fitRef.current === 'contain' && nw > 0 && nh > 0) {
-        const ratio = Math.min(vw / nw, vh / nh)
-        const baseW = nw * ratio
-        const baseH = nh * ratio
-        return {
-          maxX: Math.max(0, (baseW * scale - vw) / 2),
-          maxY: Math.max(0, (baseH * scale - vh) / 2),
-          baseW,
-          baseH,
-          vw,
-          vh,
-        }
-      }
+      const mInfo = getMetrics()
       return {
-        maxX: Math.max(0, (vw * scale - vw) / 2),
-        maxY: Math.max(0, (vh * scale - vh) / 2),
-        baseW: vw,
-        baseH: vh,
-        vw,
-        vh,
+        ...mInfo,
+        maxX: Math.max(0, (mInfo.baseW * scale - mInfo.vw) / 2),
+        maxY: Math.max(0, (mInfo.baseH * scale - mInfo.vh) / 2),
       }
     },
-    [getStageSize]
+    [getMetrics]
   )
 
-  const syncZoomBadge = useCallback((scale: number) => {
-    const pct = Math.round(scale * 100)
-    setZoomPercent(prev => (Math.abs(prev - pct) >= 1 ? pct : prev))
-  }, [])
+  const syncUiFromScale = useCallback(
+    (scale: number) => {
+      const { fillScale, maxScale } = getMetrics()
+      const pct = Math.round(scale * 100)
+      setZoomPercent(prev => (Math.abs(prev - pct) >= 1 ? pct : prev))
+      setMaxScaleState(prev => (Math.abs(prev - maxScale) >= 0.05 ? maxScale : prev))
+      const effectiveFill = fillScale > 1.03 ? fillScale : 1.12
+      const fillThreshold = Math.min(effectiveFill * 0.9, 1 + (effectiveFill - 1) * 0.65)
+      setViewMode(scale >= Math.max(1.05, fillThreshold) ? 'fill' : 'whole')
+    },
+    [getMetrics]
+  )
 
   const applyDomTransform = useCallback(() => {
     const content = contentRef.current
     const backdrop = backdropRef.current
+    const aura = auraRef.current
     if (!content) return
     const { scale, x, y, swipeX, dismissY } = txRef.current
     const { vw, vh } = getStageSize()
@@ -178,8 +202,13 @@ export const FullscreenArtViewer = memo(function FullscreenArtViewer({
     }
 
     if (backdrop) {
-      const bgAlpha = 0.96 * (1 - dismissProgress * 0.68)
+      const bgAlpha = 0.96 * (1 - dismissProgress * 0.72)
       backdrop.style.backgroundColor = `rgba(9, 7, 16, ${bgAlpha.toFixed(3)})`
+    }
+    if (aura) {
+      // Gently crossfade ambient blur out as artwork fills the viewport or pulls to dismiss
+      const fillFade = clamp(1 - (scale - 1) * 0.65, 0, 1)
+      aura.style.opacity = (0.38 * fillFade * (1 - dismissProgress)).toFixed(3)
     }
   }, [getStageSize])
 
@@ -187,7 +216,8 @@ export const FullscreenArtViewer = memo(function FullscreenArtViewer({
   const springTo = useCallback(
     (targetScale: number, targetX: number, targetY: number, initialVx = 0, initialVy = 0) => {
       cancelAnim()
-      const clampedScale = clamp(targetScale, MIN_SCALE, MAX_SCALE)
+      const { maxScale } = getMetrics()
+      const clampedScale = clamp(targetScale, MIN_SCALE, maxScale)
       const { maxX, maxY } = getPanBounds(clampedScale)
       const tx = clamp(targetX, -maxX, maxX)
       const ty = clamp(targetY, -maxY, maxY)
@@ -195,7 +225,7 @@ export const FullscreenArtViewer = memo(function FullscreenArtViewer({
       if (prefersReducedRef.current) {
         txRef.current = { scale: clampedScale, x: tx, y: ty, swipeX: 0, dismissY: 0 }
         applyDomTransform()
-        syncZoomBadge(clampedScale)
+        syncUiFromScale(clampedScale)
         return
       }
 
@@ -205,8 +235,9 @@ export const FullscreenArtViewer = memo(function FullscreenArtViewer({
       let vSwipe = 0
       let vDismiss = 0
       let lastTs = performance.now()
-      const stiffness = 310
-      const damping = 32
+      // Silky Apple Motion spring response (crisp, zero overshoot wobble)
+      const stiffness = 290
+      const damping = 31
 
       const step = (now: number) => {
         const dt = Math.min((now - lastTs) / 1000, 0.032)
@@ -250,7 +281,7 @@ export const FullscreenArtViewer = memo(function FullscreenArtViewer({
           cur.swipeX = 0
           cur.dismissY = 0
           applyDomTransform()
-          syncZoomBadge(clampedScale)
+          syncUiFromScale(clampedScale)
           rafRef.current = null
           return
         }
@@ -258,17 +289,18 @@ export const FullscreenArtViewer = memo(function FullscreenArtViewer({
         rafRef.current = requestAnimationFrame(step)
       }
 
-      syncZoomBadge(clampedScale)
+      syncUiFromScale(clampedScale)
       rafRef.current = requestAnimationFrame(step)
     },
-    [applyDomTransform, cancelAnim, getPanBounds, syncZoomBadge]
+    [applyDomTransform, cancelAnim, getMetrics, getPanBounds, syncUiFromScale]
   )
 
-  /** Smooth inertia glide when flicking zoomed artwork, bouncing smoothly off exact edges */
+  /** Smooth inertia momentum glide after flicking zoomed artwork, cushioned cleanly at exact edges */
   const launchPanInertia = useCallback(
     (vxPxPerSec: number, vyPxPerSec: number) => {
       cancelAnim()
-      const curScale = clamp(txRef.current.scale, MIN_SCALE, MAX_SCALE)
+      const { maxScale } = getMetrics()
+      const curScale = clamp(txRef.current.scale, MIN_SCALE, maxScale)
       const { maxX, maxY } = getPanBounds(curScale)
 
       if (prefersReducedRef.current) {
@@ -285,7 +317,6 @@ export const FullscreenArtViewer = memo(function FullscreenArtViewer({
         lastTs = now
         const cur = txRef.current
 
-        // Exponential friction (~Apple UIScrollView decelerationRate normal)
         const decay = Math.pow(0.06, dt)
         vx *= decay
         vy *= decay
@@ -293,7 +324,6 @@ export const FullscreenArtViewer = memo(function FullscreenArtViewer({
         cur.x += vx * dt
         cur.y += vy * dt
 
-        // Soft edge spring pull when gliding past artwork boundary
         if (cur.x < -maxX || cur.x > maxX) {
           const targetX = clamp(cur.x, -maxX, maxX)
           cur.x += (targetX - cur.x) * Math.min(1, dt * 14)
@@ -325,7 +355,7 @@ export const FullscreenArtViewer = memo(function FullscreenArtViewer({
 
       rafRef.current = requestAnimationFrame(step)
     },
-    [applyDomTransform, cancelAnim, getPanBounds, springTo]
+    [applyDomTransform, cancelAnim, getMetrics, getPanBounds, springTo]
   )
 
   /** Focal zoom around a viewport point (clientX, clientY) */
@@ -337,7 +367,8 @@ export const FullscreenArtViewer = memo(function FullscreenArtViewer({
       const fx = clientX - (rect.left + rect.width / 2)
       const fy = clientY - (rect.top + rect.height / 2)
 
-      const clampedScale = clamp(nextScale, MIN_SCALE, MAX_SCALE)
+      const { maxScale } = getMetrics()
+      const clampedScale = clamp(nextScale, MIN_SCALE, maxScale)
       const cur = txRef.current
       const s0 = cur.scale || 1
       let nextX = 0
@@ -361,77 +392,104 @@ export const FullscreenArtViewer = memo(function FullscreenArtViewer({
           dismissY: 0,
         }
         applyDomTransform()
-        syncZoomBadge(clampedScale)
+        syncUiFromScale(clampedScale)
       }
     },
-    [applyDomTransform, cancelAnim, getPanBounds, springTo, syncZoomBadge]
+    [applyDomTransform, cancelAnim, getMetrics, getPanBounds, springTo, syncUiFromScale]
   )
 
-  /** Smart double-tap / double-click zoom: fills portrait mobile height in Whole Art mode */
+  /**
+   * Apple Motion mode morph:
+   * - 'whole' -> springs cleanly back to 1.0x centered Whole Art
+   * - 'fill'  -> springs cleanly to exact edge-to-edge fillScale framed on saved focusX/focusY
+   */
+  const morphToMode = useCallback(
+    (targetMode: 'whole' | 'fill') => {
+      setShowHint(false)
+      setViewMode(targetMode)
+      if (targetMode === 'whole') {
+        springTo(1, 0, 0)
+        return
+      }
+      const { fillScale } = getMetrics()
+      // If artwork already matches screen ratio almost 1:1, give a subtle tactile 1.12x immersive fill
+      const targetScale = fillScale > 1.03 ? fillScale : 1.12
+      const { maxX, maxY } = getPanBounds(targetScale)
+      const { focusX, focusY } = getGalleryFraming(itemRef.current)
+      const targetX = ((50 - focusX) / 50) * maxX
+      const targetY = ((50 - focusY) / 50) * maxY
+      springTo(targetScale, targetX, targetY)
+    },
+    [getMetrics, getPanBounds, springTo]
+  )
+
+  /** Smart 1-thumb double-tap / double-click zoom */
   const triggerSmartDoubleTap = useCallback(
     (clientX: number, clientY: number) => {
       const curScale = txRef.current.scale
       if (curScale > 1.08) {
+        setViewMode('whole')
         springTo(1, 0, 0)
         setChromeVisible(true)
         return
       }
-      const { baseW, baseH, vw, vh } = getPanBounds(1)
-      let smartTarget = 2.4
-      if (fitRef.current === 'contain' && baseW > 0 && baseH > 0) {
-        // On portrait phone viewing landscape art, zoom cleanly to fill vertical viewing comfort (~2.4x–3.0x)
-        const fillRatio = Math.max(vw / baseW, vh / baseH)
-        smartTarget = clamp(Math.max(2.35, fillRatio * 0.85), 2.35, 3.1)
-      }
+      const { fillScale, maxScale } = getMetrics()
+      // Zoom smoothly to either Fill Screen or a comfortable ~2.5x inspection zoom
+      const smartTarget = clamp(Math.max(2.4, Math.min(fillScale, 3.4)), 2.2, maxScale)
       setChromeVisible(false)
       zoomAroundPoint(smartTarget, clientX, clientY, true)
     },
-    [getPanBounds, springTo, zoomAroundPoint]
+    [getMetrics, springTo, zoomAroundPoint]
   )
 
   const handleStepZoom = useCallback(
     (delta: number) => {
-      const { vw, vh } = getStageSize()
+      const { vw, vh, maxScale } = getMetrics()
       const rect = stageRef.current?.getBoundingClientRect()
       const cx = rect ? rect.left + rect.width / 2 : vw / 2
       const cy = rect ? rect.top + rect.height / 2 : vh / 2
-      const next = clamp(Math.round((txRef.current.scale + delta) * 20) / 20, MIN_SCALE, MAX_SCALE)
+      const next = clamp(Math.round((txRef.current.scale + delta) * 20) / 20, MIN_SCALE, maxScale)
       if (next <= 1.02) {
+        setViewMode('whole')
         springTo(1, 0, 0)
       } else {
         zoomAroundPoint(next, cx, cy, true)
       }
     },
-    [getStageSize, springTo, zoomAroundPoint]
+    [getMetrics, springTo, zoomAroundPoint]
   )
 
   const handleResetZoom = useCallback(() => {
     setShowHint(false)
+    setViewMode('whole')
     springTo(1, 0, 0)
     setChromeVisible(true)
   }, [springTo])
 
-  // Reset zoom & pan cleanly when switching artworks (keep user's Fit Whole Art / Fill Screen choice sticky)
+  const handleDirectionalStep = useCallback(
+    (delta: -1 | 1) => {
+      setSlideDir(delta)
+      onStep(delta)
+    },
+    [onStep]
+  )
+
+  // Reset cleanly to Whole Art whenever switching artworks
   useEffect(() => {
     cancelAnim()
+    setViewMode('whole')
     setZoomPercent(100)
     setChromeVisible(true)
     txRef.current = { scale: 1, x: 0, y: 0, swipeX: 0, dismissY: 0 }
     const el = imgRef.current
     if (el && el.complete && el.naturalWidth > 0 && el.naturalHeight > 0) {
       naturalRef.current = { w: el.naturalWidth, h: el.naturalHeight }
+      setMaxScaleState(getMetrics().maxScale)
     } else {
       naturalRef.current = { w: 0, h: 0 }
     }
     applyDomTransform()
-  }, [item.id, cancelAnim, applyDomTransform])
-
-  // Reset zoom smoothly when toggling Fit Whole Art <-> Fill Screen
-  const handleToggleFit = useCallback(() => {
-    setShowHint(false)
-    setFitOverride(effectiveFit === 'cover' ? 'contain' : 'cover')
-    springTo(1, 0, 0)
-  }, [effectiveFit, springTo])
+  }, [item.id, cancelAnim, applyDomTransform, getMetrics])
 
   // Auto-fade first-open micro-hint after 2.8s
   useEffect(() => {
@@ -439,7 +497,7 @@ export const FullscreenArtViewer = memo(function FullscreenArtViewer({
     return () => window.clearTimeout(id)
   }, [])
 
-  // Keyboard zoom shortcuts (+, -, 0) on desktop
+  // Keyboard zoom & directional slide shortcuts (+, -, 0, F to toggle Whole/Fill, ArrowLeft/ArrowRight)
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === '+' || e.key === '=') {
@@ -451,18 +509,29 @@ export const FullscreenArtViewer = memo(function FullscreenArtViewer({
       } else if (e.key === '0') {
         e.preventDefault()
         handleResetZoom()
+      } else if (e.key === 'f' || e.key === 'F') {
+        e.preventDefault()
+        morphToMode(viewMode === 'whole' ? 'fill' : 'whole')
+      } else if (e.key === 'ArrowRight') {
+        setSlideDir(1)
+      } else if (e.key === 'ArrowLeft') {
+        setSlideDir(-1)
       }
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [handleStepZoom, handleResetZoom])
+  }, [handleStepZoom, handleResetZoom, morphToMode, viewMode])
 
   // Re-clamp cleanly on viewport orientation change / window resize
   useEffect(() => {
     const onResize = () => {
+      const { maxScale } = getMetrics()
+      setMaxScaleState(maxScale)
       const cur = txRef.current
       if (cur.scale > 1.01) {
-        const { maxX, maxY } = getPanBounds(cur.scale)
+        const clampedS = clamp(cur.scale, MIN_SCALE, maxScale)
+        const { maxX, maxY } = getPanBounds(clampedS)
+        cur.scale = clampedS
         cur.x = clamp(cur.x, -maxX, maxX)
         cur.y = clamp(cur.y, -maxY, maxY)
         applyDomTransform()
@@ -470,7 +539,7 @@ export const FullscreenArtViewer = memo(function FullscreenArtViewer({
     }
     window.addEventListener('resize', onResize, { passive: true })
     return () => window.removeEventListener('resize', onResize)
-  }, [applyDomTransform, getPanBounds])
+  }, [applyDomTransform, getMetrics, getPanBounds])
 
   // Cleanup RAF & tap timers on unmount
   useEffect(() => {
@@ -497,7 +566,6 @@ export const FullscreenArtViewer = memo(function FullscreenArtViewer({
     let velX = 0
     let velY = 0
 
-    // Pinch state
     let pinchStartDist = 1
     let pinchStartScale = 1
     let pinchStartX = 0
@@ -538,7 +606,6 @@ export const FullscreenArtViewer = memo(function FullscreenArtViewer({
     }
 
     const onTouchStart = (e: TouchEvent) => {
-      // Ignore touches starting on interactive HUD buttons/links
       const target = e.target as HTMLElement | null
       if (target?.closest('button, a')) return
 
@@ -569,15 +636,13 @@ export const FullscreenArtViewer = memo(function FullscreenArtViewer({
         const midX = (t0.clientX + t1.clientX) / 2
         const midY = (t0.clientY + t1.clientY) / 2
 
+        const { maxScale } = getMetrics()
         const rawScale = pinchStartScale * (dist / pinchStartDist)
-        // Soft rubber-band resistance below 1x and above 4x
         let nextScale = rawScale
         if (rawScale < MIN_SCALE) {
-          nextScale = MIN_SCALE - (MIN_SCALE - rawScale) * 0.32
-          nextScale = Math.max(0.76, nextScale)
-        } else if (rawScale > MAX_SCALE) {
-          nextScale = MAX_SCALE + (rawScale - MAX_SCALE) * 0.25
-          nextScale = Math.min(4.8, nextScale)
+          nextScale = Math.max(0.76, MIN_SCALE - (MIN_SCALE - rawScale) * 0.32)
+        } else if (rawScale > maxScale) {
+          nextScale = Math.min(maxScale + 1.2, maxScale + (rawScale - maxScale) * 0.25)
         }
 
         const rect = stage.getBoundingClientRect()
@@ -594,7 +659,7 @@ export const FullscreenArtViewer = memo(function FullscreenArtViewer({
         txRef.current.x = rubberBand(focalX, -maxX, maxX, vw)
         txRef.current.y = rubberBand(focalY, -maxY, maxY, vh)
         applyDomTransform()
-        syncZoomBadge(clamp(nextScale, MIN_SCALE, MAX_SCALE))
+        syncUiFromScale(clamp(nextScale, MIN_SCALE, maxScale))
         if (nextScale > 1.12) setChromeVisible(false)
         return
       }
@@ -611,10 +676,7 @@ export const FullscreenArtViewer = memo(function FullscreenArtViewer({
           setShowHint(false)
           if (Math.abs(dx) > Math.abs(dy) && canStepRef.current) {
             mode = 'swipe-x'
-          } else if (dy > 0) {
-            mode = 'dismiss-y'
           } else {
-            // Upward swipe at 1x has no action; still prevent native rubber-band scroll
             mode = 'dismiss-y'
           }
         }
@@ -647,7 +709,7 @@ export const FullscreenArtViewer = memo(function FullscreenArtViewer({
     const onTouchEnd = (e: TouchEvent) => {
       if (mode === 'none') return
 
-      // Seamless 2-finger -> 1-finger handoff (no jump!)
+      // Seamless 2-finger -> 1-finger handoff
       if (mode === 'pinch' && e.touches.length === 1) {
         if (txRef.current.scale > 1.03) {
           beginSingleTouch(e.touches[0])
@@ -655,6 +717,7 @@ export const FullscreenArtViewer = memo(function FullscreenArtViewer({
           return
         }
         mode = 'none'
+        setViewMode('whole')
         springTo(1, 0, 0)
         setChromeVisible(true)
         return
@@ -667,10 +730,12 @@ export const FullscreenArtViewer = memo(function FullscreenArtViewer({
       const cur = txRef.current
       const elapsed = performance.now() - startTime
       const totalDist = Math.hypot(lastMoveX - startX, lastMoveY - startY)
+      const { maxScale } = getMetrics()
 
       if (finishedMode === 'pinch') {
-        const targetScale = cur.scale < 1.06 ? 1 : clamp(cur.scale, MIN_SCALE, MAX_SCALE)
+        const targetScale = cur.scale < 1.06 ? 1 : clamp(cur.scale, MIN_SCALE, maxScale)
         if (targetScale === 1) {
+          setViewMode('whole')
           springTo(1, 0, 0)
           setChromeVisible(true)
         } else {
@@ -679,7 +744,7 @@ export const FullscreenArtViewer = memo(function FullscreenArtViewer({
         return
       }
 
-      if (finishedMode === 'tap-or-pan' && totalDist < 12 && elapsed < 290) {
+      if ((finishedMode === 'tap-or-pan' || finishedMode === 'pan') && totalDist < 12 && elapsed < 285) {
         const now = performance.now()
         const prevTap = lastTapRef.current
         if (
@@ -705,32 +770,6 @@ export const FullscreenArtViewer = memo(function FullscreenArtViewer({
       }
 
       if (finishedMode === 'pan') {
-        if (totalDist < 10 && elapsed < 260) {
-          // Tap while zoomed in -> check for double-tap-to-reset, else toggle HUD
-          const now = performance.now()
-          const prevTap = lastTapRef.current
-          if (
-            prevTap &&
-            now - prevTap.time < 280 &&
-            Math.hypot(startX - prevTap.x, startY - prevTap.y) < 34
-          ) {
-            lastTapRef.current = null
-            if (tapTimerRef.current !== null) {
-              window.clearTimeout(tapTimerRef.current)
-              tapTimerRef.current = null
-            }
-            triggerSmartDoubleTap(startX, startY)
-          } else {
-            lastTapRef.current = { time: now, x: startX, y: startY }
-            if (tapTimerRef.current !== null) window.clearTimeout(tapTimerRef.current)
-            tapTimerRef.current = window.setTimeout(() => {
-              tapTimerRef.current = null
-              setChromeVisible(v => !v)
-            }, 260)
-          }
-          return
-        }
-
         const stale = performance.now() - lastMoveTs > 90
         if (!stale && Math.hypot(velX, velY) > 120) {
           launchPanInertia(velX, velY)
@@ -744,7 +783,9 @@ export const FullscreenArtViewer = memo(function FullscreenArtViewer({
         const swipeThreshold = 62
         const fastFlick = Math.abs(velX) > 420 && Math.abs(cur.swipeX) > 22
         if (canStepRef.current && (Math.abs(cur.swipeX) > swipeThreshold || fastFlick)) {
-          onStepRef.current(cur.swipeX < 0 ? 1 : -1)
+          const delta: -1 | 1 = cur.swipeX < 0 ? 1 : -1
+          setSlideDir(delta)
+          onStepRef.current(delta)
         } else {
           springTo(1, 0, 0)
         }
@@ -761,12 +802,13 @@ export const FullscreenArtViewer = memo(function FullscreenArtViewer({
       }
     }
 
-    // Desktop trackpad pinch + mouse wheel focal zoom
     const onWheel = (e: WheelEvent) => {
       e.preventDefault()
+      const { maxScale } = getMetrics()
       const factor = e.ctrlKey ? Math.exp(-e.deltaY * 0.01) : Math.exp(-e.deltaY * 0.0022)
-      const next = clamp(txRef.current.scale * factor, MIN_SCALE, MAX_SCALE)
+      const next = clamp(txRef.current.scale * factor, MIN_SCALE, maxScale)
       if (next <= 1.02 && factor < 1) {
+        setViewMode('whole')
         springTo(1, 0, 0)
         setChromeVisible(true)
       } else {
@@ -774,7 +816,6 @@ export const FullscreenArtViewer = memo(function FullscreenArtViewer({
       }
     }
 
-    // Prevent iOS Safari proprietary pinch viewport bounce while pinching inside fullscreen stage
     const preventSafariGesture = (e: Event) => {
       e.preventDefault()
     }
@@ -799,15 +840,15 @@ export const FullscreenArtViewer = memo(function FullscreenArtViewer({
   }, [
     applyDomTransform,
     cancelAnim,
+    getMetrics,
     getPanBounds,
     launchPanInertia,
     springTo,
-    syncZoomBadge,
+    syncUiFromScale,
     triggerSmartDoubleTap,
     zoomAroundPoint,
   ])
 
-  // Desktop mouse drag-to-pan when zoomed in
   const handleMouseDown = (e: React.MouseEvent<HTMLDivElement>) => {
     if (e.button !== 0) return
     const target = e.target as HTMLElement | null
@@ -866,6 +907,7 @@ export const FullscreenArtViewer = memo(function FullscreenArtViewer({
 
   const isZoomed = zoomPercent > 103
   const hudVisible = chromeVisible
+  const maxPct = Math.round(maxScaleState * 100)
 
   return (
     <m.div
@@ -877,10 +919,34 @@ export const FullscreenArtViewer = memo(function FullscreenArtViewer({
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
-      transition={{ duration: prefersReduced ? 0 : 0.2 }}
+      transition={{ duration: prefersReduced ? 0 : 0.24, ease: APPLE_EASE }}
       style={{ backgroundColor: 'rgba(9, 7, 16, 0.96)' }}
-      className="fixed inset-0 z-[110] flex items-center justify-center backdrop-blur-md select-none"
+      className="fixed inset-0 z-[110] flex items-center justify-center overflow-hidden select-none"
     >
+      {/* Eye-Dropping Apple Music / Photos Artwork-Tinted Ambient Aura behind Whole Art */}
+      {!prefersReduced && (
+        <div
+          ref={auraRef}
+          aria-hidden="true"
+          style={{ opacity: 0.38, willChange: 'opacity' }}
+          className="pointer-events-none absolute inset-0 overflow-hidden"
+        >
+          <AnimatePresence mode="sync" initial>
+            <m.img
+              key={`aura-${item.id}`}
+              src={item.imageUrl}
+              alt=""
+              initial={{ opacity: 0, scale: 1.08 }}
+              animate={{ opacity: 1, scale: 1.15 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.45, ease: APPLE_EASE }}
+              className="transform-gpu absolute inset-0 h-full w-full object-cover blur-[36px] saturate-150 sm:blur-[52px]"
+            />
+          </AnimatePresence>
+          <div className="absolute inset-0 bg-[radial-gradient(circle_at_center,rgba(9,7,16,0.32)_0%,rgba(9,7,16,0.82)_100%)]" />
+        </div>
+      )}
+
       {/* Interactive Full-Viewport Touch & Mouse Stage */}
       <div
         ref={stageRef}
@@ -891,34 +957,45 @@ export const FullscreenArtViewer = memo(function FullscreenArtViewer({
           isZoomed ? (isDraggingMouse ? 'cursor-grabbing' : 'cursor-grab') : 'cursor-zoom-in'
         )}
       >
-        {/* GPU-Driven Artwork Layer (0 React re-renders during pinch/pan) */}
+        {/* GPU-Driven Artwork Layer (always object-contain; Fill Screen smoothly morphs via exact spring scale!) */}
         <div
           ref={contentRef}
           style={{ willChange: 'transform' }}
-          className="h-full w-full origin-center"
+          className="relative h-full w-full origin-center"
         >
-          <m.div
-            key={`fs-${item.id}`}
-            initial={prefersReduced ? false : { opacity: 0, scale: 0.985 }}
-            animate={{ opacity: 1, scale: 1 }}
-            transition={{ duration: prefersReduced ? 0 : 0.22, ease: [0.22, 1, 0.36, 1] }}
-            className="h-full w-full"
-          >
-            <img
-              ref={imgRef}
-              src={item.imageUrl}
-              alt={`${item.title} by ${item.artist}`}
-              onLoad={e => {
-                const el = e.currentTarget
-                if (el.naturalWidth > 0 && el.naturalHeight > 0) {
-                  naturalRef.current = { w: el.naturalWidth, h: el.naturalHeight }
-                }
-              }}
-              style={getGalleryImageStyle({ ...item, imageFit: effectiveFit })}
-              className="pointer-events-none h-full w-full select-none"
-              draggable={false}
-            />
-          </m.div>
+          <AnimatePresence mode="sync" custom={slideDir}>
+            <m.div
+              key={`fs-${item.id}`}
+              custom={slideDir}
+              variants={SLIDE_VARIANTS}
+              initial={prefersReduced ? false : 'enter'}
+              animate="center"
+              exit={prefersReduced ? undefined : 'exit'}
+              transition={
+                prefersReduced
+                  ? { duration: 0 }
+                  : slideDir === 0
+                    ? { type: 'spring', stiffness: 320, damping: 32, mass: 0.85 }
+                    : { duration: 0.34, ease: APPLE_EASE }
+              }
+              className="absolute inset-0 h-full w-full"
+            >
+              <img
+                ref={imgRef}
+                src={item.imageUrl}
+                alt={`${item.title} by ${item.artist}`}
+                onLoad={e => {
+                  const el = e.currentTarget
+                  if (itemRef.current.id === item.id && el.naturalWidth > 0 && el.naturalHeight > 0) {
+                    naturalRef.current = { w: el.naturalWidth, h: el.naturalHeight }
+                    setMaxScaleState(getMetrics().maxScale)
+                  }
+                }}
+                className="pointer-events-none h-full w-full object-contain object-center select-none"
+                draggable={false}
+              />
+            </m.div>
+          </AnimatePresence>
         </div>
 
         {/* First-Open Micro Gesture Hint (auto-fades cleanly) */}
@@ -931,69 +1008,115 @@ export const FullscreenArtViewer = memo(function FullscreenArtViewer({
         >
           <span className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-[#12101a]/78 px-3.5 py-1.5 text-[11px] font-semibold whitespace-nowrap text-white/90 shadow-lg backdrop-blur-md">
             <span className="sm:hidden">Pinch or double-tap to zoom · Pull down to close</span>
-            <span className="hidden sm:inline">Scroll or double-click to zoom · Drag to pan</span>
+            <span className="hidden sm:inline">Scroll or double-click to zoom · Press F for Fill Screen</span>
           </span>
         </div>
 
-        {/* Top-Left Live Zoom Indicator Pill (always accessible when zoomed to 1-tap reset!) */}
-        {isZoomed && (
+        {/* Top Bar: Apple Sliding Liquid-Glass [ Whole Art | Fill Screen ] Toggle + Adjust + Exit */}
+        <div
+          className={cn(
+            'pointer-events-none absolute inset-x-0 top-0 z-30 flex items-center justify-between gap-2 px-[max(14px,env(safe-area-inset-left))] pt-[max(14px,env(safe-area-inset-top))] pr-[max(14px,env(safe-area-inset-right))] transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]',
+            hudVisible ? 'translate-y-0 opacity-100' : '-translate-y-2 opacity-0'
+          )}
+        >
+          {/* Animated Apple Liquid-Glass Segmented Pill */}
+          <div
+            role="group"
+            aria-label="Artwork display mode"
+            className={cn(
+              'relative inline-flex h-10 items-center rounded-full border border-white/20 bg-[#12101a]/78 p-1 shadow-[inset_0_1px_0_rgba(255,255,255,0.22),0_14px_34px_-10px_rgba(0,0,0,0.65)] backdrop-blur-xl',
+              hudVisible ? 'pointer-events-auto' : 'pointer-events-none'
+            )}
+          >
+            {(
+              [
+                { id: 'whole', label: 'Whole Art', Icon: ScanIcon },
+                { id: 'fill', label: 'Fill Screen', Icon: Maximize2Icon },
+              ] as const
+            ).map(opt => {
+              const active = viewMode === opt.id
+              return (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => morphToMode(opt.id)}
+                  className={cn(
+                    'relative z-10 inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full px-2.5 text-[11.5px] font-bold tracking-[0.02em] transition-colors duration-200 sm:px-3',
+                    active ? 'text-[#12101a]' : 'text-white/80 hover:text-white'
+                  )}
+                >
+                  {active && (
+                    <m.span
+                      layoutId="fs-viewmode-pill"
+                      transition={
+                        prefersReduced
+                          ? { duration: 0 }
+                          : { type: 'spring', stiffness: 460, damping: 34, mass: 0.8 }
+                      }
+                      className="absolute inset-0 -z-10 rounded-full bg-white shadow-[0_2px_10px_rgba(255,255,255,0.34)]"
+                    />
+                  )}
+                  <opt.Icon className="h-3.5 w-3.5 shrink-0" />
+                  <span className="whitespace-nowrap">{opt.label}</span>
+                </button>
+              )
+            })}
+          </div>
+
+          {/* Right Action Cluster */}
+          <div
+            className={cn(
+              'flex items-center gap-2',
+              hudVisible ? 'pointer-events-auto' : 'pointer-events-none'
+            )}
+          >
+            {canAdminManage && (
+              <button
+                type="button"
+                onClick={() => onEdit(item)}
+                aria-label="Adjust framing"
+                className="inline-flex h-10 w-10 cursor-pointer items-center justify-center gap-1.5 rounded-full border border-white/18 bg-[#12101a]/78 text-[11.5px] font-bold tracking-[0.04em] text-white shadow-lg backdrop-blur-xl transition hover:bg-[#a288c7] active:scale-95 sm:w-auto sm:px-3.5"
+              >
+                <PencilIcon className="h-3.5 w-3.5" />
+                <span className="hidden sm:inline">Adjust</span>
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Exit full screen"
+              title="Exit full screen (Esc)"
+              className="grid h-10 w-10 cursor-pointer place-items-center rounded-full border border-white/18 bg-[#12101a]/78 text-white shadow-lg backdrop-blur-xl transition hover:bg-[#a288c7] active:scale-95"
+            >
+              <Minimize2Icon className="h-4.5 w-4.5" />
+            </button>
+          </div>
+        </div>
+
+        {/* Floating Minimal Reset Chip when Zoomed & HUD Tucked Away (never traps mobile user!) */}
+        {isZoomed && !hudVisible && (
           <div className="absolute top-[max(14px,env(safe-area-inset-top))] left-[max(14px,env(safe-area-inset-left))] z-30">
             <button
               type="button"
               onClick={handleResetZoom}
-              className="inline-flex h-10 cursor-pointer items-center gap-1.5 rounded-full border border-white/22 bg-[#12101a]/82 px-3.5 text-[11.5px] font-bold text-white shadow-lg backdrop-blur-md transition hover:bg-[#a288c7] active:scale-95"
+              className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full border border-white/22 bg-[#12101a]/82 px-3.5 text-[11.5px] font-bold text-white shadow-lg backdrop-blur-xl transition hover:bg-[#a288c7] active:scale-95"
             >
               <span className="tabular-nums">{zoomPercent}%</span>
               <span className="text-white/55">·</span>
-              <span>Reset</span>
+              <span>Whole Art</span>
             </button>
           </div>
         )}
 
-        {/* Top-Right Full-Screen Controls */}
-        <div
-          className={cn(
-            'absolute top-[max(14px,env(safe-area-inset-top))] right-[max(14px,env(safe-area-inset-right))] z-30 flex items-center gap-2 transition-all duration-250 ease-[cubic-bezier(0.22,1,0.36,1)]',
-            hudVisible ? 'translate-y-0 opacity-100' : 'pointer-events-none -translate-y-2 opacity-0'
-          )}
-        >
-          <button
-            type="button"
-            onClick={handleToggleFit}
-            className="inline-flex h-10 cursor-pointer items-center rounded-full border border-white/18 bg-[#12101a]/82 px-3.5 text-[11.5px] font-bold tracking-[0.04em] text-white shadow-lg backdrop-blur-md transition hover:bg-[#a288c7] active:scale-95"
-          >
-            {effectiveFit === 'cover' ? 'Fit Whole Art' : 'Fill Screen'}
-          </button>
-          {canAdminManage && (
-            <button
-              type="button"
-              onClick={() => onEdit(item)}
-              className="inline-flex h-10 cursor-pointer items-center gap-1.5 rounded-full border border-white/18 bg-[#12101a]/82 px-3.5 text-[11.5px] font-bold tracking-[0.04em] text-white shadow-lg backdrop-blur-md transition hover:bg-[#a288c7] active:scale-95"
-            >
-              <PencilIcon className="h-3.5 w-3.5" />
-              <span className="hidden sm:inline">Adjust</span>
-            </button>
-          )}
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Exit full screen"
-            title="Exit full screen"
-            className="grid h-10 w-10 cursor-pointer place-items-center rounded-full border border-white/18 bg-[#12101a]/82 text-white shadow-lg backdrop-blur-md transition hover:bg-[#a288c7] active:scale-95"
-          >
-            <Minimize2Icon className="h-4.5 w-4.5" />
-          </button>
-        </div>
-
-        {/* Prev / Next Navigation (tucks away cleanly while zoomed in so art stays unobstructed) */}
+        {/* Prev / Next Navigation (tucks away cleanly while zoomed in) */}
         {canStep && (
           <>
             <button
               type="button"
-              onClick={() => onStep(-1)}
+              onClick={() => handleDirectionalStep(-1)}
               aria-label="Previous fan art"
               className={cn(
-                'absolute top-1/2 left-[max(14px,env(safe-area-inset-left))] z-30 grid h-11 w-11 -translate-y-1/2 cursor-pointer place-items-center rounded-full border border-white/18 bg-[#12101a]/80 text-white shadow-lg backdrop-blur-md transition-all duration-250 hover:bg-[#a288c7] active:scale-95',
+                'absolute top-1/2 left-[max(14px,env(safe-area-inset-left))] z-30 grid h-11 w-11 -translate-y-1/2 cursor-pointer place-items-center rounded-full border border-white/18 bg-[#12101a]/78 text-white shadow-lg backdrop-blur-xl transition-all duration-250 hover:bg-[#a288c7] active:scale-95',
                 hudVisible && !isZoomed ? 'opacity-100' : 'pointer-events-none opacity-0'
               )}
             >
@@ -1001,10 +1124,10 @@ export const FullscreenArtViewer = memo(function FullscreenArtViewer({
             </button>
             <button
               type="button"
-              onClick={() => onStep(1)}
+              onClick={() => handleDirectionalStep(1)}
               aria-label="Next fan art"
               className={cn(
-                'absolute top-1/2 right-[max(14px,env(safe-area-inset-right))] z-30 grid h-11 w-11 -translate-y-1/2 cursor-pointer place-items-center rounded-full border border-white/18 bg-[#12101a]/80 text-white shadow-lg backdrop-blur-md transition-all duration-250 hover:bg-[#a288c7] active:scale-95',
+                'absolute top-1/2 right-[max(14px,env(safe-area-inset-right))] z-30 grid h-11 w-11 -translate-y-1/2 cursor-pointer place-items-center rounded-full border border-white/18 bg-[#12101a]/78 text-white shadow-lg backdrop-blur-xl transition-all duration-250 hover:bg-[#a288c7] active:scale-95',
                 hudVisible && !isZoomed ? 'opacity-100' : 'pointer-events-none opacity-0'
               )}
             >
@@ -1016,11 +1139,16 @@ export const FullscreenArtViewer = memo(function FullscreenArtViewer({
         {/* Bottom Caption + Effortless One-Thumb Apple Zoom Pill [- 100% +] */}
         <div
           className={cn(
-            'pointer-events-none absolute inset-x-0 bottom-0 z-20 bg-gradient-to-t from-[#090710]/90 via-[#090710]/50 to-transparent px-4 pt-14 pb-[max(16px,env(safe-area-inset-bottom))] transition-all duration-250 ease-[cubic-bezier(0.22,1,0.36,1)] sm:px-8',
+            'pointer-events-none absolute inset-x-0 bottom-0 z-20 bg-gradient-to-t from-[#090710]/92 via-[#090710]/52 to-transparent px-4 pt-14 pb-[max(16px,env(safe-area-inset-bottom))] transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] sm:px-8',
             hudVisible ? 'translate-y-0 opacity-100' : 'translate-y-3 opacity-0'
           )}
         >
-          <div className="pointer-events-auto mx-auto flex max-w-[1040px] flex-wrap items-end justify-between gap-3">
+          <div
+            className={cn(
+              'mx-auto flex max-w-[1040px] flex-wrap items-end justify-between gap-3',
+              hudVisible ? 'pointer-events-auto' : 'pointer-events-none'
+            )}
+          >
             <div className="min-w-0 flex-1">
               <h3 className="truncate text-[17px] leading-tight font-bold text-white sm:text-[22px]">
                 {item.title}
@@ -1040,8 +1168,8 @@ export const FullscreenArtViewer = memo(function FullscreenArtViewer({
             </div>
 
             <div className="flex shrink-0 items-center gap-2">
-              {/* Effortless Tactile Zoom Pill (works 1-thumb on mobile & click on PC) */}
-              <div className="inline-flex h-10 items-center rounded-full border border-white/18 bg-[#12101a]/82 p-1 text-white shadow-lg backdrop-blur-md">
+              {/* Effortless Tactile Apple Zoom Pill */}
+              <div className="inline-flex h-10 items-center rounded-full border border-white/18 bg-[#12101a]/78 p-1 text-white shadow-lg backdrop-blur-xl">
                 <button
                   type="button"
                   disabled={zoomPercent <= 100}
@@ -1055,14 +1183,14 @@ export const FullscreenArtViewer = memo(function FullscreenArtViewer({
                 <button
                   type="button"
                   onClick={handleResetZoom}
-                  title="Reset zoom (0)"
+                  title="Reset to Whole Art (0)"
                   className="min-w-[46px] cursor-pointer px-1.5 text-center text-[11.5px] font-bold text-white/95 tabular-nums transition hover:text-[#d7b4ff]"
                 >
                   {zoomPercent}%
                 </button>
                 <button
                   type="button"
-                  disabled={zoomPercent >= MAX_SCALE * 100}
+                  disabled={zoomPercent >= maxPct}
                   onClick={() => handleStepZoom(ZOOM_STEP)}
                   aria-label="Zoom in"
                   title="Zoom in (+)"
@@ -1077,7 +1205,7 @@ export const FullscreenArtViewer = memo(function FullscreenArtViewer({
                   href={item.artistUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex h-10 items-center gap-1 rounded-full border border-white/25 bg-white/12 px-3.5 text-[11.5px] font-bold text-white backdrop-blur-md transition hover:bg-[#a288c7]"
+                  className="inline-flex h-10 items-center gap-1 rounded-full border border-white/25 bg-white/12 px-3.5 text-[11.5px] font-bold text-white backdrop-blur-xl transition hover:bg-[#a288c7]"
                 >
                   <span>Artist Link</span>
                   <ArrowUpRightIcon className="h-3.5 w-3.5" />
