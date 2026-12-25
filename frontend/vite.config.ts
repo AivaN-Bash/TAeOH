@@ -13,14 +13,11 @@ export default defineConfig({
   build: {
     rollupOptions: {
       output: {
+        // Single atomic entry JS + CSS bundle eliminates runtime dynamic-import chunk mismatches across deploys
         entryFileNames: 'assets/v2/[name]-[hash].js',
         chunkFileNames: 'assets/v2/[name]-[hash].js',
         assetFileNames: 'assets/v2/[name]-[hash][extname]',
-        manualChunks: {
-          'vendor-react': ['react', 'react-dom'],
-          'vendor-motion': ['motion/react'],
-          'vendor-calendar': ['react-day-picker'],
-        },
+        inlineDynamicImports: true,
       },
     },
   },

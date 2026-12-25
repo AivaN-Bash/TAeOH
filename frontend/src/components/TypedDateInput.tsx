@@ -1,7 +1,6 @@
-import { lazy, Suspense, useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { CalendarIcon } from 'lucide-react'
-
-const Calendar = lazy(() => import('@/components/ui/calendar').then(mod => ({ default: mod.Calendar })))
+import { Calendar } from '@/components/ui/calendar'
 
 interface TypedDateInputProps {
   value: string // "YYYY-MM-DD" or ""
@@ -271,23 +270,21 @@ export function TypedDateInput({
 
       {openCal && (
         <div className="absolute right-0 z-50 mt-2 rounded-2xl border-2 border-[#1d1d1f] bg-white p-3 shadow-[5px_5px_0px_#a288c7] sm:left-0 sm:right-auto">
-          <Suspense fallback={<div className="h-[280px] w-[260px]" />}>
-            <Calendar
-              mode="single"
-              selected={selectedDateObj}
-              onSelect={d => {
-                if (!d) return
-                const iso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
-                const parts = splitIsoDate(iso)
-                setDd(parts.dd)
-                setMm(parts.mm)
-                setYyyy(parts.yyyy)
-                setLastProp(iso)
-                onChange(iso)
-                setOpenCal(false)
-              }}
-            />
-          </Suspense>
+          <Calendar
+            mode="single"
+            selected={selectedDateObj}
+            onSelect={d => {
+              if (!d) return
+              const iso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+              const parts = splitIsoDate(iso)
+              setDd(parts.dd)
+              setMm(parts.mm)
+              setYyyy(parts.yyyy)
+              setLastProp(iso)
+              onChange(iso)
+              setOpenCal(false)
+            }}
+          />
         </div>
       )}
     </div>

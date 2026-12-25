@@ -1,4 +1,4 @@
-import { lazy, memo, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { AnimatePresence, m, useReducedMotion } from 'motion/react'
 import {
   ArrowUpRightIcon,
@@ -11,6 +11,7 @@ import {
   XIcon,
 } from 'lucide-react'
 import { HandwritingHighlightBadge } from '@/components/HandwritingHighlightBadge'
+import { PhotoUploader } from '@/components/PhotoUploader'
 import { ScrollReveal } from '@/components/ScrollReveal'
 import {
   COLLECTION_ASPECT,
@@ -27,10 +28,6 @@ import { DEFAULT_GALLERY_PLACEHOLDERS, DEFAULT_SITE_COPY, type SiteCopy } from '
 import type { GalleryItem, GalleryItemPayload } from '@/types'
 import { useSectionInView } from '@/lib/useInView'
 import { cn } from '@/lib/utils'
-
-const PhotoUploader = lazy(() =>
-  import('@/components/PhotoUploader').then(mod => ({ default: mod.PhotoUploader }))
-)
 
 interface GallerySectionProps {
   items: GalleryItem[]
@@ -1578,20 +1575,12 @@ export const GallerySection = memo(function GallerySection({
                     </div>
                   )}
 
-                  <Suspense
-                    fallback={
-                      <div className="flex h-40 items-center justify-center rounded-2xl border border-[#d2d2d7] bg-[#f5f5f7] text-xs font-medium text-[#6e6e73]">
-                        Loading photo uploader…
-                      </div>
-                    }
-                  >
-                    <PhotoUploader
-                      label="1. Upload & Crop Artwork"
-                      value={draftImageUrl}
-                      onChange={setDraftImageUrl}
-                      aspect="16/10"
-                    />
-                  </Suspense>
+                  <PhotoUploader
+                    label="1. Upload & Crop Artwork"
+                    value={draftImageUrl}
+                    onChange={setDraftImageUrl}
+                    aspect="16/10"
+                  />
 
                   <div>
                     <label className="mb-1.5 block text-[12px] font-bold text-[#1d1d1f]">

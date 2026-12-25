@@ -1,4 +1,4 @@
-import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { AnimatePresence, domMax, LazyMotion, m, useReducedMotion } from 'motion/react'
 import { PencilIcon } from 'lucide-react'
 import { TaeohHero, type TaeohShowcaseDisc } from '@/components/TaeohHero'
@@ -6,32 +6,12 @@ import { PageNavbar, type PageRoute } from '@/components/PageNavbar'
 import { BrandStrip } from '@/components/BrandStrip'
 import { BackToTop } from '@/components/BackToTop'
 import { StatusScreen } from '@/components/ErrorBoundary'
-import { lazyWithRetry } from '@/lib/chunkRecovery'
-
-const loadUpcomingEvents = () => import('@/components/UpcomingEventsSection')
-const loadSongsSection = () => import('@/components/SongsSection')
-const loadMerchSection = () => import('@/components/MerchSection')
-const loadLiveSchedule = () => import('@/components/LiveScheduleSection')
-const loadGallerySection = () => import('@/components/GallerySection')
-
-const UpcomingEventsSection = lazyWithRetry(() =>
-  loadUpcomingEvents().then(m => ({ default: m.UpcomingEventsSection }))
-)
-const SongsSection = lazyWithRetry(() =>
-  loadSongsSection().then(m => ({ default: m.SongsSection }))
-)
-const MerchSection = lazyWithRetry(() =>
-  loadMerchSection().then(m => ({ default: m.MerchSection }))
-)
-const LiveScheduleSection = lazyWithRetry(() =>
-  loadLiveSchedule().then(m => ({ default: m.LiveScheduleSection }))
-)
-const GallerySection = lazyWithRetry(() =>
-  loadGallerySection().then(m => ({ default: m.GallerySection }))
-)
-const AdminModal = lazyWithRetry(() =>
-  import('@/components/AdminModal').then(m => ({ default: m.AdminModal }))
-)
+import { UpcomingEventsSection } from '@/components/UpcomingEventsSection'
+import { SongsSection } from '@/components/SongsSection'
+import { MerchSection } from '@/components/MerchSection'
+import { LiveScheduleSection } from '@/components/LiveScheduleSection'
+import { GallerySection } from '@/components/GallerySection'
+import { AdminModal } from '@/components/AdminModal'
 import { SEED_MERCH, SEED_SONGS } from '@/data/seed'
 import {
   buildHeroLayoutPatch,
@@ -687,27 +667,6 @@ export function App() {
     }
   }, [])
 
-  // Preload lazy section chunks right after initial Hero paint so scrolling & navigation feel instant
-  useEffect(() => {
-    const preload = () => {
-      void loadUpcomingEvents().catch(() => {})
-      void loadSongsSection().catch(() => {})
-      void loadMerchSection().catch(() => {})
-      void loadLiveSchedule().catch(() => {})
-      void loadGallerySection().catch(() => {})
-    }
-    const win = window as Window & {
-      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number
-      cancelIdleCallback?: (id: number) => void
-    }
-    if (typeof win.requestIdleCallback === 'function') {
-      const id = win.requestIdleCallback(preload, { timeout: 900 })
-      return () => win.cancelIdleCallback?.(id)
-    }
-    const timer = window.setTimeout(preload, 320)
-    return () => window.clearTimeout(timer)
-  }, [])
-
   const handleOpenAdmin = useCallback(() => setAdminOpen(true), [])
   const handleViewAllSongs = useCallback(() => navigate('songs'), [navigate])
   const handleViewAllMerch = useCallback(() => navigate('merch'), [navigate])
@@ -854,60 +813,52 @@ export function App() {
               />
 
               <main>
-                <Suspense fallback={<section id="upcoming-events" className="min-h-[560px] bg-[#f5f5f7]" />}>
-                  <UpcomingEventsSection
-                    events={upcomingEvents}
-                    siteCopy={siteCopy}
-                    isAdminLoggedIn={isAdminLoggedIn}
-                    onCreateEvent={handleCreateUpcomingEvent}
-                    onUpdateEvent={handleUpdateUpcomingEvent}
-                    onDeleteEvent={handleDeleteUpcomingEvent}
-                  />
-                </Suspense>
-                <Suspense fallback={<section id="songs" className="min-h-[680px] bg-[#a288c7]" />}>
-                  <SongsSection
-                    songs={homeSongs}
-                    totalCount={songs.length}
-                    activeFilter={songFilter}
-                    onFilterChange={setSongFilter}
-                    dataSource={dataSource}
-                    mode="home"
-                    onViewAll={handleViewAllSongs}
-                    siteCopy={siteCopy}
-                    isAdminLoggedIn={isAdminLoggedIn}
-                    onManageSongs={handleManageSongs}
-                    onAddSong={handleAddSong}
-                    onEditSongItem={openSongItemEditor}
-                    editMode={isAdminLoggedIn && editMode}
-                    onEditSection={handleEditSongsCopy}
-                  />
-                </Suspense>
-                <Suspense fallback={<section id="merch" className="min-h-[680px] bg-[#f5f5f7]" />}>
-                  <MerchSection
-                    items={homeMerch}
-                    totalCount={merch.length}
-                    mode="home"
-                    onViewAll={handleViewAllMerch}
-                    siteCopy={siteCopy}
-                    merchCategories={merchCategories}
-                    onSaveMerchCategories={handleSaveMerchCategories}
-                    isAdminLoggedIn={isAdminLoggedIn}
-                    onManageMerch={handleManageMerch}
-                    onAddMerch={handleAddMerch}
-                    onEditMerchItem={openMerchItemEditor}
-                    editMode={isAdminLoggedIn && editMode}
-                    onEditSection={handleEditMerchCopy}
-                  />
-                </Suspense>
-                <Suspense fallback={<section id="schedule" className="min-h-[460px] bg-[#ede7f6]" />}>
-                  <LiveScheduleSection
-                    siteCopy={siteCopy}
-                    isAdminLoggedIn={isAdminLoggedIn}
-                    onSaveScheduleEvents={handleSaveScheduleEvents}
-                    editMode={isAdminLoggedIn && editMode}
-                    onEditSection={handleEditScheduleCopy}
-                  />
-                </Suspense>
+                <UpcomingEventsSection
+                  events={upcomingEvents}
+                  siteCopy={siteCopy}
+                  isAdminLoggedIn={isAdminLoggedIn}
+                  onCreateEvent={handleCreateUpcomingEvent}
+                  onUpdateEvent={handleUpdateUpcomingEvent}
+                  onDeleteEvent={handleDeleteUpcomingEvent}
+                />
+                <SongsSection
+                  songs={homeSongs}
+                  totalCount={songs.length}
+                  activeFilter={songFilter}
+                  onFilterChange={setSongFilter}
+                  dataSource={dataSource}
+                  mode="home"
+                  onViewAll={handleViewAllSongs}
+                  siteCopy={siteCopy}
+                  isAdminLoggedIn={isAdminLoggedIn}
+                  onManageSongs={handleManageSongs}
+                  onAddSong={handleAddSong}
+                  onEditSongItem={openSongItemEditor}
+                  editMode={isAdminLoggedIn && editMode}
+                  onEditSection={handleEditSongsCopy}
+                />
+                <MerchSection
+                  items={homeMerch}
+                  totalCount={merch.length}
+                  mode="home"
+                  onViewAll={handleViewAllMerch}
+                  siteCopy={siteCopy}
+                  merchCategories={merchCategories}
+                  onSaveMerchCategories={handleSaveMerchCategories}
+                  isAdminLoggedIn={isAdminLoggedIn}
+                  onManageMerch={handleManageMerch}
+                  onAddMerch={handleAddMerch}
+                  onEditMerchItem={openMerchItemEditor}
+                  editMode={isAdminLoggedIn && editMode}
+                  onEditSection={handleEditMerchCopy}
+                />
+                <LiveScheduleSection
+                  siteCopy={siteCopy}
+                  isAdminLoggedIn={isAdminLoggedIn}
+                  onSaveScheduleEvents={handleSaveScheduleEvents}
+                  editMode={isAdminLoggedIn && editMode}
+                  onEditSection={handleEditScheduleCopy}
+                />
                 <BrandStrip onNavigate={navigate} />
               </main>
             </m.div>
@@ -925,24 +876,20 @@ export function App() {
                   : { duration: 0.34, ease: [0.22, 1, 0.36, 1] }
               }
             >
-              <Suspense
-                fallback={<section id="songs" className="min-h-[calc(100svh-56px)] bg-[#a288c7]" />}
-              >
-                <SongsSection
-                  songs={songs}
-                  activeFilter={songFilter}
-                  onFilterChange={setSongFilter}
-                  dataSource={dataSource}
-                  mode="page"
-                  siteCopy={siteCopy}
-                  isAdminLoggedIn={isAdminLoggedIn}
-                  onManageSongs={handleManageSongs}
-                  onAddSong={handleAddSong}
-                  onEditSongItem={openSongItemEditor}
-                  editMode={isAdminLoggedIn && editMode}
-                  onEditSection={handleEditSongsCopy}
-                />
-              </Suspense>
+              <SongsSection
+                songs={songs}
+                activeFilter={songFilter}
+                onFilterChange={setSongFilter}
+                dataSource={dataSource}
+                mode="page"
+                siteCopy={siteCopy}
+                isAdminLoggedIn={isAdminLoggedIn}
+                onManageSongs={handleManageSongs}
+                onAddSong={handleAddSong}
+                onEditSongItem={openSongItemEditor}
+                editMode={isAdminLoggedIn && editMode}
+                onEditSection={handleEditSongsCopy}
+              />
               <BrandStrip onNavigate={navigate} />
             </m.main>
           )}
@@ -959,24 +906,20 @@ export function App() {
                   : { duration: 0.34, ease: [0.22, 1, 0.36, 1] }
               }
             >
-              <Suspense
-                fallback={<section id="merch" className="min-h-[calc(100svh-56px)] bg-[#f5f5f7]" />}
-              >
-                <MerchSection
-                  items={merch}
-                  mode="page"
-                  siteCopy={siteCopy}
-                  merchCategories={merchCategories}
-                  onSaveMerchCategories={handleSaveMerchCategories}
-                  onSaveMerchSubtitle={handleSaveMerchSubtitle}
-                  isAdminLoggedIn={isAdminLoggedIn}
-                  onManageMerch={handleManageMerch}
-                  onAddMerch={handleAddMerch}
-                  onEditMerchItem={openMerchItemEditor}
-                  editMode={isAdminLoggedIn && editMode}
-                  onEditSection={handleEditMerchCopy}
-                />
-              </Suspense>
+              <MerchSection
+                items={merch}
+                mode="page"
+                siteCopy={siteCopy}
+                merchCategories={merchCategories}
+                onSaveMerchCategories={handleSaveMerchCategories}
+                onSaveMerchSubtitle={handleSaveMerchSubtitle}
+                isAdminLoggedIn={isAdminLoggedIn}
+                onManageMerch={handleManageMerch}
+                onAddMerch={handleAddMerch}
+                onEditMerchItem={openMerchItemEditor}
+                editMode={isAdminLoggedIn && editMode}
+                onEditSection={handleEditMerchCopy}
+              />
               <BrandStrip onNavigate={navigate} />
             </m.main>
           )}
@@ -993,18 +936,14 @@ export function App() {
                   : { duration: 0.34, ease: [0.22, 1, 0.36, 1] }
               }
             >
-              <Suspense
-                fallback={<section id="gallery" className="min-h-[calc(100svh-56px)] bg-[#a288c7]" />}
-              >
-                <GallerySection
-                  items={galleryItems}
-                  siteCopy={siteCopy}
-                  isAdminLoggedIn={isAdminLoggedIn}
-                  onCreateItem={handleCreateGalleryItem}
-                  onUpdateItem={handleUpdateGalleryItem}
-                  onDeleteItem={handleDeleteGalleryItem}
-                />
-              </Suspense>
+              <GallerySection
+                items={galleryItems}
+                siteCopy={siteCopy}
+                isAdminLoggedIn={isAdminLoggedIn}
+                onCreateItem={handleCreateGalleryItem}
+                onUpdateItem={handleUpdateGalleryItem}
+                onDeleteItem={handleDeleteGalleryItem}
+              />
               <BrandStrip onNavigate={navigate} />
             </m.main>
           )}
@@ -1056,80 +995,78 @@ export function App() {
         )}
 
         {adminOpen && (
-          <Suspense fallback={null}>
-            <AdminModal
-              open={adminOpen}
-              onClose={() => setAdminOpen(false)}
-              songs={songs}
-              merch={merch}
-              merchCategories={merchCategories}
-              onSaveMerchCategories={handleSaveMerchCategories}
-              siteCopy={siteCopy}
-              onSiteCopyChange={next => {
-                markAdminMutation()
-                setSiteCopy(next)
-              }}
-              editMode={editMode}
-              onToggleEditMode={() => setEditMode(v => !v)}
-              initialTab={initialAdminTab}
-              onClearInitialTab={() => setInitialAdminTab(null)}
-              initialCreateTab={initialCreateTab}
-              onClearInitialCreateTab={() => setInitialCreateTab(null)}
-              initialEditSongId={initialEditSongId}
-              onClearInitialEditSong={() => setInitialEditSongId(null)}
-              initialEditMerchId={initialEditMerchId}
-              onClearInitialEditMerch={() => setInitialEditMerchId(null)}
-              initialCopySection={initialCopySection}
-              onClearInitialCopySection={() => setInitialCopySection(null)}
-              isLoggedIn={isAdminLoggedIn}
-              onAuthChange={loggedIn => {
-                setIsAdminLoggedIn(loggedIn)
-                if (!loggedIn) setEditMode(false)
-              }}
-              onCatalogUpdated={() => loadCatalog()}
-              onLocalSongAdd={song => {
-                markAdminMutation()
-                setSongs(prev => sortByDisplayOrder([...prev, song]))
-              }}
-              onLocalSongUpdate={song => {
-                markAdminMutation()
-                setSongs(prev => sortByDisplayOrder(prev.map(s => (s.id === song.id ? song : s))))
-              }}
-              onLocalSongDelete={id => {
-                markAdminMutation()
-                setSongs(prev => prev.filter(s => s.id !== id))
-              }}
-              onLocalSongToggleHome={(id, featured) => {
-                markAdminMutation()
-                setSongs(prev => prev.map(s => (s.id === id ? { ...s, featured } : s)))
-              }}
-              onLocalSongOrderChange={(id, displayOrder) => {
-                markAdminMutation()
-                setSongs(prev => swapFeaturedOrder(prev, id, displayOrder, false))
-              }}
-              onLocalMerchAdd={item => {
-                markAdminMutation()
-                setMerch(prev => sortByDisplayOrder([...prev, item]))
-              }}
-              onLocalMerchUpdate={item => {
-                markAdminMutation()
-                setMerch(prev => sortByDisplayOrder(prev.map(m => (m.id === item.id ? item : m))))
-              }}
-              onLocalMerchDelete={id => {
-                markAdminMutation()
-                setMerch(prev => prev.filter(m => m.id !== id))
-              }}
-              onLocalMerchToggleHome={(id, featured) => {
-                markAdminMutation()
-                setMerch(prev => prev.map(m => (m.id === id ? { ...m, featured } : m)))
-              }}
-              onLocalMerchOrderChange={(id, displayOrder) => {
-                markAdminMutation()
-                setMerch(prev => swapFeaturedOrder(prev, id, displayOrder, true))
-              }}
-              dataSource={dataSource}
-            />
-          </Suspense>
+          <AdminModal
+            open={adminOpen}
+            onClose={() => setAdminOpen(false)}
+            songs={songs}
+            merch={merch}
+            merchCategories={merchCategories}
+            onSaveMerchCategories={handleSaveMerchCategories}
+            siteCopy={siteCopy}
+            onSiteCopyChange={next => {
+              markAdminMutation()
+              setSiteCopy(next)
+            }}
+            editMode={editMode}
+            onToggleEditMode={() => setEditMode(v => !v)}
+            initialTab={initialAdminTab}
+            onClearInitialTab={() => setInitialAdminTab(null)}
+            initialCreateTab={initialCreateTab}
+            onClearInitialCreateTab={() => setInitialCreateTab(null)}
+            initialEditSongId={initialEditSongId}
+            onClearInitialEditSong={() => setInitialEditSongId(null)}
+            initialEditMerchId={initialEditMerchId}
+            onClearInitialEditMerch={() => setInitialEditMerchId(null)}
+            initialCopySection={initialCopySection}
+            onClearInitialCopySection={() => setInitialCopySection(null)}
+            isLoggedIn={isAdminLoggedIn}
+            onAuthChange={loggedIn => {
+              setIsAdminLoggedIn(loggedIn)
+              if (!loggedIn) setEditMode(false)
+            }}
+            onCatalogUpdated={() => loadCatalog()}
+            onLocalSongAdd={song => {
+              markAdminMutation()
+              setSongs(prev => sortByDisplayOrder([...prev, song]))
+            }}
+            onLocalSongUpdate={song => {
+              markAdminMutation()
+              setSongs(prev => sortByDisplayOrder(prev.map(s => (s.id === song.id ? song : s))))
+            }}
+            onLocalSongDelete={id => {
+              markAdminMutation()
+              setSongs(prev => prev.filter(s => s.id !== id))
+            }}
+            onLocalSongToggleHome={(id, featured) => {
+              markAdminMutation()
+              setSongs(prev => prev.map(s => (s.id === id ? { ...s, featured } : s)))
+            }}
+            onLocalSongOrderChange={(id, displayOrder) => {
+              markAdminMutation()
+              setSongs(prev => swapFeaturedOrder(prev, id, displayOrder, false))
+            }}
+            onLocalMerchAdd={item => {
+              markAdminMutation()
+              setMerch(prev => sortByDisplayOrder([...prev, item]))
+            }}
+            onLocalMerchUpdate={item => {
+              markAdminMutation()
+              setMerch(prev => sortByDisplayOrder(prev.map(m => (m.id === item.id ? item : m))))
+            }}
+            onLocalMerchDelete={id => {
+              markAdminMutation()
+              setMerch(prev => prev.filter(m => m.id !== id))
+            }}
+            onLocalMerchToggleHome={(id, featured) => {
+              markAdminMutation()
+              setMerch(prev => prev.map(m => (m.id === id ? { ...m, featured } : m)))
+            }}
+            onLocalMerchOrderChange={(id, displayOrder) => {
+              markAdminMutation()
+              setMerch(prev => swapFeaturedOrder(prev, id, displayOrder, true))
+            }}
+            dataSource={dataSource}
+          />
         )}
       </div>
     </LazyMotion>

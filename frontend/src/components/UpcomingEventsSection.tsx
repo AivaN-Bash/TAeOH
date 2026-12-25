@@ -1,4 +1,4 @@
-import { lazy, memo, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { m, useMotionValue, useReducedMotion, useSpring, useTransform } from 'motion/react'
 import {
   ArrowUpRightIcon,
@@ -13,6 +13,7 @@ import {
   Trash2Icon,
 } from 'lucide-react'
 import { HandwritingHighlightBadge } from '@/components/HandwritingHighlightBadge'
+import { PhotoUploader } from '@/components/PhotoUploader'
 import { ScrollReveal } from '@/components/ScrollReveal'
 import { TypedDateInput } from '@/components/TypedDateInput'
 import {
@@ -23,10 +24,6 @@ import {
 } from '@/data/siteCopy'
 import type { UpcomingEventPayload } from '@/lib/api'
 import { useSectionInView } from '@/lib/useInView'
-
-const PhotoUploader = lazy(() =>
-  import('@/components/PhotoUploader').then(mod => ({ default: mod.PhotoUploader }))
-)
 
 interface UpcomingEventsSectionProps {
   events?: UpcomingEvent[]
@@ -985,9 +982,7 @@ export const UpcomingEventsSection = memo(function UpcomingEventsSection({
             )}
 
             <div className="grid grid-cols-1 gap-6 lg:grid-cols-[300px_1fr]">
-              <Suspense fallback={<div className="aspect-[16/10] w-full rounded-2xl bg-[#f5f5f7]" />}>
-                <PhotoUploader label="Drop Your Event Photo" value={imageUrl} onChange={setImageUrl} />
-              </Suspense>
+              <PhotoUploader label="Drop Your Event Photo" value={imageUrl} onChange={setImageUrl} />
 
               <div className="flex flex-col justify-between space-y-4">
                 <div className="space-y-3.5">
