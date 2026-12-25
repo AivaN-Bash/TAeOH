@@ -33,7 +33,7 @@ import { TaeohLogo } from '@/components/TaeohLogo'
 import { GalleryArtworkStudio, getGalleryFraming, getGalleryImageStyle } from '@/components/GalleryArtworkStudio'
 import { PhotoUploader } from '@/components/PhotoUploader'
 import { TypedDateInput } from '@/components/TypedDateInput'
-import { computeGalleryBentoLayout, normalizeCardSize } from '@/lib/galleryLayout'
+import { computeGalleryBentoLayout, normalizeCardSize, normalizeFrameTone } from '@/lib/galleryLayout'
 import {
   buildHeroLayoutPatch,
   DEFAULT_GALLERY_PLACEHOLDERS,
@@ -74,6 +74,7 @@ import {
 } from '@/components/MerchSection'
 import type {
   GalleryCardSize,
+  GalleryFrameTone,
   GalleryItem,
   GalleryItemPayload,
   MerchCategory,
@@ -2070,6 +2071,9 @@ export function AdminModal({
               const nextCardSize = (cur: GalleryCardSize): GalleryCardSize =>
                 cur === 'auto' ? 'wide' : cur === 'wide' ? 'compact' : 'auto'
 
+              const nextFrameTone = (cur: GalleryFrameTone): GalleryFrameTone =>
+                cur === 'auto' ? 'white' : cur === 'white' ? 'black' : 'auto'
+
               const handleQuickCycleSize = async (item: GalleryItem) => {
                 if (!onUpdateGalleryItem || gallerySaving) return
                 const current = normalizeCardSize(item.cardSize)
@@ -2090,12 +2094,45 @@ export function AdminModal({
                     focusY: framing.focusY,
                     imageScale: framing.imageScale,
                     cardSize: next,
+                    frameTone: normalizeFrameTone(item.frameTone),
                   })
                   setStatusMsg(
                     `"${item.title}" set to ${next === 'auto' ? 'Auto' : next === 'wide' ? 'Wide' : 'Compact'}.`
                   )
                 } catch (err) {
                   setErrorMsg(err instanceof Error ? err.message : 'Could not update card size.')
+                } finally {
+                  setGallerySaving(false)
+                }
+              }
+
+              const handleQuickCycleFrame = async (item: GalleryItem) => {
+                if (!onUpdateGalleryItem || gallerySaving) return
+                const current = normalizeFrameTone(item.frameTone)
+                const next = nextFrameTone(current)
+                setErrorMsg(null)
+                setStatusMsg(null)
+                setGallerySaving(true)
+                try {
+                  const framing = getGalleryFraming(item)
+                  await onUpdateGalleryItem(item.id, {
+                    title: item.title,
+                    artist: item.artist,
+                    artistUrl: item.artistUrl || '',
+                    description: item.description || '',
+                    imageUrl: item.imageUrl,
+                    imageFit: framing.imageFit,
+                    focusX: framing.focusX,
+                    focusY: framing.focusY,
+                    imageScale: framing.imageScale,
+                    cardSize: normalizeCardSize(item.cardSize),
+                    frameTone: next,
+                  })
+                  setStatusMsg(
+                    `"${item.title}" carousel frame set to ${next === 'auto' ? 'Auto' : next === 'white' ? 'Pearl White' : 'Obsidian Black'}.`
+                  )
+                } catch (err) {
+                  setErrorMsg(err instanceof Error ? err.message : 'Could not update carousel frame.')
                 } finally {
                   setGallerySaving(false)
                 }
@@ -2213,6 +2250,7 @@ export function AdminModal({
                     {visibleGallery.map(item => {
                       const framing = getGalleryFraming(item)
                       const cardSize = normalizeCardSize(item.cardSize)
+                      const frameTone = normalizeFrameTone(item.frameTone)
                       const isSaved = /^\d+$/.test(item.id)
                       const confirmingThis = confirmDeleteGalleryId === item.id
                       return (
@@ -2271,6 +2309,27 @@ export function AdminModal({
                                 <span className="rounded-full bg-[#f2eef8] px-2 py-0.5 text-[10px] font-bold text-[#6f5894]">
                                   {cardSize === 'auto' ? 'Auto' : cardSize === 'wide' ? 'Wide' : 'Compact'}
                                 </span>
+                              )}
+                              {isSaved && onUpdateGalleryItem && (
+                                <button
+                                  type="button"
+                                  disabled={gallerySaving}
+                                  onClick={() => void handleQuickCycleFrame(item)}
+                                  title="Tap to switch carousel Polaroid frame: Auto → White → Black"
+                                  className={`cursor-pointer rounded-full px-2.5 py-0.5 text-[10px] font-bold transition active:scale-95 ${
+                                    frameTone === 'black'
+                                      ? 'bg-[#161321] text-[#d7b4ff] ring-1 ring-[#a288c7]/50 hover:bg-[#2a233d]'
+                                      : frameTone === 'white'
+                                        ? 'bg-white text-[#1d1d1f] ring-1 ring-[#1d1d1f]/18 hover:bg-[#f2eef8]'
+                                        : 'bg-[#f5f5f7] text-[#6e6e73] hover:bg-[#1d1d1f] hover:text-white'
+                                  }`}
+                                >
+                                  {frameTone === 'auto'
+                                    ? 'Frame: Auto'
+                                    : frameTone === 'white'
+                                      ? 'Frame: White'
+                                      : 'Frame: Black'}
+                                </button>
                               )}
                               <span className="rounded-full bg-[#f5f5f7] px-2 py-0.5 text-[10px] font-semibold text-[#6e6e73]">
                                 {framing.imageFit === 'contain' ? 'Whole Art' : 'Fill Frame'}

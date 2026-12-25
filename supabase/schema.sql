@@ -110,6 +110,7 @@ create table if not exists public.gallery_items (
   focus_y smallint not null default 20 check (focus_y between 0 and 100),
   image_scale smallint not null default 100 check (image_scale between 100 and 160),
   card_size varchar(16) not null default 'auto' check (card_size in ('auto', 'wide', 'compact')),
+  frame_tone varchar(16) not null default 'auto' check (frame_tone in ('auto', 'white', 'black')),
   display_order integer not null default 0,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()

@@ -28,7 +28,12 @@ import {
 } from '@/data/collectionHeadingPaths'
 import { DEFAULT_GALLERY_PLACEHOLDERS, DEFAULT_SITE_COPY, type SiteCopy } from '@/data/siteCopy'
 import type { GalleryCardSize, GalleryItem, GalleryItemPayload } from '@/types'
-import { computeGalleryBentoLayout, normalizeCardSize } from '@/lib/galleryLayout'
+import {
+  computeGalleryBentoLayout,
+  normalizeCardSize,
+  normalizeFrameTone,
+  resolveCarouselFrameTones,
+} from '@/lib/galleryLayout'
 import { useSectionInView } from '@/lib/useInView'
 import { cn } from '@/lib/utils'
 
@@ -351,6 +356,7 @@ const PolaroidWireMarquee = memo(function PolaroidWireMarquee({
     }
     return out
   }, [items])
+  const carouselTones = useMemo(() => resolveCarouselFrameTones(cycleItems), [cycleItems])
 
   const applyTransform = useCallback(() => {
     const track = trackRef.current
@@ -677,7 +683,7 @@ const PolaroidWireMarquee = memo(function PolaroidWireMarquee({
                   ? 3
                   : idx % HANG_SLOTS.length
               const slot = HANG_SLOTS[slotIdx]
-              const isBlackEdition = idx % 2 === 1
+              const isBlackEdition = carouselTones[idx] === 'black'
 
               return (
                 <button
@@ -874,6 +880,7 @@ export const GallerySection = memo(function GallerySection({
           focusY: framing.focusY,
           imageScale: framing.imageScale,
           cardSize: next,
+          frameTone: normalizeFrameTone(item.frameTone),
         })
       } finally {
         setQuickSizingId(null)

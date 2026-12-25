@@ -92,6 +92,7 @@ CREATE TABLE IF NOT EXISTS public.gallery_items (
   focus_y SMALLINT NOT NULL DEFAULT 20 CHECK (focus_y BETWEEN 0 AND 100),
   image_scale SMALLINT NOT NULL DEFAULT 100 CHECK (image_scale BETWEEN 100 AND 160),
   card_size VARCHAR(16) NOT NULL DEFAULT 'auto' CHECK (card_size IN ('auto', 'wide', 'compact')),
+  frame_tone VARCHAR(16) NOT NULL DEFAULT 'auto' CHECK (frame_tone IN ('auto', 'white', 'black')),
   display_order INTEGER NOT NULL DEFAULT 0,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()

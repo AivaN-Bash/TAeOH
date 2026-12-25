@@ -24,10 +24,16 @@ import {
   ZoomInIcon,
 } from 'lucide-react'
 import { fetchXPostMeta, isXPostUrl, type XPostPhoto } from '@/lib/api'
-import { normalizeCardSize } from '@/lib/galleryLayout'
+import { normalizeCardSize, normalizeFrameTone } from '@/lib/galleryLayout'
 import { optimizeUploadedImageFile, rotateImageSrc90 } from '@/lib/imageUtils'
 import { cn } from '@/lib/utils'
-import type { GalleryCardSize, GalleryImageFit, GalleryItem, GalleryItemPayload } from '@/types'
+import type {
+  GalleryCardSize,
+  GalleryFrameTone,
+  GalleryImageFit,
+  GalleryItem,
+  GalleryItemPayload,
+} from '@/types'
 
 export function getGalleryFraming(item?: {
   imageFit?: GalleryImageFit
@@ -122,6 +128,9 @@ export const GalleryArtworkStudio = memo(function GalleryArtworkStudio({
   const [draftCardSize, setDraftCardSize] = useState<GalleryCardSize>(
     normalizeCardSize(editingItem?.cardSize)
   )
+  const [draftFrameTone, setDraftFrameTone] = useState<GalleryFrameTone>(
+    normalizeFrameTone(editingItem?.frameTone)
+  )
 
   const [showUrlInput, setShowUrlInput] = useState(false)
   const [linkInput, setLinkInput] = useState(
@@ -140,7 +149,6 @@ export const GalleryArtworkStudio = memo(function GalleryArtworkStudio({
   const lastFetchedXRef = useRef<string>('')
 
   const [previewMode, setPreviewMode] = useState<'popup' | 'carousel' | 'collection'>('popup')
-  const [previewTone, setPreviewTone] = useState<'white' | 'black'>('white')
 
   // Direct finger/mouse drag-to-frame on the Live Preview
   const [draggingFrame, setDraggingFrame] = useState(false)
@@ -165,6 +173,7 @@ export const GalleryArtworkStudio = memo(function GalleryArtworkStudio({
     setDraftFocusY(f.focusY)
     setDraftScale(f.imageScale)
     setDraftCardSize(normalizeCardSize(editingItem?.cardSize))
+    setDraftFrameTone(normalizeFrameTone(editingItem?.frameTone))
     setShowUrlInput(false)
     setLinkInput(
       editingItem?.imageUrl && !editingItem.imageUrl.startsWith('data:image/')
@@ -426,6 +435,7 @@ export const GalleryArtworkStudio = memo(function GalleryArtworkStudio({
         focusY: draftFocusY,
         imageScale: draftScale,
         cardSize: draftCardSize,
+        frameTone: draftFrameTone,
       })
     } catch (err) {
       setFormError(err instanceof Error ? err.message : 'Could not save artwork. Please try again.')
@@ -677,14 +687,14 @@ export const GalleryArtworkStudio = memo(function GalleryArtworkStudio({
                 </span>
                 <span
                   className={cn(
-                    'gallery-hang-card flex w-full flex-col rounded-[5px] p-2.5 pb-3.5',
-                    previewTone === 'black' ? 'gallery-hang-card--black' : 'gallery-hang-card--white'
+                    'gallery-hang-card flex w-full flex-col rounded-[5px] p-2.5 pb-3.5 transition-colors duration-300',
+                    draftFrameTone === 'black' ? 'gallery-hang-card--black' : 'gallery-hang-card--white'
                   )}
                 >
                   <span
                     className={cn(
                       'block w-full rounded-[3px] p-[1.5px]',
-                      previewTone === 'black' ? 'bg-white/14' : 'bg-[#1c1926]'
+                      draftFrameTone === 'black' ? 'bg-white/14' : 'bg-[#1c1926]'
                     )}
                   >
                     <span
@@ -718,7 +728,7 @@ export const GalleryArtworkStudio = memo(function GalleryArtworkStudio({
                     <span
                       className={cn(
                         'block w-full truncate text-[12.5px] leading-snug font-semibold tracking-[-0.015em]',
-                        previewTone === 'black' ? 'text-[#f6f4fb]' : 'text-[#1b1824]'
+                        draftFrameTone === 'black' ? 'text-[#f6f4fb]' : 'text-[#1b1824]'
                       )}
                     >
                       {draftTitle.trim() || 'Artwork Title'}
@@ -726,7 +736,7 @@ export const GalleryArtworkStudio = memo(function GalleryArtworkStudio({
                     <span
                       className={cn(
                         'mt-0.5 inline-block max-w-full truncate text-[13px]',
-                        previewTone === 'black' ? 'gallery-artist-name--dark' : 'gallery-artist-name'
+                        draftFrameTone === 'black' ? 'gallery-artist-name--dark' : 'gallery-artist-name'
                       )}
                     >
                       {draftArtist.trim() || '@artist'}
@@ -883,36 +893,60 @@ export const GalleryArtworkStudio = memo(function GalleryArtworkStudio({
               </p>
             </div>
           ) : (
-            <div className="flex items-center justify-between gap-2 px-0.5">
-              <span className="text-[11px] font-medium text-[#6e6e73]">
-                {hasPhoto ? 'Drag the photo above to reframe' : 'Choose a photo to preview'}
-              </span>
-              <div className="inline-flex rounded-full bg-white p-0.5 ring-1 ring-[#1d1d1f]/10">
-                <button
-                  type="button"
-                  onClick={() => setPreviewTone('white')}
-                  className={cn(
-                    'cursor-pointer rounded-full px-2.5 py-0.5 text-[10.5px] font-bold transition',
-                    previewTone === 'white'
-                      ? 'bg-[#a288c7] text-white'
-                      : 'text-[#6e6e73] hover:text-[#1d1d1f]'
-                  )}
-                >
-                  White
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setPreviewTone('black')}
-                  className={cn(
-                    'cursor-pointer rounded-full px-2.5 py-0.5 text-[10.5px] font-bold transition',
-                    previewTone === 'black'
-                      ? 'bg-[#1d1d1f] text-white'
-                      : 'text-[#6e6e73] hover:text-[#1d1d1f]'
-                  )}
-                >
-                  Black
-                </button>
+            <div className="space-y-1.5">
+              <div className="grid grid-cols-3 gap-1 rounded-xl bg-white p-1 ring-1 ring-[#1d1d1f]/10">
+                {(
+                  [
+                    { id: 'auto', label: 'Auto' },
+                    { id: 'white', label: 'White' },
+                    { id: 'black', label: 'Black' },
+                  ] as const
+                ).map(opt => {
+                  const active = draftFrameTone === opt.id
+                  return (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() => setDraftFrameTone(opt.id)}
+                      className={cn(
+                        'inline-flex h-9 cursor-pointer items-center justify-center gap-1.5 rounded-lg text-[12px] font-bold transition',
+                        active
+                          ? 'bg-[#1d1d1f] text-white shadow-xs'
+                          : 'text-[#6e6e73] hover:text-[#1d1d1f]'
+                      )}
+                    >
+                      {opt.id === 'auto' && (
+                        <SparklesIcon
+                          className={cn('h-3.5 w-3.5 shrink-0', active ? 'text-[#c4b1e1]' : 'text-[#a288c7]')}
+                        />
+                      )}
+                      {opt.id === 'white' && (
+                        <span
+                          aria-hidden="true"
+                          className="inline-block h-3 w-3 rounded-[3px] border border-[#1d1d1f]/35 bg-white shadow-2xs"
+                        />
+                      )}
+                      {opt.id === 'black' && (
+                        <span
+                          aria-hidden="true"
+                          className={cn(
+                            'inline-block h-3 w-3 rounded-[3px] border bg-[#161321]',
+                            active ? 'border-white/55' : 'border-[#1d1d1f]/30'
+                          )}
+                        />
+                      )}
+                      <span>{opt.label}</span>
+                    </button>
+                  )
+                })}
               </div>
+              <p className="px-1 text-[11px] font-medium text-[#6e6e73]">
+                {draftFrameTone === 'auto'
+                  ? 'Auto — alternates Pearl White & Obsidian Black Polaroids on the carousel (Collection stays white).'
+                  : draftFrameTone === 'white'
+                    ? 'Pearl White — crisp daylight prism-ink glow on the hanging carousel.'
+                    : 'Obsidian Black — luminous twilight starlight glow on the hanging carousel.'}
+              </p>
             </div>
           )}
 

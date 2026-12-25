@@ -72,6 +72,7 @@ export interface CreateMerchPayload {
 
 export type GalleryImageFit = 'cover' | 'contain'
 export type GalleryCardSize = 'auto' | 'wide' | 'compact'
+export type GalleryFrameTone = 'auto' | 'white' | 'black'
 
 export interface GalleryItem {
   id: string
@@ -85,6 +86,7 @@ export interface GalleryItem {
   focusY?: number
   imageScale?: number
   cardSize?: GalleryCardSize
+  frameTone?: GalleryFrameTone
   displayOrder?: number
   createdAt?: string
   updatedAt?: string
@@ -101,4 +103,5 @@ export type GalleryItemPayload = {
   focusY?: number
   imageScale?: number
   cardSize?: GalleryCardSize
+  frameTone?: GalleryFrameTone
 }

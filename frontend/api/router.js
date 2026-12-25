@@ -787,7 +787,7 @@ export default async function handler(req, res) {
 
         const inserted = await sql`
           INSERT INTO public.gallery_items (
-            title, artist, artist_url, description, image_url, image_fit, focus_x, focus_y, image_scale, card_size, display_order, created_at, updated_at
+            title, artist, artist_url, description, image_url, image_fit, focus_x, focus_y, image_scale, card_size, frame_tone, display_order, created_at, updated_at
           ) VALUES (
             ${b.title.trim()},
             ${b.artist.trim()},
@@ -799,6 +799,7 @@ export default async function handler(req, res) {
             ${framing.focusY},
             ${framing.imageScale},
             ${framing.cardSize},
+            ${framing.frameTone},
             ${nextOrder},
             NOW(),
             NOW()
@@ -832,6 +833,7 @@ export default async function handler(req, res) {
                 focus_y = ${framing.focusY},
                 image_scale = ${framing.imageScale},
                 card_size = ${framing.cardSize},
+                frame_tone = ${framing.frameTone},
                 updated_at = NOW()
             WHERE id = ${id}
             RETURNING *
@@ -1082,12 +1084,14 @@ function validateUpcomingEventBody(b) {
 function sanitizeGalleryFraming(b) {
   const imageFit = b?.imageFit === 'contain' ? 'contain' : 'cover'
   const cardSize = b?.cardSize === 'wide' || b?.cardSize === 'compact' ? b.cardSize : 'auto'
+  const frameTone = b?.frameTone === 'white' || b?.frameTone === 'black' ? b.frameTone : 'auto'
   const rawX = Number(b?.focusX)
   const rawY = Number(b?.focusY)
   const rawScale = Number(b?.imageScale)
   return {
     imageFit,
     cardSize,
+    frameTone,
     focusX: Number.isFinite(rawX) ? Math.max(0, Math.min(100, Math.round(rawX))) : 50,
     focusY: Number.isFinite(rawY) ? Math.max(0, Math.min(100, Math.round(rawY))) : 20,
     imageScale: Number.isFinite(rawScale) ? Math.max(100, Math.min(160, Math.round(rawScale))) : 100,

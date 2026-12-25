@@ -221,7 +221,7 @@ summary {
   line-height: 1;
 }
 
-/* Deadlock-inspired condensed italic artist name with flowing prism light sheen (WCAG AA on white/lavender) */
+/* Deadlock-inspired condensed italic artist name — Daylight Prism Ink vibe for Pearl-White Polaroids & Collection */
 .gallery-artist-name {
   font-family: 'Barlow Condensed', 'Kanit', ui-sans-serif, system-ui, sans-serif;
   font-weight: 800;
@@ -231,44 +231,45 @@ summary {
   padding-right: 0.14em;
   background-image: linear-gradient(
     100deg,
-    #3454c4 0%,
-    #6834d6 26%,
-    #b82f78 52%,
-    #4a7ae6 76%,
-    #3454c4 100%
+    #2c4ec7 0%,
+    #6a34d8 26%,
+    #bd2e7a 52%,
+    #3d74e8 76%,
+    #2c4ec7 100%
   );
   background-size: 220% 100%;
   color: #5f38c2;
   -webkit-background-clip: text;
   background-clip: text;
   -webkit-text-fill-color: transparent;
-  filter: drop-shadow(0 0 7px rgba(120, 76, 224, 0.22));
+  filter: drop-shadow(0 0 6px rgba(114, 70, 214, 0.2));
   animation: script-prism-flow 6.2s linear infinite;
 }
 
-/* Bright starlight prism sheen for artist names on dark/black Polaroid cardstock & full-screen viewer */
+/* Midnight Starlight Neon glow tailored for Obsidian Black-Frame Polaroids & Full-Screen dark stage */
 .gallery-artist-name--dark {
   font-family: 'Barlow Condensed', 'Kanit', ui-sans-serif, system-ui, sans-serif;
   font-weight: 800;
   font-style: italic;
-  letter-spacing: 0.02em;
+  letter-spacing: 0.025em;
   line-height: 1.15;
   padding-right: 0.14em;
   background-image: linear-gradient(
     100deg,
-    #9ec5ff 0%,
-    #d4b3ff 28%,
-    #f7add5 54%,
-    #a8c4ff 78%,
-    #9ec5ff 100%
+    #8be2ff 0%,
+    #d7b4ff 28%,
+    #ffaddb 54%,
+    #a5c8ff 78%,
+    #8be2ff 100%
   );
   background-size: 220% 100%;
-  color: #d4b3ff;
+  color: #d7b4ff;
   -webkit-background-clip: text;
   background-clip: text;
   -webkit-text-fill-color: transparent;
-  filter: drop-shadow(0 0 8px rgba(196, 177, 225, 0.34));
-  animation: script-prism-flow 6.2s linear infinite;
+  filter: drop-shadow(0 0 9px rgba(196, 166, 255, 0.45))
+    drop-shadow(0 0 2px rgba(255, 255, 255, 0.24));
+  animation: script-prism-flow 5.6s linear infinite;
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -1,4 +1,4 @@
-import type { GalleryCardSize } from '@/types'
+import type { GalleryCardSize, GalleryFrameTone } from '@/types'
 
 export type BentoSpan = 2 | 3 | 4
 
@@ -34,6 +34,31 @@ const SPAN_CLASS: Record<BentoSpan, string> = {
 export function normalizeCardSize(raw?: string | null): GalleryCardSize {
   if (raw === 'wide' || raw === 'compact') return raw
   return 'auto'
+}
+
+export function normalizeFrameTone(raw?: string | null): GalleryFrameTone {
+  if (raw === 'white' || raw === 'black') return raw
+  return 'auto'
+}
+
+/**
+ * Resolves Hanging Carousel Polaroid cardstock tones ('white' | 'black').
+ * Explicit 'white' / 'black' choices are always honored, while 'auto' smartly alternates
+ * against its previous neighbor so Pearl-White and Obsidian-Black frames stay visually balanced.
+ */
+export function resolveCarouselFrameTones<T extends { frameTone?: GalleryFrameTone }>(
+  items: readonly T[]
+): Array<'white' | 'black'> {
+  const out: Array<'white' | 'black'> = []
+  let prev: 'white' | 'black' | null = null
+  for (const item of items) {
+    const pref = normalizeFrameTone(item?.frameTone)
+    const resolved: 'white' | 'black' =
+      pref === 'auto' ? (prev === 'white' ? 'black' : 'white') : pref
+    out.push(resolved)
+    prev = resolved
+  }
+  return out
 }
 
 /**
