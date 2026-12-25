@@ -2092,7 +2092,7 @@ export function AdminModal({
                     cardSize: next,
                   })
                   setStatusMsg(
-                    `"${item.title}" set to ${next === 'auto' ? 'Auto' : next === 'wide' ? 'Wide' : 'Compact'} — grid rows auto-balanced.`
+                    `"${item.title}" set to ${next === 'auto' ? 'Auto' : next === 'wide' ? 'Wide' : 'Compact'}.`
                   )
                 } catch (err) {
                   setErrorMsg(err instanceof Error ? err.message : 'Could not update card size.')
@@ -2104,7 +2104,7 @@ export function AdminModal({
               return (
                 <div>
                   <p className="mb-3 text-[12px] text-[#6e6e73]">
-                    Tap any card to upload/reframe or tap <span className="font-semibold text-[#1d1d1f]">Auto / Wide / Compact</span> to mix layouts — rows auto-balance with zero empty gaps.
+                    Tap any card to upload/reframe or tap <span className="font-semibold text-[#1d1d1f]">Auto / Wide / Compact</span> to mix layouts — Compact cards always keep their true 1/3 Polaroid size.
                   </p>
 
                   <button
@@ -2130,51 +2130,72 @@ export function AdminModal({
                         </span>
                         <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[10.5px] font-bold text-emerald-700">
                           <CheckCircle2Icon className="h-3 w-3" />
-                          <span>{bentoPreview.isValid ? 'Rows Balanced' : 'Auto-Balanced'}</span>
+                          <span>{bentoPreview.isValid ? 'Layout Ready' : 'Auto-Balanced'}</span>
                         </span>
                       </div>
                       <div className="space-y-1.5">
-                        {bentoPreview.rows.map((row, rIdx) => (
-                          <div key={rIdx} className="grid grid-cols-6 gap-1.5">
-                            {row.map(slot => {
-                              const colSpan =
-                                slot.span === 6
-                                  ? 'col-span-6'
-                                  : slot.span === 4
+                        {bentoPreview.rows.map((row, rIdx) => {
+                          const freeSpan =
+                            row.freeCols === 4
+                              ? 'col-span-4'
+                              : row.freeCols === 2
+                                ? 'col-span-2'
+                                : ''
+                          return (
+                            <div key={rIdx} className="grid grid-cols-6 gap-1.5">
+                              {row.slots.map(slot => {
+                                const colSpan =
+                                  slot.span === 4
                                     ? 'col-span-4'
                                     : slot.span === 3
                                       ? 'col-span-3'
                                       : 'col-span-2'
-                              const sizePref = normalizeCardSize(slot.item.cardSize)
-                              return (
-                                <m.button
-                                  key={slot.item.id}
-                                  layout="position"
-                                  transition={{ layout: { duration: 0.42, ease: [0.22, 1, 0.36, 1] } }}
+                                const sizePref = normalizeCardSize(slot.item.cardSize)
+                                return (
+                                  <m.button
+                                    key={slot.item.id}
+                                    layout="position"
+                                    transition={{ layout: { duration: 0.42, ease: [0.22, 1, 0.36, 1] } }}
+                                    type="button"
+                                    title={`${slot.item.title} (${sizePref}) — tap to edit`}
+                                    onClick={() => {
+                                      setErrorMsg(null)
+                                      setStatusMsg(null)
+                                      setConfirmDeleteGalleryId(null)
+                                      setEditingGalleryItem(slot.item)
+                                      setView('form')
+                                    }}
+                                    className={`${colSpan} flex h-7 cursor-pointer items-center justify-between gap-1.5 overflow-hidden rounded-lg border px-2 text-left text-[10.5px] font-bold transition hover:brightness-95 ${
+                                      slot.resolvedKind === 'wide'
+                                        ? 'border-[#1d1d1f]/15 bg-[#a288c7] text-white'
+                                        : 'border-[#a288c7]/40 bg-white text-[#5f448a]'
+                                    }`}
+                                  >
+                                    <span className="truncate">{slot.item.title}</span>
+                                    <span className="shrink-0 text-[9px] uppercase opacity-80">
+                                      {sizePref === 'auto' ? 'Auto' : sizePref === 'wide' ? 'W' : 'C'}
+                                    </span>
+                                  </m.button>
+                                )
+                              })}
+                              {freeSpan && (
+                                <button
                                   type="button"
-                                  title={`${slot.item.title} (${sizePref}) — tap to edit`}
                                   onClick={() => {
                                     setErrorMsg(null)
                                     setStatusMsg(null)
-                                    setConfirmDeleteGalleryId(null)
-                                    setEditingGalleryItem(slot.item)
+                                    setEditingGalleryItem(null)
                                     setView('form')
                                   }}
-                                  className={`${colSpan} flex h-7 cursor-pointer items-center justify-between gap-1.5 overflow-hidden rounded-lg border px-2 text-left text-[10.5px] font-bold transition hover:brightness-95 ${
-                                    slot.resolvedKind === 'wide'
-                                      ? 'border-[#1d1d1f]/15 bg-[#a288c7] text-white'
-                                      : 'border-[#a288c7]/40 bg-white text-[#5f448a]'
-                                  }`}
+                                  title="Open gallery space — tap to add another fan art"
+                                  className={`${freeSpan} flex h-7 cursor-pointer items-center justify-center rounded-lg border border-dashed border-[#a288c7]/45 bg-white/55 text-[10px] font-semibold text-[#8a77a8] transition hover:border-[#a288c7] hover:bg-white hover:text-[#5f448a]`}
                                 >
-                                  <span className="truncate">{slot.item.title}</span>
-                                  <span className="shrink-0 text-[9px] uppercase opacity-80">
-                                    {sizePref === 'auto' ? 'Auto' : sizePref === 'wide' ? 'W' : 'C'}
-                                  </span>
-                                </m.button>
-                              )
-                            })}
-                          </div>
-                        ))}
+                                  + Open Space
+                                </button>
+                              )}
+                            </div>
+                          )
+                        })}
                       </div>
                     </div>
                   )}

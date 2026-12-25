@@ -866,10 +866,10 @@ export const GalleryArtworkStudio = memo(function GalleryArtworkStudio({
               </div>
               <p className="px-1 text-[11px] font-medium text-[#6e6e73]">
                 {draftCardSize === 'auto'
-                  ? 'Auto — balances Wide & Compact across rows with zero empty gaps.'
+                  ? 'Auto — alternates Wide & Compact naturally for editorial variety.'
                   : draftCardSize === 'wide'
-                    ? 'Wide — larger showcase card (pairs smoothly with neighbor cards).'
-                    : 'Compact — cozy Polaroid tile (groups cleanly 2-up or 3-up).'}
+                    ? 'Wide — 2/3 showcase card (or 50/50 when paired with another Wide).'
+                    : 'Compact — true 1/3 Polaroid tile (stays compact even on the last row).'}
               </p>
             </div>
           ) : (
