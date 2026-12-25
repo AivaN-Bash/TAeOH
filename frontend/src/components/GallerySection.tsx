@@ -805,8 +805,8 @@ const PolaroidWireMarquee = memo(function PolaroidWireMarquee({
                         </span>
                         <span
                           className={cn(
-                            'mt-0.5 block w-full truncate text-[11px] font-medium tracking-[-0.005em] sm:mt-1 sm:text-[11.5px]',
-                            isBlackEdition ? 'text-[#c9b7e6]' : 'text-[#6c5f85]'
+                            'mt-0.5 inline-block max-w-full truncate text-[13.5px] sm:mt-1 sm:text-[14.5px]',
+                            isBlackEdition ? 'gallery-artist-name--dark' : 'gallery-artist-name'
                           )}
                         >
                           {item.artist}
@@ -1197,12 +1197,20 @@ export const GallerySection = memo(function GallerySection({
                           {item.title}
                         </h3>
 
-                        <p className="mt-1 inline-flex items-center gap-1.5 text-[12px] font-bold text-[#6f5894]">
-                          <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#a288c7]" aria-hidden="true" />
-                          <span className="truncate">Art by {item.artist}</span>
+                        <p className="mt-1 flex min-w-0 items-baseline gap-1.5">
+                          <span className="gallery-artby-label shrink-0 text-[9.5px] text-[#575068] sm:text-[10px]">
+                            Art by
+                          </span>
+                          <span
+                            aria-hidden="true"
+                            className="h-1 w-1 shrink-0 -translate-y-[2px] rotate-45 bg-[#a288c7]"
+                          />
+                          <span className="gallery-artist-name min-w-0 truncate text-[15.5px] sm:text-[16.5px]">
+                            {item.artist}
+                          </span>
                         </p>
 
-                        <p className="mt-1.5 line-clamp-2 min-h-[2.6em] text-[13px] leading-relaxed text-[#5c5c64] md:line-clamp-1 md:min-h-[1.5em]">
+                        <p className="mt-1 line-clamp-2 min-h-[2.6em] text-[13px] leading-relaxed text-[#5c5c64] md:line-clamp-1 md:min-h-[1.5em]">
                           {item.description || 'Fan art shared in the TAeOH Starlight Polaroid collection.'}
                         </p>
                       </div>
@@ -1323,9 +1331,17 @@ export const GallerySection = memo(function GallerySection({
                       {selectedItem.title}
                     </h3>
                     <div className="mt-1.5 flex flex-wrap items-center gap-2">
-                      <span className="inline-flex items-center gap-1.5 rounded-full bg-[#f2eef8] px-3 py-1 text-[12px] font-bold text-[#6f5894]">
-                        <span className="h-1.5 w-1.5 rounded-full bg-[#a288c7]" aria-hidden="true" />
-                        <span>Illustrated by {selectedItem.artist}</span>
+                      <span className="inline-flex items-baseline gap-1.5 rounded-full border border-[#a288c7]/25 bg-[#f4f0fa] px-3 py-1">
+                        <span className="gallery-artby-label shrink-0 text-[9.5px] text-[#575068]">
+                          Art by
+                        </span>
+                        <span
+                          aria-hidden="true"
+                          className="h-1 w-1 shrink-0 -translate-y-[2px] rotate-45 bg-[#a288c7]"
+                        />
+                        <span className="gallery-artist-name text-[15.5px] sm:text-[16px]">
+                          {selectedItem.artist}
+                        </span>
                       </span>
                       {selectedItem.artistUrl && (
                         <a
@@ -1473,8 +1489,17 @@ export const GallerySection = memo(function GallerySection({
                       <h3 className="truncate text-[18px] leading-tight font-bold text-white sm:text-[22px]">
                         {selectedItem.title}
                       </h3>
-                      <p className="mt-1 text-[12.5px] font-semibold text-[#dfd2f5]">
-                        Illustrated by {selectedItem.artist}
+                      <p className="mt-1 flex items-baseline gap-1.5">
+                        <span className="gallery-artby-label shrink-0 text-[9.5px] text-white/75">
+                          Art by
+                        </span>
+                        <span
+                          aria-hidden="true"
+                          className="h-1 w-1 shrink-0 -translate-y-[2px] rotate-45 bg-[#c4b1e1]"
+                        />
+                        <span className="gallery-artist-name--dark text-[16px] sm:text-[17px]">
+                          {selectedItem.artist}
+                        </span>
                       </p>
                     </div>
                     {selectedItem.artistUrl && (

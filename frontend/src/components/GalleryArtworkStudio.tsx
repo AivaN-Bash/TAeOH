@@ -608,9 +608,12 @@ export const GalleryArtworkStudio = memo(function GalleryArtworkStudio({
                 <p className="truncate text-[14px] leading-snug font-bold text-[#1d1d1f]">
                   {draftTitle.trim() || 'Artwork Title'}
                 </p>
-                <span className="mt-1 inline-flex items-center gap-1 rounded-full bg-[#f2eef8] px-2.5 py-0.5 text-[10.5px] font-bold text-[#6f5894]">
-                  <span className="h-1.5 w-1.5 rounded-full bg-[#a288c7]" aria-hidden="true" />
-                  <span className="truncate">Illustrated by {draftArtist.trim() || '@artist'}</span>
+                <span className="mt-1 inline-flex items-baseline gap-1.5 rounded-full border border-[#a288c7]/25 bg-[#f4f0fa] px-2.5 py-0.5">
+                  <span className="gallery-artby-label shrink-0 text-[8.5px] text-[#575068]">Art by</span>
+                  <span aria-hidden="true" className="h-1 w-1 shrink-0 -translate-y-[1.5px] rotate-45 bg-[#a288c7]" />
+                  <span className="gallery-artist-name truncate text-[13.5px]">
+                    {draftArtist.trim() || '@artist'}
+                  </span>
                 </span>
                 {draftDescription.trim() && (
                   <p className="mt-1.5 line-clamp-2 text-[11px] leading-relaxed text-[#5c5c64]">
@@ -722,8 +725,8 @@ export const GalleryArtworkStudio = memo(function GalleryArtworkStudio({
                     </span>
                     <span
                       className={cn(
-                        'mt-0.5 block w-full truncate text-[11px] font-medium',
-                        previewTone === 'black' ? 'text-[#c9b7e6]' : 'text-[#6c5f85]'
+                        'mt-0.5 inline-block max-w-full truncate text-[13px]',
+                        previewTone === 'black' ? 'gallery-artist-name--dark' : 'gallery-artist-name'
                       )}
                     >
                       {draftArtist.trim() || '@artist'}
@@ -779,9 +782,12 @@ export const GalleryArtworkStudio = memo(function GalleryArtworkStudio({
                 <p className="truncate text-[14.5px] leading-snug font-bold tracking-[-0.015em] text-[#1d1d1f]">
                   {draftTitle.trim() || 'Artwork Title'}
                 </p>
-                <p className="mt-0.5 inline-flex items-center gap-1.5 text-[11.5px] font-bold text-[#6f5894]">
-                  <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#a288c7]" aria-hidden="true" />
-                  <span className="truncate">Art by {draftArtist.trim() || '@artist'}</span>
+                <p className="mt-1 flex min-w-0 items-baseline gap-1.5">
+                  <span className="gallery-artby-label shrink-0 text-[9px] text-[#575068]">Art by</span>
+                  <span aria-hidden="true" className="h-1 w-1 shrink-0 -translate-y-[1.5px] rotate-45 bg-[#a288c7]" />
+                  <span className="gallery-artist-name min-w-0 truncate text-[14.5px]">
+                    {draftArtist.trim() || '@artist'}
+                  </span>
                 </p>
               </div>
             </div>

@@ -211,9 +211,71 @@ summary {
   animation: script-prism-flow 6.5s linear infinite;
 }
 
+/* Deadlock-inspired Art Deco engraved credit label ("ART BY") — static high-legibility ink */
+.gallery-artby-label {
+  font-family: 'Cinzel', 'Kanit', Georgia, serif;
+  font-weight: 900;
+  font-style: normal;
+  letter-spacing: 0.13em;
+  text-transform: uppercase;
+  line-height: 1;
+}
+
+/* Deadlock-inspired condensed italic artist name with flowing prism light sheen (WCAG AA on white/lavender) */
+.gallery-artist-name {
+  font-family: 'Barlow Condensed', 'Kanit', ui-sans-serif, system-ui, sans-serif;
+  font-weight: 800;
+  font-style: italic;
+  letter-spacing: 0.02em;
+  line-height: 1.15;
+  padding-right: 0.14em;
+  background-image: linear-gradient(
+    100deg,
+    #3454c4 0%,
+    #6834d6 26%,
+    #b82f78 52%,
+    #4a7ae6 76%,
+    #3454c4 100%
+  );
+  background-size: 220% 100%;
+  color: #5f38c2;
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  filter: drop-shadow(0 0 7px rgba(120, 76, 224, 0.22));
+  animation: script-prism-flow 6.2s linear infinite;
+}
+
+/* Bright starlight prism sheen for artist names on dark/black Polaroid cardstock & full-screen viewer */
+.gallery-artist-name--dark {
+  font-family: 'Barlow Condensed', 'Kanit', ui-sans-serif, system-ui, sans-serif;
+  font-weight: 800;
+  font-style: italic;
+  letter-spacing: 0.02em;
+  line-height: 1.15;
+  padding-right: 0.14em;
+  background-image: linear-gradient(
+    100deg,
+    #9ec5ff 0%,
+    #d4b3ff 28%,
+    #f7add5 54%,
+    #a8c4ff 78%,
+    #9ec5ff 100%
+  );
+  background-size: 220% 100%;
+  color: #d4b3ff;
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  filter: drop-shadow(0 0 8px rgba(196, 177, 225, 0.34));
+  animation: script-prism-flow 6.2s linear infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .script-prism-text,
-  .prism-meta-text {
+  .prism-meta-text,
+  .gallery-artist-name,
+  .gallery-artist-name--dark {
     animation: none;
   }
 }
@@ -888,6 +950,8 @@ html.is-tab-hidden .animate-prism,
 html.is-tab-hidden .animate-prism-reverse,
 html.is-tab-hidden .script-prism-text,
 html.is-tab-hidden .prism-meta-text,
+html.is-tab-hidden .gallery-artist-name,
+html.is-tab-hidden .gallery-artist-name--dark,
 html.is-tab-hidden .animate-wave-slow,
 html.is-tab-hidden .animate-wave-fast,
 html.is-tab-hidden .p5-prism-frame::before,
@@ -919,6 +983,8 @@ html.is-tab-hidden .ea-cheki-focus,
 [data-offscreen="true"] .animate-prism-reverse,
 [data-offscreen="true"] .script-prism-text,
 [data-offscreen="true"] .prism-meta-text,
+[data-offscreen="true"] .gallery-artist-name,
+[data-offscreen="true"] .gallery-artist-name--dark,
 [data-offscreen="true"] .animate-wave-slow,
 [data-offscreen="true"] .animate-wave-fast,
 [data-offscreen="true"] .p5-prism-frame::before,
