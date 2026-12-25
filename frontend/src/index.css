@@ -647,23 +647,23 @@ summary {
   );
 }
 
-/* Eye-dropping editorial two-tone Polaroid Collection display accent (Champagne Starlight gold-pearl + royal-plum depth) */
+/* Spotify-inspired cool luminous two-tone Polaroid Collection accent (orchid-ice + dusk-periwinkle pearl, zero yellow) */
 .gallery-collection-accent {
   background-image: linear-gradient(
-    115deg,
-    #fff7de 0%,
-    #ffe39c 26%,
-    #fff2f8 52%,
-    #ffe39c 76%,
-    #fff7de 100%
+    112deg,
+    #ffe3fb 0%,
+    #f3bdf5 26%,
+    #d6e4ff 54%,
+    #ffffff 78%,
+    #ffe3fb 100%
   );
   background-size: 220% 100%;
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
   -webkit-text-fill-color: transparent;
-  filter: drop-shadow(2px 3px 0px #2a1d42) drop-shadow(0 6px 14px rgba(26, 16, 48, 0.24));
-  animation: script-prism-shift 9s ease-in-out infinite;
+  filter: drop-shadow(2px 2.5px 0px #1e162e) drop-shadow(0 6px 14px rgba(24, 16, 44, 0.22));
+  animation: script-prism-shift 8.5s ease-in-out infinite;
 }
 
 /* Hanging Polaroid Sunlit Lavender-Pearl Gallery Wall (cohesive with Hero/Upcoming Events + top/bottom prism frame) */

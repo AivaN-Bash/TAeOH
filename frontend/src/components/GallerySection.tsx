@@ -783,20 +783,20 @@ export const GallerySection = memo(function GallerySection({
       <div className="mx-auto w-[min(100%-32px,1440px)] sm:w-[min(100%-48px,1440px)] lg:w-[min(100%-80px,1440px)]">
         <div className="mb-7 flex flex-col items-center text-center not-italic sm:mb-9 lg:mb-10">
           <h2 className="font-serif-display flex flex-wrap items-baseline justify-center gap-x-[0.26em] text-[clamp(34px,5.2vw,56px)] leading-[1.04] font-extrabold tracking-[-0.025em]">
-            <span className="text-white not-italic [text-shadow:2px_3px_0_#2a1d42,0_8px_18px_rgba(26,16,48,0.24)]">
+            <span className="text-white not-italic [text-shadow:2px_2.5px_0_#1e162e,0_8px_18px_rgba(24,16,44,0.22)]">
               Polaroid
             </span>
             <span className="gallery-collection-accent inline-block py-[0.04em] pr-[0.14em] pl-[0.02em] text-[1.04em] italic">
               Collection.
             </span>
           </h2>
-          <div className="mt-3 flex items-center justify-center gap-2.5 text-[12px] font-semibold tracking-[0.04em] text-[#fff6e5]/95 sm:gap-3 sm:text-[13px]">
-            <span aria-hidden="true" className="h-[1px] w-6 shrink-0 bg-gradient-to-r from-transparent to-[#ffe8a8]/80 sm:w-10" />
-            <span aria-hidden="true" className="text-[10px] text-[#ffe5a0]">✦</span>
-            <span className="[text-shadow:0_1px_6px_rgba(26,16,48,0.28)]">Tap any Polaroid to inspect</span>
-            <span aria-hidden="true" className="text-[10px] text-[#ffe5a0]">✦</span>
-            <span aria-hidden="true" className="h-[1px] w-6 shrink-0 bg-gradient-to-l from-transparent to-[#ffe8a8]/80 sm:w-10" />
-          </div>
+          <p className="mt-3 inline-flex items-center gap-2 rounded-full bg-[#1e162e]/26 px-3.5 py-1 text-[11.5px] font-semibold tracking-[0.02em] text-white/95 ring-1 ring-white/20 sm:text-[12.5px]">
+            <span
+              aria-hidden="true"
+              className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#f3bdf5] shadow-[0_0_8px_rgba(243,189,245,0.85)]"
+            />
+            <span>Tap any Polaroid to inspect</span>
+          </p>
         </div>
 
         <div className="grid grid-cols-1 gap-5 md:grid-cols-3 md:gap-6">
