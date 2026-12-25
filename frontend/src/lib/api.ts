@@ -227,7 +227,7 @@ export function scheduleEdgeCacheRefresh() {
   edgeRefreshTimerB = window.setTimeout(() => {
     edgeRefreshTimerB = null
     ping()
-  }, 3400)
+  }, 5800)
 }
 
 /**

@@ -115,7 +115,7 @@ create table if not exists public.gallery_items (
   updated_at timestamptz not null default now()
 );
 
-create index if not exists idx_gallery_items_order on public.gallery_items (display_order asc, id desc);
+create index if not exists idx_gallery_items_order on public.gallery_items (display_order asc, id asc);
 
 -- Enable Row Level Security (RLS) on all public tables
 alter table public.songs enable row level security;

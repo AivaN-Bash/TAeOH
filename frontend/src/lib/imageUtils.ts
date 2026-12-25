@@ -99,11 +99,12 @@ export function encodeOpaqueCanvasSafe(
  */
 export async function optimizeUploadedImageFile(
   file: File,
-  options?: { maxEdge?: number; preserveTransparency?: boolean; maxChars?: number }
+  options?: { maxEdge?: number; preserveTransparency?: boolean; maxChars?: number; softTargetChars?: number }
 ): Promise<string> {
-  const maxEdge = options?.maxEdge ?? 1600
+  const maxEdge = options?.maxEdge ?? 1280
   const preserveTransparency = Boolean(options?.preserveTransparency)
-  const maxChars = options?.maxChars ?? DEFAULT_MAX_CHARS
+  const maxChars = options?.maxChars ?? 260_000
+  const softTargetChars = options?.softTargetChars ?? 150_000
 
   const loadImageFromSrc = (src: string) =>
     new Promise<HTMLImageElement>((resolve, reject) => {
@@ -159,7 +160,7 @@ export async function optimizeUploadedImageFile(
 
     return preserveTransparency
       ? encodeTransparentCanvasSafe(canvas, maxChars)
-      : encodeOpaqueCanvasSafe(canvas, 380_000, maxChars)
+      : encodeOpaqueCanvasSafe(canvas, softTargetChars, maxChars)
   } finally {
     if (objectUrl) {
       URL.revokeObjectURL(objectUrl)
@@ -171,7 +172,7 @@ export async function optimizeUploadedImageFile(
  * Rotates an existing image src (data URL or same-origin / CORS image) 90° clockwise
  * and returns a compact WebP/JPEG data URL safely under backend limits.
  */
-export async function rotateImageSrc90(src: string, maxEdge = 1600): Promise<string> {
+export async function rotateImageSrc90(src: string, maxEdge = 1280): Promise<string> {
   const img = await new Promise<HTMLImageElement>((resolve, reject) => {
     const el = new Image()
     if (!src.startsWith('data:')) {
@@ -205,5 +206,5 @@ export async function rotateImageSrc90(src: string, maxEdge = 1600): Promise<str
   ctx.rotate(Math.PI / 2)
   ctx.drawImage(img, -(nw * scale) / 2, -(nh * scale) / 2, nw * scale, nh * scale)
 
-  return encodeOpaqueCanvasSafe(canvas, 380_000, DEFAULT_MAX_CHARS)
+  return encodeOpaqueCanvasSafe(canvas, 150_000, 240_000)
 }

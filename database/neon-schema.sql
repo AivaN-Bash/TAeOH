@@ -97,4 +97,4 @@ CREATE TABLE IF NOT EXISTS public.gallery_items (
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
-CREATE INDEX IF NOT EXISTS idx_gallery_items_order ON public.gallery_items (display_order ASC, id DESC);
+CREATE INDEX IF NOT EXISTS idx_gallery_items_order ON public.gallery_items (display_order ASC, id ASC);

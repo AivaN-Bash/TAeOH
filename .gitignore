@@ -5,12 +5,16 @@ frontend/dist/
 backend/target/
 *.tsbuildinfo
 
-# Secrets & Environment Files
+# Secrets & Environment Files (never commit real .env files or Vercel local pulls)
 .env
-.env.local
-frontend/.env
-frontend/.env.local
-backend/.env
+.env.*
+**/.env
+**/.env.*
+!.env.example
+!**/.env.example
+.vercel/
+frontend/.vercel/
+backend/.vercel/
 
 # IDE & OS
 .idea/

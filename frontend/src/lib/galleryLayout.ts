@@ -122,9 +122,11 @@ export function computeGalleryBentoLayout<T extends { cardSize?: GalleryCardSize
     }
 
     // Case 3: Leading card is COMPACT (span 2)
-    // If 2nd card is Wide, OR 2nd is Auto (unless 3 items remain and 3rd is Compact -> form a 3-up trio!)
+    // If 2nd card is Wide, OR 2nd is Auto (unless 3 items remain and 3rd is Compact -> form a 3-up trio,
+    // without stranding a 4th explicit Wide card alone on the next row!)
+    const wouldLeaveSoloWide = rem === 4 && pref(i + 3) === 'wide'
     const shouldFormAutoTrio =
-      p1 === 'auto' && rem >= 3 && pref(i + 2) === 'compact'
+      p1 === 'auto' && rem >= 3 && pref(i + 2) === 'compact' && !wouldLeaveSoloWide
 
     if (p1 === 'wide' || (p1 === 'auto' && !shouldFormAutoTrio)) {
       pushRow([

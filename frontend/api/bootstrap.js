@@ -14,7 +14,7 @@ export const maxDuration = 30
 
 const DEFAULT_UPSTREAM = 'https://taeoh-spring-api.onrender.com'
 const EDGE_CACHE_CONTROL =
-  'public, max-age=5, s-maxage=15, stale-while-revalidate=604800, stale-if-error=604800'
+  'public, max-age=5, s-maxage=5, stale-while-revalidate=604800, stale-if-error=604800'
 
 let seededCheckDone = false
 let ytBackfillDone = false

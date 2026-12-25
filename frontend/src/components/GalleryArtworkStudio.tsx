@@ -203,7 +203,11 @@ export const GalleryArtworkStudio = memo(function GalleryArtworkStudio({
     }
     setProcessingPhoto(true)
     try {
-      const optimized = await optimizeUploadedImageFile(file, { maxEdge: 1600 })
+      const optimized = await optimizeUploadedImageFile(file, {
+        maxEdge: 1280,
+        softTargetChars: 150_000,
+        maxChars: 240_000,
+      })
       setDraftImageUrl(optimized)
       setLinkInput('')
       setXHint(null)

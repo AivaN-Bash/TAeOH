@@ -774,10 +774,16 @@ export default async function handler(req, res) {
         if (vErr) return res.status(400).json({ error: vErr })
 
         const framing = sanitizeGalleryFraming(b)
-        const countRows = await sql`SELECT COUNT(*)::int AS cnt FROM public.gallery_items`
+        const countRows = await sql`
+          SELECT
+            COUNT(*)::int AS cnt,
+            COALESCE(MAX(display_order), 0)::int AS max_order
+          FROM public.gallery_items
+        `
         if ((countRows[0]?.cnt ?? 0) >= 60) {
           return res.status(400).json({ error: 'Maximum of 60 gallery artworks reached' })
         }
+        const nextOrder = (countRows[0]?.max_order ?? 0) + 1
 
         const inserted = await sql`
           INSERT INTO public.gallery_items (
@@ -793,7 +799,7 @@ export default async function handler(req, res) {
             ${framing.focusY},
             ${framing.imageScale},
             ${framing.cardSize},
-            ${(countRows[0]?.cnt ?? 0) + 1},
+            ${nextOrder},
             NOW(),
             NOW()
           )
