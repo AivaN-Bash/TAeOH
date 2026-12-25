@@ -618,7 +618,27 @@ summary {
   animation: apple-content-swap 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
-/* Hanging Polaroid Studio Wire Marquee (Apple/Spotify physical cardstock + pure GPU translate3d) */
+/* Hanging Polaroid Darkroom Exhibition Wall (layered lighting, White & Black Polaroid 600 editions, GPU translate3d) */
+.gallery-exhibition-wall {
+  background-color: #161320;
+  background-image:
+    radial-gradient(ellipse 36% 72% at 50% 0%, rgba(196, 177, 225, 0.26) 0%, rgba(162, 136, 199, 0.09) 46%, transparent 80%),
+    radial-gradient(ellipse 26% 62% at 16% 0%, rgba(235, 224, 255, 0.14) 0%, transparent 74%),
+    radial-gradient(ellipse 26% 62% at 84% 0%, rgba(235, 224, 255, 0.14) 0%, transparent 74%),
+    radial-gradient(rgba(255, 255, 255, 0.055) 1px, transparent 1px),
+    linear-gradient(180deg, #120f1b 0%, #1c172a 48%, #13101d 100%);
+  background-size:
+    100% 100%,
+    100% 100%,
+    100% 100%,
+    22px 22px,
+    100% 100%;
+  box-shadow:
+    inset 0 18px 34px -16px rgba(4, 2, 10, 0.8),
+    inset 0 -18px 34px -16px rgba(4, 2, 10, 0.72),
+    0 18px 38px -22px rgba(18, 12, 34, 0.55);
+}
+
 .gallery-wire-stage {
   touch-action: pan-y;
   overscroll-behavior-x: contain;
@@ -628,10 +648,10 @@ summary {
 }
 
 .gallery-wire-rail {
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.42) 0%, #2b2636 42%, #17141f 100%);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.52) 0%, #5b5370 46%, #1f1b2b 100%);
   box-shadow:
-    0 1px 0 rgba(255, 255, 255, 0.16),
-    0 4px 10px rgba(20, 14, 36, 0.34);
+    0 1px 0 rgba(255, 255, 255, 0.14),
+    0 6px 14px rgba(0, 0, 0, 0.65);
 }
 
 .gallery-wire-track {
@@ -641,27 +661,26 @@ summary {
 }
 
 .gallery-clip-slider {
-  background: linear-gradient(90deg, #cbc5d8 0%, #ffffff 48%, #b8b0c9 100%);
+  background: linear-gradient(90deg, #1b1824 0%, #443e56 48%, #15121d 100%);
   box-shadow:
-    inset 0 0.5px 0 rgba(255, 255, 255, 0.9),
-    0 1.5px 4px rgba(18, 12, 32, 0.38),
-    0 0 0 0.5px rgba(24, 18, 38, 0.32);
+    inset 0 0.5px 0 rgba(255, 255, 255, 0.38),
+    0 2px 5px rgba(0, 0, 0, 0.65),
+    0 0 0 0.5px rgba(212, 198, 236, 0.25);
 }
 
 .gallery-clip-bar {
-  background: linear-gradient(180deg, #ffffff 0%, #e5e0ee 54%, #beb7ce 100%);
+  background: linear-gradient(180deg, #f3effa 0%, #cbc2db 54%, #958aa9 100%);
   box-shadow:
-    inset 0 0.5px 0 rgba(255, 255, 255, 0.95),
-    0 2px 4px rgba(18, 12, 32, 0.28),
-    0 0 0 0.5px rgba(24, 18, 38, 0.24);
+    inset 0 0.5px 0 rgba(255, 255, 255, 0.92),
+    0 2px 5px rgba(0, 0, 0, 0.45);
 }
 
 .gallery-clip-jaw {
-  background: linear-gradient(180deg, #ece8f4 0%, #d4cde1 58%, #b8b0c8 100%);
+  background: linear-gradient(180deg, #322d40 0%, #1c1926 56%, #110f18 100%);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.78),
-    0 3px 6px -1px rgba(22, 16, 38, 0.28),
-    0 0 0 0.5px rgba(24, 18, 38, 0.2);
+    inset 0 1px 0 rgba(255, 255, 255, 0.24),
+    0 4px 8px -1px rgba(0, 0, 0, 0.46),
+    0 0 0 0.5px rgba(212, 198, 236, 0.2);
 }
 
 .gallery-hang-wire {
@@ -681,24 +700,63 @@ summary {
   will-change: transform;
 }
 
+/* Layered physical Polaroid cardstock + cast gallery shadow */
 .gallery-hang-card {
-  background: linear-gradient(168deg, #ffffff 0%, #fcfbfe 62%, #f3eff9 100%);
-  box-shadow:
-    0 0 0 0.5px rgba(24, 16, 44, 0.14),
-    inset 0 1px 0 rgba(255, 255, 255, 0.96),
-    inset 0 -2px 0 rgba(224, 218, 236, 0.85),
-    0 2px 5px rgba(22, 14, 42, 0.16),
-    0 12px 24px -6px rgba(22, 14, 42, 0.28),
-    0 26px 44px -14px rgba(18, 10, 36, 0.34);
+  position: relative;
   transition:
     box-shadow 0.42s cubic-bezier(0.22, 1, 0.36, 1),
     transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
+/* Subtle stacked backing layer behind each Polaroid for physical thickness */
+.gallery-hang-card::before {
+  content: '';
+  position: absolute;
+  inset: 2px -2px -4px 3px;
+  border-radius: 5px;
+  z-index: -1;
+  pointer-events: none;
+  transition:
+    transform 0.42s cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 0.42s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.gallery-hang-card--white {
+  background: linear-gradient(168deg, #ffffff 0%, #fbfafd 62%, #f0ebf7 100%);
+  box-shadow:
+    0 0 0 0.5px rgba(255, 255, 255, 0.72),
+    inset 0 1px 0 rgba(255, 255, 255, 0.98),
+    inset 0 -2px 0 rgba(216, 208, 230, 0.9),
+    0 4px 10px rgba(4, 2, 10, 0.42),
+    0 18px 34px -8px rgba(4, 2, 10, 0.68),
+    0 32px 54px -14px rgba(3, 1, 8, 0.78);
+}
+
+.gallery-hang-card--white::before {
+  background: rgba(15, 12, 24, 0.78);
+  box-shadow: 0 0 0 0.5px rgba(196, 177, 225, 0.16);
+}
+
+.gallery-hang-card--black {
+  background: linear-gradient(166deg, #272335 0%, #1a1724 56%, #12101a 100%);
+  box-shadow:
+    0 0 0 1px rgba(208, 192, 236, 0.24),
+    inset 0 1px 0 rgba(255, 255, 255, 0.22),
+    inset 0 -2px 0 rgba(6, 4, 12, 0.85),
+    0 4px 10px rgba(3, 1, 8, 0.5),
+    0 18px 34px -8px rgba(3, 1, 8, 0.74),
+    0 32px 54px -14px rgba(2, 1, 6, 0.85);
+}
+
+.gallery-hang-card--black::before {
+  background: rgba(196, 177, 225, 0.22);
+  box-shadow: 0 0 0 0.5px rgba(255, 255, 255, 0.12);
+}
+
 .gallery-polaroid-photo {
   box-shadow:
-    inset 0 1.5px 3.5px rgba(0, 0, 0, 0.28),
-    inset 0 0 0 0.5px rgba(0, 0, 0, 0.14);
+    inset 0 1.5px 4px rgba(0, 0, 0, 0.38),
+    inset 0 0 0 0.5px rgba(0, 0, 0, 0.18);
 }
 
 .gallery-polaroid-glare {
@@ -707,7 +765,7 @@ summary {
     rgba(255, 255, 255, 0.24) 0%,
     rgba(255, 255, 255, 0.05) 32%,
     transparent 52%,
-    rgba(18, 12, 32, 0.08) 100%
+    rgba(18, 12, 32, 0.12) 100%
   );
   transition: opacity 0.4s cubic-bezier(0.22, 1, 0.36, 1);
 }
@@ -717,19 +775,31 @@ summary {
     z-index: 12;
   }
   .gallery-hang-item:hover .gallery-hang-pendulum {
-    transform: rotate(0deg) translate3d(0, -5px, 0) scale(1.032);
+    transform: rotate(0deg) translate3d(0, -6px, 0) scale(1.036);
   }
-  .gallery-hang-item:hover .gallery-hang-card {
+  .gallery-hang-item:hover .gallery-hang-card::before {
+    transform: translate3d(2px, 3px, 0);
+  }
+  .gallery-hang-item:hover .gallery-hang-card--white {
     box-shadow:
-      0 0 0 0.5px rgba(24, 16, 44, 0.16),
-      inset 0 1px 0 rgba(255, 255, 255, 0.98),
-      inset 0 -2px 0 rgba(224, 218, 236, 0.9),
-      0 4px 10px rgba(22, 14, 42, 0.18),
-      0 20px 36px -8px rgba(22, 14, 42, 0.34),
-      0 36px 58px -16px rgba(18, 10, 36, 0.42);
+      0 0 0 0.5px rgba(255, 255, 255, 0.85),
+      inset 0 1px 0 rgba(255, 255, 255, 1),
+      inset 0 -2px 0 rgba(216, 208, 230, 0.95),
+      0 8px 18px rgba(4, 2, 10, 0.48),
+      0 26px 46px -8px rgba(4, 2, 10, 0.78),
+      0 42px 68px -16px rgba(2, 1, 6, 0.88);
+  }
+  .gallery-hang-item:hover .gallery-hang-card--black {
+    box-shadow:
+      0 0 0 1px rgba(220, 206, 245, 0.42),
+      inset 0 1px 0 rgba(255, 255, 255, 0.28),
+      inset 0 -2px 0 rgba(6, 4, 12, 0.9),
+      0 8px 18px rgba(3, 1, 8, 0.56),
+      0 26px 46px -8px rgba(3, 1, 8, 0.82),
+      0 42px 68px -16px rgba(2, 1, 6, 0.92);
   }
   .gallery-hang-item:hover .gallery-polaroid-glare {
-    opacity: 0.95;
+    opacity: 0.96;
   }
 }
 
