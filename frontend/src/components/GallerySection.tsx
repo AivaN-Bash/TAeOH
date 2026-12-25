@@ -754,14 +754,24 @@ const PolaroidWireMarquee = memo(function PolaroidWireMarquee({
                       />
                     </svg>
 
-                    {/* Matte-Black & Silver Darkroom Spring Clip gripping the Polaroid top edge */}
+                    {/* Contrasting Darkroom Spring Clip gripping the Polaroid top edge */}
                     <span
                       aria-hidden="true"
                       className="relative z-10 -mt-[2px] -mb-[8px] flex flex-col items-center"
                     >
                       <span className="gallery-clip-bar block h-[4.5px] w-[40px] rounded-full sm:w-[46px]" />
-                      <span className="gallery-clip-jaw -mt-[1px] flex h-[10px] w-[22px] items-center justify-center rounded-b-[3px] sm:w-[26px]">
-                        <span className="block h-[1px] w-[10px] rounded-full bg-white/45" />
+                      <span
+                        className={cn(
+                          '-mt-[1px] flex h-[10px] w-[22px] items-center justify-center rounded-b-[3px] sm:w-[26px]',
+                          isBlackEdition ? 'gallery-clip-jaw--light' : 'gallery-clip-jaw'
+                        )}
+                      >
+                        <span
+                          className={cn(
+                            'block h-[1.25px] w-[10px] rounded-full',
+                            isBlackEdition ? 'bg-[#362c4d]/55' : 'bg-white/45'
+                          )}
+                        />
                       </span>
                     </span>
 

@@ -681,8 +681,18 @@ export const GalleryArtworkStudio = memo(function GalleryArtworkStudio({
                   className="relative z-10 -mt-[2px] -mb-[7px] flex flex-col items-center"
                 >
                   <span className="gallery-clip-bar block h-[4px] w-[38px] rounded-full" />
-                  <span className="gallery-clip-jaw -mt-[1px] flex h-[9px] w-[20px] items-center justify-center rounded-b-[3px]">
-                    <span className="block h-[1px] w-[9px] rounded-full bg-white/45" />
+                  <span
+                    className={cn(
+                      '-mt-[1px] flex h-[9px] w-[20px] items-center justify-center rounded-b-[3px]',
+                      draftFrameTone === 'black' ? 'gallery-clip-jaw--light' : 'gallery-clip-jaw'
+                    )}
+                  >
+                    <span
+                      className={cn(
+                        'block h-[1.25px] w-[9px] rounded-full',
+                        draftFrameTone === 'black' ? 'bg-[#362c4d]/55' : 'bg-white/45'
+                      )}
+                    />
                   </span>
                 </span>
                 <span
