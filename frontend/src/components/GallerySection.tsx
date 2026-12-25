@@ -1,4 +1,4 @@
-import { lazy, memo, Suspense, useCallback, useEffect, useMemo, useState } from 'react'
+import { lazy, memo, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { AnimatePresence, m, useReducedMotion } from 'motion/react'
 import {
   ArrowUpRightIcon,
@@ -29,8 +29,498 @@ interface GallerySectionProps {
   onDeleteItem?: (id: string) => Promise<void>
 }
 
-const FLOW_TILTS = [-1.8, 1.4, -1.1, 1.7, -1.5, 1.2] as const
+interface HangSlot {
+  widthClass: string
+  aspectClass: string
+  dropDesktop: number
+  dropMobile: number
+  tilt: number
+}
+
+// Rhythmic 6-frame hanging pattern: varied authentic Polaroid formats (Square 600, Instax Wide, Instax Mini)
+// suspended at staggered cord lengths & organic tilts from the top studio wire.
+const HANG_SLOTS: readonly HangSlot[] = [
+  { widthClass: 'w-[188px] sm:w-[228px] lg:w-[244px]', aspectClass: 'aspect-square', dropDesktop: 26, dropMobile: 20, tilt: -1.6 },
+  { widthClass: 'w-[220px] sm:w-[268px] lg:w-[288px]', aspectClass: 'aspect-[4/3]', dropDesktop: 48, dropMobile: 34, tilt: 1.9 },
+  { widthClass: 'w-[172px] sm:w-[206px] lg:w-[222px]', aspectClass: 'aspect-[4/5]', dropDesktop: 22, dropMobile: 18, tilt: -1.2 },
+  { widthClass: 'w-[190px] sm:w-[232px] lg:w-[248px]', aspectClass: 'aspect-square', dropDesktop: 52, dropMobile: 38, tilt: 1.4 },
+  { widthClass: 'w-[216px] sm:w-[262px] lg:w-[282px]', aspectClass: 'aspect-[4/3]', dropDesktop: 32, dropMobile: 24, tilt: -2.0 },
+  { widthClass: 'w-[174px] sm:w-[210px] lg:w-[226px]', aspectClass: 'aspect-[4/5]', dropDesktop: 42, dropMobile: 30, tilt: 1.5 },
+] as const
+
 const APPLE_EASE = [0.22, 1, 0.36, 1] as const
+
+interface PolaroidWireMarqueeProps {
+  items: GalleryItem[]
+  paused: boolean
+  prefersReduced: boolean
+  onSelect: (id: string) => void
+}
+
+const PolaroidWireMarquee = memo(function PolaroidWireMarquee({
+  items,
+  paused,
+  prefersReduced,
+  onSelect,
+}: PolaroidWireMarqueeProps) {
+  const stageRef = useRef<HTMLDivElement>(null)
+  const trackRef = useRef<HTMLDivElement>(null)
+  const firstCopyRef = useRef<HTMLDivElement>(null)
+
+  const offsetRef = useRef(0)
+  const velRef = useRef(0)
+  const halfWidthRef = useRef(0)
+  const hoveringRef = useRef(false)
+  const keyboardFocusedRef = useRef(false)
+  const draggingRef = useRef(false)
+  const suppressClickUntilRef = useRef(0)
+  const cleanupDragRef = useRef<(() => void) | null>(null)
+  const [isDraggingUi, setIsDraggingUi] = useState(false)
+
+  useEffect(() => () => cleanupDragRef.current?.(), [])
+
+  // Always repeat exact whole cycles so no artwork ever sits beside itself at the wrap seam
+  const cycleItems = useMemo(() => {
+    if (items.length === 0) return []
+    const repeats = Math.max(1, Math.ceil(6 / items.length))
+    const out: GalleryItem[] = []
+    for (let r = 0; r < repeats; r++) {
+      for (const item of items) out.push(item)
+    }
+    return out
+  }, [items])
+
+  const applyTransform = useCallback(() => {
+    const track = trackRef.current
+    if (!track) return
+    const w = halfWidthRef.current
+    if (w > 0) {
+      offsetRef.current = ((offsetRef.current % w) + w) % w
+    }
+    track.style.transform = `translate3d(${-offsetRef.current.toFixed(2)}px, 0, 0)`
+  }, [])
+
+  // Measure exact sub-pixel width of one full cycle so wrapping is 100% seamless at any screen size
+  useEffect(() => {
+    const el = firstCopyRef.current
+    if (!el) return undefined
+
+    const measure = () => {
+      const rect = el.getBoundingClientRect()
+      if (rect.width > 0) {
+        halfWidthRef.current = rect.width
+        applyTransform()
+      }
+    }
+
+    measure()
+    let ro: ResizeObserver | null = null
+    if (typeof ResizeObserver !== 'undefined') {
+      ro = new ResizeObserver(measure)
+      ro.observe(el)
+    }
+    window.addEventListener('resize', measure, { passive: true })
+    return () => {
+      ro?.disconnect()
+      window.removeEventListener('resize', measure)
+    }
+  }, [cycleItems, applyTransform])
+
+  // Silky 60/120Hz GPU compositor loop with smooth hover deceleration & flick inertia (0 React renders/frame)
+  useEffect(() => {
+    if (paused || cycleItems.length === 0) return undefined
+
+    let rafId = 0
+    let lastTs = performance.now()
+    let tabHidden = document.hidden
+
+    const onVisChange = () => {
+      tabHidden = document.hidden
+      if (!tabHidden) lastTs = performance.now()
+    }
+    document.addEventListener('visibilitychange', onVisChange)
+
+    const tick = (now: number) => {
+      rafId = requestAnimationFrame(tick)
+      if (tabHidden) return
+
+      const dt = Math.min(Math.max((now - lastTs) / 1000, 0), 0.05)
+      lastTs = now
+
+      if (!draggingRef.current) {
+        const isSmall = window.innerWidth < 640
+        const cruiseSpeed = prefersReduced ? 0 : isSmall ? 28 : 36
+        const targetVel = hoveringRef.current || keyboardFocusedRef.current ? 0 : cruiseSpeed
+
+        const isCoasting = Math.abs(velRef.current - targetVel) > 95
+        const damping = 1 - Math.exp(-(isCoasting ? 4.4 : 7.5) * dt)
+        velRef.current += (targetVel - velRef.current) * damping
+
+        // Snap microscopic residual velocity cleanly to 0 when stopped
+        if (targetVel === 0 && Math.abs(velRef.current) < 0.25) {
+          velRef.current = 0
+        }
+
+        if (velRef.current !== 0) {
+          offsetRef.current += velRef.current * dt
+          applyTransform()
+        }
+      }
+    }
+
+    rafId = requestAnimationFrame(tick)
+    return () => {
+      cancelAnimationFrame(rafId)
+      document.removeEventListener('visibilitychange', onVisChange)
+    }
+  }, [paused, prefersReduced, cycleItems.length, applyTransform])
+
+  // Native touch swipe/flick with strict axis locking so vertical page scroll stays 100% native on iOS/Android
+  useEffect(() => {
+    const stage = stageRef.current
+    if (!stage) return undefined
+
+    let active = false
+    let axis: 'none' | 'x' | 'y' = 'none'
+    let startX = 0
+    let startY = 0
+    let lastX = 0
+    let lastTime = 0
+    let flingVel = 0
+
+    const onTouchStart = (e: TouchEvent) => {
+      if (e.touches.length !== 1) return
+      const t = e.touches[0]
+      active = true
+      axis = 'none'
+      startX = t.clientX
+      startY = t.clientY
+      lastX = t.clientX
+      lastTime = performance.now()
+      flingVel = 0
+    }
+
+    const onTouchMove = (e: TouchEvent) => {
+      if (!active || e.touches.length !== 1) return
+      const t = e.touches[0]
+      const totalDx = t.clientX - startX
+      const totalDy = t.clientY - startY
+
+      if (axis === 'none') {
+        if (Math.abs(totalDx) > 7 && Math.abs(totalDx) > Math.abs(totalDy) * 1.15) {
+          axis = 'x'
+          draggingRef.current = true
+        } else if (Math.abs(totalDy) > 7 && Math.abs(totalDy) >= Math.abs(totalDx)) {
+          axis = 'y'
+          return
+        } else {
+          return
+        }
+      }
+
+      if (axis === 'y') return
+
+      e.preventDefault()
+      const now = performance.now()
+      const dt = Math.max((now - lastTime) / 1000, 0.004)
+      const dx = t.clientX - lastX
+      lastX = t.clientX
+      lastTime = now
+
+      offsetRef.current -= dx
+      applyTransform()
+
+      const instantVel = Math.max(-1400, Math.min(1400, -dx / dt))
+      flingVel = flingVel * 0.45 + instantVel * 0.55
+    }
+
+    const endTouch = () => {
+      if (!active) return
+      active = false
+      if (axis === 'x') {
+        draggingRef.current = false
+        velRef.current = flingVel
+        suppressClickUntilRef.current = performance.now() + 260
+      }
+      axis = 'none'
+    }
+
+    stage.addEventListener('touchstart', onTouchStart, { passive: true })
+    stage.addEventListener('touchmove', onTouchMove, { passive: false })
+    stage.addEventListener('touchend', endTouch, { passive: true })
+    stage.addEventListener('touchcancel', endTouch, { passive: true })
+
+    return () => {
+      stage.removeEventListener('touchstart', onTouchStart)
+      stage.removeEventListener('touchmove', onTouchMove)
+      stage.removeEventListener('touchend', endTouch)
+      stage.removeEventListener('touchcancel', endTouch)
+    }
+  }, [applyTransform])
+
+  // Desktop mouse drag-to-scrub (leaves clicks < 6px instant and crisp)
+  const handleMousePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (e.pointerType !== 'mouse' || e.button !== 0) return
+
+    const startX = e.clientX
+    let lastX = e.clientX
+    let lastTime = performance.now()
+    let moved = false
+    let flingVel = 0
+
+    const onMove = (ev: PointerEvent) => {
+      const totalDx = ev.clientX - startX
+      if (!moved) {
+        if (Math.abs(totalDx) < 6) return
+        moved = true
+        draggingRef.current = true
+        setIsDraggingUi(true)
+      }
+      const now = performance.now()
+      const dt = Math.max((now - lastTime) / 1000, 0.004)
+      const dx = ev.clientX - lastX
+      lastX = ev.clientX
+      lastTime = now
+
+      offsetRef.current -= dx
+      applyTransform()
+
+      const instantVel = Math.max(-1400, Math.min(1400, -dx / dt))
+      flingVel = flingVel * 0.45 + instantVel * 0.55
+    }
+
+    const onUp = () => {
+      window.removeEventListener('pointermove', onMove)
+      window.removeEventListener('pointerup', onUp)
+      window.removeEventListener('pointercancel', onUp)
+      cleanupDragRef.current = null
+      if (moved) {
+        draggingRef.current = false
+        setIsDraggingUi(false)
+        velRef.current = flingVel
+        suppressClickUntilRef.current = performance.now() + 220
+      }
+    }
+
+    cleanupDragRef.current?.()
+    cleanupDragRef.current = () => {
+      window.removeEventListener('pointermove', onMove)
+      window.removeEventListener('pointerup', onUp)
+      window.removeEventListener('pointercancel', onUp)
+      draggingRef.current = false
+    }
+
+    window.addEventListener('pointermove', onMove)
+    window.addEventListener('pointerup', onUp)
+    window.addEventListener('pointercancel', onUp)
+  }
+
+  const handleCardClick = (id: string) => {
+    if (performance.now() < suppressClickUntilRef.current) return
+    onSelect(id)
+  }
+
+  if (cycleItems.length === 0) return null
+
+  return (
+    <div
+      ref={stageRef}
+      onPointerEnter={e => {
+        if (e.pointerType === 'mouse') hoveringRef.current = true
+      }}
+      onPointerLeave={e => {
+        if (e.pointerType === 'mouse') hoveringRef.current = false
+      }}
+      onFocusCapture={e => {
+        try {
+          if (e.target instanceof HTMLElement && e.target.matches(':focus-visible')) {
+            keyboardFocusedRef.current = true
+          }
+        } catch {
+          // Ignore unsupported selector engines
+        }
+      }}
+      onBlurCapture={e => {
+        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
+          keyboardFocusedRef.current = false
+        }
+      }}
+      onPointerDown={handleMousePointerDown}
+      className={cn(
+        'gallery-wire-stage relative w-full overflow-hidden pt-[10px] pb-8 sm:pb-10',
+        isDraggingUi ? 'cursor-grabbing' : 'cursor-grab'
+      )}
+    >
+      {/* Continuous full-width horizontal studio gallery rail */}
+      <div
+        aria-hidden="true"
+        className="gallery-wire-rail pointer-events-none absolute inset-x-0 top-[14px] z-[1] h-[8px]"
+      />
+
+      {/* Soft #a288c7 edge fades melting both rail and Polaroids cleanly into the purple backdrop */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-y-0 left-0 z-20 w-8 bg-gradient-to-r from-[#a288c7] via-[#a288c7]/75 to-transparent sm:w-16 lg:w-28"
+      />
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-y-0 right-0 z-20 w-8 bg-gradient-to-l from-[#a288c7] via-[#a288c7]/75 to-transparent sm:w-16 lg:w-28"
+      />
+
+      {/* 3 identical cycles guarantee zero blank right edges even on 2560px–3440px ultrawide screens */}
+      <div ref={trackRef} className="gallery-wire-track relative z-[2] flex w-max items-start">
+        {[0, 1, 2].map(loopCopy => (
+          <div
+            key={loopCopy}
+            ref={loopCopy === 0 ? firstCopyRef : undefined}
+            aria-hidden={loopCopy > 0 ? true : undefined}
+            className="flex shrink-0 items-start gap-6 pr-6 sm:gap-9 sm:pr-9 lg:gap-11 lg:pr-11"
+          >
+            {cycleItems.map((item, idx) => {
+              // Avoid two identical drop heights meeting at the seam when cycle length is 6k + 1
+              const slotIdx =
+                idx === cycleItems.length - 1 && idx % HANG_SLOTS.length === 0
+                  ? 3
+                  : idx % HANG_SLOTS.length
+              const slot = HANG_SLOTS[slotIdx]
+              const displayNumber = (idx % items.length) + 1
+
+              return (
+                <button
+                  key={`${loopCopy}-${item.id}-${idx}`}
+                  type="button"
+                  tabIndex={loopCopy > 0 ? -1 : 0}
+                  onClick={() => handleCardClick(item.id)}
+                  onDragStart={e => e.preventDefault()}
+                  className={cn(
+                    'gallery-hang-item group relative flex shrink-0 cursor-pointer flex-col items-center text-left not-italic focus-visible:outline-none',
+                    slot.widthClass
+                  )}
+                >
+                  {/* Rail Hook Clasp anchored directly onto the horizontal bar */}
+                  <span aria-hidden="true" className="relative z-10 flex flex-col items-center">
+                    <span className="gallery-brass-hook block h-[16px] w-[9px] rounded-[3px] border border-[#1d1d1f]/85" />
+                    <span className="-mt-[2px] block h-[7px] w-[7px] rounded-full border-[1.5px] border-[#efd489] bg-[#1d1d1f]/55 shadow-sm" />
+                  </span>
+
+                  {/* Pivoting Pendulum Assembly: V-wire + Brass Clamp + Polaroid Card stay geometrically locked */}
+                  <span
+                    className="gallery-hang-pendulum flex w-full flex-col items-center"
+                    style={{
+                      ['--polaroid-tilt' as string]: `${slot.tilt}deg`,
+                      ['--wire-drop' as string]: `${slot.dropDesktop}px`,
+                      ['--wire-drop-mobile' as string]: `${slot.dropMobile}px`,
+                    }}
+                  >
+                    {/* Crisp twin V-hanging wire */}
+                    <svg
+                      aria-hidden="true"
+                      viewBox="0 0 120 100"
+                      preserveAspectRatio="none"
+                      className="gallery-hang-wire -mt-[2px] w-[112px] overflow-visible sm:w-[132px]"
+                    >
+                      <line
+                        x1="60"
+                        y1="0"
+                        x2="28"
+                        y2="100"
+                        stroke="rgba(29,29,31,0.34)"
+                        strokeWidth="2.4"
+                        vectorEffect="non-scaling-stroke"
+                      />
+                      <line
+                        x1="60"
+                        y1="0"
+                        x2="92"
+                        y2="100"
+                        stroke="rgba(29,29,31,0.34)"
+                        strokeWidth="2.4"
+                        vectorEffect="non-scaling-stroke"
+                      />
+                      <line
+                        x1="60"
+                        y1="0"
+                        x2="28"
+                        y2="100"
+                        stroke="rgba(255,255,255,0.88)"
+                        strokeWidth="1.35"
+                        vectorEffect="non-scaling-stroke"
+                      />
+                      <line
+                        x1="60"
+                        y1="0"
+                        x2="92"
+                        y2="100"
+                        stroke="rgba(255,255,255,0.88)"
+                        strokeWidth="1.35"
+                        vectorEffect="non-scaling-stroke"
+                      />
+                    </svg>
+
+                    {/* Studio Brass Polaroid Clamp Bar */}
+                    <span
+                      aria-hidden="true"
+                      className="relative z-10 -mt-[3px] -mb-[5px] flex flex-col items-center"
+                    >
+                      <span className="gallery-brass-bar block h-[7px] w-[68px] rounded-full border border-[#1d1d1f]/85 sm:w-[78px]" />
+                      <span className="flex w-[42px] justify-between sm:w-[48px]">
+                        <span className="block h-[4px] w-[4px] rounded-b-[1px] bg-[#1d1d1f]/85" />
+                        <span className="block h-[4px] w-[4px] rounded-b-[1px] bg-[#1d1d1f]/85" />
+                      </span>
+                    </span>
+
+                    {/* Authentic Polaroid Print Frame */}
+                    <span className="gallery-hang-card flex w-full flex-col overflow-hidden rounded-[7px] border-[1.5px] border-[#1d1d1f] bg-[#fdfcff] p-2.5 pb-3.5 group-focus-visible:ring-2 group-focus-visible:ring-white group-focus-visible:ring-offset-2 group-focus-visible:ring-offset-[#a288c7] sm:p-3 sm:pb-4">
+                      <span
+                        className={cn(
+                          'relative block w-full overflow-hidden rounded-[2px] border border-[#1d1d1f]/14 bg-[#16151a]',
+                          slot.aspectClass
+                        )}
+                      >
+                        <img
+                          src={item.imageUrl}
+                          alt={item.title}
+                          loading={loopCopy === 0 ? 'eager' : 'lazy'}
+                          decoding="async"
+                          draggable={false}
+                          className="pointer-events-none absolute inset-0 h-full w-full select-none object-cover object-top transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-[1.045]"
+                        />
+                        {/* Subtle Polaroid glossy paper film sheen */}
+                        <span
+                          aria-hidden="true"
+                          className="pointer-events-none absolute inset-0 bg-gradient-to-br from-white/14 via-transparent to-black/10 opacity-75"
+                        />
+                      </span>
+
+                      {/* Classic Polaroid Chin Caption */}
+                      <span className="mt-2.5 block px-0.5 sm:mt-3">
+                        <span className="block truncate text-[12.5px] leading-snug font-bold tracking-[-0.015em] text-[#1d1d1f] sm:text-[13.5px]">
+                          {item.title}
+                        </span>
+                        <span className="mt-0.5 flex items-center justify-between gap-2">
+                          <span className="flex min-w-0 items-center gap-1.5 text-[11px] font-semibold text-[#6f5894] sm:text-[11.5px]">
+                            <span
+                              aria-hidden="true"
+                              className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#a288c7]"
+                            />
+                            <span className="truncate">by {item.artist}</span>
+                          </span>
+                          <span className="shrink-0 font-mono text-[9.5px] font-semibold text-[#8e8e93] tabular-nums sm:text-[10px]">
+                            #{String(displayNumber).padStart(2, '0')}
+                          </span>
+                        </span>
+                      </span>
+                    </span>
+                  </span>
+                </button>
+              )
+            })}
+          </div>
+        ))}
+      </div>
+    </div>
+  )
+})
 
 export const GallerySection = memo(function GallerySection({
   items,
@@ -48,19 +538,6 @@ export const GallerySection = memo(function GallerySection({
     () => (isUsingPlaceholders ? DEFAULT_GALLERY_PLACEHOLDERS : items),
     [isUsingPlaceholders, items]
   )
-
-  // Ensure the seamless marquee track always has enough cards per half to fill ultrawide monitors smoothly
-  const flowBaseItems = useMemo(() => {
-    if (displayItems.length === 0) return []
-    const out: GalleryItem[] = []
-    while (out.length < Math.max(6, displayItems.length)) {
-      for (const item of displayItems) {
-        out.push(item)
-        if (out.length >= Math.max(6, displayItems.length)) break
-      }
-    }
-    return out
-  }, [displayItems])
 
   const [selectedId, setSelectedId] = useState<string | null>(null)
 
@@ -206,7 +683,7 @@ export const GallerySection = memo(function GallerySection({
   }
 
   const canAdminManage = Boolean(isAdminLoggedIn && onCreateItem)
-  const marqueePaused = Boolean(selectedItem || editorOpen || prefersReduced)
+  const marqueePaused = Boolean(selectedItem || editorOpen || !inView)
   const isRealSavedItem = Boolean(editingItem && /^\d+$/.test(editingItem.id))
 
   return (
@@ -214,11 +691,11 @@ export const GallerySection = memo(function GallerySection({
       ref={sectionRef}
       id="gallery"
       data-offscreen={inView ? undefined : 'true'}
-      className="min-h-[calc(100svh-56px)] bg-[#a288c7] py-14 text-white sm:py-20"
+      className="min-h-[calc(100svh-56px)] overflow-x-clip bg-[#a288c7] py-14 text-white sm:py-20"
     >
-      {/* 1. Editorial Header (matches Songs & Covers purple theme) */}
+      {/* 1. Editorial Header (above the fold — enters crisply with page glide, no delayed double-fade) */}
       <div className="mx-auto w-[min(100%-32px,1440px)] sm:w-[min(100%-48px,1440px)] lg:w-[min(100%-80px,1440px)]">
-        <ScrollReveal className="mb-10 flex flex-col gap-5 border-b border-white/25 pb-8 md:flex-row md:items-end md:justify-between">
+        <div className="mb-7 flex flex-col gap-5 border-b border-white/25 pb-7 sm:mb-9 sm:pb-8 md:flex-row md:items-end md:justify-between">
           <div>
             <div className="flex flex-col items-start gap-1.5 sm:flex-row sm:flex-wrap sm:items-baseline sm:gap-x-4 sm:gap-y-1">
               <h1 className="font-impact text-[clamp(44px,7vw,92px)] leading-[0.9] tracking-[0.01em] text-white uppercase [text-shadow:0.06em_0.06em_0_#1d1d1f,0_10px_22px_rgba(29,29,31,0.28)]">
@@ -251,69 +728,19 @@ export const GallerySection = memo(function GallerySection({
               </button>
             )}
           </div>
-        </ScrollReveal>
+        </div>
       </div>
 
-      {/* 2. Slow Seamless Looping Polaroid Flow (clean, zero header clutter) */}
-      {flowBaseItems.length > 0 && (
-        <ScrollReveal delay={70} className="mb-12 w-full sm:mb-14">
-          <div
-            className="gallery-marquee relative w-full overflow-hidden py-4"
-            data-paused={marqueePaused ? 'true' : undefined}
-          >
-            {/* Soft #a288c7 edge fades blending seamlessly into the purple backdrop */}
-            <div
-              aria-hidden="true"
-              className="pointer-events-none absolute inset-y-0 left-0 z-10 w-8 bg-gradient-to-r from-[#a288c7] to-transparent sm:w-16 lg:w-24"
-            />
-            <div
-              aria-hidden="true"
-              className="pointer-events-none absolute inset-y-0 right-0 z-10 w-8 bg-gradient-to-l from-[#a288c7] to-transparent sm:w-16 lg:w-24"
-            />
-
-            <div className="gallery-polaroid-track flex w-max items-center">
-              {[0, 1].map(loopCopy => (
-                <div
-                  key={loopCopy}
-                  aria-hidden={loopCopy === 1 ? true : undefined}
-                  className="flex shrink-0 items-center gap-5 pr-5 sm:gap-6 sm:pr-6"
-                >
-                  {flowBaseItems.map((item, idx) => {
-                    const tilt = FLOW_TILTS[idx % FLOW_TILTS.length]
-                    return (
-                      <button
-                        key={`${loopCopy}-${item.id}-${idx}`}
-                        type="button"
-                        tabIndex={loopCopy === 1 ? -1 : 0}
-                        onClick={() => setSelectedId(item.id)}
-                        style={{ ['--polaroid-tilt' as string]: `${tilt}deg` }}
-                        className="gallery-flow-card group relative flex w-[228px] shrink-0 cursor-pointer flex-col overflow-hidden rounded-[18px] border-2 border-[#1d1d1f] bg-white p-2.5 pb-3.5 text-left not-italic shadow-[5px_5px_0px_#1d1d1f] focus-visible:ring-2 focus-visible:ring-white focus-visible:outline-none sm:w-[258px] lg:w-[276px]"
-                      >
-                        <div className="relative aspect-[4/3] w-full overflow-hidden rounded-[11px] bg-[#16151a]">
-                          <img
-                            src={item.imageUrl}
-                            alt={item.title}
-                            loading="lazy"
-                            decoding="async"
-                            className="h-full w-full object-cover object-top transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-[1.05]"
-                          />
-                        </div>
-                        <div className="mt-2.5 px-1">
-                          <p className="truncate text-[13.5px] leading-snug font-bold tracking-[-0.01em] text-[#1d1d1f]">
-                            {item.title}
-                          </p>
-                          <p className="mt-0.5 truncate text-[11.5px] font-semibold text-[#6f5894]">
-                            by {item.artist}
-                          </p>
-                        </div>
-                      </button>
-                    )
-                  })}
-                </div>
-              ))}
-            </div>
-          </div>
-        </ScrollReveal>
+      {/* 2. Hanging Polaroid Studio Wire Marquee (smooth 60/120Hz glide + touch swipe/drag) */}
+      {displayItems.length > 0 && (
+        <div className="mb-6 w-full sm:mb-8">
+          <PolaroidWireMarquee
+            items={displayItems}
+            paused={marqueePaused}
+            prefersReduced={Boolean(prefersReduced)}
+            onSelect={setSelectedId}
+          />
+        </div>
       )}
 
       {/* 3. Polaroid Collection — Alternating 2:1 / 1:2 Bento Layout on Tablet/PC, Uniform Stack on Mobile */}
