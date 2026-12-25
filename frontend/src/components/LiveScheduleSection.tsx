@@ -201,7 +201,7 @@ export const LiveScheduleSection = memo(function LiveScheduleSection({
                 Edit Heading Text
               </button>
             )}
-            <div className="flex flex-col items-start gap-1.5 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-2.5 sm:gap-y-1">
+            <div className="flex flex-col items-start gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-3 sm:gap-y-2.5">
               <div className="flex items-center gap-3">
                 <button
                   type="button"
@@ -244,12 +244,12 @@ export const LiveScheduleSection = memo(function LiveScheduleSection({
                   {siteCopy.scheduleTitle}
                 </h2>
               </div>
-              <span className="font-script inline-flex flex-wrap items-baseline gap-x-2 gap-y-1 text-[21px] leading-tight font-bold select-none sm:pl-1 sm:text-[clamp(22px,2.8vw,28px)]">
+              <span className="font-script inline-flex flex-wrap items-baseline gap-x-2.5 gap-y-2 text-[21px] leading-snug font-bold select-none sm:pl-1 sm:text-[clamp(22px,2.8vw,28px)]">
                 <span className="script-prism-text">On Air ·</span>
                 <HandwritingHighlightBadge text="Starlight Calendar" variant="obsidian" />
               </span>
             </div>
-            <p className="mt-2 text-[13px] leading-relaxed text-[#6e6e73] sm:text-[14px]">
+            <p className="mt-3.5 text-[13px] leading-relaxed text-[#6e6e73] sm:text-[14px]">
               {calendarEditing
                 ? 'Tap any date on the calendar, type what you will stream, and tap Add — saves automatically!'
                 : siteCopy.scheduleSubtitle}

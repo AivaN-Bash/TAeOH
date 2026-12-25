@@ -861,11 +861,11 @@ export const UpcomingEventsSection = memo(function UpcomingEventsSection({
         {/* Header Row */}
         <ScrollReveal className="mb-8 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
           <div>
-            <div className="flex flex-col items-start gap-1.5 sm:flex-row sm:flex-wrap sm:items-baseline sm:gap-x-3.5 sm:gap-y-1">
-              <h2 className="font-impact text-[clamp(34px,5.5vw,58px)] leading-[0.92] tracking-[0.015em] text-[#1d1d1f] uppercase [text-shadow:0.04em_0.04em_0_#a288c7]">
+            <div className="flex flex-col items-start gap-3 sm:flex-row sm:flex-wrap sm:items-baseline sm:gap-x-3.5 sm:gap-y-2.5">
+              <h2 className="font-impact text-[clamp(34px,5.5vw,58px)] leading-[0.95] tracking-[0.015em] text-[#1d1d1f] uppercase [text-shadow:0.04em_0.04em_0_#a288c7]">
                 {siteCopy.upcomingTitle}
               </h2>
-              <span className="font-script inline-flex flex-wrap items-baseline gap-x-2 gap-y-1 text-[21px] leading-tight font-bold select-none sm:text-[clamp(23px,2.9vw,30px)]">
+              <span className="font-script inline-flex flex-wrap items-baseline gap-x-2.5 gap-y-2 text-[21px] leading-snug font-bold select-none sm:text-[clamp(23px,2.9vw,30px)]">
                 {events.length > 0 ? (
                   <>
                     <span className="script-prism-text">Live Countdowns ·</span>
@@ -879,7 +879,7 @@ export const UpcomingEventsSection = memo(function UpcomingEventsSection({
                 )}
               </span>
             </div>
-            <p className="mt-2 text-[13.5px] leading-relaxed text-[#6e6e73] sm:text-[14.5px]">
+            <p className="mt-3.5 text-[13.5px] leading-relaxed text-[#6e6e73] sm:text-[14.5px]">
               {editing
                 ? 'Add new events or click Edit on any hanging card — saves directly to database!'
                 : siteCopy.upcomingSubtitle}

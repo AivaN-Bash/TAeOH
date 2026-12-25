@@ -226,11 +226,11 @@ export const SongsSection = memo(function SongsSection({
                 Edit Songs Heading
               </button>
             )}
-            <div className="flex flex-col items-start gap-1.5 sm:flex-row sm:flex-wrap sm:items-baseline sm:gap-x-4 sm:gap-y-1">
-              <h2 className="font-impact text-[clamp(44px,7vw,92px)] leading-[0.9] tracking-[0.01em] uppercase [text-shadow:0.06em_0.06em_0_#1d1d1f,0_10px_22px_rgba(29,29,31,0.28)]">
+            <div className="flex flex-col items-start gap-3 sm:flex-row sm:flex-wrap sm:items-baseline sm:gap-x-4 sm:gap-y-3">
+              <h2 className="font-impact text-[clamp(44px,7vw,92px)] leading-[0.95] tracking-[0.01em] uppercase [text-shadow:0.06em_0.06em_0_#1d1d1f,0_10px_22px_rgba(29,29,31,0.28)]">
                 {mode === 'home' ? siteCopy.homeSongsTitle : siteCopy.pageSongsTitle}
               </h2>
-              <span className="font-script inline-flex flex-wrap items-baseline gap-x-2 gap-y-1 text-[23px] leading-tight font-bold text-white select-none sm:text-[clamp(25px,3.2vw,33px)]">
+              <span className="font-script inline-flex flex-wrap items-baseline gap-x-2.5 gap-y-2 text-[23px] leading-snug font-bold text-white select-none sm:text-[clamp(25px,3.2vw,33px)]">
                 <span>Curated ·</span>
                 <HandwritingHighlightBadge
                   text={`${totalCount ?? songs.length} ${(totalCount ?? songs.length) === 1 ? 'Track' : 'Tracks'}`}

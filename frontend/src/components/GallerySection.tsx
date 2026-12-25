@@ -953,20 +953,20 @@ export const GallerySection = memo(function GallerySection({
     >
       {/* 1. Editorial Header (clean mobile rhythm + symmetrically balanced desktop split above the prism-framed Polaroid wall) */}
       <div className="mx-auto w-[min(100%-32px,1440px)] sm:w-[min(100%-48px,1440px)] lg:w-[min(100%-80px,1440px)]">
-        <div className="mb-6 flex flex-col gap-3.5 sm:mb-9 sm:gap-5 md:flex-row md:items-end md:justify-between lg:mb-10">
+        <div className="mb-8 flex flex-col gap-5 sm:mb-10 sm:gap-6 md:flex-row md:items-end md:justify-between lg:mb-11">
           <div className="min-w-0">
-            <div className="flex flex-col items-start gap-1.5 sm:flex-row sm:flex-wrap sm:items-baseline sm:gap-x-4 sm:gap-y-1">
-              <h1 className="font-impact text-[clamp(40px,10.5vw,92px)] leading-[0.9] tracking-[0.01em] text-white uppercase [text-shadow:0.06em_0.06em_0_#1d1d1f,0_10px_22px_rgba(29,29,31,0.28)] sm:text-[clamp(48px,7vw,92px)]">
+            <div className="flex flex-col items-start gap-3 sm:flex-row sm:flex-wrap sm:items-baseline sm:gap-x-4 sm:gap-y-3">
+              <h1 className="font-impact text-[clamp(40px,10.5vw,92px)] leading-[0.95] tracking-[0.01em] text-white uppercase [text-shadow:0.06em_0.06em_0_#1d1d1f,0_10px_22px_rgba(29,29,31,0.28)] sm:text-[clamp(48px,7vw,92px)]">
                 {siteCopy.galleryPageTitle}
               </h1>
-              <span className="font-script inline-flex flex-wrap items-baseline gap-x-2 gap-y-1 text-[23px] leading-tight font-bold text-white select-none sm:text-[clamp(25px,3.2vw,33px)]">
+              <span className="font-script inline-flex flex-wrap items-baseline gap-x-2.5 gap-y-2 text-[23px] leading-snug font-bold text-white select-none sm:text-[clamp(25px,3.2vw,33px)]">
                 <span>Starlight</span>
                 <HandwritingHighlightBadge text="Polaroids" variant="paper" />
               </span>
             </div>
           </div>
 
-          <div className="flex flex-col items-stretch gap-3.5 md:items-end md:gap-3">
+          <div className="flex flex-col items-stretch gap-4 md:items-end md:gap-3.5">
             <p className="max-w-md text-[13.5px] leading-relaxed text-white/90 sm:text-sm md:text-right">
               {siteCopy.galleryPageSubtitle}
             </p>

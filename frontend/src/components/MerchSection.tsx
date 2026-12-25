@@ -521,11 +521,11 @@ export const MerchSection = memo(function MerchSection({
                 Edit Merch Text
               </button>
             )}
-            <div className="flex flex-col items-start gap-1.5 sm:flex-row sm:flex-wrap sm:items-baseline sm:gap-x-4 sm:gap-y-1">
-              <h2 className="font-impact text-[clamp(44px,7vw,88px)] leading-[0.9] tracking-[0.01em] text-[#1d1d1f] uppercase [text-shadow:0.045em_0.045em_0_#a288c7]">
+            <div className="flex flex-col items-start gap-3 sm:flex-row sm:flex-wrap sm:items-baseline sm:gap-x-4 sm:gap-y-3">
+              <h2 className="font-impact text-[clamp(44px,7vw,88px)] leading-[0.95] tracking-[0.01em] text-[#1d1d1f] uppercase [text-shadow:0.045em_0.045em_0_#a288c7]">
                 {mode === 'home' ? siteCopy.homeMerchTitle : siteCopy.pageMerchTitle}
               </h2>
-              <span className="font-script inline-flex flex-wrap items-baseline gap-x-2 gap-y-1 text-[22px] leading-tight font-bold select-none sm:text-[clamp(24px,3.2vw,32px)]">
+              <span className="font-script inline-flex flex-wrap items-baseline gap-x-2.5 gap-y-2 text-[22px] leading-snug font-bold select-none sm:text-[clamp(24px,3.2vw,32px)]">
                 <span className="script-prism-text">Official Drops ·</span>
                 <HandwritingHighlightBadge
                   text={`${totalCount ?? items.length} ${(totalCount ?? items.length) === 1 ? 'Item' : 'Items'}`}
