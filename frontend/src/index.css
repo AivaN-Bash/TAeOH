@@ -627,22 +627,43 @@ summary {
   animation: apple-content-swap 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
-/* High-contrast flowing Starlight Prism ribbon framing the sunlit Polaroid gallery wall */
+/* High-contrast Twilight Starlight Prism ribbon (deep plum, velvet violet, dusk periwinkle, pure starlight pearl — zero RGB gamer rainbow) */
 .gallery-prism-ribbon {
   background: linear-gradient(
     90deg,
-    #3d246b 0%,
-    #6c7bf5 12%,
-    #fbf7ff 21%,
-    #f076c2 31%,
-    #ffd79a 40%,
-    #3d246b 50%,
-    #6c7bf5 62%,
-    #fbf7ff 71%,
-    #f076c2 81%,
-    #ffd79a 90%,
-    #3d246b 100%
+    #2b1e47 0%,
+    #5a428a 11%,
+    #8d98de 20%,
+    #ffffff 26%,
+    #e2b8e8 34%,
+    #5a428a 43%,
+    #2b1e47 50%,
+    #5a428a 61%,
+    #8d98de 70%,
+    #ffffff 76%,
+    #e2b8e8 84%,
+    #5a428a 93%,
+    #2b1e47 100%
   );
+}
+
+/* Eye-dropping editorial two-tone Polaroid Collection display accent (Champagne Starlight gold-pearl + royal-plum depth) */
+.gallery-collection-accent {
+  background-image: linear-gradient(
+    115deg,
+    #fff7de 0%,
+    #ffe39c 26%,
+    #fff2f8 52%,
+    #ffe39c 76%,
+    #fff7de 100%
+  );
+  background-size: 220% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+  filter: drop-shadow(2px 3px 0px #2a1d42) drop-shadow(0 6px 14px rgba(26, 16, 48, 0.24));
+  animation: script-prism-shift 9s ease-in-out infinite;
 }
 
 /* Hanging Polaroid Sunlit Lavender-Pearl Gallery Wall (cohesive with Hero/Upcoming Events + top/bottom prism frame) */
@@ -835,6 +856,7 @@ summary {
   .animate-wave-fast,
   .animate-prism,
   .animate-prism-reverse,
+  .gallery-collection-accent,
   .apple-content-swap {
     animation: none;
   }
@@ -852,6 +874,7 @@ summary {
 /* Pause infinite GPU/paint animations in off-screen sections or when the browser tab is hidden */
 html.is-tab-hidden .animate-prism,
 html.is-tab-hidden .animate-prism-reverse,
+html.is-tab-hidden .gallery-collection-accent,
 html.is-tab-hidden .script-prism-text,
 html.is-tab-hidden .prism-meta-text,
 html.is-tab-hidden .animate-wave-slow,
@@ -883,6 +906,7 @@ html.is-tab-hidden .ea-cheki-mote,
 html.is-tab-hidden .ea-cheki-focus,
 [data-offscreen="true"] .animate-prism,
 [data-offscreen="true"] .animate-prism-reverse,
+[data-offscreen="true"] .gallery-collection-accent,
 [data-offscreen="true"] .script-prism-text,
 [data-offscreen="true"] .prism-meta-text,
 [data-offscreen="true"] .animate-wave-slow,

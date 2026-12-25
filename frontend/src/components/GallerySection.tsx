@@ -350,36 +350,36 @@ const PolaroidWireMarquee = memo(function PolaroidWireMarquee({
         isDraggingUi ? 'cursor-grabbing' : 'cursor-grab'
       )}
     >
-      {/* Top high-contrast TAeOH Starlight Prism light frame + hovering ambient glow (zero-blur GPU-composited) */}
+      {/* Top Twilight Starlight Prism light frame + hovering ambient glow (zero-blur GPU-composited) */}
       <div
         aria-hidden="true"
         className="pointer-events-none absolute inset-x-0 top-0 z-30 w-full overflow-hidden"
       >
-        <div className="h-[1px] w-full bg-[#1d1d1f]/55" />
+        <div className="h-[1px] w-full bg-[#2b1e47]/65" />
         <div className="animate-prism gallery-prism-ribbon h-[4px] w-[200%] sm:h-[4.5px]" />
         <div
-          className="pointer-events-none absolute top-[5px] left-1/2 h-11 w-full max-w-[1040px] -translate-x-1/2 opacity-80"
+          className="pointer-events-none absolute top-[5px] left-1/2 h-11 w-full max-w-[1040px] -translate-x-1/2 opacity-85"
           style={{
             background:
-              'radial-gradient(ellipse 56% 100% at 50% 0%, rgba(108, 123, 245, 0.28) 0%, rgba(240, 118, 194, 0.2) 38%, rgba(162, 136, 199, 0.1) 66%, transparent 88%)',
+              'radial-gradient(ellipse 56% 100% at 50% 0%, rgba(90, 66, 138, 0.26) 0%, rgba(141, 152, 222, 0.18) 42%, rgba(226, 184, 232, 0.1) 68%, transparent 88%)',
           }}
         />
       </div>
 
-      {/* Bottom high-contrast TAeOH Starlight Prism light frame (reverse glide) + upward hovering glow */}
+      {/* Bottom Twilight Starlight Prism light frame (reverse glide) + upward hovering glow */}
       <div
         aria-hidden="true"
         className="pointer-events-none absolute inset-x-0 bottom-0 z-30 w-full overflow-hidden"
       >
         <div
-          className="pointer-events-none absolute bottom-[5px] left-1/2 h-11 w-full max-w-[1040px] -translate-x-1/2 opacity-75"
+          className="pointer-events-none absolute bottom-[5px] left-1/2 h-11 w-full max-w-[1040px] -translate-x-1/2 opacity-80"
           style={{
             background:
-              'radial-gradient(ellipse 56% 100% at 50% 100%, rgba(240, 118, 194, 0.26) 0%, rgba(108, 123, 245, 0.2) 40%, rgba(162, 136, 199, 0.1) 66%, transparent 88%)',
+              'radial-gradient(ellipse 56% 100% at 50% 100%, rgba(90, 66, 138, 0.24) 0%, rgba(226, 184, 232, 0.18) 42%, rgba(141, 152, 222, 0.1) 68%, transparent 88%)',
           }}
         />
         <div className="animate-prism-reverse gallery-prism-ribbon h-[4px] w-[200%] sm:h-[4.5px]" />
-        <div className="h-[1px] w-full bg-[#1d1d1f]/55" />
+        <div className="h-[1px] w-full bg-[#2b1e47]/65" />
       </div>
 
       {/* Taut full-width matte-charcoal studio gallery wire */}
@@ -782,16 +782,20 @@ export const GallerySection = memo(function GallerySection({
       {/* 3. Polaroid Collection — Centered Editorial Playfair Heading + Alternating 2:1 / 1:2 Bento Grid */}
       <div className="mx-auto w-[min(100%-32px,1440px)] sm:w-[min(100%-48px,1440px)] lg:w-[min(100%-80px,1440px)]">
         <div className="mb-7 flex flex-col items-center text-center not-italic sm:mb-9 lg:mb-10">
-          <h2 className="font-serif-display flex flex-wrap items-baseline justify-center gap-x-[0.26em] text-[clamp(34px,5.2vw,54px)] leading-[1.04] font-extrabold tracking-[-0.025em]">
-            <span className="text-[#181520] not-italic">Polaroid</span>
-            <span className="pr-[0.06em] text-[1.03em] text-white italic [text-shadow:0_3px_16px_rgba(24,16,44,0.24)]">
+          <h2 className="font-serif-display flex flex-wrap items-baseline justify-center gap-x-[0.26em] text-[clamp(34px,5.2vw,56px)] leading-[1.04] font-extrabold tracking-[-0.025em]">
+            <span className="text-white not-italic [text-shadow:2px_3px_0_#2a1d42,0_8px_18px_rgba(26,16,48,0.24)]">
+              Polaroid
+            </span>
+            <span className="gallery-collection-accent inline-block py-[0.04em] pr-[0.14em] pl-[0.02em] text-[1.04em] italic">
               Collection.
             </span>
           </h2>
-          <div className="mt-2.5 flex items-center justify-center gap-2.5 text-[12px] font-medium tracking-[0.03em] text-white/90 sm:gap-3 sm:text-[13px]">
-            <span aria-hidden="true" className="h-[1px] w-5 shrink-0 bg-white/45 sm:w-9" />
-            <span>Tap any Polaroid to inspect</span>
-            <span aria-hidden="true" className="h-[1px] w-5 shrink-0 bg-white/45 sm:w-9" />
+          <div className="mt-3 flex items-center justify-center gap-2.5 text-[12px] font-semibold tracking-[0.04em] text-[#fff6e5]/95 sm:gap-3 sm:text-[13px]">
+            <span aria-hidden="true" className="h-[1px] w-6 shrink-0 bg-gradient-to-r from-transparent to-[#ffe8a8]/80 sm:w-10" />
+            <span aria-hidden="true" className="text-[10px] text-[#ffe5a0]">✦</span>
+            <span className="[text-shadow:0_1px_6px_rgba(26,16,48,0.28)]">Tap any Polaroid to inspect</span>
+            <span aria-hidden="true" className="text-[10px] text-[#ffe5a0]">✦</span>
+            <span aria-hidden="true" className="h-[1px] w-6 shrink-0 bg-gradient-to-l from-transparent to-[#ffe8a8]/80 sm:w-10" />
           </div>
         </div>
 
