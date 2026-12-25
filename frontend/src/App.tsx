@@ -994,7 +994,7 @@ export function App() {
               }
             >
               <Suspense
-                fallback={<section id="gallery" className="min-h-[calc(100svh-56px)] bg-[#f5f5f7]" />}
+                fallback={<section id="gallery" className="min-h-[calc(100svh-56px)] bg-[#a288c7]" />}
               >
                 <GallerySection
                   items={galleryItems}

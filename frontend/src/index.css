@@ -649,7 +649,7 @@ summary {
 @media (hover: hover) {
   .gallery-flow-card:hover {
     transform: rotate(0deg) translate3d(0, -6px, 0) scale(1.025);
-    box-shadow: 6px 6px 0px #a288c7, 0 22px 36px -14px rgba(29, 29, 31, 0.28);
+    box-shadow: 8px 8px 0px #1d1d1f, 0 20px 34px -14px rgba(22, 21, 26, 0.36);
     z-index: 5;
   }
 }

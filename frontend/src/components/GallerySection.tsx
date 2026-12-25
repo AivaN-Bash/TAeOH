@@ -4,9 +4,7 @@ import {
   ArrowUpRightIcon,
   ChevronLeftIcon,
   ChevronRightIcon,
-  PauseIcon,
   PencilIcon,
-  PlayIcon,
   PlusIcon,
   SparklesIcon,
   Trash2Icon,
@@ -65,7 +63,6 @@ export const GallerySection = memo(function GallerySection({
   }, [displayItems])
 
   const [selectedId, setSelectedId] = useState<string | null>(null)
-  const [flowPausedByUser, setFlowPausedByUser] = useState(false)
 
   // Admin editor sheet state
   const [editorOpen, setEditorOpen] = useState(false)
@@ -209,7 +206,7 @@ export const GallerySection = memo(function GallerySection({
   }
 
   const canAdminManage = Boolean(isAdminLoggedIn && onCreateItem)
-  const marqueePaused = Boolean(flowPausedByUser || selectedItem || editorOpen || prefersReduced)
+  const marqueePaused = Boolean(selectedItem || editorOpen || prefersReduced)
   const isRealSavedItem = Boolean(editingItem && /^\d+$/.test(editingItem.id))
 
   return (
@@ -217,22 +214,22 @@ export const GallerySection = memo(function GallerySection({
       ref={sectionRef}
       id="gallery"
       data-offscreen={inView ? undefined : 'true'}
-      className="min-h-[calc(100svh-56px)] bg-[#f5f5f7] py-14 text-[#1d1d1f] sm:py-20"
+      className="min-h-[calc(100svh-56px)] bg-[#a288c7] py-14 text-white sm:py-20"
     >
-      {/* 1. Editorial Header */}
+      {/* 1. Editorial Header (matches Songs & Covers purple theme) */}
       <div className="mx-auto w-[min(100%-32px,1440px)] sm:w-[min(100%-48px,1440px)] lg:w-[min(100%-80px,1440px)]">
-        <ScrollReveal className="mb-10 flex flex-col gap-5 border-b border-[#1d1d1f]/12 pb-8 md:flex-row md:items-end md:justify-between">
+        <ScrollReveal className="mb-10 flex flex-col gap-5 border-b border-white/25 pb-8 md:flex-row md:items-end md:justify-between">
           <div>
             <div className="flex flex-col items-start gap-1.5 sm:flex-row sm:flex-wrap sm:items-baseline sm:gap-x-4 sm:gap-y-1">
-              <h1 className="font-impact text-[clamp(44px,7vw,88px)] leading-[0.9] tracking-[0.01em] text-[#1d1d1f] uppercase [text-shadow:0.045em_0.045em_0_#a288c7]">
+              <h1 className="font-impact text-[clamp(44px,7vw,92px)] leading-[0.9] tracking-[0.01em] text-white uppercase [text-shadow:0.06em_0.06em_0_#1d1d1f,0_10px_22px_rgba(29,29,31,0.28)]">
                 {siteCopy.galleryPageTitle}
               </h1>
-              <span className="font-script script-prism-text inline-block rotate-0 pr-1 text-[22px] leading-tight font-bold select-none sm:-rotate-3 sm:text-[clamp(24px,3.6vw,34px)]">
+              <span className="font-script inline-block rotate-0 pr-1 text-[23px] leading-tight font-bold text-white select-none sm:-rotate-3 sm:text-[clamp(25px,3.6vw,35px)]">
                 Starlight Polaroids · {displayItems.length} {displayItems.length === 1 ? 'Piece' : 'Pieces'}
               </span>
             </div>
             {isUsingPlaceholders && canAdminManage && (
-              <p className="mt-3 inline-flex items-center gap-1.5 rounded-full border border-[#a288c7]/50 bg-[#f2eef8] px-3 py-1 text-[11.5px] font-semibold text-[#6f5894] not-italic">
+              <p className="mt-3 inline-flex items-center gap-1.5 rounded-full border border-white/30 bg-white/15 px-3.5 py-1 text-[11.5px] font-semibold text-white not-italic">
                 <SparklesIcon className="h-3.5 w-3.5 shrink-0" />
                 <span>Showing placeholder Polaroids — tap Add Fan Art to publish your real gallery</span>
               </p>
@@ -240,16 +237,16 @@ export const GallerySection = memo(function GallerySection({
           </div>
 
           <div className="flex flex-col items-start gap-3 md:items-end">
-            <p className="max-w-md text-sm leading-relaxed text-[#6e6e73] md:text-right">
+            <p className="max-w-md text-sm leading-relaxed text-white/90 md:text-right">
               {siteCopy.galleryPageSubtitle}
             </p>
             {canAdminManage && (
               <button
                 type="button"
                 onClick={openAddSheet}
-                className="inline-flex h-11 cursor-pointer items-center gap-2 rounded-full border-2 border-[#1d1d1f] bg-[#1d1d1f] px-5 text-xs font-bold tracking-[0.1em] text-white uppercase not-italic shadow-[3.5px_3.5px_0px_#a288c7] transition hover:-translate-y-0.5 hover:bg-[#a288c7] hover:shadow-[4.5px_4.5px_0px_#1d1d1f] active:translate-y-0 active:scale-[0.98]"
+                className="inline-flex h-11 cursor-pointer items-center gap-2 rounded-full bg-white px-5 text-xs font-bold tracking-[0.1em] text-[#1d1d1f] uppercase not-italic shadow-[3.5px_3.5px_0px_#1d1d1f] transition hover:-translate-y-0.5 hover:bg-[#1d1d1f] hover:text-white active:translate-y-0 active:scale-[0.98]"
               >
-                <PlusIcon className="h-4 w-4" />
+                <PlusIcon className="h-4 w-4 text-[#a288c7]" />
                 <span>Add Fan Art</span>
               </button>
             )}
@@ -257,54 +254,21 @@ export const GallerySection = memo(function GallerySection({
         </ScrollReveal>
       </div>
 
-      {/* 2. Slow Seamless Looping Polaroid Stream ("Photo Flow By") */}
+      {/* 2. Slow Seamless Looping Polaroid Flow (clean, zero header clutter) */}
       {flowBaseItems.length > 0 && (
-        <ScrollReveal delay={70} className="mb-14 w-full">
-          <div className="mx-auto mb-4 flex w-[min(100%-32px,1440px)] items-center justify-between gap-3 sm:w-[min(100%-48px,1440px)] lg:w-[min(100%-80px,1440px)]">
-            <div className="flex items-center gap-2 not-italic">
-              <span aria-hidden="true" className="h-3.5 w-1 -skew-x-12 rounded-[1px] bg-[#a288c7]" />
-              <span className="text-[11px] font-extrabold tracking-[0.16em] text-[#1d1d1f] uppercase">
-                Polaroid Reel
-              </span>
-              <span className="hidden text-[11.5px] font-medium text-[#6e6e73] sm:inline">
-                · Tap any snapshot to inspect
-              </span>
-            </div>
-
-            {!prefersReduced && (
-              <button
-                type="button"
-                onClick={() => setFlowPausedByUser(p => !p)}
-                aria-label={flowPausedByUser ? 'Resume Polaroid flow' : 'Pause Polaroid flow'}
-                className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full border border-[#1d1d1f]/15 bg-white px-3 text-[11px] font-semibold text-[#1d1d1f] not-italic shadow-xs transition hover:border-[#a288c7] hover:text-[#6f5894] active:scale-95"
-              >
-                {flowPausedByUser ? (
-                  <>
-                    <PlayIcon className="h-3 w-3 fill-current" />
-                    <span>Play</span>
-                  </>
-                ) : (
-                  <>
-                    <PauseIcon className="h-3 w-3 fill-current" />
-                    <span>Pause</span>
-                  </>
-                )}
-              </button>
-            )}
-          </div>
-
+        <ScrollReveal delay={70} className="mb-12 w-full sm:mb-14">
           <div
             className="gallery-marquee relative w-full overflow-hidden py-4"
             data-paused={marqueePaused ? 'true' : undefined}
           >
-            {/* Soft #f5f5f7 edge fades */}
+            {/* Soft #a288c7 edge fades blending seamlessly into the purple backdrop */}
             <div
               aria-hidden="true"
-              className="pointer-events-none absolute inset-y-0 left-0 z-10 w-8 bg-gradient-to-r from-[#f5f5f7] to-transparent sm:w-16 lg:w-24"
+              className="pointer-events-none absolute inset-y-0 left-0 z-10 w-8 bg-gradient-to-r from-[#a288c7] to-transparent sm:w-16 lg:w-24"
             />
             <div
               aria-hidden="true"
-              className="pointer-events-none absolute inset-y-0 right-0 z-10 w-8 bg-gradient-to-l from-[#f5f5f7] to-transparent sm:w-16 lg:w-24"
+              className="pointer-events-none absolute inset-y-0 right-0 z-10 w-8 bg-gradient-to-l from-[#a288c7] to-transparent sm:w-16 lg:w-24"
             />
 
             <div className="gallery-polaroid-track flex w-max items-center">
@@ -323,7 +287,7 @@ export const GallerySection = memo(function GallerySection({
                         tabIndex={loopCopy === 1 ? -1 : 0}
                         onClick={() => setSelectedId(item.id)}
                         style={{ ['--polaroid-tilt' as string]: `${tilt}deg` }}
-                        className="gallery-flow-card group relative flex w-[228px] shrink-0 cursor-pointer flex-col overflow-hidden rounded-[18px] border-[1.5px] border-[#1d1d1f] bg-white p-2.5 pb-3.5 text-left not-italic shadow-[4px_4px_0px_#c4b1e1,0_14px_26px_-14px_rgba(29,29,31,0.22)] focus-visible:ring-2 focus-visible:ring-[#a288c7] focus-visible:outline-none sm:w-[258px] lg:w-[276px]"
+                        className="gallery-flow-card group relative flex w-[228px] shrink-0 cursor-pointer flex-col overflow-hidden rounded-[18px] border-2 border-[#1d1d1f] bg-white p-2.5 pb-3.5 text-left not-italic shadow-[5px_5px_0px_#1d1d1f] focus-visible:ring-2 focus-visible:ring-white focus-visible:outline-none sm:w-[258px] lg:w-[276px]"
                       >
                         <div className="relative aspect-[4/3] w-full overflow-hidden rounded-[11px] bg-[#16151a]">
                           <img
@@ -352,99 +316,110 @@ export const GallerySection = memo(function GallerySection({
         </ScrollReveal>
       )}
 
-      {/* 3. Symmetrical Polaroid Grid (Adapted from LayoutGrid for all platforms) */}
+      {/* 3. Polaroid Collection — Alternating 2:1 / 1:2 Bento Layout on Tablet/PC, Uniform Stack on Mobile */}
       <div className="mx-auto w-[min(100%-32px,1440px)] sm:w-[min(100%-48px,1440px)] lg:w-[min(100%-80px,1440px)]">
         <ScrollReveal className="mb-6 flex items-center justify-between gap-3 not-italic">
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2.5">
             <span aria-hidden="true" className="h-3.5 w-1 -skew-x-12 rounded-[1px] bg-[#1d1d1f]" />
-            <h2 className="text-[11.5px] font-extrabold tracking-[0.16em] text-[#1d1d1f] uppercase">
+            <h2 className="text-[12px] font-extrabold tracking-[0.16em] text-white uppercase">
               Polaroid Collection
             </h2>
-            <span className="inline-flex h-[19px] min-w-[22px] items-center justify-center rounded-md bg-[#16151a] px-1.5 text-[10px] leading-none font-bold text-white tabular-nums shadow-[2px_2px_0px_#a288c7]">
-              {displayItems.length}
+            <span className="inline-flex -skew-x-6 items-center justify-center rounded-md bg-[#1d1d1f] px-2.5 py-1 text-[11px] leading-none font-bold text-white tabular-nums shadow-[3px_3px_0px_rgba(255,255,255,0.8)]">
+              {displayItems.length} {displayItems.length === 1 ? 'PIECE' : 'PIECES'}
             </span>
           </div>
-          <span className="text-[11.5px] font-medium text-[#6e6e73]">
+          <span className="text-[11.5px] font-medium text-white/80">
             {isUsingPlaceholders ? 'Placeholder set' : 'Community showcase'}
           </span>
         </ScrollReveal>
 
-        <div className="grid grid-cols-1 items-stretch gap-6 sm:grid-cols-2 lg:grid-cols-3">
-          {displayItems.map((item, idx) => (
-            <ScrollReveal
-              key={item.id}
-              delay={Math.min((idx % 3) * 60, 180)}
-              scale
-              className="flex flex-col"
-            >
-              <article
-                role="button"
-                tabIndex={0}
-                onClick={() => setSelectedId(item.id)}
-                onKeyDown={e => {
-                  if (e.key === 'Enter' || e.key === ' ') {
-                    e.preventDefault()
-                    setSelectedId(item.id)
-                  }
-                }}
-                className="group relative flex flex-1 cursor-pointer flex-col overflow-hidden rounded-[22px] border-2 border-[#1d1d1f] bg-white p-3 pb-4 text-left not-italic shadow-[5px_5px_0px_#1d1d1f] transition-[transform,box-shadow] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-1.5 hover:shadow-[9px_9px_0px_#a288c7] focus-visible:ring-2 focus-visible:ring-[#a288c7] focus-visible:outline-none active:scale-[0.99]"
+        <div className="grid grid-cols-1 gap-5 md:grid-cols-3 md:gap-6">
+          {displayItems.map((item, idx) => {
+            const total = displayItems.length
+            const isOddLast = idx === total - 1 && total % 2 === 1
+            const isWideSlot = !isOddLast && (idx % 4 === 0 || idx % 4 === 3)
+            const spanClass = isOddLast
+              ? 'md:col-span-3'
+              : isWideSlot
+                ? 'md:col-span-2'
+                : 'md:col-span-1'
+
+            return (
+              <ScrollReveal
+                key={item.id}
+                delay={Math.min((idx % 2) * 70, 140)}
+                scale
+                className={cn('flex flex-col', spanClass)}
               >
-                {/* Symmetrical 4:3 Polaroid Photo Window */}
-                <div className="relative aspect-[4/3] w-full shrink-0 overflow-hidden rounded-[14px] border border-[#1d1d1f]/10 bg-[#16151a]">
-                  <img
-                    src={item.imageUrl}
-                    alt={`${item.title} by ${item.artist}`}
-                    loading="lazy"
-                    decoding="async"
-                    className="h-full w-full object-cover object-top transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-[1.05]"
-                  />
-                  {/* Subtle LayoutGrid-style reveal hint on hover */}
-                  <div className="pointer-events-none absolute inset-0 flex items-end justify-between bg-gradient-to-t from-[#12101a]/75 via-[#12101a]/15 to-transparent p-3 opacity-0 transition-opacity duration-250 group-hover:opacity-100">
-                    <span className="inline-flex items-center gap-1.5 rounded-full bg-white/95 px-3 py-1 text-[11px] font-bold tracking-[0.06em] text-[#1d1d1f] uppercase shadow-sm">
-                      <SparklesIcon className="h-3 w-3 text-[#a288c7]" />
-                      <span>Inspect Polaroid</span>
-                    </span>
+                <article
+                  role="button"
+                  tabIndex={0}
+                  onClick={() => setSelectedId(item.id)}
+                  onKeyDown={e => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault()
+                      setSelectedId(item.id)
+                    }
+                  }}
+                  className="group relative flex h-full w-full cursor-pointer flex-col overflow-hidden rounded-[22px] border-2 border-[#1d1d1f] bg-white p-3 pb-4 text-left not-italic shadow-[6px_6px_0px_#1d1d1f] transition-[transform,box-shadow] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-1.5 hover:shadow-[10px_10px_0px_#1d1d1f] focus-visible:ring-2 focus-visible:ring-white focus-visible:outline-none active:scale-[0.99] md:h-[360px] lg:h-[405px]"
+                >
+                  {/* Polaroid Photo Window: Uniform 4:3 on mobile, equal row height (wide 2-col / square 1-col) on md+ */}
+                  <div className="relative aspect-[4/3] w-full shrink-0 overflow-hidden rounded-[14px] border border-[#1d1d1f]/10 bg-[#16151a] md:aspect-auto md:min-h-0 md:flex-1 md:shrink">
+                    <img
+                      src={item.imageUrl}
+                      alt={`${item.title} by ${item.artist}`}
+                      loading="lazy"
+                      decoding="async"
+                      className="absolute inset-0 h-full w-full object-cover object-top transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-[1.045]"
+                    />
+                    {/* Subtle LayoutGrid-style reveal hint on hover */}
+                    <div className="pointer-events-none absolute inset-0 flex items-end justify-between bg-gradient-to-t from-[#12101a]/75 via-[#12101a]/15 to-transparent p-3.5 opacity-0 transition-opacity duration-250 group-hover:opacity-100">
+                      <span className="inline-flex items-center gap-1.5 rounded-full bg-white/95 px-3 py-1 text-[11px] font-bold tracking-[0.06em] text-[#1d1d1f] uppercase shadow-sm">
+                        <SparklesIcon className="h-3 w-3 text-[#a288c7]" />
+                        <span>Inspect Polaroid</span>
+                      </span>
+                    </div>
+
+                    {/* Admin 1-Tap Edit Pill */}
+                    {canAdminManage && (
+                      <button
+                        type="button"
+                        onClick={e => {
+                          e.stopPropagation()
+                          openEditSheet(item)
+                        }}
+                        className="absolute top-2.5 right-2.5 z-10 inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full border border-[#1d1d1f]/15 bg-white/95 px-3 text-[11px] font-bold tracking-[0.05em] text-[#6f5894] uppercase shadow-md transition hover:bg-[#1d1d1f] hover:text-white active:scale-95"
+                      >
+                        <PencilIcon className="h-3 w-3" />
+                        <span>Edit</span>
+                      </button>
+                    )}
                   </div>
 
-                  {/* Admin 1-Tap Edit Pill */}
-                  {canAdminManage && (
-                    <button
-                      type="button"
-                      onClick={e => {
-                        e.stopPropagation()
-                        openEditSheet(item)
-                      }}
-                      className="absolute top-2.5 right-2.5 z-10 inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full border border-[#1d1d1f]/15 bg-white/95 px-3 text-[11px] font-bold tracking-[0.05em] text-[#6f5894] uppercase shadow-md transition hover:bg-[#1d1d1f] hover:text-white active:scale-95"
-                    >
-                      <PencilIcon className="h-3 w-3" />
-                      <span>Edit</span>
-                    </button>
-                  )}
-                </div>
+                  {/* Polaroid Chin: Uniform fixed height across wide & compact tiles so row baselines stay pixel-aligned */}
+                  <div className="mt-3.5 flex shrink-0 flex-col px-1">
+                    <div className="flex items-start justify-between gap-2">
+                      <h3 className="min-w-0 flex-1 truncate text-[16px] leading-snug font-bold tracking-[-0.015em] text-[#1d1d1f]">
+                        {item.title}
+                      </h3>
+                      <span className="mt-0.5 shrink-0 font-mono text-[10.5px] font-semibold text-[#8e8e93] tabular-nums">
+                        #{String(idx + 1).padStart(2, '0')}
+                      </span>
+                    </div>
 
-                {/* Symmetrical Polaroid Chin: Title + Illustrator Credit + Uniform 2-Line Excerpt */}
-                <div className="mt-3.5 flex flex-1 flex-col px-1">
-                  <div className="flex items-start justify-between gap-2">
-                    <h3 className="min-w-0 flex-1 truncate text-[16px] leading-snug font-bold tracking-[-0.015em] text-[#1d1d1f]">
-                      {item.title}
-                    </h3>
-                    <span className="mt-0.5 shrink-0 font-mono text-[10.5px] font-semibold text-[#8e8e93] tabular-nums">
-                      #{String(idx + 1).padStart(2, '0')}
-                    </span>
+                    <p className="mt-1 inline-flex items-center gap-1.5 text-[12px] font-bold text-[#6f5894]">
+                      <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#a288c7]" aria-hidden="true" />
+                      <span className="truncate">Art by {item.artist}</span>
+                    </p>
+
+                    <p className="mt-1.5 line-clamp-2 min-h-[2.6em] text-[13px] leading-relaxed text-[#5c5c64] md:line-clamp-1 md:min-h-[1.5em]">
+                      {item.description || 'Fan art shared in the TAeOH Starlight Polaroid collection.'}
+                    </p>
                   </div>
-
-                  <p className="mt-1 inline-flex items-center gap-1.5 text-[12px] font-bold text-[#6f5894]">
-                    <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#a288c7]" aria-hidden="true" />
-                    <span className="truncate">Art by {item.artist}</span>
-                  </p>
-
-                  <p className="mt-2 line-clamp-2 min-h-[2.7em] text-[13px] leading-relaxed text-[#5c5c64]">
-                    {item.description || 'Fan art shared in the TAeOH Starlight Polaroid collection.'}
-                  </p>
-                </div>
-              </article>
-            </ScrollReveal>
-          ))}
+                </article>
+              </ScrollReveal>
+            )
+          })}
         </div>
       </div>
 
