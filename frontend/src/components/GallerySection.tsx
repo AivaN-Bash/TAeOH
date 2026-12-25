@@ -12,7 +12,7 @@ import {
   Trash2Icon,
   XIcon,
 } from 'lucide-react'
-import { GalleryArtworkStudio, getGalleryImageStyle } from '@/components/GalleryArtworkStudio'
+import { GalleryArtworkStudio, getGalleryFraming, getGalleryImageStyle } from '@/components/GalleryArtworkStudio'
 import { HandwritingHighlightBadge } from '@/components/HandwritingHighlightBadge'
 import { ScrollReveal } from '@/components/ScrollReveal'
 import {
@@ -27,8 +27,8 @@ import {
   QUILL_STROKES,
 } from '@/data/collectionHeadingPaths'
 import { DEFAULT_GALLERY_PLACEHOLDERS, DEFAULT_SITE_COPY, type SiteCopy } from '@/data/siteCopy'
-import type { GalleryItem, GalleryItemPayload } from '@/types'
-import { computeGalleryBentoLayout } from '@/lib/galleryLayout'
+import type { GalleryCardSize, GalleryItem, GalleryItemPayload } from '@/types'
+import { computeGalleryBentoLayout, normalizeCardSize } from '@/lib/galleryLayout'
 import { useSectionInView } from '@/lib/useInView'
 import { cn } from '@/lib/utils'
 
@@ -841,6 +841,46 @@ export const GallerySection = memo(function GallerySection({
     [isUsingPlaceholders, items]
   )
   const bentoLayout = useMemo(() => computeGalleryBentoLayout(displayItems), [displayItems])
+  const layoutSignature = useMemo(
+    () => bentoLayout.slots.map(s => `${s.item.id}:${s.span}`).join('|'),
+    [bentoLayout.slots]
+  )
+  const prevLayoutSigRef = useRef(layoutSignature)
+  const [layoutPulse, setLayoutPulse] = useState(0)
+  const [quickSizingId, setQuickSizingId] = useState<string | null>(null)
+
+  useEffect(() => {
+    if (prevLayoutSigRef.current === layoutSignature) return
+    prevLayoutSigRef.current = layoutSignature
+    setLayoutPulse(p => p + 1)
+  }, [layoutSignature])
+
+  const handleQuickCycleCardSize = useCallback(
+    async (item: GalleryItem) => {
+      if (!onUpdateItem || quickSizingId) return
+      const cur = normalizeCardSize(item.cardSize)
+      const next: GalleryCardSize = cur === 'auto' ? 'wide' : cur === 'wide' ? 'compact' : 'auto'
+      const framing = getGalleryFraming(item)
+      setQuickSizingId(item.id)
+      try {
+        await onUpdateItem(item.id, {
+          title: item.title,
+          artist: item.artist,
+          artistUrl: item.artistUrl || '',
+          description: item.description || '',
+          imageUrl: item.imageUrl,
+          imageFit: framing.imageFit,
+          focusX: framing.focusX,
+          focusY: framing.focusY,
+          imageScale: framing.imageScale,
+          cardSize: next,
+        })
+      } finally {
+        setQuickSizingId(null)
+      }
+    },
+    [onUpdateItem, quickSizingId]
+  )
 
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [fullscreenOpen, setFullscreenOpen] = useState(false)
@@ -1032,85 +1072,146 @@ export const GallerySection = memo(function GallerySection({
       <div className="mx-auto w-[min(100%-32px,1440px)] sm:w-[min(100%-48px,1440px)] lg:w-[min(100%-80px,1440px)]">
         <CollectionHandwritingTitle prefersReduced={Boolean(prefersReduced)} />
 
-        <div className="grid grid-cols-1 gap-5 md:grid-cols-6 md:gap-6">
-          {bentoLayout.slots.map((slot, idx) => {
-            const { item, spanClass } = slot
+        <div className="relative grid grid-cols-1 gap-5 md:grid-cols-6 md:gap-6">
+          <AnimatePresence mode="popLayout" initial={false}>
+            {bentoLayout.slots.map((slot, idx) => {
+              const { item, spanClass } = slot
+              const animateShuffle = !prefersReduced
+              const cardSize = normalizeCardSize(item.cardSize)
+              const isSaved = /^\d+$/.test(item.id)
 
-            return (
-              <ScrollReveal
-                key={item.id}
-                delay={Math.min((idx % 3) * 60, 120)}
-                scale
-                disabled={idx < 2}
-                className={cn('flex flex-col', spanClass)}
-              >
-                <article
-                  role="button"
-                  tabIndex={0}
-                  onClick={() => setSelectedId(item.id)}
-                  onKeyDown={e => {
-                    if (e.key === 'Enter' || e.key === ' ') {
-                      e.preventDefault()
-                      setSelectedId(item.id)
-                    }
-                  }}
-                  className="group relative flex h-full w-full cursor-pointer flex-col overflow-hidden rounded-[22px] border-2 border-[#1d1d1f] bg-white p-3 pb-4 text-left not-italic shadow-[6px_6px_0px_#1d1d1f] transition-[transform,box-shadow] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-1.5 hover:shadow-[10px_10px_0px_#1d1d1f] focus-visible:ring-2 focus-visible:ring-white focus-visible:outline-none active:scale-[0.99] md:h-[360px] lg:h-[405px]"
+              return (
+                <m.div
+                  key={item.id}
+                  layout={animateShuffle ? 'position' : false}
+                  initial={animateShuffle ? { opacity: 0, scale: 0.9 } : false}
+                  animate={{ opacity: 1, scale: 1 }}
+                  exit={animateShuffle ? { opacity: 0, scale: 0.88, zIndex: 0 } : undefined}
+                  transition={
+                    prefersReduced
+                      ? { duration: 0 }
+                      : {
+                          layout: { duration: 0.52, ease: APPLE_EASE },
+                          opacity: { duration: 0.26, ease: 'easeOut' },
+                          scale: { duration: 0.36, ease: APPLE_EASE },
+                        }
+                  }
+                  className={cn('relative z-[1] flex flex-col', spanClass)}
                 >
-                  {/* Polaroid Photo Window: Uniform 4:3 on mobile, equal row height (wide 2-col / square 1-col) on md+ */}
-                  <div className="relative aspect-[4/3] w-full shrink-0 overflow-hidden rounded-[14px] border border-[#1d1d1f]/10 bg-[#16151a] md:aspect-auto md:min-h-0 md:flex-1 md:shrink">
-                    <div className="absolute inset-0 h-full w-full transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-[1.045]">
-                      <img
-                        src={item.imageUrl}
-                        alt={`${item.title} by ${item.artist}`}
-                        loading="lazy"
-                        decoding="async"
-                        style={getGalleryImageStyle(item, true)}
-                        className="h-full w-full"
-                      />
-                    </div>
-                    {/* Subtle LayoutGrid-style reveal hint on hover */}
-                    <div className="pointer-events-none absolute inset-0 flex items-end justify-between bg-gradient-to-t from-[#12101a]/75 via-[#12101a]/15 to-transparent p-3.5 opacity-0 transition-opacity duration-250 group-hover:opacity-100">
-                      <span className="inline-flex items-center gap-1.5 rounded-full bg-white/95 px-3 py-1 text-[11px] font-bold tracking-[0.06em] text-[#1d1d1f] uppercase shadow-sm">
-                        <SparklesIcon className="h-3 w-3 text-[#a288c7]" />
-                        <span>Inspect Polaroid</span>
-                      </span>
-                    </div>
-
-                    {/* Admin 1-Tap Edit Pill */}
-                    {canAdminManage && (
-                      <button
-                        type="button"
-                        onClick={e => {
-                          e.stopPropagation()
-                          openEditSheet(item)
-                        }}
-                        className="absolute top-2.5 right-2.5 z-10 inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full border border-[#1d1d1f]/15 bg-white/95 px-3 text-[11px] font-bold tracking-[0.05em] text-[#6f5894] uppercase shadow-md transition hover:bg-[#1d1d1f] hover:text-white active:scale-95"
-                      >
-                        <PencilIcon className="h-3 w-3" />
-                        <span>Edit</span>
-                      </button>
+                  <ScrollReveal
+                    delay={Math.min((idx % 3) * 60, 120)}
+                    scale
+                    disabled={idx < 2 || layoutPulse > 0}
+                    className={cn(
+                      'flex flex-1 flex-col',
+                      animateShuffle &&
+                        layoutPulse > 0 &&
+                        (layoutPulse % 2 === 1 ? 'animate-card-settle-a' : 'animate-card-settle-b')
                     )}
-                  </div>
+                    style={
+                      animateShuffle && layoutPulse > 0
+                        ? { animationDelay: `${Math.min(idx * 24, 180)}ms` }
+                        : undefined
+                    }
+                  >
+                    <article
+                      role="button"
+                      tabIndex={0}
+                      onClick={() => setSelectedId(item.id)}
+                      onKeyDown={e => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault()
+                          setSelectedId(item.id)
+                        }
+                      }}
+                      className="group relative flex h-full w-full cursor-pointer flex-col overflow-hidden rounded-[22px] border-2 border-[#1d1d1f] bg-white p-3 pb-4 text-left not-italic shadow-[6px_6px_0px_#1d1d1f] transition-[transform,box-shadow] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-1.5 hover:shadow-[10px_10px_0px_#1d1d1f] focus-visible:ring-2 focus-visible:ring-white focus-visible:outline-none active:scale-[0.99] md:h-[360px] lg:h-[405px]"
+                    >
+                      {/* Polaroid Photo Window: Uniform 4:3 on mobile, equal row height on md+ */}
+                      <div className="relative aspect-[4/3] w-full shrink-0 overflow-hidden rounded-[14px] border border-[#1d1d1f]/10 bg-[#16151a] md:aspect-auto md:min-h-0 md:flex-1 md:shrink">
+                        <div className="absolute inset-0 h-full w-full transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-[1.045]">
+                          <img
+                            src={item.imageUrl}
+                            alt={`${item.title} by ${item.artist}`}
+                            loading="lazy"
+                            decoding="async"
+                            style={getGalleryImageStyle(item, true)}
+                            className="h-full w-full"
+                          />
+                        </div>
+                        {/* Subtle LayoutGrid-style reveal hint on hover */}
+                        <div className="pointer-events-none absolute inset-0 flex items-end justify-between bg-gradient-to-t from-[#12101a]/75 via-[#12101a]/15 to-transparent p-3.5 opacity-0 transition-opacity duration-250 group-hover:opacity-100">
+                          <span className="inline-flex items-center gap-1.5 rounded-full bg-white/95 px-3 py-1 text-[11px] font-bold tracking-[0.06em] text-[#1d1d1f] uppercase shadow-sm">
+                            <SparklesIcon className="h-3 w-3 text-[#a288c7]" />
+                            <span>Inspect Polaroid</span>
+                          </span>
+                        </div>
 
-                  {/* Polaroid Chin: Uniform fixed height across wide & compact tiles so row baselines stay pixel-aligned */}
-                  <div className="mt-3.5 flex shrink-0 flex-col px-1">
-                    <h3 className="truncate text-[16px] leading-snug font-bold tracking-[-0.015em] text-[#1d1d1f]">
-                      {item.title}
-                    </h3>
+                        {/* Admin 1-Tap Size Cycle + Edit Pills */}
+                        {canAdminManage && (
+                          <div className="absolute top-2.5 right-2.5 z-10 flex items-center gap-1.5">
+                            {isSaved && onUpdateItem && (
+                              <button
+                                type="button"
+                                disabled={quickSizingId === item.id}
+                                onClick={e => {
+                                  e.stopPropagation()
+                                  void handleQuickCycleCardSize(item)
+                                }}
+                                title="Tap to switch card size: Auto → Wide → Compact"
+                                className={cn(
+                                  'inline-flex h-8 cursor-pointer items-center rounded-full border px-2.5 text-[10.5px] font-bold tracking-[0.05em] uppercase shadow-md transition active:scale-95 disabled:opacity-50',
+                                  cardSize === 'wide'
+                                    ? 'border-[#1d1d1f] bg-[#1d1d1f] text-white hover:bg-[#a288c7] hover:border-[#a288c7]'
+                                    : cardSize === 'compact'
+                                      ? 'border-[#1d1d1f]/15 bg-[#a288c7] text-white hover:bg-[#1d1d1f]'
+                                      : 'border-[#1d1d1f]/15 bg-white/95 text-[#6f5894] hover:bg-[#1d1d1f] hover:text-white'
+                                )}
+                              >
+                                {quickSizingId === item.id
+                                  ? '…'
+                                  : cardSize === 'auto'
+                                    ? 'Auto'
+                                    : cardSize === 'wide'
+                                      ? 'Wide'
+                                      : 'Compact'}
+                              </button>
+                            )}
+                            <button
+                              type="button"
+                              onClick={e => {
+                                e.stopPropagation()
+                                openEditSheet(item)
+                              }}
+                              className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full border border-[#1d1d1f]/15 bg-white/95 px-3 text-[11px] font-bold tracking-[0.05em] text-[#6f5894] uppercase shadow-md transition hover:bg-[#1d1d1f] hover:text-white active:scale-95"
+                            >
+                              <PencilIcon className="h-3 w-3" />
+                              <span>Edit</span>
+                            </button>
+                          </div>
+                        )}
+                      </div>
 
-                    <p className="mt-1 inline-flex items-center gap-1.5 text-[12px] font-bold text-[#6f5894]">
-                      <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#a288c7]" aria-hidden="true" />
-                      <span className="truncate">Art by {item.artist}</span>
-                    </p>
+                      {/* Polaroid Chin: Uniform fixed height across wide & compact tiles so row baselines stay pixel-aligned */}
+                      <div className="mt-3.5 flex shrink-0 flex-col px-1">
+                        <h3 className="truncate text-[16px] leading-snug font-bold tracking-[-0.015em] text-[#1d1d1f]">
+                          {item.title}
+                        </h3>
 
-                    <p className="mt-1.5 line-clamp-2 min-h-[2.6em] text-[13px] leading-relaxed text-[#5c5c64] md:line-clamp-1 md:min-h-[1.5em]">
-                      {item.description || 'Fan art shared in the TAeOH Starlight Polaroid collection.'}
-                    </p>
-                  </div>
-                </article>
-              </ScrollReveal>
-            )
-          })}
+                        <p className="mt-1 inline-flex items-center gap-1.5 text-[12px] font-bold text-[#6f5894]">
+                          <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#a288c7]" aria-hidden="true" />
+                          <span className="truncate">Art by {item.artist}</span>
+                        </p>
+
+                        <p className="mt-1.5 line-clamp-2 min-h-[2.6em] text-[13px] leading-relaxed text-[#5c5c64] md:line-clamp-1 md:min-h-[1.5em]">
+                          {item.description || 'Fan art shared in the TAeOH Starlight Polaroid collection.'}
+                        </p>
+                      </div>
+                    </article>
+                  </ScrollReveal>
+                </m.div>
+              )
+            })}
+          </AnimatePresence>
         </div>
       </div>
 

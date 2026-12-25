@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { m } from 'motion/react'
 import {
   CalendarIcon,
   CheckCircle2Icon,
@@ -2146,8 +2147,10 @@ export function AdminModal({
                                       : 'col-span-2'
                               const sizePref = normalizeCardSize(slot.item.cardSize)
                               return (
-                                <button
+                                <m.button
                                   key={slot.item.id}
+                                  layout="position"
+                                  transition={{ layout: { duration: 0.42, ease: [0.22, 1, 0.36, 1] } }}
                                   type="button"
                                   title={`${slot.item.title} (${sizePref}) — tap to edit`}
                                   onClick={() => {
@@ -2167,7 +2170,7 @@ export function AdminModal({
                                   <span className="shrink-0 text-[9px] uppercase opacity-80">
                                     {sizePref === 'auto' ? 'Auto' : sizePref === 'wide' ? 'W' : 'C'}
                                   </span>
-                                </button>
+                                </m.button>
                               )
                             })}
                           </div>
