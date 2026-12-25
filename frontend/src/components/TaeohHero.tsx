@@ -187,12 +187,12 @@ const DEFAULT_MOTION: TaeohMotion = {
 }
 
 const DEFAULT_SPLASH: TaeohSplash = {
-  drawAt: 0.06,
-  drawDuration: 0.38,
-  floodAt: 0.06,
-  floodDuration: 0.84,
-  openAt: 0.84,
-  openDuration: 0.48,
+  drawAt: 0.04,
+  drawDuration: 0.34,
+  floodAt: 0.04,
+  floodDuration: 0.92,
+  openAt: 0.92,
+  openDuration: 0.46,
   fontTimeout: 0.34,
 }
 
@@ -606,10 +606,14 @@ const StarMark = ({ className }: { className?: string }) => (
   </svg>
 )
 
+const TORN_TOP_ACCENT =
+  'M0 10H1200V24L1162 26L1144 19L1128 30L1096 28L1068 23L1052 35L1038 25L1012 22L964 25L938 18L918 34L902 24L874 27L824 21L796 30L782 20L758 25L712 22L678 33L664 21L642 38L626 25L592 23L546 28L518 18L498 35L482 24L448 26L398 20L366 31L348 22L312 25L268 21L242 36L226 24L192 27L148 20L118 32L98 23L58 26L26 21L0 27Z'
 const TORN_TOP_WHITE =
   'M0 6H1200V18L1162 20L1144 13L1128 24L1096 22L1068 17L1052 29L1038 19L1012 16L964 19L938 12L918 28L902 18L874 21L824 15L796 24L782 14L758 19L712 16L678 27L664 15L642 33L626 19L592 17L546 22L518 12L498 29L482 18L448 20L398 14L366 25L348 16L312 19L268 15L242 31L226 18L192 21L148 14L118 26L98 17L58 20L26 15L0 21Z'
 const TORN_TOP_INK =
   'M0 0H1200V13L1160 16L1144 9L1126 17L1094 17L1068 12L1052 20L1036 14L1010 12L964 15L938 8L918 19L900 13L872 16L824 11L796 17L782 10L758 14L712 12L678 19L664 10L642 22L624 14L592 13L546 17L518 8L498 20L480 13L448 15L398 10L366 18L348 11L312 14L268 11L242 21L224 13L192 16L148 10L118 18L98 12L58 15L26 11L0 15Z'
+const TORN_BOT_ACCENT =
+  'M0 30H1200V15L1170 19L1140 8L1118 16L1076 13L1044 20L1016 5L998 15L956 12L912 18L884 9L862 17L818 13L776 19L752 3L734 15L696 12L648 17L614 8L592 16L548 13L504 20L478 4L460 15L422 12L374 18L344 9L322 16L278 13L236 19L208 6L188 15L148 12L104 18L74 8L48 16L18 13L0 17Z'
 const TORN_BOT_WHITE =
   'M0 34H1200V21L1170 25L1140 14L1118 22L1076 19L1044 26L1016 11L998 21L956 18L912 24L884 15L862 23L818 19L776 25L752 9L734 21L696 18L648 23L614 14L592 22L548 19L504 26L478 10L460 21L422 18L374 24L344 15L322 22L278 19L236 25L208 12L188 21L148 18L104 24L74 14L48 22L18 19L0 23Z'
 const TORN_BOT_INK =
@@ -715,9 +719,11 @@ const InkSplash = ({ onOpen }: { onOpen: () => void }) => {
       className={cn('ea-splash', slit && 'is-slit', opening && 'is-opening')}
       onPointerDown={open}
     >
-      {/* Rotated -5.5deg Persona eye cut-in stage: eye slit sits behind two torn-edge GPU blades */}
+      {/* Rotated -6.2deg Persona 5 Royal-inspired TAeOH Starlight cut-in stage */}
       <div className="ea-splash-stage">
         <div className="ea-splash-slit">
+          <div className="ea-splash-halftone" />
+          <div className="ea-splash-shards" />
           <div className="ea-splash-speedlines ea-splash-speedlines-l" />
           <div className="ea-splash-speedlines ea-splash-speedlines-r" />
           <div className={cn('ea-splash-eye-wrap', !isDefaultPortrait && 'is-custom')}>
@@ -731,12 +737,29 @@ const InkSplash = ({ onOpen }: { onOpen: () => void }) => {
               className={cn('ea-splash-eye', !isDefaultPortrait && 'is-custom')}
             />
             {isDefaultPortrait && <span className="ea-splash-eye-fade" />}
+            {/* Crisp P5R-style geometric starlight catchlight glint locked right onto TAeOH's right iris */}
+            {isDefaultPortrait && (
+              <span className="ea-splash-glint">
+                <svg viewBox="0 0 64 64" className="h-full w-full overflow-visible" fill="none">
+                  <path
+                    d="M32 2L35.4 26.8L62 32L35.4 37.2L32 62L28.6 37.2L2 32L28.6 26.8Z"
+                    fill="#ffffff"
+                  />
+                  <circle cx="32" cy="32" r="5" fill="#9be8ff" opacity="0.82" />
+                </svg>
+              </span>
+            )}
           </div>
+          <span className="ea-splash-impact-wash" />
           <span className="ea-splash-flash" />
         </div>
 
+        {/* Crisp Starlight slash beam across the blade seam on entry & exit shear */}
+        <span className="ea-splash-exit-slash" />
+
         <div className="ea-splash-blade ea-splash-blade-top">
           <svg viewBox="0 0 1200 40" preserveAspectRatio="none" className="ea-splash-tear ea-splash-tear-top">
+            <path d={TORN_TOP_ACCENT} fill="#cbb3f2" opacity="0.72" />
             <path d={TORN_TOP_WHITE} fill="#f5f5f7" />
             <path d={TORN_TOP_INK} fill="#16151a" />
           </svg>
@@ -744,6 +767,7 @@ const InkSplash = ({ onOpen }: { onOpen: () => void }) => {
 
         <div className="ea-splash-blade ea-splash-blade-bottom">
           <svg viewBox="0 0 1200 40" preserveAspectRatio="none" className="ea-splash-tear ea-splash-tear-bot">
+            <path d={TORN_BOT_ACCENT} fill="#9be8ff" opacity="0.58" />
             <path d={TORN_BOT_WHITE} fill="#f5f5f7" />
             <path d={TORN_BOT_INK} fill="#16151a" />
           </svg>
@@ -777,9 +801,17 @@ const InkSplash = ({ onOpen }: { onOpen: () => void }) => {
               <div className="ea-splash-mask">
                 <m.span
                   className="ea-splash-first"
-                  initial={{ opacity: 0, y: '104%' }}
-                  animate={slit ? { opacity: 1, y: '0%' } : undefined}
-                  transition={{ delay: SPLASH.drawAt, duration: SPLASH.drawDuration, ease: EASE }}
+                  initial={{ opacity: 0, y: '108%', x: -16, skewX: -10 }}
+                  animate={
+                    slit
+                      ? { opacity: 1, y: '0%', x: 0, skewX: 0 }
+                      : { opacity: 0, y: '108%', x: -16, skewX: -10 }
+                  }
+                  transition={
+                    slit
+                      ? { delay: SPLASH.drawAt, duration: SPLASH.drawDuration, ease: EASE }
+                      : { duration: 0 }
+                  }
                 >
                   {firstUpper}
                 </m.span>
@@ -787,8 +819,16 @@ const InkSplash = ({ onOpen }: { onOpen: () => void }) => {
               <m.span
                 className="ea-splash-sparks"
                 initial={{ opacity: 0, scale: 0.25, rotate: -28 }}
-                animate={slit ? { opacity: 1, scale: 1, rotate: 0 } : undefined}
-                transition={{ delay: SPLASH.drawAt + 0.14, duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
+                animate={
+                  slit
+                    ? { opacity: 1, scale: 1, rotate: 0 }
+                    : { opacity: 0, scale: 0.25, rotate: -28 }
+                }
+                transition={
+                  slit
+                    ? { delay: SPLASH.drawAt + 0.14, duration: 0.28, ease: [0.22, 1, 0.36, 1] }
+                    : { duration: 0 }
+                }
               >
                 <svg viewBox="0 0 28 34" className="h-full w-full overflow-visible" fill="none">
                   <path d="M12 0L14.8 9.2L24 12L14.8 14.8L12 24L9.2 14.8L0 12L9.2 9.2Z" fill="#cbb3f2" />
@@ -802,8 +842,12 @@ const InkSplash = ({ onOpen }: { onOpen: () => void }) => {
             <m.span
               className="ea-splash-rec"
               initial={{ opacity: 0, x: -14 }}
-              animate={slit ? { opacity: 1, x: 0 } : undefined}
-              transition={{ delay: SPLASH.drawAt + 0.1, duration: 0.34, ease: EASE }}
+              animate={slit ? { opacity: 1, x: 0 } : { opacity: 0, x: -14 }}
+              transition={
+                slit
+                  ? { delay: SPLASH.drawAt + 0.1, duration: 0.34, ease: EASE }
+                  : { duration: 0 }
+              }
             >
               <span className="ea-splash-rec-dot" />
               <span className="hidden sm:inline">{`FRAME 05 · ${archiveShort}`}</span>
@@ -4259,17 +4303,53 @@ const HERO_CSS = `
   to { transform: rotate(360deg); }
 }
 @keyframes ea-splash-flash-sweep {
-  0% { transform: translate3d(-18%, -50%, 0) scaleX(0.32) scaleY(1.8); opacity: 0; }
-  22% { opacity: 0.92; }
-  100% { transform: translate3d(12%, -50%, 0) scaleX(1.18) scaleY(0.35); opacity: 0; }
+  0% { transform: translate3d(-44%, -50%, 0) scaleX(0.24) scaleY(2.4); opacity: 0; }
+  16% { opacity: 0.98; }
+  58% { transform: translate3d(8%, -50%, 0) scaleX(1.22) scaleY(0.55); opacity: 0.72; }
+  100% { transform: translate3d(42%, -50%, 0) scaleX(1.32) scaleY(0.18); opacity: 0; }
+}
+@keyframes ea-splash-impact-pulse {
+  0% { opacity: 0.88; }
+  28% { opacity: 0.34; }
+  100% { opacity: 0; }
+}
+@keyframes ea-splash-eye-slam {
+  0% { transform: translate3d(68px, 0, 0) scale(1.2); }
+  19% { transform: translate3d(-6px, 0, 0) scale(1.015); }
+  30% { transform: translate3d(0px, 0, 0) scale(1.03); }
+  100% { transform: translate3d(-4px, 0, 0) scale(1.072); }
+}
+@keyframes ea-splash-eye-slam-wide {
+  0% { transform: translate3d(118px, 0, 0) scale(1.22); }
+  19% { transform: translate3d(-8px, 0, 0) scale(1.012); }
+  30% { transform: translate3d(0px, 0, 0) scale(1.028); }
+  100% { transform: translate3d(-5px, 0, 0) scale(1.074); }
+}
+@keyframes ea-splash-glint-pop {
+  0% { transform: translate3d(-50%, -50%, 0) scale(0.1) rotate(-42deg); opacity: 0; }
+  24% { transform: translate3d(-50%, -50%, 0) scale(1.16) rotate(0deg); opacity: 0.98; }
+  52% { transform: translate3d(-50%, -50%, 0) scale(0.82) rotate(16deg); opacity: 0.74; }
+  100% { transform: translate3d(-50%, -50%, 0) scale(0.4) rotate(36deg); opacity: 0; }
 }
 @keyframes ea-splash-lines-drift-l {
-  0% { transform: translate3d(0, 0, 0); }
-  100% { transform: translate3d(-18px, 0, 0); }
+  0% { transform: translate3d(28px, 0, 0); opacity: 0; }
+  14% { opacity: 1; }
+  100% { transform: translate3d(-34px, 0, 0); opacity: 0.9; }
 }
 @keyframes ea-splash-lines-drift-r {
-  0% { transform: translate3d(0, 0, 0); }
-  100% { transform: translate3d(18px, 0, 0); }
+  0% { transform: translate3d(-28px, 0, 0); opacity: 0; }
+  14% { opacity: 1; }
+  100% { transform: translate3d(34px, 0, 0); opacity: 0.9; }
+}
+@keyframes ea-splash-shards-pop {
+  0% { transform: translate3d(40px, 0, 0) scaleX(0.75); opacity: 0; }
+  26% { transform: translate3d(0, 0, 0) scaleX(1); opacity: 1; }
+  100% { transform: translate3d(-10px, 0, 0) scaleX(1.03); opacity: 0.92; }
+}
+@keyframes ea-splash-exit-slash-wipe {
+  0% { transform: translate3d(-52%, -50%, 0) scaleX(0.3) scaleY(2.2); opacity: 0; }
+  28% { opacity: 1; }
+  100% { transform: translate3d(52%, -50%, 0) scaleX(1.35) scaleY(0.25); opacity: 0; }
 }
 
 .ea-splash {
@@ -4304,8 +4384,8 @@ const HERO_CSS = `
 .ea-splash-stage {
   position: absolute;
   z-index: 1;
-  inset: -38% -28%;
-  transform: rotate(-5.5deg) translateZ(0);
+  inset: -40% -30%;
+  transform: rotate(-6.2deg) translateZ(0);
   -webkit-backface-visibility: hidden;
   backface-visibility: hidden;
   pointer-events: none;
@@ -4316,12 +4396,12 @@ const HERO_CSS = `
   left: 0;
   right: 0;
   top: 50%;
-  height: calc(var(--ea-slit) * 1.14 + 52px);
-  margin-top: calc((var(--ea-slit) * 1.14 + 52px) / -2);
+  height: calc(var(--ea-slit) * 1.18 + 64px);
+  margin-top: calc((var(--ea-slit) * 1.18 + 64px) / -2);
   display: flex;
   align-items: center;
   justify-content: center;
-  background: #8666b9;
+  background: radial-gradient(ellipse 68% 130% at 50% 50%, #8666b9 0%, #6846a3 60%, #372261 100%);
   overflow: hidden;
   opacity: 0;
   transform: translate3d(0, 0, 0);
@@ -4329,68 +4409,150 @@ const HERO_CSS = `
 }
 .ea-splash.is-slit .ea-splash-slit {
   opacity: 1;
-  transition: opacity 0.1s ease-out;
+  transition: opacity 0.08s ease-out;
+}
+.ea-splash-halftone {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0.42;
+  background-image:
+    radial-gradient(rgba(18, 16, 26, 0.46) 1.35px, transparent 1.55px),
+    radial-gradient(rgba(255, 255, 255, 0.22) 1px, transparent 1.25px);
+  background-size: 9px 9px, 14px 14px;
+  background-position: 0 0, 4px 5px;
+  mask-image: linear-gradient(90deg, #000 0%, rgba(0, 0, 0, 0.45) 26%, transparent 43%, transparent 57%, rgba(0, 0, 0, 0.45) 74%, #000 100%);
+  -webkit-mask-image: linear-gradient(90deg, #000 0%, rgba(0, 0, 0, 0.45) 26%, transparent 43%, transparent 57%, rgba(0, 0, 0, 0.45) 74%, #000 100%);
+}
+.ea-splash-shards {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  background:
+    linear-gradient(108deg, transparent 0 11%, rgba(18, 16, 26, 0.48) 11% 14.5%, transparent 14.5% 15.8%, rgba(155, 232, 255, 0.34) 15.8% 16.9%, transparent 16.9% 83.2%, rgba(255, 255, 255, 0.26) 83.2% 84.4%, transparent 84.4% 85.8%, rgba(18, 16, 26, 0.52) 85.8% 90%, transparent 90% 100%);
+  will-change: transform, opacity;
+}
+.ea-splash.is-slit .ea-splash-shards {
+  animation: ea-splash-shards-pop 0.96s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 .ea-splash-speedlines {
   position: absolute;
   z-index: 1;
   top: 0;
   bottom: 0;
-  width: 36%;
+  width: 44%;
   pointer-events: none;
-  will-change: transform;
+  will-change: transform, opacity;
 }
 .ea-splash-speedlines-l {
-  left: -18px;
+  left: -28px;
   background:
-    linear-gradient(90deg, rgba(134, 102, 185, 0) 0%, #8666b9 100%),
-    repeating-linear-gradient(to bottom, transparent 0 18px, rgba(255, 255, 255, 0.13) 18px 20px, transparent 20px 44px, rgba(22, 21, 26, 0.08) 44px 46px);
+    linear-gradient(90deg, rgba(134, 102, 185, 0) 0%, rgba(134, 102, 185, 0.94) 94%, #8666b9 100%),
+    repeating-linear-gradient(
+      to bottom,
+      transparent 0 12px,
+      rgba(255, 255, 255, 0.24) 12px 14.5px,
+      transparent 14.5px 29px,
+      rgba(155, 232, 255, 0.32) 29px 30.8px,
+      transparent 30.8px 46px,
+      rgba(18, 16, 26, 0.22) 46px 49px
+    );
 }
 .ea-splash-speedlines-r {
-  right: -18px;
+  right: -28px;
   background:
-    linear-gradient(270deg, rgba(134, 102, 185, 0) 0%, #8666b9 100%),
-    repeating-linear-gradient(to bottom, transparent 0 18px, rgba(255, 255, 255, 0.13) 18px 20px, transparent 20px 44px, rgba(22, 21, 26, 0.08) 44px 46px);
+    linear-gradient(270deg, rgba(134, 102, 185, 0) 0%, rgba(134, 102, 185, 0.94) 94%, #8666b9 100%),
+    repeating-linear-gradient(
+      to bottom,
+      transparent 0 12px,
+      rgba(255, 255, 255, 0.24) 12px 14.5px,
+      transparent 14.5px 29px,
+      rgba(155, 232, 255, 0.32) 29px 30.8px,
+      transparent 30.8px 46px,
+      rgba(18, 16, 26, 0.22) 46px 49px
+    );
 }
 .ea-splash.is-slit .ea-splash-speedlines-l {
-  animation: ea-splash-lines-drift-l 1.6s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  animation: ea-splash-lines-drift-l 1.1s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 .ea-splash.is-slit .ea-splash-speedlines-r {
-  animation: ea-splash-lines-drift-r 1.6s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  animation: ea-splash-lines-drift-r 1.1s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+.ea-splash-impact-wash {
+  position: absolute;
+  z-index: 3;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  background: linear-gradient(
+    90deg,
+    rgba(229, 212, 255, 0.55) 0%,
+    rgba(255, 255, 255, 0.72) 50%,
+    rgba(176, 236, 255, 0.55) 100%
+  );
+  will-change: opacity;
+}
+.ea-splash.is-slit .ea-splash-impact-wash {
+  animation: ea-splash-impact-pulse 0.24s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 .ea-splash-flash {
   position: absolute;
-  z-index: 3;
+  z-index: 4;
   left: 0;
   right: 0;
   top: 50%;
-  height: 16px;
+  height: 14px;
   pointer-events: none;
   opacity: 0;
   background: linear-gradient(
     90deg,
     transparent 0%,
-    rgba(241, 232, 255, 0.65) 20%,
-    rgba(255, 255, 255, 0.96) 50%,
-    rgba(225, 208, 255, 0.65) 80%,
+    rgba(155, 232, 255, 0.72) 18%,
+    rgba(255, 255, 255, 0.98) 50%,
+    rgba(219, 198, 255, 0.72) 82%,
     transparent 100%
   );
-  transform: translate3d(-18%, -50%, 0) scaleX(0.32);
+  transform: translate3d(-44%, -50%, 0) scaleX(0.24);
   will-change: transform, opacity;
 }
 .ea-splash.is-slit .ea-splash-flash {
-  animation: ea-splash-flash-sweep 0.4s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  animation: ea-splash-flash-sweep 0.34s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+.ea-splash-exit-slash {
+  position: absolute;
+  z-index: 5;
+  left: 0;
+  right: 0;
+  top: 50%;
+  height: 10px;
+  pointer-events: none;
+  opacity: 0;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(155, 232, 255, 0.85) 24%,
+    #ffffff 50%,
+    rgba(203, 179, 242, 0.85) 76%,
+    transparent 100%
+  );
+  will-change: transform, opacity;
+}
+.ea-splash.is-opening .ea-splash-exit-slash {
+  animation: ea-splash-exit-slash-wipe 0.3s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 .ea-splash-eye-wrap {
   position: relative;
   z-index: 2;
-  height: calc(var(--ea-slit) * 1.07);
+  height: calc(var(--ea-slit) * 1.1);
   aspect-ratio: 1160 / 320;
   flex-shrink: 0;
   display: flex;
   align-items: center;
   justify-content: center;
-  transform: translate3d(34px, 0, 0) scale(1.075);
+  transform: translate3d(68px, 0, 0) scale(1.2);
   -webkit-backface-visibility: hidden;
   backface-visibility: hidden;
   will-change: transform;
@@ -4401,14 +4563,14 @@ const HERO_CSS = `
   aspect-ratio: auto;
 }
 .ea-splash.is-slit .ea-splash-eye-wrap {
-  transform: translate3d(0, 0, 0) scale(1.005);
-  transition: transform 0.62s cubic-bezier(0.12, 0.94, 0.22, 1);
+  animation: ea-splash-eye-slam 1.05s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 .ea-splash-eye {
   display: block;
   width: 100%;
   height: 100%;
   object-fit: cover;
+  filter: contrast(1.06) saturate(1.08);
 }
 .ea-splash-eye.is-custom {
   object-position: 50% 21%;
@@ -4417,7 +4579,29 @@ const HERO_CSS = `
   position: absolute;
   inset: 0;
   pointer-events: none;
-  background: linear-gradient(90deg, #8666b9 0%, transparent 13%, transparent 87%, #8666b9 100%);
+  background: linear-gradient(
+    90deg,
+    #7755b0 0%,
+    rgba(134, 102, 185, 0.65) 6%,
+    transparent 16%,
+    transparent 84%,
+    rgba(134, 102, 185, 0.65) 94%,
+    #7755b0 100%
+  );
+}
+.ea-splash-glint {
+  position: absolute;
+  z-index: 3;
+  top: 53.5%;
+  left: 61.8%;
+  width: clamp(26px, 4.4vw, 48px);
+  height: clamp(26px, 4.4vw, 48px);
+  pointer-events: none;
+  opacity: 0;
+  will-change: transform, opacity;
+}
+.ea-splash.is-slit .ea-splash-glint {
+  animation: ea-splash-glint-pop 0.52s cubic-bezier(0.16, 1, 0.3, 1) 0.14s forwards;
 }
 
 .ea-splash-blade {
@@ -4425,36 +4609,37 @@ const HERO_CSS = `
   z-index: 2;
   left: 0;
   right: 0;
-  height: 51%;
+  height: 50.4%;
   background: #16151a;
   transform: translate3d(0, 0, 0);
   -webkit-backface-visibility: hidden;
   backface-visibility: hidden;
   will-change: transform;
 }
-.ea-splash-blade-top { top: 0; }
-.ea-splash-blade-bottom { bottom: 0; }
+.ea-splash-blade-top { top: 0; transform-origin: 50% 100%; }
+.ea-splash-blade-bottom { bottom: 0; transform-origin: 50% 0%; }
 .ea-splash-tear {
   position: absolute;
   left: 0;
   width: 100%;
-  height: clamp(20px, 3.2vh, 34px);
-  height: clamp(20px, 3.2svh, 34px);
+  height: clamp(22px, 3.4vh, 38px);
+  height: clamp(22px, 3.4svh, 38px);
   display: block;
   opacity: 0;
-  transition: opacity 0.14s ease-out;
+  transition: opacity 0.1s ease-out;
   pointer-events: none;
 }
 .ea-splash-tear-top { top: calc(100% - 2px); }
 .ea-splash-tear-bot { bottom: calc(100% - 2px); }
 .ea-splash.is-slit .ea-splash-tear { opacity: 1; }
+/* Asymmetric P5R flared wedge rip: tight left edge flaring wider to the right */
 .ea-splash.is-slit .ea-splash-blade-top {
-  transform: translate3d(0, calc(var(--ea-slit) * -0.52), 0);
-  transition: transform 0.34s cubic-bezier(0.16, 1, 0.3, 1);
+  transform: translate3d(0, calc(var(--ea-slit) * -0.54), 0) rotate(-1.15deg);
+  transition: transform 0.26s cubic-bezier(0.12, 0.96, 0.24, 1);
 }
 .ea-splash.is-slit .ea-splash-blade-bottom {
-  transform: translate3d(0, calc(var(--ea-slit) * 0.52), 0);
-  transition: transform 0.34s cubic-bezier(0.16, 1, 0.3, 1);
+  transform: translate3d(0, calc(var(--ea-slit) * 0.54), 0) rotate(1.15deg);
+  transition: transform 0.26s cubic-bezier(0.12, 0.96, 0.24, 1);
 }
 
 .ea-splash-vf {
@@ -4537,7 +4722,7 @@ const HERO_CSS = `
   position: relative;
   width: min(84vw, 356px);
   height: 100%;
-  transform: rotate(-5.5deg) translateZ(0);
+  transform: rotate(-6.2deg) translateZ(0);
   -webkit-backface-visibility: hidden;
   backface-visibility: hidden;
 }
@@ -4713,44 +4898,55 @@ const HERO_CSS = `
 @media (min-width: 900px) {
   .ea-splash-overlay { width: min(88vw, 1280px); }
   .ea-splash-meta-top { justify-content: flex-start; }
-  .ea-splash.is-slit .ea-splash-eye-wrap { transform: translate3d(0, 0, 0) scale(1.005); }
+  .ea-splash-eye-wrap { transform: translate3d(118px, 0, 0) scale(1.22); }
+  .ea-splash.is-slit .ea-splash-eye-wrap {
+    animation: ea-splash-eye-slam-wide 1.05s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  }
 }
 
-/* Exit state placed after .is-slit & breakpoints so the torn blades sweep wide in one fluid motion */
+/* Exit state: kinetic P5R blade shear slices the eye strip away while the blades whip open */
 .ea-splash.is-opening .ea-splash-vf {
   opacity: 0;
   transform: scale(1.02);
 }
 .ea-splash.is-opening .ea-splash-top {
   opacity: 0;
-  transform: translate3d(0, -8px, 0);
+  transform: translate3d(0, -10px, 0);
 }
 .ea-splash.is-opening .ea-splash-bottom {
   opacity: 0;
-  transform: translate3d(0, 8px, 0);
+  transform: translate3d(0, 10px, 0);
 }
 .ea-splash.is-opening .ea-splash-slit {
   opacity: 0;
-  transform: scale(1.035);
-  transition: opacity 0.24s cubic-bezier(0.32, 0, 0.67, 0) 0.03s, transform 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+  transform: translate3d(-14%, 0, 0) scaleX(1.08) scaleY(0.14);
+  transition:
+    opacity 0.2s cubic-bezier(0.4, 0, 1, 1) 0.02s,
+    transform 0.26s cubic-bezier(0.7, 0, 0.2, 1);
 }
 .ea-splash.is-opening .ea-splash-overlay-wrap {
   opacity: 0;
-  transform: scale(1.035);
+  transform: translate3d(-16px, 0, 0) scale(1.04);
+  transition: opacity 0.18s ease-in, transform 0.24s cubic-bezier(0.4, 0, 1, 1);
 }
 .ea-splash.is-opening .ea-splash-tear { opacity: 1; }
 .ea-splash.is-opening .ea-splash-blade-top {
-  transform: translate3d(0, -124%, 0);
-  transition: transform 0.48s cubic-bezier(0.7, 0, 0.18, 1) 0.02s;
+  transform: translate3d(0, -128%, 0) rotate(-0.4deg);
+  transition: transform 0.44s cubic-bezier(0.7, 0, 0.18, 1) 0.02s;
 }
 .ea-splash.is-opening .ea-splash-blade-bottom {
-  transform: translate3d(0, 124%, 0);
-  transition: transform 0.48s cubic-bezier(0.7, 0, 0.18, 1) 0.02s;
+  transform: translate3d(0, 128%, 0) rotate(0.4deg);
+  transition: transform 0.44s cubic-bezier(0.7, 0, 0.18, 1) 0.02s;
 }
 @media (prefers-reduced-motion: reduce) {
   .ea-splash { display: none; }
   .ea-splash-crest-star,
   .ea-splash-flash,
+  .ea-splash-exit-slash,
+  .ea-splash-impact-wash,
+  .ea-splash-glint,
+  .ea-splash-shards,
+  .ea-splash-eye-wrap,
   .ea-splash-speedlines-l,
   .ea-splash-speedlines-r { animation: none; }
 }
