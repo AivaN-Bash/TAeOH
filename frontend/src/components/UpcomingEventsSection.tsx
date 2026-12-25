@@ -25,6 +25,7 @@ import {
 } from '@/data/siteCopy'
 import type { UpcomingEventPayload } from '@/lib/api'
 import { useSectionInView } from '@/lib/useInView'
+import { safeExternalHref } from '@/lib/utils'
 
 interface UpcomingEventsSectionProps {
   events?: UpcomingEvent[]
@@ -542,7 +543,7 @@ const HangingEventCard = memo(function HangingEventCard({
 
                 {/* Action CTA Button */}
                 <a
-                  href={event.ctaUrl || 'https://www.youtube.com/c/TAeOH'}
+                  href={safeExternalHref(event.ctaUrl, 'https://www.youtube.com/c/TAeOH')}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="mt-3.5 inline-flex h-10 w-full items-center justify-center gap-1.5 rounded-xl bg-[#f5f5f7] text-[12.5px] font-semibold text-[#1d1d1f] shadow-sm transition hover:bg-[#a288c7] hover:text-white"

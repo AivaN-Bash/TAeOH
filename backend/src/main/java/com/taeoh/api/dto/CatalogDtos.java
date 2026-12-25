@@ -33,11 +33,12 @@ public class CatalogDtos {
                     || header.equals("data:image/gif;base64");
         }
 
-        if (trimmed.indexOf('<') >= 0 || trimmed.indexOf('>') >= 0 || trimmed.indexOf('"') >= 0) {
+        if (trimmed.indexOf('<') >= 0 || trimmed.indexOf('>') >= 0 || trimmed.indexOf('"') >= 0 || trimmed.indexOf('\'') >= 0) {
             return false;
         }
         for (int i = 0; i < trimmed.length(); i++) {
-            if (Character.isWhitespace(trimmed.charAt(i))) return false;
+            char ch = trimmed.charAt(i);
+            if (ch <= 0x20 || ch == 0x7f || Character.isWhitespace(ch)) return false;
         }
         String lower = trimmed.toLowerCase(Locale.ROOT);
         return (lower.startsWith("/") && !lower.startsWith("//"))

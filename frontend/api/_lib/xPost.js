@@ -1,5 +1,5 @@
 const TWEET_URL_RE =
-  /(?:https?:\/\/)?(?:(?:www|mobile|m)\.)?(?:x\.com|twitter\.com|fxtwitter\.com|vxtwitter\.com|fixupx\.com|fixvx\.com|girlcockx\.com)\/(?:i\/web|[a-zA-Z0-9_]{1,30})\/status(?:es)?\/(\d{1,22})(?:\/photo\/([1-4]))?/i
+  /(?:https?:\/\/)?(?:(?:www|mobile|m)\.)?(?:x\.com|twitter\.com|fxtwitter\.com|vxtwitter\.com|fixupx\.com|fixvx\.com)\/(?:i\/web|[a-zA-Z0-9_]{1,30})\/status(?:es)?\/(\d{1,22})(?:\/photo\/([1-4]))?/i
 const PURE_ID_RE = /^\d{1,22}$/
 
 const CACHE_TTL_MS = 60 * 60 * 1000 // 1 hour
@@ -25,21 +25,27 @@ export function parseXPostInput(rawInput) {
   return { tweetId: m[1], photoIndex: photoNum - 1 }
 }
 
+const TRUSTED_X_MEDIA_HOST_RE = /^(?:pbs|video|ton|abs)\.twimg\.com$/i
+
 /**
- * Normalizes pbs.twimg.com URLs to crisp `name=large` (up to 2048px) instead of massive 10MB `name=orig` files.
+ * Normalizes pbs.twimg.com URLs to crisp `name=large` (up to 2048px) instead of massive 10MB `name=orig` files,
+ * and rejects non-HTTPS or unexpected third-party hosts returned by mirror APIs.
  */
 function normalizeTwimgUrl(rawUrl) {
   const s = String(rawUrl || '').trim()
-  if (!/^https:\/\/\S+$/.test(s)) return ''
+  if (!/^https:\/\/\S+$/.test(s) || s.length > 2048) return ''
   try {
     const u = new URL(s)
+    if (u.protocol !== 'https:' || !TRUSTED_X_MEDIA_HOST_RE.test(u.hostname)) {
+      return ''
+    }
     if (u.hostname === 'pbs.twimg.com' && u.pathname.startsWith('/media/')) {
       u.searchParams.set('name', 'large')
       return u.toString()
     }
-    return s
+    return u.toString()
   } catch {
-    return s
+    return ''
   }
 }
 

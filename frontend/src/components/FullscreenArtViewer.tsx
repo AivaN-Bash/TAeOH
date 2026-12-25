@@ -12,7 +12,7 @@ import {
   ZoomOutIcon,
 } from 'lucide-react'
 import { getGalleryFraming } from '@/components/GalleryArtworkStudio'
-import { cn } from '@/lib/utils'
+import { cn, safeExternalHref } from '@/lib/utils'
 import type { GalleryItem } from '@/types'
 
 const MIN_SCALE = 1
@@ -950,6 +950,7 @@ export const FullscreenArtViewer = memo(function FullscreenArtViewer({
       {/* Interactive Full-Viewport Touch & Mouse Stage */}
       <div
         ref={stageRef}
+        data-allow-pinch="true"
         onMouseDown={handleMouseDown}
         onDoubleClick={handleDoubleClick}
         className={cn(
@@ -1200,9 +1201,9 @@ export const FullscreenArtViewer = memo(function FullscreenArtViewer({
                 </button>
               </div>
 
-              {item.artistUrl && (
+              {safeExternalHref(item.artistUrl) && (
                 <a
-                  href={item.artistUrl}
+                  href={safeExternalHref(item.artistUrl)}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="inline-flex h-10 items-center gap-1 rounded-full border border-white/25 bg-white/12 px-3.5 text-[11.5px] font-bold text-white backdrop-blur-xl transition hover:bg-[#a288c7]"

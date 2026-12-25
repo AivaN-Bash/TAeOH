@@ -13,12 +13,13 @@ import {
   withSchemaRecovery,
 } from './_lib/db.js'
 import {
-  checkLoginRateLimit,
-  clearLoginFailures,
+  checkLoginRateLimitDistributed,
+  clearLoginFailuresDistributed,
   generateJwt,
   getClientIp,
+  isSafeHttpUrl,
   isSafeImageUri,
-  recordLoginFailure,
+  recordLoginFailureDistributed,
   requireAdmin,
   verifyAdminCredentials,
 } from './_lib/security.js'
@@ -212,13 +213,8 @@ export default async function handler(req, res) {
     if (pathname === '/api/auth/login' && method === 'POST') {
       res.setHeader('Cache-Control', 'no-store')
       const ip = getClientIp(req)
-      if (!checkLoginRateLimit(ip)) {
-        return res.status(429).json({
-          error: 'Too many failed login attempts. Please wait a few minutes and try again.',
-        })
-      }
       const body = parseJsonBody(req)
-      if (!body || typeof body !== 'object') {
+      if (!body || typeof body !== 'object' || Array.isArray(body)) {
         return res.status(400).json({ error: 'Invalid request body' })
       }
       const username = typeof body.username === 'string' ? body.username.trim() : ''
@@ -227,12 +223,17 @@ export default async function handler(req, res) {
         return res.status(400).json({ error: 'Username and password are required' })
       }
       await ensureSchema(sql)
+      if (!(await checkLoginRateLimitDistributed(sql, ip))) {
+        return res.status(429).json({
+          error: 'Too many failed login attempts. Please wait a few minutes and try again.',
+        })
+      }
       const admin = await verifyAdminCredentials(sql, username, password)
       if (!admin) {
-        recordLoginFailure(ip)
+        await recordLoginFailureDistributed(sql, ip)
         return res.status(401).json({ error: 'Invalid credentials' })
       }
-      clearLoginFailures(ip)
+      await clearLoginFailuresDistributed(sql, ip)
       const token = generateJwt(admin.username, admin.role || 'ROLE_ADMIN')
       return res.status(200).json({
         token,
@@ -495,14 +496,20 @@ export default async function handler(req, res) {
       // 8. ADMIN MERCH CRUD, REASSIGN CATEGORY & ORDERING
       if (pathname === '/api/admin/merch/reassign-category' && method === 'POST') {
         const b = parseJsonBody(req)
+        if (!b || typeof b !== 'object' || Array.isArray(b)) {
+          return res.status(400).json({ error: 'Invalid request body' })
+        }
         const fromCat = String(b?.fromCategory || '').trim()
         const toCat = String(b?.toCategory || '').trim()
-        const itemIds = Array.isArray(b?.itemIds) ? b.itemIds.map(Number).filter(Number.isFinite) : []
-        if (!fromCat || !toCat) {
-          return res.status(400).json({ error: 'fromCategory and toCategory are required' })
+        const itemIds = Array.isArray(b?.itemIds)
+          ? b.itemIds.map(Number).filter(n => Number.isSafeInteger(n) && n > 0)
+          : []
+        if (!fromCat || !toCat || fromCat.length > 60 || toCat.length > 60) {
+          return res.status(400).json({ error: 'fromCategory and toCategory are required (max 60 chars)' })
         }
         const idSet = new Set(itemIds)
         const allRows = await sql`SELECT * FROM public.merch_items ORDER BY display_order ASC, id ASC`
+        const updates = []
         for (const r of allRows) {
           const curCats =
             Array.isArray(r.categories) && r.categories.length > 0
@@ -522,14 +529,24 @@ export default async function handler(req, res) {
               }
             }
             const finalCats = replaced.length > 0 ? replaced.slice(0, 3) : [toCat]
-            await sql`
-              UPDATE public.merch_items
-              SET category = ${finalCats[0]},
-                  categories = ${finalCats},
-                  updated_at = NOW()
-              WHERE id = ${r.id}
-            `
+            updates.push({
+              id: Number(r.id),
+              category: finalCats[0],
+              categories: finalCats,
+            })
           }
+        }
+        if (updates.length > 0) {
+          await sql`
+            UPDATE public.merch_items AS m
+            SET
+              category = u.category,
+              categories = ARRAY(SELECT jsonb_array_elements_text(u.categories)),
+              updated_at = NOW()
+            FROM jsonb_to_recordset(${JSON.stringify(updates)}::jsonb)
+              AS u(id bigint, category varchar, categories jsonb)
+            WHERE m.id = u.id
+          `
         }
         const all = await sql`SELECT * FROM public.merch_items ORDER BY display_order ASC, id ASC`
         return res.status(200).json(all.map(mapMerch))
@@ -698,10 +715,16 @@ export default async function handler(req, res) {
         const vErr = validateUpcomingEventBody(b)
         if (vErr) return res.status(400).json({ error: vErr })
 
-        const countRows = await sql`SELECT COUNT(*)::int AS cnt FROM public.upcoming_events`
+        const countRows = await sql`
+          SELECT
+            COUNT(*)::int AS cnt,
+            COALESCE(MAX(display_order), 0)::int AS max_order
+          FROM public.upcoming_events
+        `
         if ((countRows[0]?.cnt ?? 0) >= 30) {
           return res.status(400).json({ error: 'Maximum of 30 upcoming events reached' })
         }
+        const nextOrder = (countRows[0]?.max_order ?? 0) + 1
 
         const inserted = await sql`
           INSERT INTO public.upcoming_events (
@@ -714,7 +737,7 @@ export default async function handler(req, res) {
             ${b.imageUrl.trim()},
             ${String(b.ctaLabel || '').trim() || 'Set Reminder'},
             ${b.ctaUrl.trim()},
-            ${(countRows[0]?.cnt ?? 0) + 1},
+            ${nextOrder},
             NOW(),
             NOW()
           )
@@ -864,7 +887,7 @@ export default async function handler(req, res) {
         const vals = []
         const response = {}
         for (const [key, val] of entries) {
-          if (key === 'nearestUpcomingEventId') continue
+          if (key === 'nearestUpcomingEventId' || key === 'upcomingEventsTableSeeded') continue
           if (
             key === '__proto__' ||
             key === 'constructor' ||
@@ -878,13 +901,23 @@ export default async function handler(req, res) {
           if (typeof val !== 'string') {
             return res.status(400).json({ error: 'Invalid setting value' })
           }
-          const maxLen = key.endsWith('ImageUrl') ? 850_000 : key.endsWith('Json') ? 6_000_000 : 2000
+          const maxLen = key.endsWith('ImageUrl') ? 850_000 : key.endsWith('Json') ? 1_200_000 : 2000
           if (val.length > maxLen) {
             return res.status(400).json({ error: 'Setting value too long' })
           }
           if (key.endsWith('Json') && val.trim()) {
             try {
-              JSON.parse(val)
+              const parsed = JSON.parse(val)
+              if (key === 'upcomingEventsJson' && Array.isArray(parsed)) {
+                for (const ev of parsed) {
+                  if (ev?.ctaUrl && !isSafeHttpUrl(String(ev.ctaUrl), { allowRelativePath: true })) {
+                    return res.status(400).json({ error: 'Invalid URL in upcomingEventsJson' })
+                  }
+                  if (ev?.imageUrl && !isSafeImageUri(String(ev.imageUrl), 450_000)) {
+                    return res.status(400).json({ error: 'Invalid image URL in upcomingEventsJson' })
+                  }
+                }
+              }
             } catch {
               return res.status(400).json({ error: 'Invalid JSON setting value' })
             }
@@ -934,7 +967,7 @@ export default async function handler(req, res) {
 }
 
 function validateSongBody(b) {
-  if (!b || typeof b !== 'object') return 'Invalid song payload'
+  if (!b || typeof b !== 'object' || Array.isArray(b)) return 'Invalid song payload'
   if (!b.title || typeof b.title !== 'string' || !b.title.trim() || b.title.length > 200) {
     return 'Title is required (max 200 chars)'
   }
@@ -1010,7 +1043,7 @@ function pickPrimaryMerchStatus(statuses) {
 }
 
 function validateMerchBody(b) {
-  if (!b || typeof b !== 'object') return 'Invalid merch payload'
+  if (!b || typeof b !== 'object' || Array.isArray(b)) return 'Invalid merch payload'
   if (!b.name || typeof b.name !== 'string' || !b.name.trim() || b.name.length > 200) {
     return 'Product name is required'
   }
@@ -1044,18 +1077,14 @@ function validateMerchBody(b) {
   if (b.editionLabel && String(b.editionLabel).length > 120) {
     return 'Edition label is too long'
   }
-  if (
-    !b.googleFormUrl ||
-    String(b.googleFormUrl).trim().length > 1000 ||
-    !/^\s*https?:\/\/\S+\s*$/.test(String(b.googleFormUrl))
-  ) {
+  if (!isSafeHttpUrl(b.googleFormUrl, { allowRelativePath: false, maxLen: 1000 })) {
     return 'googleFormUrl must be a valid http(s) URL'
   }
   return null
 }
 
 function validateUpcomingEventBody(b) {
-  if (!b || typeof b !== 'object') return 'Invalid event payload'
+  if (!b || typeof b !== 'object' || Array.isArray(b)) return 'Invalid event payload'
   if (!b.title || typeof b.title !== 'string' || !b.title.trim() || b.title.length > 200) {
     return 'Event title is required'
   }
@@ -1071,11 +1100,7 @@ function validateUpcomingEventBody(b) {
   if (b.ctaLabel && String(b.ctaLabel).length > 80) {
     return 'Button label is too long'
   }
-  if (
-    !b.ctaUrl ||
-    String(b.ctaUrl).trim().length > 1000 ||
-    !/^\s*(?:https?:\/\/\S+|\/(?:[^/\s]\S*)?)\s*$/.test(String(b.ctaUrl))
-  ) {
+  if (!isSafeHttpUrl(b.ctaUrl, { allowRelativePath: true, maxLen: 1000 })) {
     return 'ctaUrl must be a valid http(s) URL or /path'
   }
   return null
@@ -1099,7 +1124,7 @@ function sanitizeGalleryFraming(b) {
 }
 
 function validateGalleryBody(b) {
-  if (!b || typeof b !== 'object') return 'Invalid gallery payload'
+  if (!b || typeof b !== 'object' || Array.isArray(b)) return 'Invalid gallery payload'
   if (!b.title || typeof b.title !== 'string' || !b.title.trim() || b.title.length > 200) {
     return 'Artwork title is required (max 200 chars)'
   }
@@ -1107,16 +1132,15 @@ function validateGalleryBody(b) {
     return 'Artist credit is required (max 160 chars)'
   }
   if (b.artistUrl && String(b.artistUrl).trim()) {
-    const cleanUrl = String(b.artistUrl).trim()
-    if (cleanUrl.length > 1000 || !/^https?:\/\/\S+$/.test(cleanUrl)) {
+    if (!isSafeHttpUrl(String(b.artistUrl), { allowRelativePath: false, maxLen: 1000 })) {
       return 'artistUrl must be a valid http(s) URL'
     }
   }
   if (b.description && String(b.description).length > 1500) {
     return 'Description is too long (max 1500 chars)'
   }
-  if (!isSafeImageUri(b.imageUrl)) {
-    return 'imageUrl must be a safe /path, http(s) URL, or data:image base64 URI'
+  if (!isSafeImageUri(b.imageUrl, 450_000)) {
+    return 'imageUrl must be a safe /path, http(s) URL, or compact data:image base64 URI (under 450KB)'
   }
   return null
 }

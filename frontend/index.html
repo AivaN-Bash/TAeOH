@@ -206,6 +206,10 @@
               'touchstart',
               function (ev) {
                 if (ev.touches && ev.touches.length > 1) {
+                  var target = ev.target
+                  if (target && typeof target.closest === 'function' && target.closest('[data-allow-pinch="true"]')) {
+                    return
+                  }
                   ev.preventDefault()
                 }
               },

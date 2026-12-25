@@ -6,7 +6,7 @@ const JWT_TTL_MS = Number(process.env.JWT_EXPIRATION_MS) || 86_400_000 // 24h
 // Pre-computed bcrypt cost-10 dummy hash so cold starts never block CPU with bcrypt.hashSync()
 const DUMMY_BCRYPT_HASH = '$2a$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy'
 
-// Per-container failed login rate-limit window (matches AuthController.java)
+// Login rate-limit window (matches AuthController.java) — enforced in-memory + PostgreSQL across all serverless containers
 const MAX_FAILED_ATTEMPTS = 8
 const WINDOW_MS = 5 * 60 * 1000
 const failedAttempts = new Map()
@@ -16,8 +16,18 @@ function getJwtSecretBytes() {
   if (explicit.length >= 32) {
     return Buffer.from(explicit, 'utf8')
   }
-  const seed = explicit || resolveDatabaseUrl() || 'local-dev-only-jwt-secret-key-min-32-chars!!'
-  return crypto.createHash('sha256').update(`taeoh-jwt-v1:${seed}`).digest()
+  const dbSeed = explicit || resolveDatabaseUrl()
+  if (dbSeed) {
+    return crypto.createHash('sha256').update(`taeoh-jwt-v1:${dbSeed}`).digest()
+  }
+  // Fail closed in production so tokens can never be signed with a public repository fallback string
+  if (process.env.VERCEL || process.env.NODE_ENV === 'production') {
+    throw new Error('JWT_SECRET or DATABASE_URL must be configured in production')
+  }
+  return crypto
+    .createHash('sha256')
+    .update('taeoh-jwt-v1:local-dev-only-jwt-secret-key-min-32-chars!!')
+    .digest()
 }
 
 function base64UrlEncode(buf) {
@@ -54,7 +64,7 @@ export function generateJwt(username, role = 'ROLE_ADMIN') {
 }
 
 export function verifyAdminJwt(token) {
-  if (!token || typeof token !== 'string') return null
+  if (!token || typeof token !== 'string' || token.length > 4096) return null
   const parts = token.split('.')
   if (parts.length !== 3) return null
   try {
@@ -73,8 +83,15 @@ export function verifyAdminJwt(token) {
 
     const claims = JSON.parse(base64UrlDecode(payloadB64).toString('utf8'))
     const nowSec = Math.floor(Date.now() / 1000)
-    if (!claims?.exp || claims.exp <= nowSec) return null
-    if (!claims?.sub || claims.role !== 'ROLE_ADMIN') return null
+    if (typeof claims?.exp !== 'number' || !Number.isFinite(claims.exp) || claims.exp <= nowSec) {
+      return null
+    }
+    if (typeof claims?.nbf === 'number' && claims.nbf > nowSec + 60) {
+      return null
+    }
+    if (typeof claims?.sub !== 'string' || !claims.sub.trim() || claims.role !== 'ROLE_ADMIN') {
+      return null
+    }
     return claims
   } catch {
     return null
@@ -92,8 +109,16 @@ export function requireAdmin(req, res) {
   return null
 }
 
+/**
+ * Extracts client IP prioritizing trusted Vercel Edge headers first so clients cannot spoof
+ * X-Real-IP / X-Forwarded-For to bypass login brute-force protection.
+ */
 export function getClientIp(req) {
-  const realIp = req.headers?.['x-real-ip'] || req.headers?.['x-vercel-forwarded-for']
+  const vercelIp = req.headers?.['x-vercel-forwarded-for']
+  if (typeof vercelIp === 'string' && vercelIp.trim()) {
+    return vercelIp.split(',')[0].trim()
+  }
+  const realIp = req.headers?.['x-real-ip']
   if (typeof realIp === 'string' && realIp.trim()) {
     return realIp.split(',')[0].trim()
   }
@@ -104,11 +129,44 @@ export function getClientIp(req) {
   return req.socket?.remoteAddress || 'unknown'
 }
 
+function hashIpForRateLimit(ip) {
+  return crypto.createHash('sha256').update(`taeoh-rl-v1:${String(ip || 'unknown')}`).digest('hex')
+}
+
 export function checkLoginRateLimit(ip) {
   const now = Date.now()
   const entry = failedAttempts.get(ip)
   if (entry && now - entry.startMs < WINDOW_MS && entry.count >= MAX_FAILED_ATTEMPTS) {
     return false
+  }
+  return true
+}
+
+/**
+ * Distributed PostgreSQL + in-memory rate limit check so parallel brute-force attempts across
+ * separate Vercel Serverless instances share one lockout window.
+ */
+export async function checkLoginRateLimitDistributed(sql, ip) {
+  if (!checkLoginRateLimit(ip)) return false
+  if (!sql) return true
+  try {
+    const ipHash = hashIpForRateLimit(ip)
+    const rows = await sql`
+      SELECT fail_count, EXTRACT(EPOCH FROM (NOW() - window_start)) * 1000 AS age_ms
+      FROM public.auth_rate_limits
+      WHERE ip_hash = ${ipHash}
+      LIMIT 1
+    `
+    const row = rows[0]
+    if (row && Number(row.age_ms) < WINDOW_MS && Number(row.fail_count) >= MAX_FAILED_ATTEMPTS) {
+      failedAttempts.set(ip, {
+        count: Number(row.fail_count),
+        startMs: Date.now() - Math.max(0, Number(row.age_ms)),
+      })
+      return false
+    }
+  } catch {
+    // Fall back safely to in-memory check if table isn't migrated yet
   }
   return true
 }
@@ -129,8 +187,43 @@ export function recordLoginFailure(ip) {
   }
 }
 
+export async function recordLoginFailureDistributed(sql, ip) {
+  recordLoginFailure(ip)
+  if (!sql) return
+  try {
+    const ipHash = hashIpForRateLimit(ip)
+    await sql`
+      INSERT INTO public.auth_rate_limits (ip_hash, fail_count, window_start)
+      VALUES (${ipHash}, 1, NOW())
+      ON CONFLICT (ip_hash) DO UPDATE
+      SET
+        fail_count = CASE
+          WHEN public.auth_rate_limits.window_start < NOW() - INTERVAL '5 minutes' THEN 1
+          ELSE public.auth_rate_limits.fail_count + 1
+        END,
+        window_start = CASE
+          WHEN public.auth_rate_limits.window_start < NOW() - INTERVAL '5 minutes' THEN NOW()
+          ELSE public.auth_rate_limits.window_start
+        END
+    `
+  } catch {
+    // Non-blocking: in-memory counter already recorded
+  }
+}
+
 export function clearLoginFailures(ip) {
   failedAttempts.delete(ip)
+}
+
+export async function clearLoginFailuresDistributed(sql, ip) {
+  clearLoginFailures(ip)
+  if (!sql) return
+  try {
+    const ipHash = hashIpForRateLimit(ip)
+    await sql`DELETE FROM public.auth_rate_limits WHERE ip_hash = ${ipHash}`
+  } catch {
+    // Non-blocking cleanup
+  }
 }
 
 export async function verifyAdminCredentials(sql, username, password) {
@@ -178,34 +271,65 @@ export async function verifyAdminCredentials(sql, username, password) {
   return admin
 }
 
+function hasUnsafeUrlChars(str) {
+  for (let i = 0; i < str.length; i++) {
+    const code = str.charCodeAt(i)
+    if (code <= 0x20 || code === 0x7f || code === 0x3c || code === 0x3e || code === 0x22 || code === 0x27) {
+      return true
+    }
+  }
+  return false
+}
+
 /**
- * O(1) prefix validator for image URLs and data:image URIs — blocks XSS while allowing base64 images.
+ * Strict URL validator for external links (merch forms, event CTAs, artist credit links).
+ * Rejects javascript:, data:, protocol-relative //, control characters, and malformed URLs.
  */
-export function isSafeImageUri(raw) {
+export function isSafeHttpUrl(raw, { allowRelativePath = false, maxLen = 1000 } = {}) {
   if (typeof raw !== 'string') return false
   const trimmed = raw.trim()
-  if (!trimmed || trimmed.length > 850_000) return false
+  if (!trimmed || trimmed.length > maxLen || hasUnsafeUrlChars(trimmed)) return false
+
+  if (allowRelativePath && trimmed.startsWith('/')) {
+    return !trimmed.startsWith('//') && !trimmed.includes('\\')
+  }
+
+  try {
+    const parsed = new URL(trimmed)
+    return (parsed.protocol === 'https:' || parsed.protocol === 'http:') && Boolean(parsed.hostname)
+  } catch {
+    return false
+  }
+}
+
+/**
+ * O(1) prefix + structural validator for image URLs and data:image URIs — blocks SVG/HTML XSS
+ * while allowing base64 raster images and safe /relative or http(s) URLs.
+ */
+export function isSafeImageUri(raw, maxLen = 850_000) {
+  if (typeof raw !== 'string') return false
+  const trimmed = raw.trim()
+  if (!trimmed || trimmed.length > maxLen) return false
 
   if (trimmed.startsWith('data:')) {
     const comma = trimmed.indexOf(',')
     if (comma <= 5 || comma > 64) return false
     const header = trimmed.slice(0, comma).toLowerCase()
-    return (
+    const allowedHeader =
       header === 'data:image/webp;base64' ||
       header === 'data:image/png;base64' ||
       header === 'data:image/jpeg;base64' ||
       header === 'data:image/jpg;base64' ||
       header === 'data:image/gif;base64'
-    )
+    if (!allowedHeader) return false
+    const payloadLen = trimmed.length - comma - 1
+    if (payloadLen < 16) return false
+    // Fast sample validation (head + tail) to block HTML/script injection inside data URIs without slow regex backtracking
+    const head = trimmed.slice(comma + 1, comma + 129)
+    const tail = trimmed.slice(Math.max(comma + 1, trimmed.length - 64))
+    const b64Re = /^[A-Za-z0-9+/=\r\n]+$/
+    return b64Re.test(head) && b64Re.test(tail)
   }
 
-  if (trimmed.includes('<') || trimmed.includes('>') || trimmed.includes('"') || /\s/.test(trimmed)) {
-    return false
-  }
-  const lower = trimmed.toLowerCase()
-  return (
-    (lower.startsWith('/') && !lower.startsWith('//')) ||
-    lower.startsWith('https://') ||
-    lower.startsWith('http://')
-  )
+  return isSafeHttpUrl(trimmed, { allowRelativePath: true, maxLen: 2048 })
 }

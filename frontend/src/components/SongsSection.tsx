@@ -200,7 +200,13 @@ export const SongsSection = memo(function SongsSection({
   const activeSortOption = SORT_OPTIONS.find(o => o.id === sortBy) ?? SORT_OPTIONS[0]
 
   const openYoutube = (youtubeId: string) => {
-    window.open(`https://www.youtube.com/watch?v=${youtubeId}`, '_blank', 'noopener,noreferrer')
+    const cleanId = youtubeId.trim()
+    if (!/^[a-zA-Z0-9_-]{6,32}$/.test(cleanId)) return
+    window.open(
+      `https://www.youtube.com/watch?v=${encodeURIComponent(cleanId)}`,
+      '_blank',
+      'noopener,noreferrer'
+    )
   }
 
   return (

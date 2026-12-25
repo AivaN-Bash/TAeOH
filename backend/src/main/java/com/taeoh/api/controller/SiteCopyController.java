@@ -49,7 +49,8 @@ public class SiteCopyController {
         for (Map.Entry<String, String> entry : updates.entrySet()) {
             String key = entry.getKey();
             String val = entry.getValue();
-            if (CatalogCacheService.NEAREST_UPCOMING_EVENT_ID_KEY.equals(key)) {
+            if (CatalogCacheService.NEAREST_UPCOMING_EVENT_ID_KEY.equals(key)
+                    || "upcomingEventsTableSeeded".equals(key)) {
                 continue;
             }
             if (key == null
@@ -61,7 +62,7 @@ public class SiteCopyController {
                     || !key.matches("^[a-zA-Z0-9_.-]+$")) {
                 throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid setting key");
             }
-            int maxLen = key.endsWith("ImageUrl") ? 850_000 : key.endsWith("Json") ? 6_000_000 : 2000;
+            int maxLen = key.endsWith("ImageUrl") ? 850_000 : key.endsWith("Json") ? 1_200_000 : 2000;
             if (val == null || val.length() > maxLen) {
                 throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Setting value too long");
             }

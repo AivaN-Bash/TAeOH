@@ -33,6 +33,7 @@ import {
   type UpcomingEvent,
 } from '@/data/siteCopy'
 import {
+  AUTH_EXPIRED_EVENT,
   createGalleryItem,
   createUpcomingEvent,
   deleteGalleryItem,
@@ -163,6 +164,14 @@ export function App() {
   const [galleryItems, setGalleryItems] = useState<GalleryItem[]>(() =>
     Array.isArray(initialSnapshot?.galleryItems) ? initialSnapshot.galleryItems : []
   )
+  const siteCopyRef = useRef(siteCopy)
+  siteCopyRef.current = siteCopy
+  const upcomingEventsRef = useRef(upcomingEvents)
+  upcomingEventsRef.current = upcomingEvents
+  const galleryItemsRef = useRef(galleryItems)
+  galleryItemsRef.current = galleryItems
+  const merchRef = useRef(merch)
+  merchRef.current = merch
   const [dataSource, setDataSource] = useState<'api' | 'local'>(() =>
     initialSnapshot ? 'api' : 'local'
   )
@@ -176,6 +185,16 @@ export function App() {
   const [adminOpen, setAdminOpen] = useState(false)
   const [isAdminLoggedIn, setIsAdminLoggedIn] = useState(() => hasValidStoredToken())
   const [editMode, setEditMode] = useState(false)
+
+  // Immediately clear stale admin UI state whenever any API call detects an expired/revoked JWT
+  useEffect(() => {
+    const onAuthExpired = () => {
+      setIsAdminLoggedIn(false)
+      setEditMode(false)
+    }
+    window.addEventListener(AUTH_EXPIRED_EVENT, onAuthExpired)
+    return () => window.removeEventListener(AUTH_EXPIRED_EVENT, onAuthExpired)
+  }, [])
   const [initialAdminTab, setInitialAdminTab] = useState<'songs' | 'merch' | 'gallery' | 'copy' | null>(null)
   const [initialCreateTab, setInitialCreateTab] = useState<'songs' | 'merch' | null>(null)
   const [initialEditSongId, setInitialEditSongId] = useState<number | null>(null)
@@ -231,11 +250,8 @@ export function App() {
     async (nextEvents: ScheduleEvent[]) => {
       markAdminMutation()
       const json = JSON.stringify(nextEvents)
-      let previousJson = ''
-      setSiteCopy(prev => {
-        previousJson = prev.scheduleEventsJson
-        return { ...prev, scheduleEventsJson: json }
-      })
+      const previousJson = siteCopyRef.current.scheduleEventsJson
+      setSiteCopy(prev => ({ ...prev, scheduleEventsJson: json }))
       try {
         await saveSiteCopy({ scheduleEventsJson: json })
       } catch (err) {
@@ -251,11 +267,8 @@ export function App() {
       const cleaned = nextSubtitle.trim()
       if (!cleaned) throw new Error('Text cannot be empty')
       markAdminMutation()
-      let previousSubtitle = ''
-      setSiteCopy(prev => {
-        previousSubtitle = prev.merchPageSubtitle
-        return { ...prev, merchPageSubtitle: cleaned }
-      })
+      const previousSubtitle = siteCopyRef.current.merchPageSubtitle
+      setSiteCopy(prev => ({ ...prev, merchPageSubtitle: cleaned }))
       try {
         await saveSiteCopy({ merchPageSubtitle: cleaned })
       } catch (err) {
@@ -278,7 +291,7 @@ export function App() {
       } catch (err) {
         if (err instanceof Error && err.message.startsWith('HTTP 404')) {
           const fallbackItem: UpcomingEvent = { id: `up-${Date.now()}`, ...payload }
-          const next = [...upcomingEvents, fallbackItem].sort((a, b) =>
+          const next = [...upcomingEventsRef.current, fallbackItem].sort((a, b) =>
             a.eventDate.localeCompare(b.eventDate)
           )
           await saveSiteCopy({ upcomingEventsJson: JSON.stringify(next) })
@@ -288,7 +301,7 @@ export function App() {
         throw err
       }
     },
-    [markAdminMutation, upcomingEvents]
+    [markAdminMutation]
   )
 
   const handleUpdateUpcomingEvent = useCallback(
@@ -305,7 +318,7 @@ export function App() {
       } catch (err) {
         if (err instanceof Error && err.message.startsWith('HTTP 404')) {
           const fallbackItem: UpcomingEvent = { id, ...payload }
-          const next = upcomingEvents
+          const next = upcomingEventsRef.current
             .map(ev => (ev.id === id ? fallbackItem : ev))
             .sort((a, b) => a.eventDate.localeCompare(b.eventDate))
           await saveSiteCopy({ upcomingEventsJson: JSON.stringify(next) })
@@ -315,13 +328,13 @@ export function App() {
         throw err
       }
     },
-    [markAdminMutation, upcomingEvents]
+    [markAdminMutation]
   )
 
   const handleDeleteUpcomingEvent = useCallback(
     async (id: string): Promise<void> => {
       markAdminMutation()
-      const prevEvents = upcomingEvents
+      const prevEvents = upcomingEventsRef.current
       const next = prevEvents.filter(ev => ev.id !== id)
       setUpcomingEvents(next)
       try {
@@ -335,7 +348,7 @@ export function App() {
         throw err
       }
     },
-    [markAdminMutation, upcomingEvents]
+    [markAdminMutation]
   )
 
   const handleCreateGalleryItem = useCallback(
@@ -364,11 +377,8 @@ export function App() {
   const handleDeleteGalleryItem = useCallback(
     async (id: string): Promise<void> => {
       markAdminMutation()
-      let snapshot: GalleryItem[] = []
-      setGalleryItems(prev => {
-        snapshot = prev
-        return prev.filter(item => item.id !== id)
-      })
+      const snapshot = galleryItemsRef.current
+      setGalleryItems(prev => prev.filter(item => item.id !== id))
       try {
         await deleteGalleryItem(id)
       } catch (err) {
@@ -388,14 +398,11 @@ export function App() {
     async (nextCategories: string[], deletedCategory?: string): Promise<number> => {
       markAdminMutation()
       const json = JSON.stringify(nextCategories)
-      let prevJson = ''
-      setSiteCopy(prev => {
-        prevJson = prev.merchCategoriesJson
-        return { ...prev, merchCategoriesJson: json }
-      })
+      const prevJson = siteCopyRef.current.merchCategoriesJson
+      setSiteCopy(prev => ({ ...prev, merchCategoriesJson: json }))
 
       let movedCount = 0
-      const prevMerch = merch
+      const prevMerch = merchRef.current
       try {
         await saveSiteCopy({ merchCategoriesJson: json })
 
@@ -462,11 +469,8 @@ export function App() {
         throw err
       }
     },
-    [markAdminMutation, merch, merchCategories]
+    [markAdminMutation, merchCategories]
   )
-
-  const siteCopyRef = useRef(siteCopy)
-  siteCopyRef.current = siteCopy
 
   const handleSaveHeroModel = useCallback(
     async (next: {

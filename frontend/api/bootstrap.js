@@ -194,7 +194,8 @@ export default async function handler(req, res) {
       res.setHeader('X-TAeOH-Engine', 'vercel-sin1-neon')
       return res.status(200).send(jsonStr)
     } catch {
-      if (lastGoodBootstrapJson) {
+      const isCacheBust = typeof req.url === 'string' && req.url.includes('_t=')
+      if (!isCacheBust && lastGoodBootstrapJson) {
         res.setHeader('Cache-Control', 'public, max-age=5, s-maxage=10, stale-while-revalidate=604800')
         res.setHeader('Content-Type', 'application/json; charset=utf-8')
         res.setHeader('X-TAeOH-Engine', 'vercel-sin1-neon-stale')

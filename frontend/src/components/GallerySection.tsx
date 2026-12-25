@@ -36,7 +36,7 @@ import {
   resolveCarouselFrameTones,
 } from '@/lib/galleryLayout'
 import { useSectionInView } from '@/lib/useInView'
-import { cn } from '@/lib/utils'
+import { cn, safeExternalHref } from '@/lib/utils'
 
 interface GallerySectionProps {
   items: GalleryItem[]
@@ -1351,9 +1351,9 @@ export const GallerySection = memo(function GallerySection({
                           {selectedItem.artist}
                         </span>
                       </span>
-                      {selectedItem.artistUrl && (
+                      {safeExternalHref(selectedItem.artistUrl) && (
                         <a
-                          href={selectedItem.artistUrl}
+                          href={safeExternalHref(selectedItem.artistUrl)}
                           target="_blank"
                           rel="noopener noreferrer"
                           className="inline-flex items-center gap-1 rounded-full border border-[#1d1d1f]/15 bg-white px-3 py-1 text-[11.5px] font-bold text-[#1d1d1f] transition hover:border-[#a288c7] hover:text-[#6f5894]"

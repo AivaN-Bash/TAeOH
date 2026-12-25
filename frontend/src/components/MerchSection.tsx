@@ -35,7 +35,7 @@ import {
   type SiteCopy,
 } from '@/data/siteCopy'
 import type { MerchCategory, MerchItem, MerchStatus } from '@/types'
-import { cn } from '@/lib/utils'
+import { cn, safeExternalHref } from '@/lib/utils'
 import { useSectionInView } from '@/lib/useInView'
 
 export const MERCH_CATEGORIES: readonly string[] = DEFAULT_MERCH_CATEGORIES
@@ -1316,7 +1316,7 @@ export const MerchSection = memo(function MerchSection({
                             </span>
                           ) : (
                             <a
-                              href={item.googleFormUrl}
+                              href={safeExternalHref(item.googleFormUrl, 'https://docs.google.com/forms')}
                               target="_blank"
                               rel="noopener noreferrer"
                               className="inline-flex h-[44px] w-full items-center justify-center gap-2.5 rounded-full bg-[#1d1d1f] px-5.5 text-xs font-bold tracking-[0.14em] text-white uppercase transition hover:bg-[#a288c7] sm:h-[42px] sm:w-auto"
@@ -1352,7 +1352,7 @@ export const MerchSection = memo(function MerchSection({
             </div>
             <div className="shrink-0">
               <StarlightButton
-                href={items[0]?.googleFormUrl || 'https://docs.google.com/forms'}
+                href={safeExternalHref(items[0]?.googleFormUrl, 'https://docs.google.com/forms')}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="h-11 px-6 text-[12.5px]"

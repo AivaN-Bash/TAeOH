@@ -140,6 +140,7 @@ export async function ensureSchema(sql) {
           to_regclass('public.upcoming_events') IS NOT NULL AS has_upcoming,
           to_regclass('public.gallery_items') IS NOT NULL AS has_gallery,
           to_regclass('public.site_settings') IS NOT NULL AS has_settings,
+          to_regclass('public.auth_rate_limits') IS NOT NULL AS has_rate_limits,
           EXISTS (
             SELECT 1 FROM information_schema.columns
             WHERE table_schema = 'public' AND table_name = 'merch_items' AND column_name = 'statuses'
@@ -164,6 +165,10 @@ export async function ensureSchema(sql) {
             SELECT 1 FROM information_schema.columns
             WHERE table_schema = 'public' AND table_name = 'gallery_items' AND column_name = 'frame_tone'
           ) AS has_gallery_frame_tone,
+          EXISTS (
+            SELECT 1 FROM pg_indexes
+            WHERE schemaname = 'public' AND indexname = 'idx_songs_featured_order'
+          ) AS has_featured_indexes,
           NOT EXISTS (
             SELECT 1 FROM pg_constraint
             WHERE conname = 'merch_items_status_check'
@@ -176,12 +181,14 @@ export async function ensureSchema(sql) {
         row?.has_upcoming &&
         row?.has_gallery &&
         row?.has_settings &&
+        row?.has_rate_limits &&
         row?.has_merch_statuses &&
         row?.has_merch_categories &&
         row?.has_song_release_date &&
         row?.has_gallery_framing &&
         row?.has_gallery_card_size &&
         row?.has_gallery_frame_tone &&
+        row?.has_featured_indexes &&
         row?.has_sold_out_check
       ) {
         return
@@ -193,6 +200,13 @@ export async function ensureSchema(sql) {
           password_hash VARCHAR(255) NOT NULL,
           role VARCHAR(60) NOT NULL DEFAULT 'ROLE_ADMIN',
           created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        )
+      `
+      await sql`
+        CREATE TABLE IF NOT EXISTS public.auth_rate_limits (
+          ip_hash VARCHAR(64) PRIMARY KEY,
+          fail_count INTEGER NOT NULL DEFAULT 0,
+          window_start TIMESTAMPTZ NOT NULL DEFAULT NOW()
         )
       `
       await sql`
@@ -292,8 +306,10 @@ export async function ensureSchema(sql) {
       await sql`ALTER TABLE IF EXISTS public.gallery_items ADD COLUMN IF NOT EXISTS card_size VARCHAR(16) NOT NULL DEFAULT 'auto'`
       await sql`ALTER TABLE IF EXISTS public.gallery_items ADD COLUMN IF NOT EXISTS frame_tone VARCHAR(16) NOT NULL DEFAULT 'auto'`
       await sql`CREATE INDEX IF NOT EXISTS idx_songs_display_order ON public.songs (display_order, id)`
+      await sql`CREATE INDEX IF NOT EXISTS idx_songs_featured_order ON public.songs (display_order ASC, id ASC) WHERE featured = TRUE`
       await sql`CREATE INDEX IF NOT EXISTS idx_songs_release_date ON public.songs (release_date DESC, id DESC)`
       await sql`CREATE INDEX IF NOT EXISTS idx_merch_display_order ON public.merch_items (display_order, id)`
+      await sql`CREATE INDEX IF NOT EXISTS idx_merch_featured_order ON public.merch_items (display_order ASC, id ASC) WHERE featured = TRUE`
       await sql`CREATE INDEX IF NOT EXISTS idx_upcoming_events_date ON public.upcoming_events (event_date ASC, id ASC)`
       await sql`CREATE INDEX IF NOT EXISTS idx_gallery_items_order ON public.gallery_items (display_order ASC, id ASC)`
 

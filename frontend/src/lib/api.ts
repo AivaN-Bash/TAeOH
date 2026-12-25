@@ -97,6 +97,14 @@ function createTimeoutController(timeoutMs: number): {
   }
 }
 
+export const AUTH_EXPIRED_EVENT = 'taeoh:auth-expired'
+
+function notifyAuthExpired() {
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent(AUTH_EXPIRED_EVENT))
+  }
+}
+
 export function setStoredToken(token: string | null) {
   try {
     if (token) {
@@ -286,6 +294,7 @@ async function apiFetch<T>(
         const text = await res.text().catch(() => res.statusText)
         if ((res.status === 401 || res.status === 403) && isAdminPath) {
           setStoredToken(null)
+          notifyAuthExpired()
           throw new Error(`HTTP ${res.status}: Session expired — please Sign Out and Sign In again.`)
         }
         let cleanMsg = text
@@ -342,10 +351,14 @@ async function apiFetch<T>(
 }
 
 async function fetchDirectLegacyBundle(): Promise<BootstrapPayload> {
-  const [songs, merch, upcomingEvents, siteCopy] = await Promise.all([
+  const [songs, merch, upcomingEvents, galleryItems, siteCopy] = await Promise.all([
     apiFetch<Song[]>('/api/songs', undefined, { timeoutMs: 25000, retriesOnWake: 0 }),
     apiFetch<MerchItem[]>('/api/merch', undefined, { timeoutMs: 25000, retriesOnWake: 0 }),
     apiFetch<UpcomingEvent[]>('/api/upcoming-events', undefined, {
+      timeoutMs: 25000,
+      retriesOnWake: 0,
+    }).catch(() => undefined),
+    apiFetch<GalleryItem[]>('/api/gallery', undefined, {
       timeoutMs: 25000,
       retriesOnWake: 0,
     }).catch(() => undefined),
@@ -358,6 +371,7 @@ async function fetchDirectLegacyBundle(): Promise<BootstrapPayload> {
     songs,
     merch,
     ...(Array.isArray(upcomingEvents) ? { upcomingEvents } : {}),
+    ...(Array.isArray(galleryItems) ? { galleryItems } : {}),
     siteCopy,
     generatedAt: Date.now(),
   }
