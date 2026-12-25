@@ -28,6 +28,7 @@ import {
 } from '@/data/collectionHeadingPaths'
 import { DEFAULT_GALLERY_PLACEHOLDERS, DEFAULT_SITE_COPY, type SiteCopy } from '@/data/siteCopy'
 import type { GalleryItem, GalleryItemPayload } from '@/types'
+import { computeGalleryBentoLayout } from '@/lib/galleryLayout'
 import { useSectionInView } from '@/lib/useInView'
 import { cn } from '@/lib/utils'
 
@@ -839,6 +840,7 @@ export const GallerySection = memo(function GallerySection({
     () => (isUsingPlaceholders ? DEFAULT_GALLERY_PLACEHOLDERS : items),
     [isUsingPlaceholders, items]
   )
+  const bentoLayout = useMemo(() => computeGalleryBentoLayout(displayItems), [displayItems])
 
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [fullscreenOpen, setFullscreenOpen] = useState(false)
@@ -1030,21 +1032,14 @@ export const GallerySection = memo(function GallerySection({
       <div className="mx-auto w-[min(100%-32px,1440px)] sm:w-[min(100%-48px,1440px)] lg:w-[min(100%-80px,1440px)]">
         <CollectionHandwritingTitle prefersReduced={Boolean(prefersReduced)} />
 
-        <div className="grid grid-cols-1 gap-5 md:grid-cols-3 md:gap-6">
-          {displayItems.map((item, idx) => {
-            const total = displayItems.length
-            const isOddLast = idx === total - 1 && total % 2 === 1
-            const isWideSlot = !isOddLast && (idx % 4 === 0 || idx % 4 === 3)
-            const spanClass = isOddLast
-              ? 'md:col-span-3'
-              : isWideSlot
-                ? 'md:col-span-2'
-                : 'md:col-span-1'
+        <div className="grid grid-cols-1 gap-5 md:grid-cols-6 md:gap-6">
+          {bentoLayout.slots.map((slot, idx) => {
+            const { item, spanClass } = slot
 
             return (
               <ScrollReveal
                 key={item.id}
-                delay={Math.min((idx % 2) * 70, 140)}
+                delay={Math.min((idx % 3) * 60, 120)}
                 scale
                 disabled={idx < 2}
                 className={cn('flex flex-col', spanClass)}

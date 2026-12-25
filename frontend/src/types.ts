@@ -71,6 +71,7 @@ export interface CreateMerchPayload {
 }
 
 export type GalleryImageFit = 'cover' | 'contain'
+export type GalleryCardSize = 'auto' | 'wide' | 'compact'
 
 export interface GalleryItem {
   id: string
@@ -83,6 +84,7 @@ export interface GalleryItem {
   focusX?: number
   focusY?: number
   imageScale?: number
+  cardSize?: GalleryCardSize
   displayOrder?: number
   createdAt?: string
   updatedAt?: string
@@ -98,4 +100,5 @@ export type GalleryItemPayload = {
   focusX?: number
   focusY?: number
   imageScale?: number
+  cardSize?: GalleryCardSize
 }

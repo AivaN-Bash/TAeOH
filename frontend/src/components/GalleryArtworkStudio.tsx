@@ -24,9 +24,10 @@ import {
   ZoomInIcon,
 } from 'lucide-react'
 import { fetchXPostMeta, isXPostUrl, type XPostPhoto } from '@/lib/api'
+import { normalizeCardSize } from '@/lib/galleryLayout'
 import { optimizeUploadedImageFile, rotateImageSrc90 } from '@/lib/imageUtils'
 import { cn } from '@/lib/utils'
-import type { GalleryImageFit, GalleryItem, GalleryItemPayload } from '@/types'
+import type { GalleryCardSize, GalleryImageFit, GalleryItem, GalleryItemPayload } from '@/types'
 
 export function getGalleryFraming(item?: {
   imageFit?: GalleryImageFit
@@ -118,6 +119,9 @@ export const GalleryArtworkStudio = memo(function GalleryArtworkStudio({
   const [draftFocusX, setDraftFocusX] = useState(initFraming.focusX)
   const [draftFocusY, setDraftFocusY] = useState(initFraming.focusY)
   const [draftScale, setDraftScale] = useState(initFraming.imageScale)
+  const [draftCardSize, setDraftCardSize] = useState<GalleryCardSize>(
+    normalizeCardSize(editingItem?.cardSize)
+  )
 
   const [showUrlInput, setShowUrlInput] = useState(false)
   const [linkInput, setLinkInput] = useState(
@@ -137,7 +141,6 @@ export const GalleryArtworkStudio = memo(function GalleryArtworkStudio({
 
   const [previewMode, setPreviewMode] = useState<'popup' | 'carousel' | 'collection'>('popup')
   const [previewTone, setPreviewTone] = useState<'white' | 'black'>('white')
-  const [previewSlot, setPreviewSlot] = useState<'wide' | 'compact'>('wide')
 
   // Direct finger/mouse drag-to-frame on the Live Preview
   const [draggingFrame, setDraggingFrame] = useState(false)
@@ -161,6 +164,7 @@ export const GalleryArtworkStudio = memo(function GalleryArtworkStudio({
     setDraftFocusX(f.focusX)
     setDraftFocusY(f.focusY)
     setDraftScale(f.imageScale)
+    setDraftCardSize(normalizeCardSize(editingItem?.cardSize))
     setShowUrlInput(false)
     setLinkInput(
       editingItem?.imageUrl && !editingItem.imageUrl.startsWith('data:image/')
@@ -417,6 +421,7 @@ export const GalleryArtworkStudio = memo(function GalleryArtworkStudio({
         focusX: draftFocusX,
         focusY: draftFocusY,
         imageScale: draftScale,
+        cardSize: draftCardSize,
       })
     } catch (err) {
       setFormError(err instanceof Error ? err.message : 'Could not save artwork. Please try again.')
@@ -726,13 +731,13 @@ export const GalleryArtworkStudio = memo(function GalleryArtworkStudio({
           </div>
         )}
 
-        {/* 1C. Static Collection Card Preview */}
+        {/* 1C. Static Collection Card Preview (Reflects Real Saved Auto / Wide / Compact Card Size) */}
         {previewMode === 'collection' && (
           <div className="relative flex min-h-[268px] flex-1 items-center justify-center overflow-hidden rounded-[20px] bg-[#a288c7] p-4 sm:min-h-[300px]">
             <div
               className={cn(
-                'flex w-full flex-col overflow-hidden rounded-[20px] border-2 border-[#1d1d1f] bg-white p-2.5 pb-3.5 text-left shadow-[5px_5px_0px_#1d1d1f]',
-                previewSlot === 'compact' ? 'max-w-[238px]' : 'max-w-[344px]'
+                'flex w-full flex-col overflow-hidden rounded-[20px] border-2 border-[#1d1d1f] bg-white p-2.5 pb-3.5 text-left shadow-[5px_5px_0px_#1d1d1f] transition-[max-width] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]',
+                draftCardSize === 'compact' ? 'max-w-[234px]' : 'max-w-[344px]'
               )}
             >
               <div
@@ -742,7 +747,7 @@ export const GalleryArtworkStudio = memo(function GalleryArtworkStudio({
                 onPointerCancel={endFrameDrag}
                 className={cn(
                   'relative w-full shrink-0 overflow-hidden rounded-[12px] border border-[#1d1d1f]/10 bg-[#16151a] select-none',
-                  previewSlot === 'compact' ? 'aspect-[4/3]' : 'aspect-[16/9]',
+                  draftCardSize === 'compact' ? 'aspect-[4/3]' : 'aspect-[16/9]',
                   hasPhoto && (draggingFrame ? 'cursor-grabbing touch-none' : 'cursor-grab touch-none')
                 )}
               >
@@ -808,66 +813,96 @@ export const GalleryArtworkStudio = memo(function GalleryArtworkStudio({
                 Show Whole Art
               </button>
             </div>
+          ) : previewMode === 'collection' ? (
+            <div className="space-y-1.5">
+              <div className="grid grid-cols-3 gap-1 rounded-xl bg-white p-1 ring-1 ring-[#1d1d1f]/10">
+                {(
+                  [
+                    { id: 'auto', label: 'Auto' },
+                    { id: 'wide', label: 'Wide' },
+                    { id: 'compact', label: 'Compact' },
+                  ] as const
+                ).map(opt => {
+                  const active = draftCardSize === opt.id
+                  return (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() => setDraftCardSize(opt.id)}
+                      className={cn(
+                        'inline-flex h-9 cursor-pointer items-center justify-center gap-1.5 rounded-lg text-[12px] font-bold transition',
+                        active
+                          ? 'bg-[#1d1d1f] text-white shadow-xs'
+                          : 'text-[#6e6e73] hover:text-[#1d1d1f]'
+                      )}
+                    >
+                      {opt.id === 'auto' && (
+                        <SparklesIcon
+                          className={cn('h-3.5 w-3.5 shrink-0', active ? 'text-[#c4b1e1]' : 'text-[#a288c7]')}
+                        />
+                      )}
+                      {opt.id === 'wide' && (
+                        <span
+                          aria-hidden="true"
+                          className={cn(
+                            'inline-block h-2.5 w-4.5 rounded-[3px] border-[1.5px]',
+                            active ? 'border-white bg-white/25' : 'border-current'
+                          )}
+                        />
+                      )}
+                      {opt.id === 'compact' && (
+                        <span
+                          aria-hidden="true"
+                          className={cn(
+                            'inline-block h-2.5 w-2.5 rounded-[3px] border-[1.5px]',
+                            active ? 'border-white bg-white/25' : 'border-current'
+                          )}
+                        />
+                      )}
+                      <span>{opt.label}</span>
+                    </button>
+                  )
+                })}
+              </div>
+              <p className="px-1 text-[11px] font-medium text-[#6e6e73]">
+                {draftCardSize === 'auto'
+                  ? 'Auto — balances Wide & Compact across rows with zero empty gaps.'
+                  : draftCardSize === 'wide'
+                    ? 'Wide — larger showcase card (pairs smoothly with neighbor cards).'
+                    : 'Compact — cozy Polaroid tile (groups cleanly 2-up or 3-up).'}
+              </p>
+            </div>
           ) : (
             <div className="flex items-center justify-between gap-2 px-0.5">
               <span className="text-[11px] font-medium text-[#6e6e73]">
                 {hasPhoto ? 'Drag the photo above to reframe' : 'Choose a photo to preview'}
               </span>
-              {previewMode === 'carousel' ? (
-                <div className="inline-flex rounded-full bg-white p-0.5 ring-1 ring-[#1d1d1f]/10">
-                  <button
-                    type="button"
-                    onClick={() => setPreviewTone('white')}
-                    className={cn(
-                      'cursor-pointer rounded-full px-2.5 py-0.5 text-[10.5px] font-bold transition',
-                      previewTone === 'white'
-                        ? 'bg-[#a288c7] text-white'
-                        : 'text-[#6e6e73] hover:text-[#1d1d1f]'
-                    )}
-                  >
-                    White
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setPreviewTone('black')}
-                    className={cn(
-                      'cursor-pointer rounded-full px-2.5 py-0.5 text-[10.5px] font-bold transition',
-                      previewTone === 'black'
-                        ? 'bg-[#1d1d1f] text-white'
-                        : 'text-[#6e6e73] hover:text-[#1d1d1f]'
-                    )}
-                  >
-                    Black
-                  </button>
-                </div>
-              ) : (
-                <div className="inline-flex rounded-full bg-white p-0.5 ring-1 ring-[#1d1d1f]/10">
-                  <button
-                    type="button"
-                    onClick={() => setPreviewSlot('wide')}
-                    className={cn(
-                      'cursor-pointer rounded-full px-2.5 py-0.5 text-[10.5px] font-bold transition',
-                      previewSlot === 'wide'
-                        ? 'bg-[#a288c7] text-white'
-                        : 'text-[#6e6e73] hover:text-[#1d1d1f]'
-                    )}
-                  >
-                    Wide
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setPreviewSlot('compact')}
-                    className={cn(
-                      'cursor-pointer rounded-full px-2.5 py-0.5 text-[10.5px] font-bold transition',
-                      previewSlot === 'compact'
-                        ? 'bg-[#a288c7] text-white'
-                        : 'text-[#6e6e73] hover:text-[#1d1d1f]'
-                    )}
-                  >
-                    Compact
-                  </button>
-                </div>
-              )}
+              <div className="inline-flex rounded-full bg-white p-0.5 ring-1 ring-[#1d1d1f]/10">
+                <button
+                  type="button"
+                  onClick={() => setPreviewTone('white')}
+                  className={cn(
+                    'cursor-pointer rounded-full px-2.5 py-0.5 text-[10.5px] font-bold transition',
+                    previewTone === 'white'
+                      ? 'bg-[#a288c7] text-white'
+                      : 'text-[#6e6e73] hover:text-[#1d1d1f]'
+                  )}
+                >
+                  White
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setPreviewTone('black')}
+                  className={cn(
+                    'cursor-pointer rounded-full px-2.5 py-0.5 text-[10.5px] font-bold transition',
+                    previewTone === 'black'
+                      ? 'bg-[#1d1d1f] text-white'
+                      : 'text-[#6e6e73] hover:text-[#1d1d1f]'
+                  )}
+                >
+                  Black
+                </button>
+              </div>
             </div>
           )}
 

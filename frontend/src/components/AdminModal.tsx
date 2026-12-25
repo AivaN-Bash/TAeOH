@@ -32,6 +32,7 @@ import { TaeohLogo } from '@/components/TaeohLogo'
 import { GalleryArtworkStudio, getGalleryFraming, getGalleryImageStyle } from '@/components/GalleryArtworkStudio'
 import { PhotoUploader } from '@/components/PhotoUploader'
 import { TypedDateInput } from '@/components/TypedDateInput'
+import { computeGalleryBentoLayout, normalizeCardSize } from '@/lib/galleryLayout'
 import {
   buildHeroLayoutPatch,
   DEFAULT_GALLERY_PLACEHOLDERS,
@@ -71,6 +72,7 @@ import {
   resolveMerchStatuses,
 } from '@/components/MerchSection'
 import type {
+  GalleryCardSize,
   GalleryItem,
   GalleryItemPayload,
   MerchCategory,
@@ -2062,11 +2064,46 @@ export function AdminModal({
               const visibleGallery = isPlaceholderGallery
                 ? DEFAULT_GALLERY_PLACEHOLDERS
                 : galleryItems
+              const bentoPreview = computeGalleryBentoLayout(visibleGallery)
+
+              const nextCardSize = (cur: GalleryCardSize): GalleryCardSize =>
+                cur === 'auto' ? 'wide' : cur === 'wide' ? 'compact' : 'auto'
+
+              const handleQuickCycleSize = async (item: GalleryItem) => {
+                if (!onUpdateGalleryItem || gallerySaving) return
+                const current = normalizeCardSize(item.cardSize)
+                const next = nextCardSize(current)
+                setErrorMsg(null)
+                setStatusMsg(null)
+                setGallerySaving(true)
+                try {
+                  const framing = getGalleryFraming(item)
+                  await onUpdateGalleryItem(item.id, {
+                    title: item.title,
+                    artist: item.artist,
+                    artistUrl: item.artistUrl || '',
+                    description: item.description || '',
+                    imageUrl: item.imageUrl,
+                    imageFit: framing.imageFit,
+                    focusX: framing.focusX,
+                    focusY: framing.focusY,
+                    imageScale: framing.imageScale,
+                    cardSize: next,
+                  })
+                  setStatusMsg(
+                    `"${item.title}" set to ${next === 'auto' ? 'Auto' : next === 'wide' ? 'Wide' : 'Compact'} — grid rows auto-balanced.`
+                  )
+                } catch (err) {
+                  setErrorMsg(err instanceof Error ? err.message : 'Could not update card size.')
+                } finally {
+                  setGallerySaving(false)
+                }
+              }
 
               return (
                 <div>
                   <p className="mb-3 text-[12px] text-[#6e6e73]">
-                    Tap any fan art to adjust <span className="font-semibold text-[#1d1d1f]">Full-Screen Fill / Fit</span>, focal position, zoom, and artist details with live Popup, Carousel, and Collection previews.
+                    Tap any card to upload/reframe or tap <span className="font-semibold text-[#1d1d1f]">Auto / Wide / Compact</span> to mix layouts — rows auto-balance with zero empty gaps.
                   </p>
 
                   <button
@@ -2083,6 +2120,62 @@ export function AdminModal({
                     <span>Add New Fan Art</span>
                   </button>
 
+                  {/* Live Validated Bento Row Map (shows exact 6-col desktop rows in real time) */}
+                  {bentoPreview.rows.length > 0 && (
+                    <div className="mb-4 rounded-2xl border border-[#1d1d1f]/8 bg-[#faf9fc] p-3">
+                      <div className="mb-2 flex items-center justify-between gap-2">
+                        <span className="text-[11px] font-bold tracking-[0.08em] text-[#6f5894] uppercase">
+                          Collection Grid Preview
+                        </span>
+                        <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[10.5px] font-bold text-emerald-700">
+                          <CheckCircle2Icon className="h-3 w-3" />
+                          <span>{bentoPreview.isValid ? 'Rows Balanced' : 'Auto-Balanced'}</span>
+                        </span>
+                      </div>
+                      <div className="space-y-1.5">
+                        {bentoPreview.rows.map((row, rIdx) => (
+                          <div key={rIdx} className="grid grid-cols-6 gap-1.5">
+                            {row.map(slot => {
+                              const colSpan =
+                                slot.span === 6
+                                  ? 'col-span-6'
+                                  : slot.span === 4
+                                    ? 'col-span-4'
+                                    : slot.span === 3
+                                      ? 'col-span-3'
+                                      : 'col-span-2'
+                              const sizePref = normalizeCardSize(slot.item.cardSize)
+                              return (
+                                <button
+                                  key={slot.item.id}
+                                  type="button"
+                                  title={`${slot.item.title} (${sizePref}) — tap to edit`}
+                                  onClick={() => {
+                                    setErrorMsg(null)
+                                    setStatusMsg(null)
+                                    setConfirmDeleteGalleryId(null)
+                                    setEditingGalleryItem(slot.item)
+                                    setView('form')
+                                  }}
+                                  className={`${colSpan} flex h-7 cursor-pointer items-center justify-between gap-1.5 overflow-hidden rounded-lg border px-2 text-left text-[10.5px] font-bold transition hover:brightness-95 ${
+                                    slot.resolvedKind === 'wide'
+                                      ? 'border-[#1d1d1f]/15 bg-[#a288c7] text-white'
+                                      : 'border-[#a288c7]/40 bg-white text-[#5f448a]'
+                                  }`}
+                                >
+                                  <span className="truncate">{slot.item.title}</span>
+                                  <span className="shrink-0 text-[9px] uppercase opacity-80">
+                                    {sizePref === 'auto' ? 'Auto' : sizePref === 'wide' ? 'W' : 'C'}
+                                  </span>
+                                </button>
+                              )
+                            })}
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
                   {isPlaceholderGallery && (
                     <div className="mb-3 flex items-center gap-2 rounded-2xl bg-[#f3eef9] px-3.5 py-2.5 text-[12px] font-medium text-[#5f448a]">
                       <SparklesIcon className="h-4 w-4 shrink-0 text-[#a288c7]" />
@@ -2095,6 +2188,7 @@ export function AdminModal({
                   <ul className="space-y-2.5">
                     {visibleGallery.map(item => {
                       const framing = getGalleryFraming(item)
+                      const cardSize = normalizeCardSize(item.cardSize)
                       const isSaved = /^\d+$/.test(item.id)
                       const confirmingThis = confirmDeleteGalleryId === item.id
                       return (
@@ -2125,15 +2219,38 @@ export function AdminModal({
                             <p className="truncate text-[11.5px] font-medium text-[#6f5894]">
                               Art by {item.artist}
                             </p>
-                            <div className="mt-1 flex flex-wrap items-center gap-1.5">
-                              <span className="rounded-full bg-[#f2eef8] px-2 py-0.5 text-[10px] font-bold text-[#6f5894]">
-                                {framing.imageFit === 'contain' ? 'Show Whole Art' : 'Fill Frame'}
-                              </span>
-                              {framing.imageScale > 100 && framing.imageFit === 'cover' && (
-                                <span className="rounded-full bg-[#f5f5f7] px-2 py-0.5 text-[10px] font-semibold text-[#6e6e73] tabular-nums">
-                                  {framing.imageScale}%
+                            <div
+                              className="mt-1 flex flex-wrap items-center gap-1.5"
+                              onClick={e => e.stopPropagation()}
+                            >
+                              {isSaved && onUpdateGalleryItem ? (
+                                <button
+                                  type="button"
+                                  disabled={gallerySaving}
+                                  onClick={() => void handleQuickCycleSize(item)}
+                                  title="Tap to switch card size: Auto → Wide → Compact"
+                                  className={`cursor-pointer rounded-full px-2.5 py-0.5 text-[10px] font-bold transition active:scale-95 ${
+                                    cardSize === 'wide'
+                                      ? 'bg-[#1d1d1f] text-white hover:bg-[#a288c7]'
+                                      : cardSize === 'compact'
+                                        ? 'bg-[#a288c7] text-white hover:bg-[#1d1d1f]'
+                                        : 'bg-[#f2eef8] text-[#6f5894] hover:bg-[#1d1d1f] hover:text-white'
+                                  }`}
+                                >
+                                  {cardSize === 'auto'
+                                    ? 'Size: Auto'
+                                    : cardSize === 'wide'
+                                      ? 'Size: Wide'
+                                      : 'Size: Compact'}
+                                </button>
+                              ) : (
+                                <span className="rounded-full bg-[#f2eef8] px-2 py-0.5 text-[10px] font-bold text-[#6f5894]">
+                                  {cardSize === 'auto' ? 'Auto' : cardSize === 'wide' ? 'Wide' : 'Compact'}
                                 </span>
                               )}
+                              <span className="rounded-full bg-[#f5f5f7] px-2 py-0.5 text-[10px] font-semibold text-[#6e6e73]">
+                                {framing.imageFit === 'contain' ? 'Whole Art' : 'Fill Frame'}
+                              </span>
                               {!isSaved && (
                                 <span className="rounded-full bg-[#f3eef9] px-2 py-0.5 text-[10px] font-semibold text-[#6f5894]">
                                   Starter

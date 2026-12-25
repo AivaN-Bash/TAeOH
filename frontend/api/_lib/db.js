@@ -156,6 +156,10 @@ export async function ensureSchema(sql) {
             SELECT 1 FROM information_schema.columns
             WHERE table_schema = 'public' AND table_name = 'gallery_items' AND column_name = 'image_fit'
           ) AS has_gallery_framing,
+          EXISTS (
+            SELECT 1 FROM information_schema.columns
+            WHERE table_schema = 'public' AND table_name = 'gallery_items' AND column_name = 'card_size'
+          ) AS has_gallery_card_size,
           NOT EXISTS (
             SELECT 1 FROM pg_constraint
             WHERE conname = 'merch_items_status_check'
@@ -172,6 +176,7 @@ export async function ensureSchema(sql) {
         row?.has_merch_categories &&
         row?.has_song_release_date &&
         row?.has_gallery_framing &&
+        row?.has_gallery_card_size &&
         row?.has_sold_out_check
       ) {
         return
@@ -268,6 +273,7 @@ export async function ensureSchema(sql) {
           focus_x SMALLINT NOT NULL DEFAULT 50 CHECK (focus_x BETWEEN 0 AND 100),
           focus_y SMALLINT NOT NULL DEFAULT 20 CHECK (focus_y BETWEEN 0 AND 100),
           image_scale SMALLINT NOT NULL DEFAULT 100 CHECK (image_scale BETWEEN 100 AND 160),
+          card_size VARCHAR(16) NOT NULL DEFAULT 'auto' CHECK (card_size IN ('auto', 'wide', 'compact')),
           display_order INTEGER NOT NULL DEFAULT 0,
           created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
           updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
@@ -277,6 +283,7 @@ export async function ensureSchema(sql) {
       await sql`ALTER TABLE IF EXISTS public.gallery_items ADD COLUMN IF NOT EXISTS focus_x SMALLINT NOT NULL DEFAULT 50`
       await sql`ALTER TABLE IF EXISTS public.gallery_items ADD COLUMN IF NOT EXISTS focus_y SMALLINT NOT NULL DEFAULT 20`
       await sql`ALTER TABLE IF EXISTS public.gallery_items ADD COLUMN IF NOT EXISTS image_scale SMALLINT NOT NULL DEFAULT 100`
+      await sql`ALTER TABLE IF EXISTS public.gallery_items ADD COLUMN IF NOT EXISTS card_size VARCHAR(16) NOT NULL DEFAULT 'auto'`
       await sql`CREATE INDEX IF NOT EXISTS idx_songs_display_order ON public.songs (display_order, id)`
       await sql`CREATE INDEX IF NOT EXISTS idx_songs_release_date ON public.songs (release_date DESC, id DESC)`
       await sql`CREATE INDEX IF NOT EXISTS idx_merch_display_order ON public.merch_items (display_order, id)`
@@ -361,6 +368,8 @@ export function mapUpcomingEvent(row) {
 
 export function mapGalleryItem(row) {
   const fit = row.image_fit === 'contain' ? 'contain' : 'cover'
+  const cardSize =
+    row.card_size === 'wide' || row.card_size === 'compact' ? row.card_size : 'auto'
   const rawX = Number(row.focus_x)
   const rawY = Number(row.focus_y)
   const rawScale = Number(row.image_scale)
@@ -375,6 +384,7 @@ export function mapGalleryItem(row) {
     focusX: Number.isFinite(rawX) ? Math.max(0, Math.min(100, Math.round(rawX))) : 50,
     focusY: Number.isFinite(rawY) ? Math.max(0, Math.min(100, Math.round(rawY))) : 20,
     imageScale: Number.isFinite(rawScale) ? Math.max(100, Math.min(160, Math.round(rawScale))) : 100,
+    cardSize,
     displayOrder: row.display_order !== null && row.display_order !== undefined ? Number(row.display_order) : 0,
     createdAt: row.created_at ? new Date(row.created_at).toISOString() : undefined,
     updatedAt: row.updated_at ? new Date(row.updated_at).toISOString() : undefined,
