@@ -158,6 +158,10 @@ summary {
   font-family: var(--font-serif-editorial);
 }
 
+.font-serif-display {
+  font-family: 'Playfair Display', 'Kanit', Georgia, serif;
+}
+
 .font-script {
   font-family: var(--font-script);
 }
@@ -621,6 +625,24 @@ summary {
 
 .apple-content-swap {
   animation: apple-content-swap 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* High-contrast flowing Starlight Prism ribbon framing the sunlit Polaroid gallery wall */
+.gallery-prism-ribbon {
+  background: linear-gradient(
+    90deg,
+    #3d246b 0%,
+    #6c7bf5 12%,
+    #fbf7ff 21%,
+    #f076c2 31%,
+    #ffd79a 40%,
+    #3d246b 50%,
+    #6c7bf5 62%,
+    #fbf7ff 71%,
+    #f076c2 81%,
+    #ffd79a 90%,
+    #3d246b 100%
+  );
 }
 
 /* Hanging Polaroid Sunlit Lavender-Pearl Gallery Wall (cohesive with Hero/Upcoming Events + top/bottom prism frame) */

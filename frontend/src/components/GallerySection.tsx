@@ -346,44 +346,46 @@ const PolaroidWireMarquee = memo(function PolaroidWireMarquee({
       }}
       onPointerDown={handleMousePointerDown}
       className={cn(
-        'gallery-exhibition-wall gallery-wire-stage relative w-full overflow-hidden pt-[26px] pb-11 sm:pt-[34px] sm:pb-14',
+        'gallery-exhibition-wall gallery-wire-stage relative w-full overflow-hidden pt-[28px] pb-11 sm:pt-[36px] sm:pb-14',
         isDraggingUi ? 'cursor-grabbing' : 'cursor-grab'
       )}
     >
-      {/* Top flowing TAeOH prism light frame + hovering soft light wash (zero-blur GPU-composited) */}
+      {/* Top high-contrast TAeOH Starlight Prism light frame + hovering ambient glow (zero-blur GPU-composited) */}
       <div
         aria-hidden="true"
         className="pointer-events-none absolute inset-x-0 top-0 z-30 w-full overflow-hidden"
       >
-        <div className="animate-prism h-[3.5px] w-[200%] bg-[linear-gradient(90deg,#8d72b5,#a288c7,#8b9ae8,#e3a6d6,#8d72b5,#a288c7,#8b9ae8,#e3a6d6,#8d72b5)] sm:h-[4px]" />
+        <div className="h-[1px] w-full bg-[#1d1d1f]/55" />
+        <div className="animate-prism gallery-prism-ribbon h-[4px] w-[200%] sm:h-[4.5px]" />
         <div
-          className="pointer-events-none absolute top-0 left-1/2 h-10 w-full max-w-[980px] -translate-x-1/2 opacity-50"
+          className="pointer-events-none absolute top-[5px] left-1/2 h-11 w-full max-w-[1040px] -translate-x-1/2 opacity-80"
           style={{
             background:
-              'radial-gradient(ellipse 54% 100% at 50% 0%, rgba(162, 136, 199, 0.58) 0%, rgba(139, 154, 232, 0.24) 48%, transparent 78%)',
+              'radial-gradient(ellipse 56% 100% at 50% 0%, rgba(108, 123, 245, 0.28) 0%, rgba(240, 118, 194, 0.2) 38%, rgba(162, 136, 199, 0.1) 66%, transparent 88%)',
           }}
         />
       </div>
 
-      {/* Bottom flowing TAeOH prism light frame (reverse flow) + soft upward light halo */}
+      {/* Bottom high-contrast TAeOH Starlight Prism light frame (reverse glide) + upward hovering glow */}
       <div
         aria-hidden="true"
         className="pointer-events-none absolute inset-x-0 bottom-0 z-30 w-full overflow-hidden"
       >
         <div
-          className="pointer-events-none absolute bottom-0 left-1/2 h-10 w-full max-w-[980px] -translate-x-1/2 opacity-45"
+          className="pointer-events-none absolute bottom-[5px] left-1/2 h-11 w-full max-w-[1040px] -translate-x-1/2 opacity-75"
           style={{
             background:
-              'radial-gradient(ellipse 54% 100% at 50% 100%, rgba(217, 155, 201, 0.5) 0%, rgba(162, 136, 199, 0.24) 48%, transparent 78%)',
+              'radial-gradient(ellipse 56% 100% at 50% 100%, rgba(240, 118, 194, 0.26) 0%, rgba(108, 123, 245, 0.2) 40%, rgba(162, 136, 199, 0.1) 66%, transparent 88%)',
           }}
         />
-        <div className="animate-prism-reverse h-[3.5px] w-[200%] bg-[linear-gradient(90deg,#8d72b5,#d99bc9,#8b9ae8,#a288c7,#8d72b5,#d99bc9,#8b9ae8,#a288c7,#8d72b5)] sm:h-[4px]" />
+        <div className="animate-prism-reverse gallery-prism-ribbon h-[4px] w-[200%] sm:h-[4.5px]" />
+        <div className="h-[1px] w-full bg-[#1d1d1f]/55" />
       </div>
 
       {/* Taut full-width matte-charcoal studio gallery wire */}
       <div
         aria-hidden="true"
-        className="gallery-wire-rail pointer-events-none absolute inset-x-0 top-[30px] z-[1] h-[2.5px] sm:top-[38px]"
+        className="gallery-wire-rail pointer-events-none absolute inset-x-0 top-[32px] z-[1] h-[2.5px] sm:top-[40px]"
       />
 
       {/* Soft sunlit lavender-pearl edge fades melting Polaroids smoothly into the gallery wall */}
@@ -725,18 +727,18 @@ export const GallerySection = memo(function GallerySection({
       ref={sectionRef}
       id="gallery"
       data-offscreen={inView ? undefined : 'true'}
-      className="min-h-[calc(100svh-56px)] overflow-x-clip bg-[#a288c7] py-10 text-white sm:py-16 lg:py-20"
+      className="min-h-[calc(100svh-56px)] overflow-x-clip bg-[#a288c7] pt-10 pb-14 text-white sm:pt-12 sm:pb-18 lg:pt-14 lg:pb-20"
     >
-      {/* 1. Editorial Header (clean breathing room directly into the recessed Polaroid wall) */}
+      {/* 1. Editorial Header (symmetrically balanced above the prism-framed Polaroid wall) */}
       <div className="mx-auto w-[min(100%-32px,1440px)] sm:w-[min(100%-48px,1440px)] lg:w-[min(100%-80px,1440px)]">
-        <div className="mb-6 flex flex-col gap-4 sm:mb-8 md:flex-row md:items-end md:justify-between">
+        <div className="mb-7 flex flex-col gap-4 sm:mb-9 lg:mb-10 md:flex-row md:items-end md:justify-between">
           <div>
             <div className="flex flex-col items-start gap-1.5 sm:flex-row sm:flex-wrap sm:items-baseline sm:gap-x-4 sm:gap-y-1">
               <h1 className="font-impact text-[clamp(44px,7vw,92px)] leading-[0.9] tracking-[0.01em] text-white uppercase [text-shadow:0.06em_0.06em_0_#1d1d1f,0_10px_22px_rgba(29,29,31,0.28)]">
                 {siteCopy.galleryPageTitle}
               </h1>
               <span className="font-script inline-block rotate-0 pr-1 text-[23px] leading-tight font-bold text-white select-none sm:-rotate-3 sm:text-[clamp(25px,3.6vw,35px)]">
-                Starlight Polaroids · {displayItems.length} {displayItems.length === 1 ? 'Piece' : 'Pieces'}
+                Starlight Polaroids
               </span>
             </div>
             {isUsingPlaceholders && canAdminManage && (
@@ -765,9 +767,9 @@ export const GallerySection = memo(function GallerySection({
         </div>
       </div>
 
-      {/* 2. Hanging Polaroid Studio Alcove Marquee (smooth 60/120Hz glide + touch swipe/drag) */}
+      {/* 2. Hanging Polaroid Sunlit Gallery Wall (prism-framed + 60/120Hz GPU glide + touch swipe) */}
       {displayItems.length > 0 && (
-        <div className="mb-8 w-full sm:mb-10">
+        <div className="mb-10 w-full sm:mb-12 lg:mb-14">
           <PolaroidWireMarquee
             items={displayItems}
             paused={marqueePaused}
@@ -777,22 +779,21 @@ export const GallerySection = memo(function GallerySection({
         </div>
       )}
 
-      {/* 3. Polaroid Collection — Alternating 2:1 / 1:2 Bento Layout on Tablet/PC, Uniform Stack on Mobile */}
+      {/* 3. Polaroid Collection — Centered Editorial Playfair Heading + Alternating 2:1 / 1:2 Bento Grid */}
       <div className="mx-auto w-[min(100%-32px,1440px)] sm:w-[min(100%-48px,1440px)] lg:w-[min(100%-80px,1440px)]">
-        <ScrollReveal className="mb-6 flex items-center justify-between gap-3 not-italic">
-          <div className="flex items-center gap-2.5">
-            <span aria-hidden="true" className="h-3.5 w-1 -skew-x-12 rounded-[1px] bg-[#1d1d1f]" />
-            <h2 className="text-[12px] font-extrabold tracking-[0.16em] text-white uppercase">
-              Polaroid Collection
-            </h2>
-            <span className="inline-flex -skew-x-6 items-center justify-center rounded-md bg-[#1d1d1f] px-2.5 py-1 text-[11px] leading-none font-bold text-white tabular-nums shadow-[3px_3px_0px_rgba(255,255,255,0.8)]">
-              {displayItems.length} {displayItems.length === 1 ? 'PIECE' : 'PIECES'}
+        <div className="mb-7 flex flex-col items-center text-center not-italic sm:mb-9 lg:mb-10">
+          <h2 className="font-serif-display flex flex-wrap items-baseline justify-center gap-x-[0.26em] text-[clamp(34px,5.2vw,54px)] leading-[1.04] font-extrabold tracking-[-0.025em]">
+            <span className="text-[#181520] not-italic">Polaroid</span>
+            <span className="pr-[0.06em] text-[1.03em] text-white italic [text-shadow:0_3px_16px_rgba(24,16,44,0.24)]">
+              Collection.
             </span>
+          </h2>
+          <div className="mt-2.5 flex items-center justify-center gap-2.5 text-[12px] font-medium tracking-[0.03em] text-white/90 sm:gap-3 sm:text-[13px]">
+            <span aria-hidden="true" className="h-[1px] w-5 shrink-0 bg-white/45 sm:w-9" />
+            <span>Tap any Polaroid to inspect</span>
+            <span aria-hidden="true" className="h-[1px] w-5 shrink-0 bg-white/45 sm:w-9" />
           </div>
-          <span className="text-[11.5px] font-medium text-white/80">
-            {isUsingPlaceholders ? 'Placeholder set' : 'Community showcase'}
-          </span>
-        </ScrollReveal>
+        </div>
 
         <div className="grid grid-cols-1 gap-5 md:grid-cols-3 md:gap-6">
           {displayItems.map((item, idx) => {
@@ -810,6 +811,7 @@ export const GallerySection = memo(function GallerySection({
                 key={item.id}
                 delay={Math.min((idx % 2) * 70, 140)}
                 scale
+                disabled={idx < 2}
                 className={cn('flex flex-col', spanClass)}
               >
                 <article
