@@ -166,3 +166,44 @@ export async function optimizeUploadedImageFile(
     }
   }
 }
+
+/**
+ * Rotates an existing image src (data URL or same-origin / CORS image) 90° clockwise
+ * and returns a compact WebP/JPEG data URL safely under backend limits.
+ */
+export async function rotateImageSrc90(src: string, maxEdge = 1600): Promise<string> {
+  const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+    const el = new Image()
+    if (!src.startsWith('data:')) {
+      el.crossOrigin = 'anonymous'
+    }
+    el.onload = () => resolve(el)
+    el.onerror = () => reject(new Error('Could not rotate this image (try uploading from your device).'))
+    el.src = src
+  })
+
+  const nw = img.naturalWidth || img.width
+  const nh = img.naturalHeight || img.height
+  if (!nw || !nh) throw new Error('Invalid image dimensions.')
+
+  const longest = Math.max(nw, nh)
+  const scale = longest > maxEdge ? maxEdge / longest : 1
+  const outW = Math.max(1, Math.round(nh * scale))
+  const outH = Math.max(1, Math.round(nw * scale))
+
+  const canvas = document.createElement('canvas')
+  canvas.width = outW
+  canvas.height = outH
+  const ctx = canvas.getContext('2d')
+  if (!ctx) throw new Error('Canvas not supported.')
+
+  ctx.imageSmoothingEnabled = true
+  ctx.imageSmoothingQuality = 'high'
+  ctx.fillStyle = '#16151a'
+  ctx.fillRect(0, 0, outW, outH)
+  ctx.translate(outW / 2, outH / 2)
+  ctx.rotate(Math.PI / 2)
+  ctx.drawImage(img, -(nw * scale) / 2, -(nh * scale) / 2, nw * scale, nh * scale)
+
+  return encodeOpaqueCanvasSafe(canvas, 380_000, DEFAULT_MAX_CHARS)
+}

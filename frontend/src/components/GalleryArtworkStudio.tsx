@@ -1,14 +1,29 @@
-import { memo, useEffect, useState, type CSSProperties } from 'react'
+import {
+  memo,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type ClipboardEvent as ReactClipboardEvent,
+  type CSSProperties,
+  type PointerEvent as ReactPointerEvent,
+} from 'react'
 import {
   ChevronLeftIcon,
   ChevronRightIcon,
+  ImagePlusIcon,
+  LinkIcon,
   Maximize2Icon,
+  MoveIcon,
   RotateCcwIcon,
+  RotateCwIcon,
   SparklesIcon,
   Trash2Icon,
+  UploadIcon,
   XIcon,
+  ZoomInIcon,
 } from 'lucide-react'
-import { PhotoUploader } from '@/components/PhotoUploader'
+import { optimizeUploadedImageFile, rotateImageSrc90 } from '@/lib/imageUtils'
 import { cn } from '@/lib/utils'
 import type { GalleryImageFit, GalleryItem, GalleryItemPayload } from '@/types'
 
@@ -42,9 +57,15 @@ export function getGalleryImageStyle(
 ): CSSProperties {
   const { imageFit, focusX, focusY, imageScale } = getGalleryFraming(item)
   const fit = forceCover ? 'cover' : imageFit
+  if (fit === 'contain') {
+    return {
+      objectFit: 'contain',
+      objectPosition: '50% 50%',
+    }
+  }
   const pos = `${focusX}% ${focusY}%`
   return {
-    objectFit: fit,
+    objectFit: 'cover',
     objectPosition: pos,
     ...(imageScale > 100
       ? {
@@ -53,6 +74,11 @@ export function getGalleryImageStyle(
         }
       : {}),
   }
+}
+
+function isLikelyImageFile(file: File) {
+  if (file.type && file.type.startsWith('image/')) return true
+  return /\.(png|jpe?g|webp|gif|bmp|avif|heic|heif)$/i.test(file.name)
 }
 
 interface GalleryArtworkStudioProps {
@@ -79,6 +105,7 @@ export const GalleryArtworkStudio = memo(function GalleryArtworkStudio({
   saving,
   setSaving,
 }: GalleryArtworkStudioProps) {
+  const fileInputId = useId()
   const initFraming = getGalleryFraming(editingItem ?? undefined)
 
   const [draftTitle, setDraftTitle] = useState(editingItem?.title ?? '')
@@ -90,12 +117,28 @@ export const GalleryArtworkStudio = memo(function GalleryArtworkStudio({
   const [draftFocusX, setDraftFocusX] = useState(initFraming.focusX)
   const [draftFocusY, setDraftFocusY] = useState(initFraming.focusY)
   const [draftScale, setDraftScale] = useState(initFraming.imageScale)
+
+  const [showUrlInput, setShowUrlInput] = useState(false)
+  const [processingPhoto, setProcessingPhoto] = useState(false)
+  const [uploadedName, setUploadedName] = useState<string | null>(null)
+  const [draggingFile, setDraggingFile] = useState(false)
   const [formError, setFormError] = useState<string | null>(null)
   const [confirmDelete, setConfirmDelete] = useState(false)
 
-  const [previewMode, setPreviewMode] = useState<'carousel' | 'collection' | 'popup'>('popup')
+  const [previewMode, setPreviewMode] = useState<'popup' | 'carousel' | 'collection'>('popup')
   const [previewTone, setPreviewTone] = useState<'white' | 'black'>('white')
   const [previewSlot, setPreviewSlot] = useState<'wide' | 'compact'>('wide')
+
+  // Direct finger/mouse drag-to-frame on the Live Preview
+  const [draggingFrame, setDraggingFrame] = useState(false)
+  const dragRef = useRef<{
+    startX: number
+    startY: number
+    originX: number
+    originY: number
+    w: number
+    h: number
+  } | null>(null)
 
   useEffect(() => {
     const f = getGalleryFraming(editingItem ?? undefined)
@@ -108,11 +151,18 @@ export const GalleryArtworkStudio = memo(function GalleryArtworkStudio({
     setDraftFocusX(f.focusX)
     setDraftFocusY(f.focusY)
     setDraftScale(f.imageScale)
+    setShowUrlInput(false)
+    setUploadedName(null)
     setFormError(null)
     setConfirmDelete(false)
   }, [editingItem])
 
   const isRealSavedItem = Boolean(editingItem && /^\d+$/.test(editingItem.id))
+  const hasPhoto = Boolean(draftImageUrl.trim())
+  const canDragCurrentPreview =
+    hasPhoto && (previewMode !== 'popup' || draftImageFit === 'cover')
+  const isDefaultFraming =
+    draftImageFit === 'cover' && draftFocusX === 50 && draftFocusY === 20 && draftScale === 100
 
   const liveFraming = {
     imageFit: draftImageFit,
@@ -121,25 +171,127 @@ export const GalleryArtworkStudio = memo(function GalleryArtworkStudio({
     imageScale: draftScale,
   }
 
+  const handleFileSelected = async (file?: File) => {
+    if (!file) return
+    setFormError(null)
+    if (!isLikelyImageFile(file)) {
+      setFormError('Please pick a photo file (JPG, PNG, WebP, or GIF).')
+      return
+    }
+    setProcessingPhoto(true)
+    try {
+      const optimized = await optimizeUploadedImageFile(file, { maxEdge: 1600 })
+      setDraftImageUrl(optimized)
+      setUploadedName(file.name || 'Device photo')
+      setShowUrlInput(false)
+      // Reset framing cleanly for a newly uploaded photo
+      setDraftFocusX(50)
+      setDraftFocusY(20)
+      setDraftScale(100)
+    } catch (err) {
+      setFormError(
+        err instanceof Error
+          ? err.message
+          : 'Could not read that photo. Please try JPG, PNG, or WebP.'
+      )
+    } finally {
+      setProcessingPhoto(false)
+    }
+  }
+
+  const handlePasteAnywhere = (e: ReactClipboardEvent<HTMLDivElement>) => {
+    const items = e.clipboardData?.items
+    if (!items) return
+    for (const item of Array.from(items)) {
+      if (item.type.startsWith('image/')) {
+        const pasted = item.getAsFile()
+        if (pasted) {
+          e.preventDefault()
+          void handleFileSelected(pasted)
+          return
+        }
+      }
+    }
+  }
+
+  const handleRotate90 = async () => {
+    if (!hasPhoto || processingPhoto || saving) return
+    setProcessingPhoto(true)
+    setFormError(null)
+    try {
+      const rotated = await rotateImageSrc90(draftImageUrl)
+      setDraftImageUrl(rotated)
+      setDraftFocusX(50)
+      setDraftFocusY(50)
+      setDraftScale(100)
+      setShowUrlInput(false)
+    } catch (err) {
+      setFormError(err instanceof Error ? err.message : 'Could not rotate this photo.')
+    } finally {
+      setProcessingPhoto(false)
+    }
+  }
+
+  const handleResetFraming = () => {
+    setDraftImageFit('cover')
+    setDraftFocusX(50)
+    setDraftFocusY(20)
+    setDraftScale(100)
+  }
+
+  const startFrameDrag = (e: ReactPointerEvent<HTMLElement>) => {
+    if (!canDragCurrentPreview || processingPhoto) return
+    e.preventDefault()
+    e.currentTarget.setPointerCapture(e.pointerId)
+    const rect = e.currentTarget.getBoundingClientRect()
+    dragRef.current = {
+      startX: e.clientX,
+      startY: e.clientY,
+      originX: draftFocusX,
+      originY: draftFocusY,
+      w: Math.max(rect.width, 120),
+      h: Math.max(rect.height, 120),
+    }
+    setDraggingFrame(true)
+  }
+
+  const moveFrameDrag = (e: ReactPointerEvent<HTMLElement>) => {
+    const drag = dragRef.current
+    if (!drag) return
+    const dx = e.clientX - drag.startX
+    const dy = e.clientY - drag.startY
+    // Natural Apple Photos drag direction: dragging right reveals left edge (focusX decreases)
+    const sensitivity = 115
+    const nextX = Math.max(0, Math.min(100, Math.round(drag.originX - (dx / drag.w) * sensitivity)))
+    const nextY = Math.max(0, Math.min(100, Math.round(drag.originY - (dy / drag.h) * sensitivity)))
+    setDraftFocusX(nextX)
+    setDraftFocusY(nextY)
+  }
+
+  const endFrameDrag = () => {
+    dragRef.current = null
+    setDraggingFrame(false)
+  }
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (saving) return
+    if (saving || processingPhoto) return
     const title = draftTitle.trim()
     const artist = draftArtist.trim()
     const artistUrl = draftArtistUrl.trim()
     const description = draftDescription.trim()
     const imageUrl = draftImageUrl.trim()
 
+    if (!imageUrl) {
+      setFormError('Tap "Choose Photo" to pick a fan art image first.')
+      return
+    }
     if (!title) {
-      setFormError('Please enter a title for this fan art.')
+      setFormError('Please enter an artwork title.')
       return
     }
     if (!artist) {
-      setFormError('Please enter who drew this fan art (artist name or @handle).')
-      return
-    }
-    if (!imageUrl) {
-      setFormError('Please upload a photo or paste an image URL.')
+      setFormError('Please enter who drew this fan art.')
       return
     }
     if (artistUrl && !/^https?:\/\/\S+$/.test(artistUrl)) {
@@ -181,32 +333,70 @@ export const GalleryArtworkStudio = memo(function GalleryArtworkStudio({
     }
   }
 
-  const resetFraming = () => {
-    setDraftImageFit('cover')
-    setDraftFocusX(50)
-    setDraftFocusY(20)
-    setDraftScale(100)
-  }
+  const renderEmptyUploadStage = (compact = false) => (
+    <label
+      htmlFor={fileInputId}
+      className={cn(
+        'flex h-full w-full cursor-pointer flex-col items-center justify-center gap-2 bg-[#1c1926] px-4 text-center text-white transition hover:bg-[#252034]',
+        compact ? 'py-4' : 'py-6'
+      )}
+    >
+      <span className="grid h-11 w-11 place-items-center rounded-2xl bg-white/12 text-[#d7c6f0]">
+        <UploadIcon className="h-5 w-5" />
+      </span>
+      <span className="text-[13px] font-bold">Tap to Choose Photo</span>
+      <span className="text-[11px] text-white/65">PC File or Mobile Photo Library</span>
+    </label>
+  )
 
   return (
     <div
+      onPaste={handlePasteAnywhere}
+      onDragOver={e => {
+        e.preventDefault()
+        setDraggingFile(true)
+      }}
+      onDragLeave={e => {
+        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
+          setDraggingFile(false)
+        }
+      }}
+      onDrop={e => {
+        e.preventDefault()
+        setDraggingFile(false)
+        void handleFileSelected(e.dataTransfer.files?.[0])
+      }}
       className={cn(
-        'flex min-h-0 flex-1 flex-col',
-        inlineActions ? 'gap-5' : 'overflow-y-auto overscroll-contain lg:flex-row lg:overflow-hidden'
+        'relative flex min-h-0 flex-1 flex-col',
+        inlineActions ? 'gap-5' : 'overflow-y-auto overscroll-contain lg:flex-row lg:overflow-hidden',
+        draggingFile && 'ring-2 ring-inset ring-[#a288c7]'
       )}
     >
-      {/* LIVE PREVIEW PANEL (Popup Full-Bleed, Hanging Carousel Polaroid, Static Collection Grid) */}
+      {/* Hidden native file input — works across iOS Photo Library, Android Gallery, Windows, macOS */}
+      <input
+        id={fileInputId}
+        type="file"
+        accept="image/*"
+        className="sr-only"
+        onChange={e => {
+          void handleFileSelected(e.target.files?.[0])
+          e.target.value = ''
+        }}
+      />
+
+      {/* PANEL 1: THE ONE INTERACTIVE LIVE PREVIEW (Drag photo directly + Zoom + Fill/Whole Art) */}
       <div
         className={cn(
           'flex shrink-0 flex-col bg-[#f6f4fa]',
           inlineActions
             ? 'rounded-2xl border border-[#1d1d1f]/10 p-4'
-            : 'border-b border-[#1d1d1f]/10 p-4 sm:p-5 lg:w-[410px] lg:border-r lg:border-b-0'
+            : 'border-b border-[#1d1d1f]/10 p-4 sm:p-5 lg:w-[430px] lg:border-r lg:border-b-0'
         )}
       >
-        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+        {/* Preview Mode Tabs */}
+        <div className="mb-3 flex items-center justify-between gap-2">
           <span className="text-[11px] font-bold tracking-[0.12em] text-[#6f5894] uppercase">
-            Live Preview
+            Preview
           </span>
           <div className="inline-flex rounded-full bg-white p-0.5 shadow-xs ring-1 ring-[#1d1d1f]/10">
             {(
@@ -221,7 +411,7 @@ export const GalleryArtworkStudio = memo(function GalleryArtworkStudio({
                 type="button"
                 onClick={() => setPreviewMode(tab.id)}
                 className={cn(
-                  'cursor-pointer rounded-full px-2.5 py-1 text-[11px] font-bold transition',
+                  'cursor-pointer rounded-full px-3 py-1 text-[11px] font-bold transition',
                   previewMode === tab.id
                     ? 'bg-[#1d1d1f] text-white shadow-xs'
                     : 'text-[#6e6e73] hover:text-[#1d1d1f]'
@@ -233,47 +423,73 @@ export const GalleryArtworkStudio = memo(function GalleryArtworkStudio({
           </div>
         </div>
 
-        {/* 1. Popup / Full-Bleed Clicked Lightbox Preview */}
+        {/* 1A. Popup Preview */}
         {previewMode === 'popup' && (
-          <div className="relative flex min-h-[290px] flex-1 items-center justify-center overflow-hidden rounded-[20px] bg-[#161221] p-3.5 sm:min-h-[320px]">
-            <div className="flex w-full max-w-[348px] flex-col overflow-hidden rounded-[20px] border-2 border-[#1d1d1f] bg-white p-2.5 pb-3 text-left shadow-[5px_5px_0px_#a288c7]">
-              <div className="relative aspect-[16/10] w-full overflow-hidden rounded-[13px] bg-[#16151a]">
-                {draftImageUrl.trim() ? (
-                  <img
-                    src={draftImageUrl}
-                    alt="Popup preview"
-                    style={getGalleryImageStyle(liveFraming)}
-                    className="h-full w-full"
-                  />
+          <div className="relative flex min-h-[268px] flex-1 items-center justify-center overflow-hidden rounded-[20px] bg-[#161221] p-3.5 sm:min-h-[300px]">
+            <div className="flex w-full max-w-[356px] flex-col overflow-hidden rounded-[20px] border-2 border-[#1d1d1f] bg-white p-2.5 pb-3 text-left shadow-[5px_5px_0px_#a288c7]">
+              <div
+                onPointerDown={startFrameDrag}
+                onPointerMove={moveFrameDrag}
+                onPointerUp={endFrameDrag}
+                onPointerCancel={endFrameDrag}
+                className={cn(
+                  'relative aspect-[16/10] w-full overflow-hidden rounded-[13px] bg-[#16151a] select-none',
+                  canDragCurrentPreview && (draggingFrame ? 'cursor-grabbing touch-none' : 'cursor-grab touch-none')
+                )}
+              >
+                {hasPhoto ? (
+                  <>
+                    <img
+                      src={draftImageUrl}
+                      alt="Popup preview"
+                      draggable={false}
+                      style={getGalleryImageStyle(liveFraming)}
+                      className="pointer-events-none h-full w-full select-none"
+                    />
+                    {canDragCurrentPreview && !draggingFrame && (
+                      <span className="pointer-events-none absolute bottom-2 left-1/2 inline-flex -translate-x-1/2 items-center gap-1 rounded-full bg-[#12101a]/75 px-2.5 py-1 text-[10.5px] font-semibold whitespace-nowrap text-white/95 backdrop-blur-xs">
+                        <MoveIcon className="h-3 w-3 text-[#d5c2ef]" />
+                        <span>Drag photo to move</span>
+                      </span>
+                    )}
+                  </>
                 ) : (
-                  <div className="grid h-full w-full place-items-center text-[11px] font-medium text-white/50">
-                    No image yet
+                  renderEmptyUploadStage()
+                )}
+
+                {processingPhoto && (
+                  <div className="absolute inset-0 z-20 flex items-center justify-center bg-black/55 backdrop-blur-xs">
+                    <span className="rounded-full bg-white px-3.5 py-1 text-[11.5px] font-bold text-[#1d1d1f]">
+                      Updating photo…
+                    </span>
                   </div>
                 )}
+
                 <span
                   aria-hidden="true"
                   className="pointer-events-none absolute top-2 right-2 flex items-center gap-1"
                 >
-                  <span className="grid h-6 w-6 place-items-center rounded-full bg-[#16151a]/80 text-white">
+                  <span className="grid h-6 w-6 place-items-center rounded-full bg-[#16151a]/75 text-white">
                     <Maximize2Icon className="h-3 w-3" />
                   </span>
-                  <span className="grid h-6 w-6 place-items-center rounded-full bg-[#16151a]/80 text-white">
+                  <span className="grid h-6 w-6 place-items-center rounded-full bg-[#16151a]/75 text-white">
                     <XIcon className="h-3 w-3" />
                   </span>
                 </span>
                 <span
                   aria-hidden="true"
-                  className="pointer-events-none absolute top-1/2 left-2 grid h-6 w-6 -translate-y-1/2 place-items-center rounded-full bg-[#16151a]/75 text-white"
+                  className="pointer-events-none absolute top-1/2 left-2 grid h-6 w-6 -translate-y-1/2 place-items-center rounded-full bg-[#16151a]/70 text-white"
                 >
                   <ChevronLeftIcon className="h-3.5 w-3.5" />
                 </span>
                 <span
                   aria-hidden="true"
-                  className="pointer-events-none absolute top-1/2 right-2 grid h-6 w-6 -translate-y-1/2 place-items-center rounded-full bg-[#16151a]/75 text-white"
+                  className="pointer-events-none absolute top-1/2 right-2 grid h-6 w-6 -translate-y-1/2 place-items-center rounded-full bg-[#16151a]/70 text-white"
                 >
                   <ChevronRightIcon className="h-3.5 w-3.5" />
                 </span>
               </div>
+
               <div className="mt-2.5 px-0.5">
                 <p className="truncate text-[14px] leading-snug font-bold text-[#1d1d1f]">
                   {draftTitle.trim() || 'Artwork Title'}
@@ -282,23 +498,24 @@ export const GalleryArtworkStudio = memo(function GalleryArtworkStudio({
                   <span className="h-1.5 w-1.5 rounded-full bg-[#a288c7]" aria-hidden="true" />
                   <span className="truncate">Illustrated by {draftArtist.trim() || '@artist'}</span>
                 </span>
-                <p className="mt-1.5 line-clamp-2 text-[11px] leading-relaxed text-[#5c5c64]">
-                  {draftDescription.trim() ||
-                    'Fan art shared in the TAeOH Starlight Polaroid collection.'}
-                </p>
+                {draftDescription.trim() && (
+                  <p className="mt-1.5 line-clamp-2 text-[11px] leading-relaxed text-[#5c5c64]">
+                    {draftDescription.trim()}
+                  </p>
+                )}
               </div>
             </div>
           </div>
         )}
 
-        {/* 2. Hanging Carousel Polaroid 600 Preview */}
+        {/* 1B. Hanging Carousel Polaroid 600 Preview */}
         {previewMode === 'carousel' && (
-          <div className="gallery-exhibition-wall relative flex min-h-[290px] flex-1 flex-col items-center justify-start overflow-hidden rounded-[20px] border border-[#1d1d1f]/12 pt-[22px] pb-7 sm:min-h-[320px]">
+          <div className="gallery-exhibition-wall relative flex min-h-[268px] flex-1 flex-col items-center justify-start overflow-hidden rounded-[20px] border border-[#1d1d1f]/12 pt-[20px] pb-6 sm:min-h-[300px]">
             <div
               aria-hidden="true"
-              className="gallery-wire-rail pointer-events-none absolute inset-x-0 top-[26px] z-[1] h-[2.5px]"
+              className="gallery-wire-rail pointer-events-none absolute inset-x-0 top-[24px] z-[1] h-[2.5px]"
             />
-            <div className="relative z-[2] flex w-[184px] flex-col items-center sm:w-[204px]">
+            <div className="relative z-[2] flex w-[184px] flex-col items-center sm:w-[202px]">
               <span aria-hidden="true" className="relative z-10 flex flex-col items-center">
                 <span className="gallery-clip-slider block h-[10px] w-[7px] rounded-[2.5px]" />
                 <span className="-mt-[1px] block h-[5px] w-[5px] rounded-full border border-[#3a334c] bg-[#f4f0fa]" />
@@ -311,7 +528,7 @@ export const GalleryArtworkStudio = memo(function GalleryArtworkStudio({
                   aria-hidden="true"
                   viewBox="0 0 100 100"
                   preserveAspectRatio="none"
-                  className="-mt-[1px] h-[20px] w-[86px] overflow-visible"
+                  className="-mt-[1px] h-[18px] w-[86px] overflow-visible"
                 >
                   <line
                     x1="50"
@@ -353,22 +570,30 @@ export const GalleryArtworkStudio = memo(function GalleryArtworkStudio({
                       previewTone === 'black' ? 'bg-white/14' : 'bg-[#1c1926]'
                     )}
                   >
-                    <span className="gallery-polaroid-photo relative block aspect-square w-full overflow-hidden rounded-[1.5px] bg-[#14121b]">
-                      {draftImageUrl.trim() ? (
+                    <span
+                      onPointerDown={startFrameDrag}
+                      onPointerMove={moveFrameDrag}
+                      onPointerUp={endFrameDrag}
+                      onPointerCancel={endFrameDrag}
+                      className={cn(
+                        'gallery-polaroid-photo relative block aspect-square w-full overflow-hidden rounded-[1.5px] bg-[#14121b] select-none',
+                        hasPhoto && (draggingFrame ? 'cursor-grabbing touch-none' : 'cursor-grab touch-none')
+                      )}
+                    >
+                      {hasPhoto ? (
                         <img
                           src={draftImageUrl}
                           alt="Carousel preview"
+                          draggable={false}
                           style={getGalleryImageStyle(liveFraming, true)}
-                          className="absolute inset-0 h-full w-full"
+                          className="pointer-events-none absolute inset-0 h-full w-full select-none"
                         />
                       ) : (
-                        <span className="grid h-full w-full place-items-center text-[11px] font-medium text-white/50">
-                          No image yet
-                        </span>
+                        renderEmptyUploadStage(true)
                       )}
                       <span
                         aria-hidden="true"
-                        className="gallery-polaroid-glare pointer-events-none absolute inset-0 opacity-70"
+                        className="gallery-polaroid-glare pointer-events-none absolute inset-0 opacity-65"
                       />
                     </span>
                   </span>
@@ -387,7 +612,7 @@ export const GalleryArtworkStudio = memo(function GalleryArtworkStudio({
                         previewTone === 'black' ? 'text-[#c9b7e6]' : 'text-[#6c5f85]'
                       )}
                     >
-                      {draftArtist.trim() || '@artist_handle'}
+                      {draftArtist.trim() || '@artist'}
                     </span>
                   </span>
                 </span>
@@ -396,32 +621,44 @@ export const GalleryArtworkStudio = memo(function GalleryArtworkStudio({
           </div>
         )}
 
-        {/* 3. Static Bento Collection Card Preview */}
+        {/* 1C. Static Collection Card Preview */}
         {previewMode === 'collection' && (
-          <div className="relative flex min-h-[290px] flex-1 items-center justify-center overflow-hidden rounded-[20px] bg-[#a288c7] p-4 sm:min-h-[320px] sm:p-5">
+          <div className="relative flex min-h-[268px] flex-1 items-center justify-center overflow-hidden rounded-[20px] bg-[#a288c7] p-4 sm:min-h-[300px]">
             <div
               className={cn(
                 'flex w-full flex-col overflow-hidden rounded-[20px] border-2 border-[#1d1d1f] bg-white p-2.5 pb-3.5 text-left shadow-[5px_5px_0px_#1d1d1f]',
-                previewSlot === 'compact' ? 'max-w-[238px]' : 'max-w-[340px]'
+                previewSlot === 'compact' ? 'max-w-[238px]' : 'max-w-[344px]'
               )}
             >
               <div
+                onPointerDown={startFrameDrag}
+                onPointerMove={moveFrameDrag}
+                onPointerUp={endFrameDrag}
+                onPointerCancel={endFrameDrag}
                 className={cn(
-                  'relative w-full shrink-0 overflow-hidden rounded-[12px] border border-[#1d1d1f]/10 bg-[#16151a]',
-                  previewSlot === 'compact' ? 'aspect-[4/3]' : 'aspect-[16/9]'
+                  'relative w-full shrink-0 overflow-hidden rounded-[12px] border border-[#1d1d1f]/10 bg-[#16151a] select-none',
+                  previewSlot === 'compact' ? 'aspect-[4/3]' : 'aspect-[16/9]',
+                  hasPhoto && (draggingFrame ? 'cursor-grabbing touch-none' : 'cursor-grab touch-none')
                 )}
               >
-                {draftImageUrl.trim() ? (
-                  <img
-                    src={draftImageUrl}
-                    alt="Collection preview"
-                    style={getGalleryImageStyle(liveFraming, true)}
-                    className="absolute inset-0 h-full w-full"
-                  />
+                {hasPhoto ? (
+                  <>
+                    <img
+                      src={draftImageUrl}
+                      alt="Collection preview"
+                      draggable={false}
+                      style={getGalleryImageStyle(liveFraming, true)}
+                      className="pointer-events-none absolute inset-0 h-full w-full select-none"
+                    />
+                    {!draggingFrame && (
+                      <span className="pointer-events-none absolute bottom-2 left-1/2 inline-flex -translate-x-1/2 items-center gap-1 rounded-full bg-[#12101a]/75 px-2.5 py-1 text-[10.5px] font-semibold whitespace-nowrap text-white/95 backdrop-blur-xs">
+                        <MoveIcon className="h-3 w-3 text-[#d5c2ef]" />
+                        <span>Drag photo to move</span>
+                      </span>
+                    )}
+                  </>
                 ) : (
-                  <div className="grid h-full w-full place-items-center text-[11px] font-medium text-white/50">
-                    No image yet
-                  </div>
+                  renderEmptyUploadStage(true)
                 )}
               </div>
               <div className="mt-3 flex flex-col px-0.5">
@@ -430,118 +667,168 @@ export const GalleryArtworkStudio = memo(function GalleryArtworkStudio({
                 </p>
                 <p className="mt-0.5 inline-flex items-center gap-1.5 text-[11.5px] font-bold text-[#6f5894]">
                   <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#a288c7]" aria-hidden="true" />
-                  <span className="truncate">Art by {draftArtist.trim() || '@artist_handle'}</span>
-                </p>
-                <p className="mt-1 line-clamp-2 text-[12px] leading-relaxed text-[#5c5c64]">
-                  {draftDescription.trim() ||
-                    'Fan art shared in the TAeOH Starlight Polaroid collection.'}
+                  <span className="truncate">Art by {draftArtist.trim() || '@artist'}</span>
                 </p>
               </div>
             </div>
           </div>
         )}
 
-        {/* Secondary Preview Variant Toggle */}
-        <div className="mt-3 flex items-center justify-between gap-2">
-          <span className="text-[11px] font-medium text-[#6e6e73]">
-            {previewMode === 'popup'
-              ? draftImageFit === 'cover'
-                ? 'Full-bleed clicked popup'
-                : 'Uncropped clicked popup'
-              : previewMode === 'carousel'
-                ? 'Square 1:1 hanging preview'
-                : 'Static Bento card preview'}
-          </span>
-          {previewMode === 'carousel' && (
-            <div className="inline-flex rounded-full bg-white p-0.5 ring-1 ring-[#1d1d1f]/10">
-              <button
-                type="button"
-                onClick={() => setPreviewTone('white')}
-                className={cn(
-                  'cursor-pointer rounded-full px-2.5 py-0.5 text-[10.5px] font-bold transition',
-                  previewTone === 'white'
-                    ? 'bg-[#a288c7] text-white'
-                    : 'text-[#6e6e73] hover:text-[#1d1d1f]'
-                )}
-              >
-                White
-              </button>
-              <button
-                type="button"
-                onClick={() => setPreviewTone('black')}
-                className={cn(
-                  'cursor-pointer rounded-full px-2.5 py-0.5 text-[10.5px] font-bold transition',
-                  previewTone === 'black'
-                    ? 'bg-[#1d1d1f] text-white'
-                    : 'text-[#6e6e73] hover:text-[#1d1d1f]'
-                )}
-              >
-                Black
-              </button>
-            </div>
-          )}
-          {previewMode === 'collection' && (
-            <div className="inline-flex rounded-full bg-white p-0.5 ring-1 ring-[#1d1d1f]/10">
-              <button
-                type="button"
-                onClick={() => setPreviewSlot('wide')}
-                className={cn(
-                  'cursor-pointer rounded-full px-2.5 py-0.5 text-[10.5px] font-bold transition',
-                  previewSlot === 'wide'
-                    ? 'bg-[#a288c7] text-white'
-                    : 'text-[#6e6e73] hover:text-[#1d1d1f]'
-                )}
-              >
-                Wide
-              </button>
-              <button
-                type="button"
-                onClick={() => setPreviewSlot('compact')}
-                className={cn(
-                  'cursor-pointer rounded-full px-2.5 py-0.5 text-[10.5px] font-bold transition',
-                  previewSlot === 'compact'
-                    ? 'bg-[#a288c7] text-white'
-                    : 'text-[#6e6e73] hover:text-[#1d1d1f]'
-                )}
-              >
-                Compact
-              </button>
-            </div>
-          )}
-          {previewMode === 'popup' && (
-            <div className="inline-flex rounded-full bg-white p-0.5 ring-1 ring-[#1d1d1f]/10">
+        {/* ONE Clean Apple Framing Bar right beneath the Live Preview (zero duplicate controls!) */}
+        <div className="mt-3 space-y-2.5">
+          {previewMode === 'popup' ? (
+            <div className="grid grid-cols-2 gap-1 rounded-xl bg-white p-1 ring-1 ring-[#1d1d1f]/10">
               <button
                 type="button"
                 onClick={() => setDraftImageFit('cover')}
                 className={cn(
-                  'cursor-pointer rounded-full px-2.5 py-0.5 text-[10.5px] font-bold transition',
+                  'h-9 cursor-pointer rounded-lg text-[12px] font-bold transition',
                   draftImageFit === 'cover'
-                    ? 'bg-[#a288c7] text-white'
+                    ? 'bg-[#1d1d1f] text-white shadow-xs'
                     : 'text-[#6e6e73] hover:text-[#1d1d1f]'
                 )}
               >
-                Fill Full
+                Fill Frame
               </button>
               <button
                 type="button"
                 onClick={() => setDraftImageFit('contain')}
                 className={cn(
-                  'cursor-pointer rounded-full px-2.5 py-0.5 text-[10.5px] font-bold transition',
+                  'h-9 cursor-pointer rounded-lg text-[12px] font-bold transition',
                   draftImageFit === 'contain'
-                    ? 'bg-[#1d1d1f] text-white'
+                    ? 'bg-[#1d1d1f] text-white shadow-xs'
                     : 'text-[#6e6e73] hover:text-[#1d1d1f]'
                 )}
               >
-                Fit Whole
+                Show Whole Art
               </button>
             </div>
+          ) : (
+            <div className="flex items-center justify-between gap-2 px-0.5">
+              <span className="text-[11px] font-medium text-[#6e6e73]">
+                {hasPhoto ? 'Drag the photo above to reframe' : 'Choose a photo to preview'}
+              </span>
+              {previewMode === 'carousel' ? (
+                <div className="inline-flex rounded-full bg-white p-0.5 ring-1 ring-[#1d1d1f]/10">
+                  <button
+                    type="button"
+                    onClick={() => setPreviewTone('white')}
+                    className={cn(
+                      'cursor-pointer rounded-full px-2.5 py-0.5 text-[10.5px] font-bold transition',
+                      previewTone === 'white'
+                        ? 'bg-[#a288c7] text-white'
+                        : 'text-[#6e6e73] hover:text-[#1d1d1f]'
+                    )}
+                  >
+                    White
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setPreviewTone('black')}
+                    className={cn(
+                      'cursor-pointer rounded-full px-2.5 py-0.5 text-[10.5px] font-bold transition',
+                      previewTone === 'black'
+                        ? 'bg-[#1d1d1f] text-white'
+                        : 'text-[#6e6e73] hover:text-[#1d1d1f]'
+                    )}
+                  >
+                    Black
+                  </button>
+                </div>
+              ) : (
+                <div className="inline-flex rounded-full bg-white p-0.5 ring-1 ring-[#1d1d1f]/10">
+                  <button
+                    type="button"
+                    onClick={() => setPreviewSlot('wide')}
+                    className={cn(
+                      'cursor-pointer rounded-full px-2.5 py-0.5 text-[10.5px] font-bold transition',
+                      previewSlot === 'wide'
+                        ? 'bg-[#a288c7] text-white'
+                        : 'text-[#6e6e73] hover:text-[#1d1d1f]'
+                    )}
+                  >
+                    Wide
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setPreviewSlot('compact')}
+                    className={cn(
+                      'cursor-pointer rounded-full px-2.5 py-0.5 text-[10.5px] font-bold transition',
+                      previewSlot === 'compact'
+                        ? 'bg-[#a288c7] text-white'
+                        : 'text-[#6e6e73] hover:text-[#1d1d1f]'
+                    )}
+                  >
+                    Compact
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* Single Zoom + Rotate + Reset Row (Hidden when Popup is in Show Whole Art mode so nothing feels broken!) */}
+          {hasPhoto && (
+            canDragCurrentPreview ? (
+              <div className="flex items-center gap-2 rounded-xl bg-white px-3 py-2 ring-1 ring-[#1d1d1f]/8">
+                <ZoomInIcon className="h-4 w-4 shrink-0 text-[#6e6e73]" />
+                <input
+                  type="range"
+                  min={100}
+                  max={160}
+                  step={2}
+                  value={draftScale}
+                  onChange={e => setDraftScale(Number(e.target.value))}
+                  aria-label="Zoom artwork"
+                  className="apple-slider flex-1"
+                />
+                <span className="w-9 text-right font-mono text-[11px] font-bold text-[#1d1d1f] tabular-nums">
+                  {draftScale}%
+                </span>
+                <button
+                  type="button"
+                  disabled={processingPhoto}
+                  onClick={() => void handleRotate90()}
+                  title="Rotate photo 90°"
+                  aria-label="Rotate photo 90 degrees"
+                  className="grid h-8 w-8 shrink-0 cursor-pointer place-items-center rounded-full bg-[#f5f5f7] text-[#1d1d1f] transition hover:bg-[#a288c7] hover:text-white active:scale-95 disabled:opacity-40"
+                >
+                  <RotateCwIcon className="h-3.5 w-3.5" />
+                </button>
+                {!isDefaultFraming && (
+                  <button
+                    type="button"
+                    onClick={handleResetFraming}
+                    title="Reset framing"
+                    aria-label="Reset framing"
+                    className="grid h-8 w-8 shrink-0 cursor-pointer place-items-center rounded-full bg-[#f5f5f7] text-[#6f5894] transition hover:bg-[#1d1d1f] hover:text-white active:scale-95"
+                  >
+                    <RotateCcwIcon className="h-3.5 w-3.5" />
+                  </button>
+                )}
+              </div>
+            ) : (
+              <div className="flex items-center justify-between gap-2 rounded-xl bg-white px-3 py-2 text-[11.5px] font-medium text-[#6e6e73] ring-1 ring-[#1d1d1f]/8">
+                <span>Shows the full artwork without cropping</span>
+                <button
+                  type="button"
+                  disabled={processingPhoto}
+                  onClick={() => void handleRotate90()}
+                  title="Rotate photo 90°"
+                  className="inline-flex h-7 shrink-0 cursor-pointer items-center gap-1 rounded-full bg-[#f5f5f7] px-2.5 text-[11px] font-bold text-[#1d1d1f] transition hover:bg-[#a288c7] hover:text-white"
+                >
+                  <RotateCwIcon className="h-3 w-3" />
+                  <span>Rotate</span>
+                </button>
+              </div>
+            )
           )}
         </div>
       </div>
 
-      {/* EDIT FORM COLUMN */}
+      {/* PANEL 2: EFFORTLESS 3-STEP FORM (Zero duplicate preview — all fields visible immediately!) */}
       <form
         id={formId}
+        noValidate
         onSubmit={handleSubmit}
         className={cn(
           'min-h-0 flex-1 space-y-4',
@@ -561,164 +848,88 @@ export const GalleryArtworkStudio = memo(function GalleryArtworkStudio({
           </div>
         )}
 
-        <PhotoUploader
-          label="1. Upload Artwork (PC / Mobile Photo)"
-          value={draftImageUrl}
-          onChange={setDraftImageUrl}
-          aspect="16/10"
-          preserveAspect
-        />
+        {/* Step 1: Compact 1-Tap Photo Picker (No giant duplicate image!) */}
+        <div className="space-y-2.5">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[12.5px] font-bold text-[#1d1d1f]">1. Photo</span>
+            <button
+              type="button"
+              onClick={() => setShowUrlInput(v => !v)}
+              className="inline-flex cursor-pointer items-center gap-1 text-[11.5px] font-semibold text-[#6f5894] hover:underline"
+            >
+              <LinkIcon className="h-3 w-3" />
+              <span>{showUrlInput ? 'Hide URL box' : 'Use image link instead'}</span>
+            </button>
+          </div>
 
-        <div>
-          <label className="mb-1.5 block text-[12px] font-bold text-[#1d1d1f]">
-            Or Paste Image URL
-          </label>
-          {draftImageUrl.startsWith('data:image/') ? (
-            <div className="flex h-11 items-center justify-between gap-2 rounded-xl border border-[#a288c7]/40 bg-[#f6f3fb] px-3.5 text-[12.5px]">
-              <span className="truncate font-semibold text-[#5f448a]">
-                Photo uploaded from device · Ready to publish
+          <div className="flex flex-wrap items-center gap-2.5 rounded-2xl border border-[#1d1d1f]/10 bg-[#faf9fc] p-2.5">
+            {hasPhoto && (
+              <div className="relative h-11 w-14 shrink-0 overflow-hidden rounded-xl border border-[#1d1d1f]/10 bg-[#16151a]">
+                <img
+                  src={draftImageUrl}
+                  alt="Thumbnail"
+                  style={getGalleryImageStyle(liveFraming, true)}
+                  className="h-full w-full"
+                />
+              </div>
+            )}
+
+            <label
+              htmlFor={fileInputId}
+              className={cn(
+                'inline-flex h-11 cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#1d1d1f] px-4 text-[13px] font-bold text-white shadow-xs transition hover:bg-[#a288c7] active:scale-[0.98]',
+                hasPhoto ? 'flex-1 sm:flex-initial' : 'w-full'
+              )}
+            >
+              {hasPhoto ? <UploadIcon className="h-4 w-4" /> : <ImagePlusIcon className="h-4 w-4 text-[#d5c2ef]" />}
+              <span>
+                {processingPhoto
+                  ? 'Loading photo…'
+                  : hasPhoto
+                    ? 'Change Photo (PC / Mobile)'
+                    : 'Choose Photo (PC / Mobile)'}
               </span>
-              <button
-                type="button"
-                onClick={() => setDraftImageUrl('')}
-                className="shrink-0 cursor-pointer rounded-full bg-white px-2.5 py-1 text-[11px] font-bold text-[#1d1d1f] ring-1 ring-[#1d1d1f]/10 transition hover:bg-[#1d1d1f] hover:text-white"
-              >
-                Use URL instead
-              </button>
-            </div>
-          ) : (
+            </label>
+
+            {hasPhoto && (
+              <div className="flex min-w-0 flex-1 items-center justify-between gap-2">
+                <span className="hidden truncate text-[12px] font-medium text-[#6e6e73] sm:inline">
+                  {uploadedName ? `Uploaded: ${uploadedName}` : 'Drag preview left to adjust'}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setDraftImageUrl('')
+                    setUploadedName(null)
+                    setShowUrlInput(false)
+                  }}
+                  className="ml-auto h-9 cursor-pointer rounded-xl px-3 text-[12px] font-semibold text-red-600 transition hover:bg-red-50"
+                >
+                  Remove
+                </button>
+              </div>
+            )}
+          </div>
+
+          {showUrlInput && (
             <input
               type="text"
-              value={draftImageUrl}
-              onChange={e => setDraftImageUrl(e.target.value)}
-              placeholder="https://... or /images/Body.jpg"
+              value={draftImageUrl.startsWith('data:image/') ? '' : draftImageUrl}
+              onChange={e => {
+                setUploadedName(null)
+                setDraftImageUrl(e.target.value)
+              }}
+              placeholder="Paste image URL (https://... or /images/...)"
               className="h-11 w-full rounded-xl border border-[#d2d2d7] bg-[#fbfbfd] px-3.5 text-[14px] text-[#1d1d1f] focus:border-[#a288c7] focus:bg-white focus:outline-none"
             />
           )}
         </div>
 
-        {/* Apple-Clean Framing & Full-Bleed Adjuster */}
-        <div className="space-y-3 rounded-2xl border border-[#1d1d1f]/10 bg-[#faf9fc] p-3.5">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="text-[12px] font-bold text-[#1d1d1f]">
-              2. Popup & Frame Position
-            </span>
-            <div className="flex items-center gap-1.5">
-              <button
-                type="button"
-                onClick={() => {
-                  setDraftFocusX(50)
-                  setDraftFocusY(15)
-                }}
-                className="cursor-pointer rounded-full bg-white px-2.5 py-1 text-[10.5px] font-bold text-[#6e6e73] ring-1 ring-[#1d1d1f]/10 transition hover:text-[#1d1d1f]"
-              >
-                Top
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setDraftFocusX(50)
-                  setDraftFocusY(50)
-                }}
-                className="cursor-pointer rounded-full bg-white px-2.5 py-1 text-[10.5px] font-bold text-[#6e6e73] ring-1 ring-[#1d1d1f]/10 transition hover:text-[#1d1d1f]"
-              >
-                Center
-              </button>
-              <button
-                type="button"
-                onClick={resetFraming}
-                title="Reset framing"
-                className="inline-flex cursor-pointer items-center gap-1 rounded-full bg-white px-2.5 py-1 text-[10.5px] font-bold text-[#6f5894] ring-1 ring-[#1d1d1f]/10 transition hover:bg-[#1d1d1f] hover:text-white"
-              >
-                <RotateCcwIcon className="h-3 w-3" />
-                <span>Reset</span>
-              </button>
-            </div>
-          </div>
-
-          {/* Popup Display Mode Toggle */}
-          <div className="grid grid-cols-2 gap-1.5 rounded-xl bg-white p-1 ring-1 ring-[#1d1d1f]/10">
-            <button
-              type="button"
-              onClick={() => setDraftImageFit('cover')}
-              className={cn(
-                'h-9 cursor-pointer rounded-lg text-[12px] font-bold transition',
-                draftImageFit === 'cover'
-                  ? 'bg-[#1d1d1f] text-white shadow-xs'
-                  : 'text-[#6e6e73] hover:text-[#1d1d1f]'
-              )}
-            >
-              Fill Frame (Full)
-            </button>
-            <button
-              type="button"
-              onClick={() => setDraftImageFit('contain')}
-              className={cn(
-                'h-9 cursor-pointer rounded-lg text-[12px] font-bold transition',
-                draftImageFit === 'contain'
-                  ? 'bg-[#1d1d1f] text-white shadow-xs'
-                  : 'text-[#6e6e73] hover:text-[#1d1d1f]'
-              )}
-            >
-              Fit Whole Art
-            </button>
-          </div>
-
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-            <label className="block">
-              <div className="mb-1.5 flex items-center justify-between text-[11px] font-semibold text-[#6e6e73]">
-                <span>Left / Right</span>
-                <span className="font-mono text-[#1d1d1f] tabular-nums">{draftFocusX}%</span>
-              </div>
-              <input
-                type="range"
-                min={0}
-                max={100}
-                step={1}
-                value={draftFocusX}
-                onChange={e => setDraftFocusX(Number(e.target.value))}
-                className="apple-slider w-full"
-              />
-            </label>
-
-            <label className="block">
-              <div className="mb-1.5 flex items-center justify-between text-[11px] font-semibold text-[#6e6e73]">
-                <span>Up / Down</span>
-                <span className="font-mono text-[#1d1d1f] tabular-nums">{draftFocusY}%</span>
-              </div>
-              <input
-                type="range"
-                min={0}
-                max={100}
-                step={1}
-                value={draftFocusY}
-                onChange={e => setDraftFocusY(Number(e.target.value))}
-                className="apple-slider w-full"
-              />
-            </label>
-
-            <label className="block">
-              <div className="mb-1.5 flex items-center justify-between text-[11px] font-semibold text-[#6e6e73]">
-                <span>Zoom</span>
-                <span className="font-mono text-[#1d1d1f] tabular-nums">{draftScale}%</span>
-              </div>
-              <input
-                type="range"
-                min={100}
-                max={160}
-                step={2}
-                value={draftScale}
-                onChange={e => setDraftScale(Number(e.target.value))}
-                className="apple-slider w-full"
-              />
-            </label>
-          </div>
-        </div>
-
+        {/* Step 2: Title & Artist (Immediately visible without scrolling!) */}
         <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
           <div>
-            <label className="mb-1.5 block text-[12px] font-bold text-[#1d1d1f]">
-              3. Artwork Title <span className="text-[#a288c7]">*</span>
+            <label className="mb-1.5 block text-[12.5px] font-bold text-[#1d1d1f]">
+              2. Artwork Title <span className="text-[#a288c7]">*</span>
             </label>
             <input
               type="text"
@@ -732,7 +943,7 @@ export const GalleryArtworkStudio = memo(function GalleryArtworkStudio({
           </div>
 
           <div>
-            <label className="mb-1.5 block text-[12px] font-bold text-[#1d1d1f]">
+            <label className="mb-1.5 block text-[12.5px] font-bold text-[#1d1d1f]">
               Drawn By (Artist) <span className="text-[#a288c7]">*</span>
             </label>
             <input
@@ -747,8 +958,23 @@ export const GalleryArtworkStudio = memo(function GalleryArtworkStudio({
           </div>
         </div>
 
+        {/* Step 3: Optional Note & Artist Link */}
         <div>
-          <label className="mb-1.5 block text-[12px] font-bold text-[#1d1d1f]">
+          <label className="mb-1.5 block text-[12.5px] font-bold text-[#1d1d1f]">
+            3. Story / Note <span className="font-normal text-[#6e6e73]">(Optional)</span>
+          </label>
+          <textarea
+            rows={3}
+            maxLength={1500}
+            value={draftDescription}
+            onChange={e => setDraftDescription(e.target.value)}
+            placeholder="Add a short note or thank-you message for the artist..."
+            className="w-full resize-y rounded-xl border border-[#d2d2d7] bg-[#fbfbfd] px-3.5 py-2.5 text-[14px] leading-relaxed text-[#1d1d1f] focus:border-[#a288c7] focus:bg-white focus:outline-none"
+          />
+        </div>
+
+        <div>
+          <label className="mb-1.5 block text-[12.5px] font-bold text-[#1d1d1f]">
             Artist Link <span className="font-normal text-[#6e6e73]">(Optional — X, IG, Pixiv)</span>
           </label>
           <input
@@ -758,20 +984,6 @@ export const GalleryArtworkStudio = memo(function GalleryArtworkStudio({
             onChange={e => setDraftArtistUrl(e.target.value)}
             placeholder="https://x.com/artist_handle"
             className="h-11 w-full rounded-xl border border-[#d2d2d7] bg-[#fbfbfd] px-3.5 text-[14px] text-[#1d1d1f] focus:border-[#a288c7] focus:bg-white focus:outline-none"
-          />
-        </div>
-
-        <div>
-          <label className="mb-1.5 block text-[12px] font-bold text-[#1d1d1f]">
-            Description / Story About This Fan Art
-          </label>
-          <textarea
-            rows={3}
-            maxLength={1500}
-            value={draftDescription}
-            onChange={e => setDraftDescription(e.target.value)}
-            placeholder="Share a note about the fan art, special occasion, or message for the artist..."
-            className="w-full resize-y rounded-xl border border-[#d2d2d7] bg-[#fbfbfd] px-3.5 py-2.5 text-[14px] leading-relaxed text-[#1d1d1f] focus:border-[#a288c7] focus:bg-white focus:outline-none"
           />
         </div>
 
@@ -824,7 +1036,7 @@ export const GalleryArtworkStudio = memo(function GalleryArtworkStudio({
               </button>
               <button
                 type="submit"
-                disabled={saving}
+                disabled={saving || processingPhoto}
                 className="inline-flex h-10 cursor-pointer items-center gap-1.5 rounded-full bg-[#1d1d1f] px-6 text-[12.5px] font-bold text-white shadow-[3px_3px_0px_#a288c7] transition hover:bg-[#a288c7] disabled:opacity-50"
               >
                 <span>{saving ? 'Saving…' : editingItem ? 'Save Changes' : 'Publish Artwork'}</span>

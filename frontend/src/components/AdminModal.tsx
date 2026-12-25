@@ -255,6 +255,7 @@ export function AdminModal({
   const [editingMerchId, setEditingMerchId] = useState<number | null>(null)
   const [editingGalleryItem, setEditingGalleryItem] = useState<GalleryItem | null>(null)
   const [gallerySaving, setGallerySaving] = useState(false)
+  const [confirmDeleteGalleryId, setConfirmDeleteGalleryId] = useState<string | null>(null)
   const [confirmDelete, setConfirmDelete] = useState(false)
   const [showStagePosition, setShowStagePosition] = useState(false)
   const [stageViewport, setStageViewport] = useState<HeroViewport>(() => detectHeroViewport())
@@ -2095,10 +2096,18 @@ export function AdminModal({
                     {visibleGallery.map(item => {
                       const framing = getGalleryFraming(item)
                       const isSaved = /^\d+$/.test(item.id)
+                      const confirmingThis = confirmDeleteGalleryId === item.id
                       return (
                         <li
                           key={item.id}
-                          className="flex items-center gap-3 rounded-2xl border border-[#1d1d1f]/[0.07] bg-[#fbfbfd] p-2.5 transition hover:border-[#a288c7]/40 hover:bg-white"
+                          onClick={() => {
+                            setErrorMsg(null)
+                            setStatusMsg(null)
+                            setConfirmDeleteGalleryId(null)
+                            setEditingGalleryItem(item)
+                            setView('form')
+                          }}
+                          className="flex cursor-pointer items-center gap-3 rounded-2xl border border-[#1d1d1f]/[0.07] bg-[#fbfbfd] p-2.5 transition hover:border-[#a288c7]/50 hover:bg-white active:scale-[0.995]"
                         >
                           <div className="relative h-14 w-20 shrink-0 overflow-hidden rounded-xl border border-[#1d1d1f]/10 bg-[#16151a]">
                             <img
@@ -2118,11 +2127,11 @@ export function AdminModal({
                             </p>
                             <div className="mt-1 flex flex-wrap items-center gap-1.5">
                               <span className="rounded-full bg-[#f2eef8] px-2 py-0.5 text-[10px] font-bold text-[#6f5894]">
-                                {framing.imageFit === 'contain' ? 'Fit Whole' : 'Fill Full'}
+                                {framing.imageFit === 'contain' ? 'Show Whole Art' : 'Fill Frame'}
                               </span>
-                              {framing.imageScale > 100 && (
+                              {framing.imageScale > 100 && framing.imageFit === 'cover' && (
                                 <span className="rounded-full bg-[#f5f5f7] px-2 py-0.5 text-[10px] font-semibold text-[#6e6e73] tabular-nums">
-                                  Zoom {framing.imageScale}%
+                                  {framing.imageScale}%
                                 </span>
                               )}
                               {!isSaved && (
@@ -2133,44 +2142,69 @@ export function AdminModal({
                             </div>
                           </div>
 
-                          <div className="flex shrink-0 items-center gap-1.5">
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setErrorMsg(null)
-                                setStatusMsg(null)
-                                setEditingGalleryItem(item)
-                                setView('form')
-                              }}
-                              aria-label={`Edit ${item.title}`}
-                              title="Edit framing & details"
-                              className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full bg-white px-3 text-[11.5px] font-bold text-[#1d1d1f] ring-1 ring-[#1d1d1f]/10 transition hover:bg-[#1d1d1f] hover:text-white"
-                            >
-                              <PencilIcon className="h-3.5 w-3.5" />
-                              <span className="hidden sm:inline">Adjust</span>
-                            </button>
-                            {isSaved && onDeleteGalleryItem && (
-                              <button
-                                type="button"
-                                onClick={async () => {
-                                  if (!window.confirm(`Delete "${item.title}" from Gallery?`)) return
-                                  setErrorMsg(null)
-                                  setStatusMsg(null)
-                                  try {
-                                    await onDeleteGalleryItem(item.id)
-                                    setStatusMsg(`Deleted "${item.title}" from Gallery.`)
-                                  } catch (err) {
-                                    setErrorMsg(
-                                      err instanceof Error ? err.message : 'Could not delete fan art.'
-                                    )
-                                  }
-                                }}
-                                aria-label={`Delete ${item.title}`}
-                                title="Delete fan art"
-                                className="grid h-9 w-9 cursor-pointer place-items-center rounded-full bg-white text-[#6e6e73] ring-1 ring-[#1d1d1f]/10 transition hover:bg-red-50 hover:text-red-600"
-                              >
-                                <Trash2Icon className="h-4 w-4" />
-                              </button>
+                          <div
+                            className="flex shrink-0 items-center gap-1.5"
+                            onClick={e => e.stopPropagation()}
+                          >
+                            {confirmingThis && isSaved && onDeleteGalleryItem ? (
+                              <>
+                                <button
+                                  type="button"
+                                  onClick={async () => {
+                                    setErrorMsg(null)
+                                    setStatusMsg(null)
+                                    setConfirmDeleteGalleryId(null)
+                                    try {
+                                      await onDeleteGalleryItem(item.id)
+                                      setStatusMsg(`Deleted "${item.title}" from Gallery.`)
+                                    } catch (err) {
+                                      setErrorMsg(
+                                        err instanceof Error ? err.message : 'Could not delete fan art.'
+                                      )
+                                    }
+                                  }}
+                                  className="inline-flex h-9 cursor-pointer items-center rounded-full bg-red-600 px-3 text-[11.5px] font-bold text-white transition hover:bg-red-700"
+                                >
+                                  Delete?
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => setConfirmDeleteGalleryId(null)}
+                                  className="h-9 cursor-pointer rounded-full px-2 text-[11.5px] font-semibold text-[#6e6e73] hover:text-[#1d1d1f]"
+                                >
+                                  Cancel
+                                </button>
+                              </>
+                            ) : (
+                              <>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setErrorMsg(null)
+                                    setStatusMsg(null)
+                                    setConfirmDeleteGalleryId(null)
+                                    setEditingGalleryItem(item)
+                                    setView('form')
+                                  }}
+                                  aria-label={`Edit ${item.title}`}
+                                  title="Edit photo & framing"
+                                  className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full bg-white px-3 text-[11.5px] font-bold text-[#1d1d1f] ring-1 ring-[#1d1d1f]/10 transition hover:bg-[#1d1d1f] hover:text-white"
+                                >
+                                  <PencilIcon className="h-3.5 w-3.5" />
+                                  <span className="hidden sm:inline">Edit</span>
+                                </button>
+                                {isSaved && onDeleteGalleryItem && (
+                                  <button
+                                    type="button"
+                                    onClick={() => setConfirmDeleteGalleryId(item.id)}
+                                    aria-label={`Delete ${item.title}`}
+                                    title="Delete fan art"
+                                    className="grid h-9 w-9 cursor-pointer place-items-center rounded-full bg-white text-[#6e6e73] ring-1 ring-[#1d1d1f]/10 transition hover:bg-red-50 hover:text-red-600"
+                                  >
+                                    <Trash2Icon className="h-4 w-4" />
+                                  </button>
+                                )}
+                              </>
                             )}
                           </div>
                         </li>

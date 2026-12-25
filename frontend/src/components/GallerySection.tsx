@@ -849,6 +849,7 @@ export const GallerySection = memo(function GallerySection({
   const [editingItem, setEditingItem] = useState<GalleryItem | null>(null)
   const [saving, setSaving] = useState(false)
   const [confirmDelete, setConfirmDelete] = useState(false)
+  const [deleteError, setDeleteError] = useState<string | null>(null)
 
   const selectedIndex = useMemo(
     () => (selectedId ? displayItems.findIndex(i => i.id === selectedId) : -1),
@@ -910,6 +911,7 @@ export const GallerySection = memo(function GallerySection({
   const openAddSheet = () => {
     setEditingItem(null)
     setConfirmDelete(false)
+    setDeleteError(null)
     setEditorOpen(true)
   }
 
@@ -917,10 +919,12 @@ export const GallerySection = memo(function GallerySection({
     closeLightbox()
     setEditingItem(item)
     setConfirmDelete(false)
+    setDeleteError(null)
     setEditorOpen(true)
   }
 
   const handleStudioSave = async (payload: GalleryItemPayload) => {
+    setDeleteError(null)
     if (editingItem && onUpdateItem) {
       await onUpdateItem(editingItem.id, payload)
     } else if (onCreateItem) {
@@ -932,9 +936,12 @@ export const GallerySection = memo(function GallerySection({
   const handleDelete = async () => {
     if (!editingItem || !onDeleteItem || saving) return
     setSaving(true)
+    setDeleteError(null)
     try {
       await onDeleteItem(editingItem.id)
       setEditorOpen(false)
+    } catch (err) {
+      setDeleteError(err instanceof Error ? err.message : 'Could not delete artwork. Please try again.')
     } finally {
       setSaving(false)
     }
@@ -1450,6 +1457,12 @@ export const GallerySection = memo(function GallerySection({
                 saving={saving}
                 setSaving={setSaving}
               />
+
+              {deleteError && (
+                <div className="shrink-0 border-t border-red-200 bg-red-50 px-5 py-2 text-[12px] font-semibold text-red-600 sm:px-6">
+                  {deleteError}
+                </div>
+              )}
 
               {/* Sticky Bottom Action Bar (Always 1-Tap Accessible on PC, Tablet, and Mobile) */}
               <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-t border-[#1d1d1f]/10 bg-white px-5 py-3.5 pb-[max(14px,env(safe-area-inset-bottom))] sm:px-6">
