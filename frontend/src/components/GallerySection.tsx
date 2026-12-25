@@ -346,24 +346,54 @@ const PolaroidWireMarquee = memo(function PolaroidWireMarquee({
       }}
       onPointerDown={handleMousePointerDown}
       className={cn(
-        'gallery-exhibition-wall gallery-wire-stage relative w-full overflow-hidden border-y border-[#1d1d1f]/14 pt-[20px] pb-9 sm:pt-[28px] sm:pb-12',
+        'gallery-exhibition-wall gallery-wire-stage relative w-full overflow-hidden pt-[26px] pb-11 sm:pt-[34px] sm:pb-14',
         isDraggingUi ? 'cursor-grabbing' : 'cursor-grab'
       )}
     >
+      {/* Top flowing TAeOH prism light frame + hovering soft light wash (zero-blur GPU-composited) */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-x-0 top-0 z-30 w-full overflow-hidden"
+      >
+        <div className="animate-prism h-[3.5px] w-[200%] bg-[linear-gradient(90deg,#8d72b5,#a288c7,#8b9ae8,#e3a6d6,#8d72b5,#a288c7,#8b9ae8,#e3a6d6,#8d72b5)] sm:h-[4px]" />
+        <div
+          className="pointer-events-none absolute top-0 left-1/2 h-10 w-full max-w-[980px] -translate-x-1/2 opacity-50"
+          style={{
+            background:
+              'radial-gradient(ellipse 54% 100% at 50% 0%, rgba(162, 136, 199, 0.58) 0%, rgba(139, 154, 232, 0.24) 48%, transparent 78%)',
+          }}
+        />
+      </div>
+
+      {/* Bottom flowing TAeOH prism light frame (reverse flow) + soft upward light halo */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-x-0 bottom-0 z-30 w-full overflow-hidden"
+      >
+        <div
+          className="pointer-events-none absolute bottom-0 left-1/2 h-10 w-full max-w-[980px] -translate-x-1/2 opacity-45"
+          style={{
+            background:
+              'radial-gradient(ellipse 54% 100% at 50% 100%, rgba(217, 155, 201, 0.5) 0%, rgba(162, 136, 199, 0.24) 48%, transparent 78%)',
+          }}
+        />
+        <div className="animate-prism-reverse h-[3.5px] w-[200%] bg-[linear-gradient(90deg,#8d72b5,#d99bc9,#8b9ae8,#a288c7,#8d72b5,#d99bc9,#8b9ae8,#a288c7,#8d72b5)] sm:h-[4px]" />
+      </div>
+
       {/* Taut full-width matte-charcoal studio gallery wire */}
       <div
         aria-hidden="true"
-        className="gallery-wire-rail pointer-events-none absolute inset-x-0 top-[24px] z-[1] h-[2.5px] sm:top-[32px]"
+        className="gallery-wire-rail pointer-events-none absolute inset-x-0 top-[30px] z-[1] h-[2.5px] sm:top-[38px]"
       />
 
-      {/* Soft matching matte-lavender edge fades melting Polaroids smoothly into the gallery wall */}
+      {/* Soft sunlit lavender-pearl edge fades melting Polaroids smoothly into the gallery wall */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-y-0 left-0 z-20 w-7 bg-gradient-to-r from-[#876cb2] via-[#876cb2]/80 to-transparent sm:w-16 lg:w-28"
+        className="pointer-events-none absolute inset-y-0 left-0 z-20 w-7 bg-gradient-to-r from-[#f4f0fa] via-[#f4f0fa]/82 to-transparent sm:w-16 lg:w-28"
       />
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-y-0 right-0 z-20 w-7 bg-gradient-to-l from-[#876cb2] via-[#876cb2]/80 to-transparent sm:w-16 lg:w-28"
+        className="pointer-events-none absolute inset-y-0 right-0 z-20 w-7 bg-gradient-to-l from-[#f4f0fa] via-[#f4f0fa]/82 to-transparent sm:w-16 lg:w-28"
       />
 
       {/* 3 identical cycles guarantee zero blank right edges even on 2560px–3440px ultrawide screens */}
@@ -396,10 +426,10 @@ const PolaroidWireMarquee = memo(function PolaroidWireMarquee({
                   {/* Matte-black anodized studio rail slider hugging the wire */}
                   <span aria-hidden="true" className="relative z-10 flex flex-col items-center">
                     <span className="gallery-clip-slider block h-[11px] w-[7px] rounded-[2.5px]" />
-                    <span className="-mt-[1px] block h-[5px] w-[5px] rounded-full border border-white/85 bg-[#1d1a26] shadow-xs" />
+                    <span className="-mt-[1px] block h-[5px] w-[5px] rounded-full border border-[#3a334c] bg-[#f4f0fa] shadow-xs" />
                   </span>
 
-                  {/* Pivoting Pendulum Assembly: V-wire + Darkroom Clip + Uniform Polaroid stay geometrically locked */}
+                  {/* Pivoting Pendulum Assembly: Steel V-wire + Darkroom Clip + Uniform Polaroid stay geometrically locked */}
                   <span
                     className="gallery-hang-pendulum flex w-full flex-col items-center"
                     style={{
@@ -408,7 +438,7 @@ const PolaroidWireMarquee = memo(function PolaroidWireMarquee({
                       ['--wire-drop-mobile' as string]: `${slot.dropMobile}px`,
                     }}
                   >
-                    {/* Hairline twin stainless V-wire */}
+                    {/* Crisp braided graphite-silver steel V-wire clearly readable against the sunlit gallery wall */}
                     <svg
                       aria-hidden="true"
                       viewBox="0 0 100 100"
@@ -420,8 +450,8 @@ const PolaroidWireMarquee = memo(function PolaroidWireMarquee({
                         y1="0"
                         x2="32"
                         y2="100"
-                        stroke="rgba(26,16,48,0.28)"
-                        strokeWidth="2"
+                        stroke="rgba(255,255,255,0.72)"
+                        strokeWidth="2.1"
                         vectorEffect="non-scaling-stroke"
                       />
                       <line
@@ -429,8 +459,8 @@ const PolaroidWireMarquee = memo(function PolaroidWireMarquee({
                         y1="0"
                         x2="68"
                         y2="100"
-                        stroke="rgba(26,16,48,0.28)"
-                        strokeWidth="2"
+                        stroke="rgba(255,255,255,0.72)"
+                        strokeWidth="2.1"
                         vectorEffect="non-scaling-stroke"
                       />
                       <line
@@ -438,8 +468,8 @@ const PolaroidWireMarquee = memo(function PolaroidWireMarquee({
                         y1="0"
                         x2="32"
                         y2="100"
-                        stroke="rgba(255,255,255,0.88)"
-                        strokeWidth="1.05"
+                        stroke="rgba(46,38,66,0.56)"
+                        strokeWidth="1.15"
                         vectorEffect="non-scaling-stroke"
                       />
                       <line
@@ -447,8 +477,8 @@ const PolaroidWireMarquee = memo(function PolaroidWireMarquee({
                         y1="0"
                         x2="68"
                         y2="100"
-                        stroke="rgba(255,255,255,0.88)"
-                        strokeWidth="1.05"
+                        stroke="rgba(46,38,66,0.56)"
+                        strokeWidth="1.15"
                         vectorEffect="non-scaling-stroke"
                       />
                     </svg>
@@ -467,7 +497,7 @@ const PolaroidWireMarquee = memo(function PolaroidWireMarquee({
                     {/* Uniform Polaroid 600 Cardstock — Alternating Classic Pearl-White & Black-Frame Edition */}
                     <span
                       className={cn(
-                        'gallery-hang-card flex w-full flex-col rounded-[5px] p-2.5 pb-4 group-focus-visible:ring-2 group-focus-visible:ring-white group-focus-visible:ring-offset-2 group-focus-visible:ring-offset-[#886db3] sm:p-3.5 sm:pb-5',
+                        'gallery-hang-card flex w-full flex-col rounded-[5px] p-2.5 pb-4 group-focus-visible:ring-2 group-focus-visible:ring-[#8d72b5] group-focus-visible:ring-offset-2 group-focus-visible:ring-offset-[#f4f0fa] sm:p-3.5 sm:pb-5',
                         isBlackEdition ? 'gallery-hang-card--black' : 'gallery-hang-card--white'
                       )}
                     >
