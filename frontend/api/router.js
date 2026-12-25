@@ -23,6 +23,7 @@ import {
   verifyAdminCredentials,
 } from './_lib/security.js'
 import { proxyToRenderFallback } from './_lib/upstreamFallback.js'
+import { resolveXPostMeta } from './_lib/xPost.js'
 import { resolveYouTubeMeta } from './_lib/youtube.js'
 
 export const maxDuration = 30
@@ -317,6 +318,16 @@ export default async function handler(req, res) {
       if (pathname === '/api/admin/youtube-meta' && method === 'GET') {
         const id = searchParams.get('id') || ''
         const result = await resolveYouTubeMeta(id)
+        if (result.status !== 200) {
+          return res.status(result.status).json({ error: result.error })
+        }
+        return res.status(200).json(result.data)
+      }
+
+      // 6b. X (TWITTER) POST IMAGE & ARTIST METADATA RESOLVER
+      if (pathname === '/api/admin/x-post-meta' && method === 'GET') {
+        const urlParam = searchParams.get('url') || searchParams.get('id') || ''
+        const result = await resolveXPostMeta(urlParam)
         if (result.status !== 200) {
           return res.status(result.status).json({ error: result.error })
         }

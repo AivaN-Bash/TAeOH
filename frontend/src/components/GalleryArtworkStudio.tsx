@@ -23,6 +23,7 @@ import {
   XIcon,
   ZoomInIcon,
 } from 'lucide-react'
+import { fetchXPostMeta, isXPostUrl, type XPostPhoto } from '@/lib/api'
 import { optimizeUploadedImageFile, rotateImageSrc90 } from '@/lib/imageUtils'
 import { cn } from '@/lib/utils'
 import type { GalleryImageFit, GalleryItem, GalleryItemPayload } from '@/types'
@@ -119,11 +120,20 @@ export const GalleryArtworkStudio = memo(function GalleryArtworkStudio({
   const [draftScale, setDraftScale] = useState(initFraming.imageScale)
 
   const [showUrlInput, setShowUrlInput] = useState(false)
+  const [linkInput, setLinkInput] = useState(
+    editingItem?.imageUrl && !editingItem.imageUrl.startsWith('data:image/')
+      ? editingItem.imageUrl
+      : ''
+  )
+  const [xFetching, setXFetching] = useState(false)
+  const [xHint, setXHint] = useState<string | null>(null)
+  const [xPhotos, setXPhotos] = useState<XPostPhoto[]>([])
   const [processingPhoto, setProcessingPhoto] = useState(false)
   const [uploadedName, setUploadedName] = useState<string | null>(null)
   const [draggingFile, setDraggingFile] = useState(false)
   const [formError, setFormError] = useState<string | null>(null)
   const [confirmDelete, setConfirmDelete] = useState(false)
+  const lastFetchedXRef = useRef<string>('')
 
   const [previewMode, setPreviewMode] = useState<'popup' | 'carousel' | 'collection'>('popup')
   const [previewTone, setPreviewTone] = useState<'white' | 'black'>('white')
@@ -152,6 +162,15 @@ export const GalleryArtworkStudio = memo(function GalleryArtworkStudio({
     setDraftFocusY(f.focusY)
     setDraftScale(f.imageScale)
     setShowUrlInput(false)
+    setLinkInput(
+      editingItem?.imageUrl && !editingItem.imageUrl.startsWith('data:image/')
+        ? editingItem.imageUrl
+        : ''
+    )
+    setXFetching(false)
+    setXHint(null)
+    setXPhotos([])
+    lastFetchedXRef.current = ''
     setUploadedName(null)
     setFormError(null)
     setConfirmDelete(false)
@@ -182,6 +201,9 @@ export const GalleryArtworkStudio = memo(function GalleryArtworkStudio({
     try {
       const optimized = await optimizeUploadedImageFile(file, { maxEdge: 1600 })
       setDraftImageUrl(optimized)
+      setLinkInput('')
+      setXHint(null)
+      setXPhotos([])
       setUploadedName(file.name || 'Device photo')
       setShowUrlInput(false)
       // Reset framing cleanly for a newly uploaded photo
@@ -201,17 +223,96 @@ export const GalleryArtworkStudio = memo(function GalleryArtworkStudio({
 
   const handlePasteAnywhere = (e: ReactClipboardEvent<HTMLDivElement>) => {
     const items = e.clipboardData?.items
-    if (!items) return
-    for (const item of Array.from(items)) {
-      if (item.type.startsWith('image/')) {
-        const pasted = item.getAsFile()
-        if (pasted) {
-          e.preventDefault()
-          void handleFileSelected(pasted)
-          return
+    if (items) {
+      for (const item of Array.from(items)) {
+        if (item.type.startsWith('image/')) {
+          const pasted = item.getAsFile()
+          if (pasted) {
+            e.preventDefault()
+            void handleFileSelected(pasted)
+            return
+          }
         }
       }
     }
+    const target = e.target as HTMLElement | null
+    const inTextField =
+      target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)
+    if (!inTextField) {
+      const pastedText = e.clipboardData?.getData('text')?.trim() || ''
+      if (isXPostUrl(pastedText)) {
+        e.preventDefault()
+        setShowUrlInput(true)
+        handleLinkInputChange(pastedText)
+      }
+    }
+  }
+
+  const handleImportXPost = async (rawLink: string) => {
+    const trimmed = rawLink.trim()
+    if (!trimmed || !isXPostUrl(trimmed) || xFetching) return
+    lastFetchedXRef.current = trimmed
+    setXFetching(true)
+    setFormError(null)
+    setXHint(null)
+    try {
+      const meta = await fetchXPostMeta(trimmed)
+      if (!meta.photos || meta.photos.length === 0) {
+        setFormError('No image found in that X post.')
+        return
+      }
+      const chosen = meta.photos[meta.selectedIndex] || meta.photos[0]
+      setXPhotos(meta.photos)
+      setDraftImageUrl(chosen.url)
+      setUploadedName(null)
+      setDraftFocusX(50)
+      setDraftFocusY(20)
+      setDraftScale(100)
+      if (!draftTitle.trim() && meta.suggestedTitle) {
+        setDraftTitle(meta.suggestedTitle)
+      }
+      if (!draftArtist.trim() && meta.artistDisplay) {
+        setDraftArtist(meta.artistDisplay)
+      }
+      if (!draftArtistUrl.trim() && meta.postUrl) {
+        setDraftArtistUrl(meta.postUrl)
+      }
+      if (!draftDescription.trim() && meta.text) {
+        setDraftDescription(meta.text)
+      }
+      setXHint(
+        meta.photos.length > 1
+          ? `Imported ${meta.photos.length} photos from X (${meta.artistDisplay || 'artist'}) — tap any thumbnail below`
+          : `Imported from X (${meta.artistDisplay || 'post'})`
+      )
+    } catch (err) {
+      setFormError(
+        err instanceof Error
+          ? err.message
+          : 'Could not import that X link. Try uploading the image from your device.'
+      )
+    } finally {
+      setXFetching(false)
+    }
+  }
+
+  const handleLinkInputChange = (nextVal: string) => {
+    setLinkInput(nextVal)
+    setUploadedName(null)
+    setXHint(null)
+    const trimmed = nextVal.trim()
+    if (!trimmed) {
+      setXPhotos([])
+      return
+    }
+    if (isXPostUrl(trimmed)) {
+      if (trimmed !== lastFetchedXRef.current) {
+        void handleImportXPost(trimmed)
+      }
+      return
+    }
+    setXPhotos([])
+    setDraftImageUrl(trimmed)
   }
 
   const handleRotate90 = async () => {
@@ -275,7 +376,7 @@ export const GalleryArtworkStudio = memo(function GalleryArtworkStudio({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (saving || processingPhoto) return
+    if (saving || processingPhoto || xFetching) return
     const title = draftTitle.trim()
     const artist = draftArtist.trim()
     const artistUrl = draftArtistUrl.trim()
@@ -283,7 +384,11 @@ export const GalleryArtworkStudio = memo(function GalleryArtworkStudio({
     const imageUrl = draftImageUrl.trim()
 
     if (!imageUrl) {
-      setFormError('Tap "Choose Photo" to pick a fan art image first.')
+      setFormError('Tap "Choose Photo" or paste an X post link to add an artwork first.')
+      return
+    }
+    if (isXPostUrl(imageUrl)) {
+      await handleImportXPost(imageUrl)
       return
     }
     if (!title) {
@@ -848,17 +953,17 @@ export const GalleryArtworkStudio = memo(function GalleryArtworkStudio({
           </div>
         )}
 
-        {/* Step 1: Compact 1-Tap Photo Picker (No giant duplicate image!) */}
+        {/* Step 1: Compact 1-Tap Photo Picker + X Post Auto-Import */}
         <div className="space-y-2.5">
           <div className="flex items-center justify-between gap-2">
             <span className="text-[12.5px] font-bold text-[#1d1d1f]">1. Photo</span>
             <button
               type="button"
               onClick={() => setShowUrlInput(v => !v)}
-              className="inline-flex cursor-pointer items-center gap-1 text-[11.5px] font-semibold text-[#6f5894] hover:underline"
+              className="inline-flex cursor-pointer items-center gap-1 rounded-full bg-[#f3eef9] px-2.5 py-1 text-[11px] font-bold text-[#6f5894] transition hover:bg-[#1d1d1f] hover:text-white"
             >
               <LinkIcon className="h-3 w-3" />
-              <span>{showUrlInput ? 'Hide URL box' : 'Use image link instead'}</span>
+              <span>{showUrlInput ? 'Hide X / Link box' : 'Import from X / Link'}</span>
             </button>
           </div>
 
@@ -900,6 +1005,9 @@ export const GalleryArtworkStudio = memo(function GalleryArtworkStudio({
                   type="button"
                   onClick={() => {
                     setDraftImageUrl('')
+                    setLinkInput('')
+                    setXHint(null)
+                    setXPhotos([])
                     setUploadedName(null)
                     setShowUrlInput(false)
                   }}
@@ -912,16 +1020,74 @@ export const GalleryArtworkStudio = memo(function GalleryArtworkStudio({
           </div>
 
           {showUrlInput && (
-            <input
-              type="text"
-              value={draftImageUrl.startsWith('data:image/') ? '' : draftImageUrl}
-              onChange={e => {
-                setUploadedName(null)
-                setDraftImageUrl(e.target.value)
-              }}
-              placeholder="Paste image URL (https://... or /images/...)"
-              className="h-11 w-full rounded-xl border border-[#d2d2d7] bg-[#fbfbfd] px-3.5 text-[14px] text-[#1d1d1f] focus:border-[#a288c7] focus:bg-white focus:outline-none"
-            />
+            <div className="space-y-2 rounded-2xl border border-[#1d1d1f]/10 bg-[#faf9fc] p-3">
+              <div className="flex gap-2">
+                <input
+                  type="text"
+                  value={linkInput}
+                  onChange={e => handleLinkInputChange(e.target.value)}
+                  placeholder="Paste X post link (https://x.com/.../status/...) or direct image URL"
+                  className="h-10 min-w-0 flex-1 rounded-xl border border-[#d2d2d7] bg-white px-3.5 text-[13.5px] text-[#1d1d1f] focus:border-[#a288c7] focus:outline-none"
+                />
+                {isXPostUrl(linkInput) && (
+                  <button
+                    type="button"
+                    disabled={xFetching}
+                    onClick={() => void handleImportXPost(linkInput)}
+                    className="h-10 shrink-0 cursor-pointer rounded-xl bg-[#1d1d1f] px-3.5 text-[12px] font-bold text-white transition hover:bg-[#a288c7] disabled:opacity-50"
+                  >
+                    {xFetching ? 'Fetching…' : 'Fetch X'}
+                  </button>
+                )}
+              </div>
+
+              {xFetching && (
+                <p className="text-[11.5px] font-semibold text-[#6f5894]">
+                  Fetching fan art &amp; artist credit from X…
+                </p>
+              )}
+
+              {xHint && !xFetching && (
+                <p className="inline-flex items-center gap-1.5 text-[11.5px] font-semibold text-[#5f448a]">
+                  <SparklesIcon className="h-3.5 w-3.5 shrink-0 text-[#a288c7]" />
+                  <span>{xHint}</span>
+                </p>
+              )}
+
+              {/* Multi-photo X post picker (1-tap choose between photos 1–4) */}
+              {xPhotos.length > 1 && (
+                <div className="flex flex-wrap gap-2 pt-1">
+                  {xPhotos.map((photo, idx) => {
+                    const active = draftImageUrl === photo.url
+                    return (
+                      <button
+                        key={photo.url}
+                        type="button"
+                        onClick={() => {
+                          setDraftImageUrl(photo.url)
+                          setDraftFocusX(50)
+                          setDraftFocusY(20)
+                          setDraftScale(100)
+                        }}
+                        className={cn(
+                          'relative h-14 w-14 cursor-pointer overflow-hidden rounded-xl border-2 bg-[#16151a] transition',
+                          active
+                            ? 'border-[#1d1d1f] ring-2 ring-[#a288c7]'
+                            : 'border-transparent opacity-75 hover:opacity-100'
+                        )}
+                        title={`Use photo ${idx + 1} from X post`}
+                      >
+                        <img
+                          src={photo.url}
+                          alt={`X post photo ${idx + 1}`}
+                          className="h-full w-full object-cover"
+                        />
+                      </button>
+                    )
+                  })}
+                </div>
+              )}
+            </div>
           )}
         </div>
 
@@ -1036,7 +1202,7 @@ export const GalleryArtworkStudio = memo(function GalleryArtworkStudio({
               </button>
               <button
                 type="submit"
-                disabled={saving || processingPhoto}
+                disabled={saving || processingPhoto || xFetching}
                 className="inline-flex h-10 cursor-pointer items-center gap-1.5 rounded-full bg-[#1d1d1f] px-6 text-[12.5px] font-bold text-white shadow-[3px_3px_0px_#a288c7] transition hover:bg-[#a288c7] disabled:opacity-50"
               >
                 <span>{saving ? 'Saving…' : editingItem ? 'Save Changes' : 'Publish Artwork'}</span>

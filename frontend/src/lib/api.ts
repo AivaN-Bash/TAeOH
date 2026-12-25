@@ -833,3 +833,38 @@ export async function fetchYouTubeMeta(videoId: string): Promise<YouTubeMeta> {
     throw primaryErr
   }
 }
+
+export interface XPostPhoto {
+  url: string
+  width: number | null
+  height: number | null
+  altText: string
+}
+
+export interface XPostMeta {
+  tweetId: string
+  authorName: string
+  authorHandle: string
+  artistDisplay: string
+  postUrl: string
+  text: string
+  suggestedTitle: string
+  photos: XPostPhoto[]
+  selectedIndex: number
+  source: 'x-api-v2' | 'fxtwitter' | 'vxtwitter'
+}
+
+const X_POST_URL_RE =
+  /(?:https?:\/\/)?(?:(?:www|mobile|m)\.)?(?:x\.com|twitter\.com|fxtwitter\.com|vxtwitter\.com|fixupx\.com|fixvx\.com)\/(?:i\/web|[a-zA-Z0-9_]{1,30})\/status(?:es)?\/(\d{1,22})(?:\/photo\/([1-4]))?/i
+
+export function isXPostUrl(input: string): boolean {
+  return X_POST_URL_RE.test(input.trim())
+}
+
+export async function fetchXPostMeta(urlOrId: string): Promise<XPostMeta> {
+  return apiFetch<XPostMeta>(
+    `/api/admin/x-post-meta?url=${encodeURIComponent(urlOrId.trim())}`,
+    undefined,
+    { timeoutMs: 14000, retriesOnWake: 1 }
+  )
+}
