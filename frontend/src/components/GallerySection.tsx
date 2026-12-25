@@ -346,24 +346,24 @@ const PolaroidWireMarquee = memo(function PolaroidWireMarquee({
       }}
       onPointerDown={handleMousePointerDown}
       className={cn(
-        'gallery-exhibition-wall gallery-wire-stage relative w-full overflow-hidden border-y border-white/15 pt-[26px] pb-12 sm:pt-[32px] sm:pb-14',
+        'gallery-exhibition-wall gallery-wire-stage relative w-full overflow-hidden border-y border-[#1d1d1f]/14 pt-[20px] pb-9 sm:pt-[28px] sm:pb-12',
         isDraggingUi ? 'cursor-grabbing' : 'cursor-grab'
       )}
     >
-      {/* Taut full-width studio gallery wire catching overhead spotlight */}
+      {/* Taut full-width matte-charcoal studio gallery wire */}
       <div
         aria-hidden="true"
-        className="gallery-wire-rail pointer-events-none absolute inset-x-0 top-[30px] z-[1] h-[3px] sm:top-[36px]"
+        className="gallery-wire-rail pointer-events-none absolute inset-x-0 top-[24px] z-[1] h-[2.5px] sm:top-[32px]"
       />
 
-      {/* Soft dark gallery edge shadows so Polaroids glide out of shadow into the center spotlights */}
+      {/* Soft matching matte-lavender edge fades melting Polaroids smoothly into the gallery wall */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-y-0 left-0 z-20 w-8 bg-gradient-to-r from-[#14111e] via-[#14111e]/82 to-transparent sm:w-20 lg:w-32"
+        className="pointer-events-none absolute inset-y-0 left-0 z-20 w-7 bg-gradient-to-r from-[#876cb2] via-[#876cb2]/80 to-transparent sm:w-16 lg:w-28"
       />
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-y-0 right-0 z-20 w-8 bg-gradient-to-l from-[#14111e] via-[#14111e]/82 to-transparent sm:w-20 lg:w-32"
+        className="pointer-events-none absolute inset-y-0 right-0 z-20 w-7 bg-gradient-to-l from-[#876cb2] via-[#876cb2]/80 to-transparent sm:w-16 lg:w-28"
       />
 
       {/* 3 identical cycles guarantee zero blank right edges even on 2560px–3440px ultrawide screens */}
@@ -373,7 +373,7 @@ const PolaroidWireMarquee = memo(function PolaroidWireMarquee({
             key={loopCopy}
             ref={loopCopy === 0 ? firstCopyRef : undefined}
             aria-hidden={loopCopy > 0 ? true : undefined}
-            className="flex shrink-0 items-start gap-6 pr-6 sm:gap-9 sm:pr-9 lg:gap-11 lg:pr-11"
+            className="flex shrink-0 items-start gap-5 pr-5 sm:gap-8 sm:pr-8 lg:gap-10 lg:pr-10"
           >
             {cycleItems.map((item, idx) => {
               // Avoid two identical drop heights meeting at the seam when cycle length is 6k + 1
@@ -382,7 +382,6 @@ const PolaroidWireMarquee = memo(function PolaroidWireMarquee({
                   ? 3
                   : idx % HANG_SLOTS.length
               const slot = HANG_SLOTS[slotIdx]
-              const displayNumber = (idx % items.length) + 1
               const isBlackEdition = idx % 2 === 1
 
               return (
@@ -392,12 +391,12 @@ const PolaroidWireMarquee = memo(function PolaroidWireMarquee({
                   tabIndex={loopCopy > 0 ? -1 : 0}
                   onClick={() => handleCardClick(item.id)}
                   onDragStart={e => e.preventDefault()}
-                  className="gallery-hang-item group relative flex w-[198px] shrink-0 cursor-pointer flex-col items-center text-center not-italic focus-visible:outline-none sm:w-[228px] lg:w-[246px]"
+                  className="gallery-hang-item group relative flex w-[184px] shrink-0 cursor-pointer flex-col items-center text-center not-italic focus-visible:outline-none sm:w-[224px] lg:w-[242px]"
                 >
                   {/* Matte-black anodized studio rail slider hugging the wire */}
                   <span aria-hidden="true" className="relative z-10 flex flex-col items-center">
                     <span className="gallery-clip-slider block h-[11px] w-[7px] rounded-[2.5px]" />
-                    <span className="-mt-[1px] block h-[5px] w-[5px] rounded-full border border-white/75 bg-[#161320] shadow-xs" />
+                    <span className="-mt-[1px] block h-[5px] w-[5px] rounded-full border border-white/85 bg-[#1d1a26] shadow-xs" />
                   </span>
 
                   {/* Pivoting Pendulum Assembly: V-wire + Darkroom Clip + Uniform Polaroid stay geometrically locked */}
@@ -409,20 +408,20 @@ const PolaroidWireMarquee = memo(function PolaroidWireMarquee({
                       ['--wire-drop-mobile' as string]: `${slot.dropMobile}px`,
                     }}
                   >
-                    {/* Hairline twin stainless V-wire gleaming gently under gallery spotlights */}
+                    {/* Hairline twin stainless V-wire */}
                     <svg
                       aria-hidden="true"
                       viewBox="0 0 100 100"
                       preserveAspectRatio="none"
-                      className="gallery-hang-wire -mt-[1px] w-[96px] overflow-visible sm:w-[108px]"
+                      className="gallery-hang-wire -mt-[1px] w-[92px] overflow-visible sm:w-[106px]"
                     >
                       <line
                         x1="50"
                         y1="0"
                         x2="32"
                         y2="100"
-                        stroke="rgba(4,2,10,0.55)"
-                        strokeWidth="2.1"
+                        stroke="rgba(26,16,48,0.28)"
+                        strokeWidth="2"
                         vectorEffect="non-scaling-stroke"
                       />
                       <line
@@ -430,8 +429,8 @@ const PolaroidWireMarquee = memo(function PolaroidWireMarquee({
                         y1="0"
                         x2="68"
                         y2="100"
-                        stroke="rgba(4,2,10,0.55)"
-                        strokeWidth="2.1"
+                        stroke="rgba(26,16,48,0.28)"
+                        strokeWidth="2"
                         vectorEffect="non-scaling-stroke"
                       />
                       <line
@@ -439,7 +438,7 @@ const PolaroidWireMarquee = memo(function PolaroidWireMarquee({
                         y1="0"
                         x2="32"
                         y2="100"
-                        stroke="rgba(236,228,252,0.74)"
+                        stroke="rgba(255,255,255,0.88)"
                         strokeWidth="1.05"
                         vectorEffect="non-scaling-stroke"
                       />
@@ -448,7 +447,7 @@ const PolaroidWireMarquee = memo(function PolaroidWireMarquee({
                         y1="0"
                         x2="68"
                         y2="100"
-                        stroke="rgba(236,228,252,0.74)"
+                        stroke="rgba(255,255,255,0.88)"
                         strokeWidth="1.05"
                         vectorEffect="non-scaling-stroke"
                       />
@@ -459,24 +458,24 @@ const PolaroidWireMarquee = memo(function PolaroidWireMarquee({
                       aria-hidden="true"
                       className="relative z-10 -mt-[2px] -mb-[8px] flex flex-col items-center"
                     >
-                      <span className="gallery-clip-bar block h-[4.5px] w-[42px] rounded-full sm:w-[48px]" />
-                      <span className="gallery-clip-jaw -mt-[1px] flex h-[10px] w-[24px] items-center justify-center rounded-b-[3px] sm:w-[28px]">
-                        <span className="block h-[1px] w-[11px] rounded-full bg-white/45" />
+                      <span className="gallery-clip-bar block h-[4.5px] w-[40px] rounded-full sm:w-[46px]" />
+                      <span className="gallery-clip-jaw -mt-[1px] flex h-[10px] w-[22px] items-center justify-center rounded-b-[3px] sm:w-[26px]">
+                        <span className="block h-[1px] w-[10px] rounded-full bg-white/45" />
                       </span>
                     </span>
 
                     {/* Uniform Polaroid 600 Cardstock — Alternating Classic Pearl-White & Black-Frame Edition */}
                     <span
                       className={cn(
-                        'gallery-hang-card flex w-full flex-col rounded-[5px] p-3 pb-4 group-focus-visible:ring-2 group-focus-visible:ring-[#d4c4ec] group-focus-visible:ring-offset-2 group-focus-visible:ring-offset-[#161320] sm:p-3.5 sm:pb-5',
+                        'gallery-hang-card flex w-full flex-col rounded-[5px] p-2.5 pb-4 group-focus-visible:ring-2 group-focus-visible:ring-white group-focus-visible:ring-offset-2 group-focus-visible:ring-offset-[#886db3] sm:p-3.5 sm:pb-5',
                         isBlackEdition ? 'gallery-hang-card--black' : 'gallery-hang-card--white'
                       )}
                     >
-                      {/* Photographic Film-Gate Inner Bezel (dark emulsion border on White, silver-lavender hairline on Black) */}
+                      {/* Photographic Film-Gate Inner Bezel */}
                       <span
                         className={cn(
                           'block w-full rounded-[3px] p-[1.5px]',
-                          isBlackEdition ? 'bg-white/14' : 'bg-[#171421]'
+                          isBlackEdition ? 'bg-white/14' : 'bg-[#1c1926]'
                         )}
                       >
                         <span className="gallery-polaroid-photo relative block aspect-square w-full overflow-hidden rounded-[1.5px] bg-[#14121b]">
@@ -496,11 +495,11 @@ const PolaroidWireMarquee = memo(function PolaroidWireMarquee({
                         </span>
                       </span>
 
-                      {/* Symmetrical Centered Polaroid Chin Caption */}
-                      <span className="mt-3 flex flex-col items-center px-1 text-center sm:mt-3.5">
+                      {/* Clean, Symmetrical Centered Polaroid Chin (Title + Artist only — zero clutter numbers) */}
+                      <span className="mt-2.5 flex flex-col items-center px-1 text-center sm:mt-3.5">
                         <span
                           className={cn(
-                            'block w-full truncate text-[13px] leading-snug font-semibold tracking-[-0.015em] sm:text-[14px]',
+                            'block w-full truncate text-[12.5px] leading-snug font-semibold tracking-[-0.015em] sm:text-[14px]',
                             isBlackEdition ? 'text-[#f6f4fb]' : 'text-[#1b1824]'
                           )}
                         >
@@ -508,22 +507,11 @@ const PolaroidWireMarquee = memo(function PolaroidWireMarquee({
                         </span>
                         <span
                           className={cn(
-                            'mt-1 flex max-w-full items-center justify-center gap-1.5 text-[11px] font-medium tracking-[-0.005em] sm:text-[11.5px]',
-                            isBlackEdition ? 'text-[#c4b1e1]' : 'text-[#6c5f85]'
+                            'mt-0.5 block w-full truncate text-[11px] font-medium tracking-[-0.005em] sm:mt-1 sm:text-[11.5px]',
+                            isBlackEdition ? 'text-[#c9b7e6]' : 'text-[#6c5f85]'
                           )}
                         >
-                          <span className="truncate">{item.artist}</span>
-                          <span aria-hidden="true" className="opacity-45">
-                            ·
-                          </span>
-                          <span
-                            className={cn(
-                              'shrink-0 font-mono text-[10px] tracking-[0.04em] tabular-nums',
-                              isBlackEdition ? 'text-[#8e80ab]' : 'text-[#9d93b0]'
-                            )}
-                          >
-                            {String(displayNumber).padStart(2, '0')}
-                          </span>
+                          {item.artist}
                         </span>
                       </span>
                     </span>
@@ -707,11 +695,11 @@ export const GallerySection = memo(function GallerySection({
       ref={sectionRef}
       id="gallery"
       data-offscreen={inView ? undefined : 'true'}
-      className="min-h-[calc(100svh-56px)] overflow-x-clip bg-[#a288c7] py-14 text-white sm:py-20"
+      className="min-h-[calc(100svh-56px)] overflow-x-clip bg-[#a288c7] py-10 text-white sm:py-16 lg:py-20"
     >
-      {/* 1. Editorial Header (above the fold — enters crisply with page glide, no delayed double-fade) */}
+      {/* 1. Editorial Header (clean breathing room directly into the recessed Polaroid wall) */}
       <div className="mx-auto w-[min(100%-32px,1440px)] sm:w-[min(100%-48px,1440px)] lg:w-[min(100%-80px,1440px)]">
-        <div className="mb-7 flex flex-col gap-5 border-b border-white/25 pb-7 sm:mb-9 sm:pb-8 md:flex-row md:items-end md:justify-between">
+        <div className="mb-6 flex flex-col gap-4 sm:mb-8 md:flex-row md:items-end md:justify-between">
           <div>
             <div className="flex flex-col items-start gap-1.5 sm:flex-row sm:flex-wrap sm:items-baseline sm:gap-x-4 sm:gap-y-1">
               <h1 className="font-impact text-[clamp(44px,7vw,92px)] leading-[0.9] tracking-[0.01em] text-white uppercase [text-shadow:0.06em_0.06em_0_#1d1d1f,0_10px_22px_rgba(29,29,31,0.28)]">
@@ -747,9 +735,9 @@ export const GallerySection = memo(function GallerySection({
         </div>
       </div>
 
-      {/* 2. Hanging Polaroid Studio Wire Marquee (smooth 60/120Hz glide + touch swipe/drag) */}
+      {/* 2. Hanging Polaroid Studio Alcove Marquee (smooth 60/120Hz glide + touch swipe/drag) */}
       {displayItems.length > 0 && (
-        <div className="mb-6 w-full sm:mb-8">
+        <div className="mb-8 w-full sm:mb-10">
           <PolaroidWireMarquee
             items={displayItems}
             paused={marqueePaused}
@@ -841,14 +829,9 @@ export const GallerySection = memo(function GallerySection({
 
                   {/* Polaroid Chin: Uniform fixed height across wide & compact tiles so row baselines stay pixel-aligned */}
                   <div className="mt-3.5 flex shrink-0 flex-col px-1">
-                    <div className="flex items-start justify-between gap-2">
-                      <h3 className="min-w-0 flex-1 truncate text-[16px] leading-snug font-bold tracking-[-0.015em] text-[#1d1d1f]">
-                        {item.title}
-                      </h3>
-                      <span className="mt-0.5 shrink-0 font-mono text-[10.5px] font-semibold text-[#8e8e93] tabular-nums">
-                        #{String(idx + 1).padStart(2, '0')}
-                      </span>
-                    </div>
+                    <h3 className="truncate text-[16px] leading-snug font-bold tracking-[-0.015em] text-[#1d1d1f]">
+                      {item.title}
+                    </h3>
 
                     <p className="mt-1 inline-flex items-center gap-1.5 text-[12px] font-bold text-[#6f5894]">
                       <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#a288c7]" aria-hidden="true" />
