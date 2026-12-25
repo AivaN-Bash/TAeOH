@@ -279,6 +279,9 @@ const useReduce = () => {
 const IntroContext = createContext(true)
 const useIntroStarted = () => useContext(IntroContext)
 
+const InstantRevealContext = createContext(false)
+const useInstantReveal = () => useContext(InstantRevealContext)
+
 const OnScreenContext = createContext(true)
 const useHeroOnScreen = () => useContext(OnScreenContext)
 
@@ -379,6 +382,8 @@ const MaskedWord = memo(({ text, delay, from, reverse = false, staticRender = fa
   const wordRef = useRef<HTMLSpanElement>(null)
   const reduceMotion = useReduce()
   const started = useIntroStarted()
+  const instantReveal = useInstantReveal()
+  const skipEnter = staticRender || instantReveal
 
   const letters = [...text]
   const offset = from === 'below' ? '125%' : '-125%'
@@ -417,7 +422,7 @@ const MaskedWord = memo(({ text, delay, from, reverse = false, staticRender = fa
         const order = reverse ? letters.length - 1 - index : index
         const kernStyle = kerning[index] ? { marginRight: `${kerning[index]}em` } : undefined
         const gClass = glyphClassFor(letter, index)
-        if (staticRender) {
+        if (skipEnter) {
           return (
             <span key={`${letter}-${index}`} className="inline-block" style={kernStyle}>
               <span className={cn('inline-block', gClass)}>{letter}</span>
@@ -441,9 +446,9 @@ const MaskedWord = memo(({ text, delay, from, reverse = false, staticRender = fa
         <m.span
           aria-hidden
           className="ea-word-sparks"
-          initial={staticRender ? false : { opacity: 0, scale: 0.25, rotate: -30 }}
-          animate={staticRender || started ? { opacity: 1, scale: 1, rotate: 0 } : undefined}
-          transition={staticRender ? { duration: 0 } : reveal(reduceMotion, delay + letters.length * MOTION.letterStagger + 0.12, 0.55)}
+          initial={skipEnter ? false : { opacity: 0, scale: 0.25, rotate: -30 }}
+          animate={skipEnter || started ? { opacity: 1, scale: 1, rotate: 0 } : undefined}
+          transition={skipEnter ? { duration: 0 } : reveal(reduceMotion, delay + letters.length * MOTION.letterStagger + 0.12, 0.55)}
         >
           <svg viewBox="0 0 28 34" className="h-full w-full overflow-visible" fill="none">
             <path d="M12 0 L14.8 9.2 L24 12 L14.8 14.8 L12 24 L9.2 14.8 L0 12 L9.2 9.2 Z" className="ea-word-spark-primary" />
@@ -593,6 +598,11 @@ const InkCursor = memo(() => {
 })
 
 let hasSplashPlayed = false
+
+/** Marks the opening cut-in as already passed when navigating into Home from another tab. */
+export function markHeroSplashSeen() {
+  hasSplashPlayed = true
+}
 
 const clearBootingClass = () => {
   if (typeof document !== 'undefined') {
@@ -897,6 +907,7 @@ const VtuberIntro = memo(({ compact }: { compact: boolean }) => {
   const { INTRO, MOTION, isAdminLoggedIn, editMode, onEditSection } = useHeroCtx()
   const reduceMotion = useReduce()
   const started = useIntroStarted()
+  const instantReveal = useInstantReveal()
   const start = compact ? 0.14 : MOTION.delays.intro
   const [primaryRole, ...secondaryRoles] = INTRO.roles
   const headlineLines = INTRO.headline.filter(line => line.trim().length > 0)
@@ -918,9 +929,9 @@ const VtuberIntro = memo(({ compact }: { compact: boolean }) => {
       {INTRO.roles.length > 0 && (
         <m.div
           className="ea-intro-head"
-          initial={{ opacity: 0, y: 10 }}
+          initial={instantReveal ? false : { opacity: 0, y: 10 }}
           animate={started ? { opacity: 1, y: 0 } : undefined}
-          transition={reveal(reduceMotion, start, compact ? 0.5 : 0.68)}
+          transition={instantReveal ? { duration: 0 } : reveal(reduceMotion, start, compact ? 0.5 : 0.68)}
         >
           <div className="ea-intro-roles">
             {primaryRole && (
@@ -945,9 +956,9 @@ const VtuberIntro = memo(({ compact }: { compact: boolean }) => {
           <m.span
             aria-hidden
             className="ea-intro-rule"
-            initial={reduceMotion ? false : { scaleX: 0 }}
+            initial={reduceMotion || instantReveal ? false : { scaleX: 0 }}
             animate={started ? { scaleX: 1 } : undefined}
-            transition={reveal(reduceMotion, start + 0.08, compact ? 0.55 : 0.72)}
+            transition={instantReveal ? { duration: 0 } : reveal(reduceMotion, start + 0.08, compact ? 0.55 : 0.72)}
           />
         </m.div>
       )}
@@ -957,9 +968,9 @@ const VtuberIntro = memo(({ compact }: { compact: boolean }) => {
           <m.span
             key={`${index}-${line}`}
             className={cn('block', index === 0 ? 'ea-intro-headline-main' : 'ea-intro-headline-accent')}
-            initial={WRITTEN.hidden}
+            initial={instantReveal ? false : WRITTEN.hidden}
             animate={started ? WRITTEN.shown : undefined}
-            transition={reveal(reduceMotion, start + 0.06 + index * 0.07, compact ? 0.6 : 0.8)}
+            transition={instantReveal ? { duration: 0 } : reveal(reduceMotion, start + 0.06 + index * 0.07, compact ? 0.6 : 0.8)}
           >
             {line}
           </m.span>
@@ -968,9 +979,9 @@ const VtuberIntro = memo(({ compact }: { compact: boolean }) => {
 
       <m.p
         className="ea-intro-description"
-        initial={{ opacity: 0, y: 10 }}
+        initial={instantReveal ? false : { opacity: 0, y: 10 }}
         animate={started ? { opacity: 1, y: 0 } : undefined}
-        transition={reveal(reduceMotion, start + 0.22, compact ? 0.56 : 0.74)}
+        transition={instantReveal ? { duration: 0 } : reveal(reduceMotion, start + 0.22, compact ? 0.56 : 0.74)}
       >
         {bilingualMatch ? (
           <>
@@ -1236,6 +1247,7 @@ const StarlightLetter = memo(() => {
 
   const reduceMotion = useReduce()
   const started = useIntroStarted()
+  const instantReveal = useInstantReveal()
   const onScreen = useHeroOnScreen()
 
   const timing = MOTION.letter
@@ -1283,9 +1295,9 @@ const StarlightLetter = memo(() => {
     <m.section
       aria-label={LETTER.eyebrow}
       className="ea-pad"
-      initial={{ opacity: 0, y: 18 }}
+      initial={instantReveal ? false : { opacity: 0, y: 18 }}
       animate={started ? { opacity: 1, y: 0 } : undefined}
-      transition={reveal(reduceMotion, MOTION.delays.pad, 0.85)}
+      transition={instantReveal ? { duration: 0 } : reveal(reduceMotion, MOTION.delays.pad, 0.85)}
     >
       <p className="sr-only">{`${LETTER.greeting} ${LETTER.messages[0]}`}</p>
       {(isAdminLoggedIn || editMode) && onEditSection && (
@@ -1425,6 +1437,7 @@ const FeaturedDiscShowcase = memo(() => {
 
   const reduceMotion = useReduce()
   const started = useIntroStarted()
+  const instantReveal = useInstantReveal()
   const onScreen = useHeroOnScreen()
   const finePointer = useMediaQuery(MEDIA.finePointer)
 
@@ -1544,9 +1557,9 @@ const FeaturedDiscShowcase = memo(() => {
         type="button"
         aria-label={`Next polaroid snapshot (${disc.title})`}
         className="ea-book-frame relative block w-full overflow-hidden !bg-transparent"
-        initial={{ opacity: 0, y: 16 }}
+        initial={instantReveal ? false : { opacity: 0, y: 16 }}
         animate={started ? { opacity: 1, y: 0 } : undefined}
-        transition={reveal(reduceMotion, delays.book, 0.85)}
+        transition={instantReveal ? { duration: 0 } : reveal(reduceMotion, delays.book, 0.85)}
         onPointerEnter={handlePointerEnter}
         onPointerMove={handlePointerMove}
         onPointerLeave={handlePointerLeave}
@@ -2202,6 +2215,7 @@ const HeroStage = memo(() => {
         {composition && <PurpleInkFilters />}
         {cursorActive && <InkCursor />}
 
+      <InstantRevealContext.Provider value={!shouldPlaySplash}>
       <IntroContext.Provider value={started}>
         <div className="ea-wrap ea-stage">
           <div ref={canvasRef} className="ea-canvas">
@@ -2386,9 +2400,11 @@ const HeroStage = memo(() => {
                       )}
                       style={{ x: isEditingStage ? 0 : portraitX }}
                       initial={
-                        composition
-                          ? { clipPath: 'inset(100% 0% 0% 0%)', scale: 1.06 }
-                          : { opacity: 0, y: 18, scale: 1.03 }
+                        !shouldPlaySplash
+                          ? false
+                          : composition
+                            ? { clipPath: 'inset(100% 0% 0% 0%)', scale: 1.06 }
+                            : { opacity: 0, y: 18, scale: 1.03 }
                       }
                       animate={
                         started
@@ -2397,7 +2413,11 @@ const HeroStage = memo(() => {
                             : { opacity: 1, y: 0, scale: 1 }
                           : undefined
                       }
-                      transition={reveal(reduceMotion, composition ? delays.portrait : 0.08, composition ? 1.3 : 0.72)}
+                      transition={
+                        !shouldPlaySplash
+                          ? { duration: 0 }
+                          : reveal(reduceMotion, composition ? delays.portrait : 0.08, composition ? 1.3 : 0.72)
+                      }
                     />
                   </div>
                 )}
@@ -2589,6 +2609,7 @@ const HeroStage = memo(() => {
           </div>
         </div>
       </IntroContext.Provider>
+      </InstantRevealContext.Provider>
       </section>
 
       {/* Viewport-fixed floating inspector dock so mobile Polaroid overflow never clips controls */}
@@ -4961,8 +4982,26 @@ const DEFAULT_NAV_STATUS = { label: 'ON AIR', detail: 'STARLIGHT ARCHIVE' }
 const DEFAULT_DISC_CARD = { href: '#songs', open: 'Open', close: 'Close and show next release', folio: '01' }
 const EMPTY_DISCS: TaeohShowcaseDisc[] = []
 
+const HERO_STYLE_ID = 'taeoh-hero-styles'
+
+function ensureHeroStylesInjected() {
+  if (typeof document === 'undefined') return
+  if (document.getElementById(HERO_STYLE_ID)) return
+  const styleEl = document.createElement('style')
+  styleEl.id = HERO_STYLE_ID
+  styleEl.textContent = HERO_CSS
+  document.head.appendChild(styleEl)
+}
+
+/**
+ * Injects HERO_CSS once permanently into <head> so navigating between Home, Songs, Merch,
+ * and Gallery never unmounts or re-parses ~2,000 lines of hero CSS mid-transition.
+ */
 const HeroStyles = memo(function HeroStyles() {
-  return <style>{HERO_CSS}</style>
+  useLayoutEffect(() => {
+    ensureHeroStylesInjected()
+  }, [])
+  return null
 })
 
 export const TaeohHero = memo(function TaeohHero({

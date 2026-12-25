@@ -99,7 +99,7 @@ export const PageNavbar = memo(function PageNavbar({
     <header
       ref={headerRef}
       className={cn(
-        'sticky top-0 z-40 w-full border-b transition-[background-color,box-shadow,border-color] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] lg:static lg:border-[#1d1d1f]/[0.08] lg:bg-[#f5f5f7] lg:shadow-none lg:backdrop-blur-none',
+        'taeoh-navbar-vt sticky top-0 z-40 w-full border-b transition-[background-color,box-shadow,border-color] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] lg:static lg:border-[#1d1d1f]/[0.08] lg:bg-[#f5f5f7] lg:shadow-none lg:backdrop-blur-none',
         scrolled || mobileOpen
           ? 'border-[#1d1d1f]/12 bg-[#f5f5f7]/84 shadow-[0_8px_28px_-14px_rgba(29,29,31,0.18)] backdrop-blur-xl'
           : 'border-[#1d1d1f]/[0.08] bg-[#f5f5f7]/96'

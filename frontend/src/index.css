@@ -784,6 +784,197 @@ summary {
   animation: apple-route-sweep 0.56s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
+/* 120fps Hardware-Composited Apple Spatial Cross-Glide Page Transitions (View Transitions API) */
+html[data-vt-nav='pinned'] .taeoh-navbar-vt {
+  view-transition-name: taeoh-navbar;
+}
+
+html[data-vt-nav='pinned'] .taeoh-progress-vt {
+  view-transition-name: taeoh-progress;
+}
+
+::view-transition-group(taeoh-navbar) {
+  z-index: 40;
+  animation: none;
+}
+::view-transition-old(taeoh-navbar) {
+  animation: none;
+  opacity: 0;
+}
+::view-transition-new(taeoh-navbar) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
+::view-transition-group(taeoh-progress) {
+  z-index: 50;
+  animation: none;
+}
+::view-transition-old(taeoh-progress) {
+  animation: none;
+  opacity: 0;
+}
+::view-transition-new(taeoh-progress) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
+@keyframes taeoh-vt-out-fwd {
+  from {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: translate3d(-2.4vw, 0, 0) scale(0.992);
+  }
+}
+
+@keyframes taeoh-vt-in-fwd {
+  from {
+    opacity: 0;
+    transform: translate3d(3vw, 0, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes taeoh-vt-out-back {
+  from {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: translate3d(2.4vw, 0, 0) scale(0.992);
+  }
+}
+
+@keyframes taeoh-vt-in-back {
+  from {
+    opacity: 0;
+    transform: translate3d(-3vw, 0, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes taeoh-vt-out-fwd-sm {
+  from {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: translate3d(-5vw, 0, 0) scale(0.99);
+  }
+}
+
+@keyframes taeoh-vt-in-fwd-sm {
+  from {
+    opacity: 0;
+    transform: translate3d(6.5vw, 0, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes taeoh-vt-out-back-sm {
+  from {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: translate3d(5vw, 0, 0) scale(0.99);
+  }
+}
+
+@keyframes taeoh-vt-in-back-sm {
+  from {
+    opacity: 0;
+    transform: translate3d(-6.5vw, 0, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+html[data-page-dir='forward']::view-transition-old(root) {
+  z-index: 1;
+  mix-blend-mode: normal;
+  animation: taeoh-vt-out-fwd 0.3s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+html[data-page-dir='forward']::view-transition-new(root) {
+  z-index: 2;
+  mix-blend-mode: normal;
+  animation: taeoh-vt-in-fwd 0.36s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+html[data-page-dir='back']::view-transition-old(root) {
+  z-index: 1;
+  mix-blend-mode: normal;
+  animation: taeoh-vt-out-back 0.3s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+html[data-page-dir='back']::view-transition-new(root) {
+  z-index: 2;
+  mix-blend-mode: normal;
+  animation: taeoh-vt-in-back 0.36s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@media (max-width: 639px) {
+  html[data-page-dir='forward']::view-transition-old(root) {
+    animation-name: taeoh-vt-out-fwd-sm;
+  }
+  html[data-page-dir='forward']::view-transition-new(root) {
+    animation-name: taeoh-vt-in-fwd-sm;
+  }
+  html[data-page-dir='back']::view-transition-old(root) {
+    animation-name: taeoh-vt-out-back-sm;
+  }
+  html[data-page-dir='back']::view-transition-new(root) {
+    animation-name: taeoh-vt-in-back-sm;
+  }
+}
+
+/* Zero-void fallback page enter glide for older browsers without View Transitions API */
+@keyframes apple-page-fallback-fwd {
+  0% {
+    opacity: 0;
+    transform: translate3d(20px, 0, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes apple-page-fallback-back {
+  0% {
+    opacity: 0;
+    transform: translate3d(-20px, 0, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.apple-page-fallback-fwd {
+  animation: apple-page-fallback-fwd 0.32s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.apple-page-fallback-back {
+  animation: apple-page-fallback-back 0.32s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
 /* High-contrast Twilight Starlight Prism ribbon (deep plum, velvet violet, dusk periwinkle, pure starlight pearl — zero RGB gamer rainbow) */
 .gallery-prism-ribbon {
   background: linear-gradient(
@@ -1039,8 +1230,14 @@ summary {
   .apple-content-swap,
   .apple-content-swap-fwd,
   .apple-content-swap-back,
-  .apple-route-shimmer.is-sweeping {
+  .apple-route-shimmer.is-sweeping,
+  .apple-page-fallback-fwd,
+  .apple-page-fallback-back {
     animation: none;
+  }
+  ::view-transition-old(root),
+  ::view-transition-new(root) {
+    animation: none !important;
   }
   .gallery-hang-pendulum {
     transition: none;

@@ -1,4 +1,4 @@
-import { memo, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { memo, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { cn } from '@/lib/utils'
 
 type RevealCallback = () => void
@@ -76,12 +76,12 @@ export const ScrollReveal = memo(function ScrollReveal({
   const ref = useRef<HTMLDivElement | null>(null)
   const [visible, setVisible] = useState(() => disabled || prefersReducedMotionNow())
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (disabled || visible) return undefined
     const el = ref.current
     if (!el) return undefined
 
-    // Immediately reveal elements already within or above the viewport (e.g. direct page loads or fast jumps)
+    // Synchronously reveal elements already within or above the viewport BEFORE first paint / View Transition snapshot
     const rect = el.getBoundingClientRect()
     if (rect.top <= window.innerHeight * 0.98) {
       setVisible(true)

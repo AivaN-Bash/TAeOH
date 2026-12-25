@@ -1,4 +1,4 @@
-import { memo, useEffect, useRef, type CSSProperties, type ReactNode } from 'react'
+import { memo, useEffect, useLayoutEffect, useRef, type CSSProperties, type ReactNode } from 'react'
 import { cn } from '@/lib/utils'
 
 /**
@@ -152,7 +152,7 @@ export const AppleScrollProgress = memo(function AppleScrollProgress({
   return (
     <div
       aria-hidden="true"
-      className="pointer-events-none fixed inset-x-0 top-0 z-50 h-[2.5px] overflow-hidden"
+      className="taeoh-progress-vt pointer-events-none fixed inset-x-0 top-0 z-50 h-[2.5px] overflow-hidden"
     >
       {/* Continuous scroll-linked Starlight progress hairline */}
       <div
@@ -203,7 +203,7 @@ export const AppleShowcaseStage = memo(function AppleShowcaseStage({
 }: AppleShowcaseStageProps) {
   const ref = useRef<HTMLDivElement>(null)
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const el = ref.current
     if (!el) return undefined
 
@@ -264,6 +264,8 @@ export const AppleShowcaseStage = memo(function AppleShowcaseStage({
       node.style.opacity = curOpacity.toFixed(3)
     }
 
+    // Run synchronously before first paint so above-the-fold stages are 100% crisp during page transitions
+    update()
     const unsub = subscribeAppleScroll(update)
     const settleId = window.setTimeout(update, 500)
     return () => {

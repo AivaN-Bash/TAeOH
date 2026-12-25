@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { AnimatePresence, domMax, LazyMotion, m, useReducedMotion } from 'motion/react'
+import { flushSync } from 'react-dom'
+import { domMax, LazyMotion, useReducedMotion } from 'motion/react'
 import { PencilIcon } from 'lucide-react'
-import { TaeohHero, type TaeohShowcaseDisc } from '@/components/TaeohHero'
-import { APPLE_EASE_OUT, AppleScrollProgress, refreshAppleScroll } from '@/components/AppleMotion'
+import { markHeroSplashSeen, TaeohHero, type TaeohShowcaseDisc } from '@/components/TaeohHero'
+import { AppleScrollProgress, refreshAppleScroll } from '@/components/AppleMotion'
 import { PageNavbar, type PageRoute } from '@/components/PageNavbar'
 import { BrandStrip } from '@/components/BrandStrip'
 import { BackToTop } from '@/components/BackToTop'
@@ -76,36 +77,13 @@ const PAGE_TITLES: Record<PageRoute, string> = {
   'not-found': 'Page Not Found — TAeOH テオ',
 }
 
-const PAGE_VARIANTS = {
-  enter: (dir: number) => ({
-    opacity: 0,
-    x: dir * 28,
-    y: 6,
-    scale: 0.994,
-  }),
-  center: {
-    opacity: 1,
-    x: 0,
-    y: 0,
-    scale: 1,
-    transition: {
-      duration: 0.38,
-      ease: APPLE_EASE_OUT,
-    },
-    transitionEnd: {
-      transform: 'none',
-    },
-  },
-  exit: (dir: number) => ({
-    opacity: 0,
-    x: -dir * 20,
-    y: -4,
-    scale: 0.996,
-    transition: {
-      duration: 0.2,
-      ease: [0.4, 0, 1, 1] as const,
-    },
-  }),
+interface ViewTransitionLike {
+  finished: Promise<void>
+  skipTransition?: () => void
+}
+
+type DocumentWithViewTransition = Document & {
+  startViewTransition?: (updateCallback: () => void) => ViewTransitionLike
 }
 
 function sortByDisplayOrder<T extends { id: number; displayOrder?: number }>(items: T[]): T[] {
@@ -505,27 +483,13 @@ export function App() {
 
   const prefersReducedMotion = useReducedMotion()
   const [navDir, setNavDir] = useState<1 | -1>(1)
+  const [fallbackAnimSeq, setFallbackAnimSeq] = useState(0)
   const pageRef = useRef<PageRoute>(page)
   pageRef.current = page
-
-  const navigate = useCallback((next: PageRoute) => {
-    const targetPath = next === 'home' ? '/' : next === 'not-found' ? '/404' : `/${next}`
-    if (window.location.pathname !== targetPath) {
-      window.history.pushState({}, '', targetPath)
-    }
-    if (next === pageRef.current) {
-      // Already on this page — glide smoothly back to top
-      try {
-        window.scrollTo({ top: 0, behavior: 'smooth' })
-      } catch {
-        window.scrollTo(0, 0)
-      }
-      return
-    }
-    const dir: 1 | -1 = PAGE_ORDER[next] >= PAGE_ORDER[pageRef.current] ? 1 : -1
-    setNavDir(dir)
-    setPage(next)
-  }, [])
+  const prefersReducedRef = useRef(prefersReducedMotion)
+  prefersReducedRef.current = prefersReducedMotion
+  const activeVtRef = useRef<ViewTransitionLike | null>(null)
+  const vtTokenRef = useRef(0)
 
   const resetScrollInstant = useCallback(() => {
     try {
@@ -536,19 +500,117 @@ export function App() {
     refreshAppleScroll()
   }, [])
 
+  /**
+   * 120fps Hardware-Composited Page Switcher:
+   * - Uses native View Transitions API (Chrome, Edge, Vivaldi, Brave, Safari 18+, Firefox 144+)
+   *   so the outgoing and incoming viewports cross-glide simultaneously on the GPU with ZERO blank flash,
+   *   while keeping the Navbar & spring pill rock-solid pinned when at top or on sticky mobile.
+   * - Gracefully falls back to a zero-void directional CSS glide on older browsers.
+   */
+  const transitionToPage = useCallback(
+    (next: PageRoute) => {
+      if (next === pageRef.current) return
+      const dir: 1 | -1 = PAGE_ORDER[next] >= PAGE_ORDER[pageRef.current] ? 1 : -1
+      // Navigating into Home from another tab skips the first-visit cut-in splash so Home glides straight in
+      if (next === 'home' && pageRef.current !== 'home') {
+        markHeroSplashSeen()
+      }
+
+      const doc = document as DocumentWithViewTransition
+      const canUseVt =
+        !prefersReducedRef.current &&
+        typeof doc.startViewTransition === 'function' &&
+        !document.hidden
+
+      if (!canUseVt) {
+        setNavDir(dir)
+        if (!prefersReducedRef.current) {
+          setFallbackAnimSeq(s => s + 1)
+        }
+        setPage(next)
+        resetScrollInstant()
+        return
+      }
+
+      try {
+        activeVtRef.current?.skipTransition?.()
+      } catch {
+        // Ignore if previous transition already settled
+      }
+
+      const token = ++vtTokenRef.current
+      const root = document.documentElement
+      const pinNavbar = window.scrollY < 8 || window.innerWidth < 1024
+      root.style.backgroundColor = next === 'songs' || next === 'gallery' ? '#a288c7' : '#f5f5f7'
+      root.dataset.pageDir = dir > 0 ? 'forward' : 'back'
+      root.dataset.vtNav = pinNavbar ? 'pinned' : 'scroll'
+
+      try {
+        const vt = doc.startViewTransition!(() => {
+          flushSync(() => {
+            setNavDir(dir)
+            setPage(next)
+          })
+          resetScrollInstant()
+        })
+        activeVtRef.current = vt
+        vt.finished
+          .catch(() => {})
+          .finally(() => {
+            if (vtTokenRef.current === token) {
+              activeVtRef.current = null
+              delete root.dataset.pageDir
+              delete root.dataset.vtNav
+            }
+          })
+      } catch {
+        delete root.dataset.pageDir
+        delete root.dataset.vtNav
+        setNavDir(dir)
+        setFallbackAnimSeq(s => s + 1)
+        setPage(next)
+        resetScrollInstant()
+      }
+    },
+    [resetScrollInstant]
+  )
+
+  const navigate = useCallback(
+    (next: PageRoute) => {
+      const targetPath = next === 'home' ? '/' : next === 'not-found' ? '/404' : `/${next}`
+      if (window.location.pathname !== targetPath) {
+        window.history.pushState({}, '', targetPath)
+      }
+      if (next === pageRef.current) {
+        // Already on this page — glide smoothly back to top
+        try {
+          window.scrollTo({ top: 0, behavior: 'smooth' })
+        } catch {
+          window.scrollTo(0, 0)
+        }
+        return
+      }
+      transitionToPage(next)
+    },
+    [transitionToPage]
+  )
+
   useEffect(() => {
     document.title = PAGE_TITLES[page] || PAGE_TITLES.home
+    if (!document.documentElement.classList.contains('ea-booting')) {
+      document.documentElement.style.backgroundColor =
+        page === 'songs' || page === 'gallery' ? '#a288c7' : '#f5f5f7'
+    }
   }, [page])
 
   useEffect(() => {
     const onPop = () => {
       const next = routeFromPath(window.location.pathname)
-      setNavDir(PAGE_ORDER[next] >= PAGE_ORDER[pageRef.current] ? 1 : -1)
-      setPage(next)
+      transitionToPage(next)
     }
     window.addEventListener('popstate', onPop)
     return () => window.removeEventListener('popstate', onPop)
-  }, [])
+  }, [transitionToPage])
 
   const loadCatalog = useCallback(async (state?: { cancelled: boolean }) => {
     const startVersion = mutationVersionRef.current
@@ -833,9 +895,21 @@ export function App() {
     ]
   )
 
+  const isLavenderPage = page === 'songs' || page === 'gallery'
+  const fallbackPageClass =
+    fallbackAnimSeq > 0 && !prefersReducedMotion
+      ? navDir > 0
+        ? 'apple-page-fallback-fwd'
+        : 'apple-page-fallback-back'
+      : undefined
+
   return (
     <LazyMotion features={domMax}>
-      <div className="min-h-screen bg-[#f5f5f7] text-[#1d1d1f]">
+      <div
+        className={`min-h-screen text-[#1d1d1f] ${
+          isLavenderPage ? 'bg-[#a288c7]' : 'bg-[#f5f5f7]'
+        }`}
+      >
         {/* Razor-thin Apple-style Starlight scroll progress & route sweep hairline */}
         <AppleScrollProgress routeKey={page} />
 
@@ -847,16 +921,8 @@ export function App() {
           isAdminLoggedIn={isAdminLoggedIn}
         />
 
-        <AnimatePresence mode="wait" initial={false} custom={navDir} onExitComplete={resetScrollInstant}>
-          {page === 'home' && (
-            <m.div
-              key="page-home"
-              custom={navDir}
-              variants={prefersReducedMotion ? undefined : PAGE_VARIANTS}
-              initial={prefersReducedMotion ? false : 'enter'}
-              animate="center"
-              exit={prefersReducedMotion ? undefined : 'exit'}
-            >
+        {page === 'home' && (
+          <div key={`page-home-${fallbackAnimSeq}`} className={fallbackPageClass}>
               <TaeohHero
                 brand={heroBrand}
                 navStatus={HERO_NAV_STATUS}
@@ -926,18 +992,11 @@ export function App() {
                 />
                 <BrandStrip onNavigate={navigate} />
               </main>
-            </m.div>
-          )}
+          </div>
+        )}
 
-          {page === 'songs' && (
-            <m.main
-              key="page-songs"
-              custom={navDir}
-              variants={prefersReducedMotion ? undefined : PAGE_VARIANTS}
-              initial={prefersReducedMotion ? false : 'enter'}
-              animate="center"
-              exit={prefersReducedMotion ? undefined : 'exit'}
-            >
+        {page === 'songs' && (
+          <main key={`page-songs-${fallbackAnimSeq}`} className={fallbackPageClass}>
               <SongsSection
                 songs={songs}
                 activeFilter={songFilter}
@@ -953,18 +1012,11 @@ export function App() {
                 onEditSection={handleEditSongsCopy}
               />
               <BrandStrip onNavigate={navigate} />
-            </m.main>
-          )}
+          </main>
+        )}
 
-          {page === 'merch' && (
-            <m.main
-              key="page-merch"
-              custom={navDir}
-              variants={prefersReducedMotion ? undefined : PAGE_VARIANTS}
-              initial={prefersReducedMotion ? false : 'enter'}
-              animate="center"
-              exit={prefersReducedMotion ? undefined : 'exit'}
-            >
+        {page === 'merch' && (
+          <main key={`page-merch-${fallbackAnimSeq}`} className={fallbackPageClass}>
               <MerchSection
                 items={merch}
                 mode="page"
@@ -980,18 +1032,11 @@ export function App() {
                 onEditSection={handleEditMerchCopy}
               />
               <BrandStrip onNavigate={navigate} />
-            </m.main>
-          )}
+          </main>
+        )}
 
-          {page === 'gallery' && (
-            <m.main
-              key="page-gallery"
-              custom={navDir}
-              variants={prefersReducedMotion ? undefined : PAGE_VARIANTS}
-              initial={prefersReducedMotion ? false : 'enter'}
-              animate="center"
-              exit={prefersReducedMotion ? undefined : 'exit'}
-            >
+        {page === 'gallery' && (
+          <main key={`page-gallery-${fallbackAnimSeq}`} className={fallbackPageClass}>
               <GallerySection
                 items={galleryItems}
                 siteCopy={siteCopy}
@@ -1001,18 +1046,11 @@ export function App() {
                 onDeleteItem={handleDeleteGalleryItem}
               />
               <BrandStrip onNavigate={navigate} />
-            </m.main>
-          )}
+          </main>
+        )}
 
-          {page === 'not-found' && (
-            <m.main
-              key="page-404"
-              custom={navDir}
-              variants={prefersReducedMotion ? undefined : PAGE_VARIANTS}
-              initial={prefersReducedMotion ? false : 'enter'}
-              animate="center"
-              exit={prefersReducedMotion ? undefined : 'exit'}
-            >
+        {page === 'not-found' && (
+          <main key={`page-404-${fallbackAnimSeq}`} className={fallbackPageClass}>
               <StatusScreen
                 badge="404 · WORK IN PROGRESS"
                 title="PAGE UNDER CONSTRUCTION"
@@ -1020,9 +1058,8 @@ export function App() {
                 onGoHome={() => navigate('home')}
               />
               <BrandStrip onNavigate={navigate} />
-            </m.main>
-          )}
-        </AnimatePresence>
+          </main>
+        )}
 
         <BackToTop />
 
