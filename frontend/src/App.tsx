@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { AnimatePresence, domMax, LazyMotion, m, useReducedMotion } from 'motion/react'
 import { PencilIcon } from 'lucide-react'
 import { TaeohHero, type TaeohShowcaseDisc } from '@/components/TaeohHero'
+import { APPLE_EASE_OUT, AppleScrollProgress, refreshAppleScroll } from '@/components/AppleMotion'
 import { PageNavbar, type PageRoute } from '@/components/PageNavbar'
 import { BrandStrip } from '@/components/BrandStrip'
 import { BackToTop } from '@/components/BackToTop'
@@ -56,6 +57,46 @@ function routeFromPath(pathname: string): PageRoute {
   if (lower === '/merch' || lower.startsWith('/merch/')) return 'merch'
   if (lower === '/gallery' || lower.startsWith('/gallery/')) return 'gallery'
   return 'not-found'
+}
+
+const PAGE_ORDER: Record<PageRoute, number> = {
+  home: 0,
+  songs: 1,
+  merch: 2,
+  gallery: 3,
+  'not-found': 4,
+}
+
+const PAGE_VARIANTS = {
+  enter: (dir: number) => ({
+    opacity: 0,
+    x: dir * 28,
+    y: 6,
+    scale: 0.994,
+  }),
+  center: {
+    opacity: 1,
+    x: 0,
+    y: 0,
+    scale: 1,
+    transition: {
+      duration: 0.38,
+      ease: APPLE_EASE_OUT,
+    },
+    transitionEnd: {
+      transform: 'none',
+    },
+  },
+  exit: (dir: number) => ({
+    opacity: 0,
+    x: -dir * 20,
+    y: -4,
+    scale: 0.996,
+    transition: {
+      duration: 0.2,
+      ease: [0.4, 0, 1, 1] as const,
+    },
+  }),
 }
 
 function sortByDisplayOrder<T extends { id: number; displayOrder?: number }>(items: T[]): T[] {
@@ -451,6 +492,7 @@ export function App() {
   )
 
   const prefersReducedMotion = useReducedMotion()
+  const [navDir, setNavDir] = useState<1 | -1>(1)
   const pageRef = useRef<PageRoute>(page)
   pageRef.current = page
 
@@ -468,6 +510,8 @@ export function App() {
       }
       return
     }
+    const dir: 1 | -1 = PAGE_ORDER[next] >= PAGE_ORDER[pageRef.current] ? 1 : -1
+    setNavDir(dir)
     setPage(next)
   }, [])
 
@@ -477,10 +521,15 @@ export function App() {
     } catch {
       window.scrollTo(0, 0)
     }
+    refreshAppleScroll()
   }, [])
 
   useEffect(() => {
-    const onPop = () => setPage(routeFromPath(window.location.pathname))
+    const onPop = () => {
+      const next = routeFromPath(window.location.pathname)
+      setNavDir(PAGE_ORDER[next] >= PAGE_ORDER[pageRef.current] ? 1 : -1)
+      setPage(next)
+    }
     window.addEventListener('popstate', onPop)
     return () => window.removeEventListener('popstate', onPop)
   }, [])
@@ -771,7 +820,10 @@ export function App() {
   return (
     <LazyMotion features={domMax}>
       <div className="min-h-screen bg-[#f5f5f7] text-[#1d1d1f]">
-        {/* One unified, crystal-clear Apple navbar on EVERY page (Home, Songs, Merch) */}
+        {/* Razor-thin Apple-style Starlight scroll progress & route sweep hairline */}
+        <AppleScrollProgress routeKey={page} />
+
+        {/* One unified, crystal-clear Apple navbar on EVERY page (Home, Songs, Merch, Gallery) */}
         <PageNavbar
           currentPage={page}
           onNavigate={navigate}
@@ -779,18 +831,15 @@ export function App() {
           isAdminLoggedIn={isAdminLoggedIn}
         />
 
-        <AnimatePresence mode="wait" initial={false} onExitComplete={resetScrollInstant}>
+        <AnimatePresence mode="wait" initial={false} custom={navDir} onExitComplete={resetScrollInstant}>
           {page === 'home' && (
             <m.div
               key="page-home"
-              initial={prefersReducedMotion ? false : { opacity: 0, y: 12 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={prefersReducedMotion ? undefined : { opacity: 0, y: -8 }}
-              transition={
-                prefersReducedMotion
-                  ? { duration: 0 }
-                  : { duration: 0.34, ease: [0.22, 1, 0.36, 1] }
-              }
+              custom={navDir}
+              variants={prefersReducedMotion ? undefined : PAGE_VARIANTS}
+              initial={prefersReducedMotion ? false : 'enter'}
+              animate="center"
+              exit={prefersReducedMotion ? undefined : 'exit'}
             >
               <TaeohHero
                 brand={heroBrand}
@@ -867,14 +916,11 @@ export function App() {
           {page === 'songs' && (
             <m.main
               key="page-songs"
-              initial={prefersReducedMotion ? false : { opacity: 0, y: 14 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={prefersReducedMotion ? undefined : { opacity: 0, y: -8 }}
-              transition={
-                prefersReducedMotion
-                  ? { duration: 0 }
-                  : { duration: 0.34, ease: [0.22, 1, 0.36, 1] }
-              }
+              custom={navDir}
+              variants={prefersReducedMotion ? undefined : PAGE_VARIANTS}
+              initial={prefersReducedMotion ? false : 'enter'}
+              animate="center"
+              exit={prefersReducedMotion ? undefined : 'exit'}
             >
               <SongsSection
                 songs={songs}
@@ -897,14 +943,11 @@ export function App() {
           {page === 'merch' && (
             <m.main
               key="page-merch"
-              initial={prefersReducedMotion ? false : { opacity: 0, y: 14 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={prefersReducedMotion ? undefined : { opacity: 0, y: -8 }}
-              transition={
-                prefersReducedMotion
-                  ? { duration: 0 }
-                  : { duration: 0.34, ease: [0.22, 1, 0.36, 1] }
-              }
+              custom={navDir}
+              variants={prefersReducedMotion ? undefined : PAGE_VARIANTS}
+              initial={prefersReducedMotion ? false : 'enter'}
+              animate="center"
+              exit={prefersReducedMotion ? undefined : 'exit'}
             >
               <MerchSection
                 items={merch}
@@ -927,14 +970,11 @@ export function App() {
           {page === 'gallery' && (
             <m.main
               key="page-gallery"
-              initial={prefersReducedMotion ? false : { opacity: 0, y: 14 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={prefersReducedMotion ? undefined : { opacity: 0, y: -8 }}
-              transition={
-                prefersReducedMotion
-                  ? { duration: 0 }
-                  : { duration: 0.34, ease: [0.22, 1, 0.36, 1] }
-              }
+              custom={navDir}
+              variants={prefersReducedMotion ? undefined : PAGE_VARIANTS}
+              initial={prefersReducedMotion ? false : 'enter'}
+              animate="center"
+              exit={prefersReducedMotion ? undefined : 'exit'}
             >
               <GallerySection
                 items={galleryItems}
@@ -951,14 +991,11 @@ export function App() {
           {page === 'not-found' && (
             <m.main
               key="page-404"
-              initial={prefersReducedMotion ? false : { opacity: 0, y: 12 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={prefersReducedMotion ? undefined : { opacity: 0, y: -8 }}
-              transition={
-                prefersReducedMotion
-                  ? { duration: 0 }
-                  : { duration: 0.3, ease: [0.22, 1, 0.36, 1] }
-              }
+              custom={navDir}
+              variants={prefersReducedMotion ? undefined : PAGE_VARIANTS}
+              initial={prefersReducedMotion ? false : 'enter'}
+              animate="center"
+              exit={prefersReducedMotion ? undefined : 'exit'}
             >
               <StatusScreen
                 badge="404 · WORK IN PROGRESS"

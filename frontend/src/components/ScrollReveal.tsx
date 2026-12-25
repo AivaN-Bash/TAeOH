@@ -25,7 +25,7 @@ function getSharedRevealObserver(): IntersectionObserver | null {
         }
       },
       {
-        rootMargin: '0px 0px -4% 0px',
+        rootMargin: '0px 0px -3% 0px',
         threshold: 0.02,
       }
     )
@@ -42,22 +42,27 @@ function prefersReducedMotionNow(): boolean {
   }
 }
 
+export type ScrollRevealVariant = 'glide' | 'headline' | 'stage' | 'card'
+
 interface ScrollRevealProps {
   children: ReactNode
   className?: string
   style?: CSSProperties
   /** Stagger delay in milliseconds (kept subtle for Apple-style snappy choreography). */
   delay?: number
-  /** Subtle scale-in (0.986 -> 1) alongside vertical glide for hero cards & showcase frames. */
+  /** Subtle scale-in alongside vertical glide for hero cards & showcase frames. */
   scale?: boolean
+  /** Apple choreography preset ('glide' default, 'headline' for chapter titles, 'stage' for hero frames, 'card' for tiles). */
+  variant?: ScrollRevealVariant
   /** When true, renders a plain wrapper without reveal animation (avoids conflicting with filter shuffle animations). */
   disabled?: boolean
 }
 
 /**
- * Apple-style GPU compositor scroll reveal backed by a single shared IntersectionObserver.
- * Animates only transform & opacity, triggers once, and immediately shows anything already
- * inside or above the viewport so fast mobile scrolling never hits blank gaps.
+ * Apple iPhone-grade GPU compositor scroll reveal backed by a single shared IntersectionObserver.
+ * Animates only transform & opacity on Apple's quintic ease-out curve, triggers once, and
+ * immediately reveals anything already inside or above the viewport so fast mobile scrolling
+ * never hits blank gaps.
  */
 export const ScrollReveal = memo(function ScrollReveal({
   children,
@@ -65,6 +70,7 @@ export const ScrollReveal = memo(function ScrollReveal({
   style,
   delay = 0,
   scale = false,
+  variant = 'glide',
   disabled = false,
 }: ScrollRevealProps) {
   const ref = useRef<HTMLDivElement | null>(null)
@@ -105,12 +111,17 @@ export const ScrollReveal = memo(function ScrollReveal({
     )
   }
 
+  const effectiveVariant: ScrollRevealVariant =
+    variant === 'glide' && scale ? 'card' : variant
+
   return (
     <div
       ref={ref}
       className={cn(
         'apple-reveal',
-        scale && 'apple-reveal-scale',
+        effectiveVariant === 'headline' && 'apple-reveal-headline',
+        effectiveVariant === 'stage' && 'apple-reveal-stage',
+        effectiveVariant === 'card' && 'apple-reveal-scale',
         visible && 'is-visible',
         className
       )}

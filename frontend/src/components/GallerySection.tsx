@@ -11,6 +11,7 @@ import {
   Trash2Icon,
   XIcon,
 } from 'lucide-react'
+import { APPLE_SPRING_STAGE, AppleShowcaseStage } from '@/components/AppleMotion'
 import { FullscreenArtViewer } from '@/components/FullscreenArtViewer'
 import { GalleryArtworkStudio, getGalleryFraming, getGalleryImageStyle } from '@/components/GalleryArtworkStudio'
 import { HandwritingHighlightBadge } from '@/components/HandwritingHighlightBadge'
@@ -1015,7 +1016,7 @@ export const GallerySection = memo(function GallerySection({
     >
       {/* 1. Editorial Header (clean mobile rhythm + symmetrically balanced desktop split above the prism-framed Polaroid wall) */}
       <div className="mx-auto w-[min(100%-32px,1440px)] sm:w-[min(100%-48px,1440px)] lg:w-[min(100%-80px,1440px)]">
-        <div className="mb-8 flex flex-col gap-5 sm:mb-10 sm:gap-6 md:flex-row md:items-end md:justify-between lg:mb-11">
+        <ScrollReveal variant="headline" className="mb-8 flex flex-col gap-5 sm:mb-10 sm:gap-6 md:flex-row md:items-end md:justify-between lg:mb-11">
           <div className="min-w-0">
             <div className="flex flex-col items-start gap-3 sm:flex-row sm:flex-wrap sm:items-baseline sm:gap-x-4 sm:gap-y-3">
               <h1 className="font-impact text-[clamp(40px,10.5vw,92px)] leading-[0.95] tracking-[0.01em] text-white uppercase [text-shadow:0.06em_0.06em_0_#1d1d1f,0_10px_22px_rgba(29,29,31,0.28)] sm:text-[clamp(48px,7vw,92px)]">
@@ -1066,19 +1067,19 @@ export const GallerySection = memo(function GallerySection({
               </div>
             )}
           </div>
-        </div>
+        </ScrollReveal>
       </div>
 
-      {/* 2. Hanging Polaroid Sunlit Gallery Wall (prism-framed + 60/120Hz GPU glide + touch swipe) */}
+      {/* 2. Hanging Polaroid Sunlit Gallery Wall (prism-framed + 60/120Hz GPU glide + Apple scroll-linked bloom) */}
       {displayItems.length > 0 && (
-        <div className="mb-10 w-full sm:mb-12 lg:mb-14">
+        <AppleShowcaseStage fromScale={0.972} fromY={18} className="mb-10 w-full sm:mb-12 lg:mb-14">
           <PolaroidWireMarquee
             items={displayItems}
             paused={marqueePaused}
             prefersReduced={Boolean(prefersReduced)}
             onSelect={setSelectedId}
           />
-        </div>
+        </AppleShowcaseStage>
       )}
 
       {/* 3. Polaroid Collection — Live-Written Calligraphic Heading + Bird Quill + Alternating Bento Grid */}
@@ -1137,7 +1138,7 @@ export const GallerySection = memo(function GallerySection({
                           setSelectedId(item.id)
                         }
                       }}
-                      className="group relative flex h-full w-full cursor-pointer flex-col overflow-hidden rounded-[22px] border-2 border-[#1d1d1f] bg-white p-3 pb-4 text-left not-italic shadow-[6px_6px_0px_#1d1d1f] transition-[transform,box-shadow] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-1.5 hover:shadow-[10px_10px_0px_#1d1d1f] focus-visible:ring-2 focus-visible:ring-white focus-visible:outline-none active:scale-[0.99] md:h-[360px] lg:h-[405px]"
+                      className="group relative flex h-full w-full cursor-pointer flex-col overflow-hidden rounded-[22px] border-2 border-[#1d1d1f] bg-white p-3 pb-4 text-left not-italic shadow-[6px_6px_0px_#1d1d1f] transition-[transform,box-shadow] duration-350 ease-[cubic-bezier(0.16,1,0.3,1)] hover:-translate-y-1.5 hover:shadow-[10px_10px_0px_#1d1d1f] focus-visible:ring-2 focus-visible:ring-white focus-visible:outline-none active:scale-[0.985] md:h-[360px] lg:h-[405px]"
                     >
                       {/* Polaroid Photo Window: Uniform 4:3 on mobile, equal row height on md+ */}
                       <div className="relative aspect-[4/3] w-full shrink-0 overflow-hidden rounded-[14px] border border-[#1d1d1f]/10 bg-[#16151a] md:aspect-auto md:min-h-0 md:flex-1 md:shrink">
@@ -1253,10 +1254,10 @@ export const GallerySection = memo(function GallerySection({
           >
             <m.div
               key="gallery-lightbox-card"
-              initial={prefersReduced ? false : { opacity: 0, scale: 0.94, y: 16 }}
+              initial={prefersReduced ? false : { opacity: 0, scale: 0.92, y: 18 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
-              exit={prefersReduced ? undefined : { opacity: 0, scale: 0.96, y: 10 }}
-              transition={{ duration: prefersReduced ? 0 : 0.28, ease: APPLE_EASE }}
+              exit={prefersReduced ? undefined : { opacity: 0, scale: 0.95, y: 10 }}
+              transition={prefersReduced ? { duration: 0 } : APPLE_SPRING_STAGE}
               onClick={e => e.stopPropagation()}
               className="relative flex h-[min(86svh,620px)] w-full max-w-[760px] flex-col overflow-hidden rounded-[26px] border-2 border-[#1d1d1f] bg-white p-3.5 pb-4 text-left not-italic shadow-[8px_8px_0px_#a288c7,0_32px_80px_-20px_rgba(0,0,0,0.55)] sm:h-[min(86svh,680px)] sm:p-5"
             >

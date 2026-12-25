@@ -21,6 +21,7 @@ import {
   TagIcon,
   XIcon,
 } from 'lucide-react'
+import { APPLE_SPRING_SNAPPY } from '@/components/AppleMotion'
 import { HandwritingHighlightBadge } from '@/components/HandwritingHighlightBadge'
 import { ScrollReveal } from '@/components/ScrollReveal'
 import { StarlightButton } from '@/components/ui/starlight-button'
@@ -505,6 +506,7 @@ export const MerchSection = memo(function MerchSection({
       <div className="mx-auto w-[min(100%-32px,1440px)] sm:w-[min(100%-48px,1440px)] lg:w-[min(100%-80px,1440px)]">
         {/* Section Header */}
         <ScrollReveal
+          variant="headline"
           className={cn(
             'flex flex-col gap-5 border-b border-[#1d1d1f]/12 pb-8 md:flex-row md:items-end md:justify-between',
             mode === 'page' ? 'mb-8' : 'mb-14'
@@ -724,21 +726,29 @@ export const MerchSection = memo(function MerchSection({
                       aria-selected={active}
                       onClick={() => setStatusFilter(tab.id)}
                       className={cn(
-                        'inline-flex h-9.5 shrink-0 cursor-pointer items-center gap-1.5 rounded-full px-3.5 text-[11.5px] font-bold tracking-[0.03em] whitespace-nowrap not-italic transition-colors duration-150 xl:h-9',
+                        'relative inline-flex h-9.5 shrink-0 cursor-pointer items-center gap-1.5 rounded-full px-3.5 text-[11.5px] font-bold tracking-[0.03em] whitespace-nowrap not-italic transition-[color,transform,background-color,border-color] duration-200 active:scale-[0.96] xl:h-9',
                         active
-                          ? 'border-[1.5px] border-[#1d1d1f] bg-[#1d1d1f] text-white shadow-[2.5px_2.5px_0px_#a288c7] xl:border-transparent xl:shadow-[2px_2px_0px_#a288c7]'
+                          ? 'border-[1.5px] border-transparent text-white'
                           : statusCount === 0
                             ? 'border-[1.5px] border-[#1d1d1f]/12 bg-white/75 text-[#6e6e73]/60 hover:border-[#1d1d1f]/30 hover:bg-white hover:text-[#1d1d1f] xl:border-transparent xl:bg-transparent xl:hover:bg-[#f5f5f7]'
                             : 'border-[1.5px] border-[#1d1d1f]/18 bg-white text-[#1d1d1f]/85 shadow-[2px_2px_0px_rgba(29,29,31,0.08)] hover:border-[#a288c7] hover:bg-[#f2eef8] hover:text-[#6f5894] xl:border-transparent xl:bg-transparent xl:shadow-none xl:hover:bg-[#f2eef8]'
                       )}
                     >
+                      {active && (
+                        <m.span
+                          layoutId={prefersReduced ? undefined : 'merch-status-active-pill'}
+                          transition={APPLE_SPRING_SNAPPY}
+                          aria-hidden="true"
+                          className="pointer-events-none absolute -inset-[1.5px] rounded-full border-[1.5px] border-[#1d1d1f] bg-[#1d1d1f] shadow-[2.5px_2.5px_0px_#a288c7] xl:inset-0 xl:border-transparent xl:shadow-[2px_2px_0px_#a288c7]"
+                        />
+                      )}
                       <Icon
                         className={cn(
-                          'h-3.5 w-3.5 shrink-0',
+                          'relative z-10 h-3.5 w-3.5 shrink-0',
                           active ? 'text-[#d4c4ec]' : 'text-[#8d72b5]'
                         )}
                       />
-                      <span>{tab.label}</span>
+                      <span className="relative z-10">{tab.label}</span>
                     </button>
                   )
                 })}
@@ -1124,7 +1134,7 @@ export const MerchSection = memo(function MerchSection({
                     >
                     <article
                       className={cn(
-                        'group flex flex-1 flex-col transition duration-300',
+                        'group flex flex-1 flex-col transition-[transform,box-shadow] duration-350 ease-[cubic-bezier(0.16,1,0.3,1)] active:scale-[0.992]',
                         isLimited
                           ? 'p5-prism-card hover:-translate-y-1.5'
                           : cn(

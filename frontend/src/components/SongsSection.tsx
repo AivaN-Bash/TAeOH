@@ -10,6 +10,7 @@ import {
   SearchIcon,
   XIcon,
 } from 'lucide-react'
+import { APPLE_SPRING_SNAPPY } from '@/components/AppleMotion'
 import { HandwritingHighlightBadge } from '@/components/HandwritingHighlightBadge'
 import { ScrollReveal } from '@/components/ScrollReveal'
 import { DEFAULT_SITE_COPY, type SiteCopy } from '@/data/siteCopy'
@@ -214,7 +215,7 @@ export const SongsSection = memo(function SongsSection({
     >
       <div className="mx-auto w-[min(100%-32px,1440px)] sm:w-[min(100%-48px,1440px)] lg:w-[min(100%-80px,1440px)]">
         {/* Editorial Header Row */}
-        <ScrollReveal className="mb-10 flex flex-col gap-6 border-b border-white/25 pb-8 lg:flex-row lg:items-end lg:justify-between">
+        <ScrollReveal variant="headline" className="mb-10 flex flex-col gap-6 border-b border-white/25 pb-8 lg:flex-row lg:items-end lg:justify-between">
           <div>
             {editMode && onEditSection && (
               <button
@@ -306,13 +307,21 @@ export const SongsSection = memo(function SongsSection({
                       type="button"
                       onClick={() => onFilterChange(chip.id)}
                       className={cn(
-                        'min-h-[36px] cursor-pointer rounded-full px-4 py-1.5 text-[11.5px] font-bold tracking-[0.08em] uppercase transition-colors duration-150',
+                        'relative min-h-[36px] cursor-pointer rounded-full px-4 py-1.5 text-[11.5px] font-bold tracking-[0.08em] uppercase transition-[color,transform] duration-200 active:scale-[0.96]',
                         active
-                          ? 'bg-[#1d1d1f] text-white shadow-[3px_3px_0px_rgba(255,255,255,0.88)]'
+                          ? 'text-white'
                           : 'bg-white/95 text-[#1d1d1f] shadow-[0_2px_8px_-2px_rgba(29,29,31,0.14)] hover:bg-white hover:text-[#6f5894]'
                       )}
                     >
-                      {chip.label}
+                      {active && (
+                        <m.span
+                          layoutId={prefersReduced ? undefined : 'songs-filter-active-pill'}
+                          transition={APPLE_SPRING_SNAPPY}
+                          aria-hidden="true"
+                          className="pointer-events-none absolute inset-0 rounded-full bg-[#1d1d1f] shadow-[3px_3px_0px_rgba(255,255,255,0.88)]"
+                        />
+                      )}
+                      <span className="relative z-10">{chip.label}</span>
                     </button>
                   )
                 })}
@@ -500,7 +509,7 @@ export const SongsSection = memo(function SongsSection({
                         openYoutube(song.youtubeId)
                       }
                     }}
-                    className="relative isolate block aspect-[16/10] w-full cursor-pointer overflow-hidden rounded-2xl border-2 border-[#1d1d1f] bg-[#1d1d1f] text-left text-[#1d1d1f] shadow-[6px_6px_0px_#1d1d1f] transition-[transform,box-shadow] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:-translate-y-1.5 group-hover:shadow-[10px_10px_0px_#1d1d1f] focus-visible:ring-2 focus-visible:ring-[#a288c7] focus-visible:outline-none"
+                    className="relative isolate block aspect-[16/10] w-full cursor-pointer overflow-hidden rounded-2xl border-2 border-[#1d1d1f] bg-[#1d1d1f] text-left text-[#1d1d1f] shadow-[6px_6px_0px_#1d1d1f] transition-[transform,box-shadow] duration-350 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:-translate-y-1.5 group-hover:shadow-[10px_10px_0px_#1d1d1f] active:scale-[0.985] focus-visible:ring-2 focus-visible:ring-[#a288c7] focus-visible:outline-none"
                   >
                     <div className="absolute inset-0 flex flex-col">
                       {/* Crisp white Apple-styled top bar with angled P5R-style track badge + 1-click Admin Edit */}

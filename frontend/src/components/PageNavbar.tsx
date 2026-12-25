@@ -40,8 +40,28 @@ export const PageNavbar = memo(function PageNavbar({
 }: PageNavbarProps) {
   const [mobileOpen, setMobileOpen] = useState(false)
   const [donateOpen, setDonateOpen] = useState(false)
+  const [scrolled, setScrolled] = useState(false)
   const donateRef = useRef<HTMLDivElement>(null)
   const prefersReduced = useReducedMotion()
+
+  // Single passive boolean latch so mobile sticky navbar smoothly gains Apple liquid-glass depth on scroll
+  useEffect(() => {
+    let raf = 0
+    const check = () => {
+      raf = 0
+      const next = window.scrollY > 12
+      setScrolled(prev => (prev === next ? prev : next))
+    }
+    const onScroll = () => {
+      if (!raf) raf = window.requestAnimationFrame(check)
+    }
+    check()
+    window.addEventListener('scroll', onScroll, { passive: true })
+    return () => {
+      if (raf) window.cancelAnimationFrame(raf)
+      window.removeEventListener('scroll', onScroll)
+    }
+  }, [])
 
   useEffect(() => {
     if (!donateOpen) return
@@ -68,7 +88,14 @@ export const PageNavbar = memo(function PageNavbar({
   }
 
   return (
-    <header className="sticky top-0 z-40 w-full border-b border-[#1d1d1f]/[0.08] bg-[#f5f5f7]/96 lg:static lg:bg-[#f5f5f7]">
+    <header
+      className={cn(
+        'sticky top-0 z-40 w-full border-b transition-[background-color,box-shadow,border-color] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] lg:static lg:border-[#1d1d1f]/[0.08] lg:bg-[#f5f5f7] lg:shadow-none lg:backdrop-blur-none',
+        scrolled || mobileOpen
+          ? 'border-[#1d1d1f]/12 bg-[#f5f5f7]/84 shadow-[0_8px_28px_-14px_rgba(29,29,31,0.18)] backdrop-blur-xl'
+          : 'border-[#1d1d1f]/[0.08] bg-[#f5f5f7]/96'
+      )}
+    >
       <div className="mx-auto flex h-14 w-[min(100%-32px,1440px)] items-center justify-between gap-2 sm:w-[min(100%-48px,1440px)] lg:grid lg:h-[76px] lg:w-[min(100%-80px,1440px)] lg:grid-cols-[1fr_auto_1fr] lg:items-center">
         {/* Brand */}
         <button
@@ -293,20 +320,33 @@ export const PageNavbar = memo(function PageNavbar({
                   { id: 'merch', label: 'Merchandise' },
                   { id: 'gallery', label: 'Fan Art Gallery' },
                 ] as const
-              ).map(item => (
-                <button
+              ).map((item, idx) => (
+                <m.button
                   key={item.id}
                   type="button"
+                  initial={prefersReduced ? false : { opacity: 0, x: -10 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  transition={
+                    prefersReduced
+                      ? { duration: 0 }
+                      : { duration: 0.28, delay: idx * 0.035, ease: EASE }
+                  }
                   onClick={() => go(item.id)}
                   className={cn(
-                    'flex h-12 items-center justify-between rounded-2xl px-4 text-left text-[17px] font-semibold transition',
+                    'flex h-12 items-center justify-between rounded-2xl px-4 text-left text-[17px] font-semibold transition-[background-color,color,transform] duration-200 active:scale-[0.985]',
                     currentPage === item.id
                       ? 'bg-[#f2eef8] text-[#6f5894]'
                       : 'text-[#1d1d1f] active:bg-[#f5f5f7]'
                   )}
                 >
                   <span>{item.label}</span>
-                </button>
+                  {currentPage === item.id && (
+                    <span
+                      aria-hidden="true"
+                      className="h-2 w-2 rounded-full bg-[#a288c7] shadow-[0_0_8px_rgba(162,136,199,0.75)]"
+                    />
+                  )}
+                </m.button>
               ))}
 
               {/* Mobile Quick Support Links */}

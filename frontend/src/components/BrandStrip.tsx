@@ -102,38 +102,39 @@ export const BrandStrip = memo(function BrandStrip({ onNavigate }: BrandStripPro
       </div>
 
       {/* Symmetrical equal-width 6-column icon grid (3x2 on mobile, 6x1 on sm+) */}
-      <ScrollReveal className="mx-auto max-w-[680px] px-6 py-11 sm:py-12">
+      <ScrollReveal variant="stage" className="mx-auto max-w-[680px] px-6 py-11 sm:py-12">
         <div className="grid grid-cols-3 items-center justify-items-center gap-x-4 gap-y-7 sm:grid-cols-6 sm:gap-x-4 sm:gap-y-0">
-          {PLATFORMS.map(item => {
+          {PLATFORMS.map((item, idx) => {
             const isExternal = item.href.startsWith('http')
             const isInternal = item.href.startsWith('/')
             return (
-              <a
-                key={item.name}
-                href={item.href}
-                title={item.title ?? item.name}
-                target={isExternal ? '_blank' : undefined}
-                rel={isExternal ? 'noopener noreferrer' : undefined}
-                onClick={
-                  isInternal && onNavigate
-                    ? e => {
-                        e.preventDefault()
-                        onNavigate(item.href === '/merch' ? 'merch' : 'home')
-                      }
-                    : undefined
-                }
-                className="group flex w-full flex-col items-center justify-center gap-2.5 text-center transition duration-300 hover:-translate-y-1"
-              >
-                <span
-                  className="grid h-8 w-8 place-items-center transition duration-300 group-hover:scale-110"
-                  style={{ color: item.color }}
+              <ScrollReveal key={item.name} delay={idx * 45} className="w-full">
+                <a
+                  href={item.href}
+                  title={item.title ?? item.name}
+                  target={isExternal ? '_blank' : undefined}
+                  rel={isExternal ? 'noopener noreferrer' : undefined}
+                  onClick={
+                    isInternal && onNavigate
+                      ? e => {
+                          e.preventDefault()
+                          onNavigate(item.href === '/merch' ? 'merch' : 'home')
+                        }
+                      : undefined
+                  }
+                  className="group flex w-full flex-col items-center justify-center gap-2.5 text-center transition-[transform,opacity] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] hover:-translate-y-1 active:scale-95"
                 >
-                  {item.icon}
-                </span>
-                <span className="not-italic text-[11.5px] leading-none font-medium tracking-wide text-white/75 transition group-hover:text-white sm:text-[12px]">
-                  {item.name}
-                </span>
-              </a>
+                  <span
+                    className="grid h-8 w-8 place-items-center transition-transform duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:scale-110"
+                    style={{ color: item.color }}
+                  >
+                    {item.icon}
+                  </span>
+                  <span className="not-italic text-[11.5px] leading-none font-medium tracking-wide text-white/75 transition group-hover:text-white sm:text-[12px]">
+                    {item.name}
+                  </span>
+                </a>
+              </ScrollReveal>
             )
           })}
         </div>

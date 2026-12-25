@@ -12,6 +12,7 @@ import {
   SparklesIcon,
   Trash2Icon,
 } from 'lucide-react'
+import { AppleShowcaseStage } from '@/components/AppleMotion'
 import { HandwritingHighlightBadge } from '@/components/HandwritingHighlightBadge'
 import { PhotoUploader } from '@/components/PhotoUploader'
 import { ScrollReveal } from '@/components/ScrollReveal'
@@ -859,7 +860,7 @@ export const UpcomingEventsSection = memo(function UpcomingEventsSection({
 
       <div className="relative z-10 mx-auto w-[min(100%-32px,1180px)] sm:w-[min(100%-48px,1180px)]">
         {/* Header Row */}
-        <ScrollReveal className="mb-8 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+        <ScrollReveal variant="headline" className="mb-8 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
           <div>
             <div className="flex flex-col items-start gap-3 sm:flex-row sm:flex-wrap sm:items-baseline sm:gap-x-3.5 sm:gap-y-2.5">
               <h2 className="font-impact text-[clamp(34px,5.5vw,58px)] leading-[0.95] tracking-[0.015em] text-[#1d1d1f] uppercase [text-shadow:0.04em_0.04em_0_#a288c7]">
@@ -1066,8 +1067,8 @@ export const UpcomingEventsSection = memo(function UpcomingEventsSection({
         )}
       </div>
 
-      {/* Metallic Hanging Rail + Swinging Event Passes */}
-      <ScrollReveal delay={80} scale className="relative z-10 mt-2 w-full">
+      {/* Metallic Hanging Rail + Swinging Event Passes — Apple scroll-linked scale-to-focus stage */}
+      <AppleShowcaseStage fromScale={0.964} fromY={22} className="relative z-10 mt-2 w-full">
         {/* Continuous Brushed Metallic Rail */}
         <div
           aria-hidden="true"
@@ -1205,7 +1206,7 @@ export const UpcomingEventsSection = memo(function UpcomingEventsSection({
             </p>
           </div>
         )}
-      </ScrollReveal>
+      </AppleShowcaseStage>
     </section>
   )
 })

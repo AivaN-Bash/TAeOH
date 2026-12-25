@@ -13,6 +13,7 @@ import {
   UsersIcon,
 } from 'lucide-react'
 import { Calendar } from '@/components/ui/calendar'
+import { AppleShowcaseStage } from '@/components/AppleMotion'
 import { HandwritingHighlightBadge } from '@/components/HandwritingHighlightBadge'
 import { ScrollReveal } from '@/components/ScrollReveal'
 import {
@@ -89,6 +90,17 @@ export const LiveScheduleSection = memo(function LiveScheduleSection({
   // Always open on Today (Asia/Bangkok) so visitors immediately see today's status & current month
   const [selectedDate, setSelectedDate] = useState<Date>(() => parseDateKey(todayKey))
   const [displayMonth, setDisplayMonth] = useState<Date>(() => parseDateKey(todayKey))
+  const [dateDir, setDateDir] = useState<1 | -1 | 0>(0)
+
+  const selectScheduleDate = (next: Date) => {
+    const curKey = toDateKey(selectedDate)
+    const nextKey = toDateKey(next)
+    if (nextKey !== curKey) {
+      setDateDir(nextKey > curKey ? 1 : -1)
+    }
+    setSelectedDate(next)
+    setDisplayMonth(next)
+  }
 
   // Effortless inline calendar edit mode (admin only)
   const [calendarEditing, setCalendarEditing] = useState(false)
@@ -189,7 +201,7 @@ export const LiveScheduleSection = memo(function LiveScheduleSection({
     >
       <div className="mx-auto w-[min(100%-32px,960px)] sm:w-[min(100%-48px,960px)]">
         {/* Compact Editorial Header */}
-        <ScrollReveal className="mb-7 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+        <ScrollReveal variant="headline" className="mb-7 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
           <div>
             {editMode && onEditSection && (
               <button
@@ -205,10 +217,7 @@ export const LiveScheduleSection = memo(function LiveScheduleSection({
               <div className="flex items-center gap-3">
                 <button
                   type="button"
-                  onClick={() => {
-                    setSelectedDate(todayDate)
-                    setDisplayMonth(todayDate)
-                  }}
+                  onClick={() => selectScheduleDate(todayDate)}
                   title={hasTodayLive ? 'Jump to today — stream scheduled!' : 'Jump to today'}
                   aria-label={`Jump to today, ${todayMonthShort} ${todayDayNum}${hasTodayLive ? ' (stream today)' : ''}`}
                   className={`group relative inline-flex h-[42px] w-[42px] shrink-0 cursor-pointer appearance-none rounded-[11px] border-0 bg-transparent p-0 select-none transition-[transform,box-shadow] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-0.5 active:translate-y-0 active:scale-95 focus-visible:ring-2 focus-visible:ring-[#6f5894] focus-visible:ring-offset-2 focus-visible:ring-offset-[#ede7f6] focus-visible:outline-none sm:h-[46px] sm:w-[48px] sm:rounded-[12px] ${
@@ -297,8 +306,12 @@ export const LiveScheduleSection = memo(function LiveScheduleSection({
           </div>
         </ScrollReveal>
 
-        {/* Interactive Calendar + Day Stream Details Card */}
-        <ScrollReveal delay={85} scale className="grid grid-cols-1 overflow-hidden rounded-3xl border-2 border-[#1d1d1f] bg-white shadow-[6px_6px_0px_#a288c7] md:grid-cols-[auto_1fr]">
+        {/* Interactive Calendar + Day Stream Details Card — Apple scroll-linked scale stage */}
+        <AppleShowcaseStage
+          fromScale={0.966}
+          fromY={22}
+          className="grid grid-cols-1 overflow-hidden rounded-3xl border-2 border-[#1d1d1f] bg-white shadow-[6px_6px_0px_#a288c7] md:grid-cols-[auto_1fr]"
+        >
           {/* Left: Calendar Picker */}
           <div className="flex flex-col items-center justify-center border-b border-[#1d1d1f]/10 bg-[#fbfafd] p-4 sm:p-6 md:border-r md:border-b-0">
             <Calendar
@@ -307,10 +320,7 @@ export const LiveScheduleSection = memo(function LiveScheduleSection({
               onMonthChange={setDisplayMonth}
               selected={selectedDate}
               onSelect={date => {
-                if (date) {
-                  setSelectedDate(date)
-                  setDisplayMonth(date)
-                }
+                if (date) selectScheduleDate(date)
               }}
               modifiers={{
                 hasLive: liveDates,
@@ -341,8 +351,17 @@ export const LiveScheduleSection = memo(function LiveScheduleSection({
           </div>
 
           {/* Right: Selected Day Details + Effortless Inline Editor */}
-          <div className="flex flex-col justify-between p-5 sm:p-7">
-            <div key={selectedKey} className="apple-content-swap">
+          <div className="flex flex-col justify-between overflow-x-clip p-5 sm:p-7">
+            <div
+              key={selectedKey}
+              className={
+                dateDir > 0
+                  ? 'apple-content-swap-fwd'
+                  : dateDir < 0
+                    ? 'apple-content-swap-back'
+                    : 'apple-content-swap'
+              }
+            >
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#1d1d1f]/8 pb-4">
                 <div>
                   <p className="text-[11px] font-semibold tracking-[0.14em] text-[#6e6e73] uppercase">
@@ -585,10 +604,7 @@ export const LiveScheduleSection = memo(function LiveScheduleSection({
                           <button
                             key={evt.id}
                             type="button"
-                            onClick={() => {
-                              setSelectedDate(d)
-                              setDisplayMonth(d)
-                            }}
+                            onClick={() => selectScheduleDate(d)}
                             className={`group relative flex w-full cursor-pointer items-center gap-3 overflow-hidden rounded-2xl border-[1.5px] p-2.5 text-left not-italic transition-[transform,box-shadow,background-color,border-color] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-0.5 active:translate-y-0 active:scale-[0.985] focus-visible:ring-2 focus-visible:ring-[#a288c7] focus-visible:ring-offset-2 focus-visible:outline-none sm:gap-3.5 sm:p-3 ${
                               spanFull ? 'sm:col-span-2' : ''
                             } ${
@@ -705,7 +721,7 @@ export const LiveScheduleSection = memo(function LiveScheduleSection({
               </div>
             )}
           </div>
-        </ScrollReveal>
+        </AppleShowcaseStage>
       </div>
     </section>
   )
