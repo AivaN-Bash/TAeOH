@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from 'react'
-import type { PointerEvent as ReactPointerEvent } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
+import type { ClipboardEvent as ReactClipboardEvent, PointerEvent as ReactPointerEvent } from 'react'
 import {
   CheckIcon,
   CropIcon,
@@ -7,9 +7,14 @@ import {
   MoveIcon,
   RotateCcwIcon,
   RotateCwIcon,
+  UploadIcon,
   ZoomInIcon,
 } from 'lucide-react'
-import { encodeOpaqueCanvasSafe, encodeTransparentCanvasSafe } from '@/lib/imageUtils'
+import {
+  encodeOpaqueCanvasSafe,
+  encodeTransparentCanvasSafe,
+  optimizeUploadedImageFile,
+} from '@/lib/imageUtils'
 
 interface PhotoUploaderProps {
   value: string
@@ -17,6 +22,12 @@ interface PhotoUploaderProps {
   label: string
   aspect?: '16/10' | '16/9' | 'portrait'
   preserveTransparency?: boolean
+  /**
+   * When true (ideal for Fan Art Gallery), uploading from PC or mobile immediately optimizes
+   * and preserves the artwork's full original aspect ratio without forcing a 16:10 crop.
+   * Users can still click "Crop / Rotate" anytime if they want to crop.
+   */
+  preserveAspect?: boolean
 }
 
 const CHECKERBOARD_STYLE = {
@@ -37,7 +48,9 @@ export function PhotoUploader({
   label,
   aspect = '16/10',
   preserveTransparency = false,
+  preserveAspect = false,
 }: PhotoUploaderProps) {
+  const inputId = useId()
   const outputWidth = aspect === '16/9' ? 1120 : aspect === 'portrait' ? 1120 : 960
   const outputHeight = aspect === '16/9' ? 630 : aspect === 'portrait' ? 1240 : 600
   const aspectClass =
@@ -57,6 +70,9 @@ export function PhotoUploader({
   const [draggingFile, setDraggingFile] = useState(false)
   const [editingSrc, setEditingSrc] = useState<string | null>(null)
   const [naturalSize, setNaturalSize] = useState<{ w: number; h: number } | null>(null)
+  const [processingFile, setProcessingFile] = useState(false)
+  const [uploadError, setUploadError] = useState<string | null>(null)
+  const [uploadedName, setUploadedName] = useState<string | null>(null)
 
   // Crop / transform state
   const [zoom, setZoom] = useState(1)
@@ -106,15 +122,80 @@ export function PhotoUploader({
     img.src = editingSrc
   }, [editingSrc, preserveTransparency])
 
-  const handleFile = (file?: File) => {
-    if (!file || !file.type.startsWith('image/')) return
-    const reader = new FileReader()
-    reader.onload = () => {
-      if (typeof reader.result === 'string') {
-        openEditorWithSrc(reader.result)
+  const isLikelyImageFile = (file: File) => {
+    if (file.type && file.type.startsWith('image/')) return true
+    return /\.(png|jpe?g|webp|gif|bmp|avif|heic|heif)$/i.test(file.name)
+  }
+
+  const handleFile = async (file?: File) => {
+    if (!file) return
+    setUploadError(null)
+    if (!isLikelyImageFile(file)) {
+      setUploadError('Please select an image file (JPG, PNG, WebP, or GIF).')
+      return
+    }
+    setUploadedName(file.name || 'Uploaded photo')
+
+    if (preserveAspect) {
+      setProcessingFile(true)
+      try {
+        const optimized = await optimizeUploadedImageFile(file, {
+          maxEdge: 1600,
+          preserveTransparency,
+        })
+        setEditingSrc(null)
+        onChange(optimized)
+      } catch (err) {
+        setUploadError(
+          err instanceof Error
+            ? err.message
+            : 'Could not open this photo. Please try a JPG, PNG, or WebP image.'
+        )
+      } finally {
+        setProcessingFile(false)
+      }
+      return
+    }
+
+    // For fixed-aspect uploaders (Songs/Merch/Hero), optimize huge 48MP mobile photos first
+    // so the inline cropper stays smooth and low-memory on phones & tablets.
+    setProcessingFile(true)
+    try {
+      const optimized = await optimizeUploadedImageFile(file, {
+        maxEdge: 1800,
+        preserveTransparency,
+        maxChars: 800_000,
+      })
+      openEditorWithSrc(optimized)
+    } catch {
+      const reader = new FileReader()
+      reader.onload = () => {
+        if (typeof reader.result === 'string') {
+          openEditorWithSrc(reader.result)
+        }
+      }
+      reader.onerror = () => {
+        setUploadError('Could not read the selected photo. Please try JPG, PNG, or WebP.')
+      }
+      reader.readAsDataURL(file)
+    } finally {
+      setProcessingFile(false)
+    }
+  }
+
+  const handlePaste = (e: ReactClipboardEvent<HTMLDivElement>) => {
+    const items = e.clipboardData?.items
+    if (!items) return
+    for (const item of Array.from(items)) {
+      if (item.type.startsWith('image/')) {
+        const pasted = item.getAsFile()
+        if (pasted) {
+          e.preventDefault()
+          void handleFile(pasted)
+          return
+        }
       }
     }
-    reader.readAsDataURL(file)
   }
 
   const handlePointerDown = (e: ReactPointerEvent<HTMLDivElement>) => {
@@ -231,18 +312,25 @@ export function PhotoUploader({
   })()
 
   return (
-    <div>
-      <label className="mb-2 block text-[13px] font-medium text-[#1d1d1f]">{label}</label>
+    <div onPaste={handlePaste}>
+      <p className="mb-2 block text-[13px] font-bold text-[#1d1d1f]">{label}</p>
       <input
+        id={inputId}
         ref={inputRef}
         type="file"
         accept={preserveTransparency ? 'image/png,image/webp,image/*' : 'image/*'}
-        className="hidden"
+        className="sr-only"
         onChange={e => {
-          handleFile(e.target.files?.[0])
+          void handleFile(e.target.files?.[0])
           e.target.value = ''
         }}
       />
+
+      {uploadError && (
+        <div className="mb-2.5 rounded-xl bg-red-50 px-3 py-2 text-[12px] font-semibold text-red-600">
+          {uploadError}
+        </div>
+      )}
 
       {/* Inline Apple Crop, Zoom & Move X/Y Studio */}
       {editingSrc ? (
@@ -412,51 +500,70 @@ export function PhotoUploader({
           onDrop={e => {
             e.preventDefault()
             setDraggingFile(false)
-            handleFile(e.dataTransfer.files?.[0])
+            void handleFile(e.dataTransfer.files?.[0])
           }}
           className={`overflow-hidden rounded-2xl border transition ${
             draggingFile ? 'border-[#a288c7] ring-2 ring-[#a288c7]/40' : 'border-[#1d1d1f]/10'
           } bg-[#f5f5f7]`}
         >
-          <div style={preserveTransparency ? CHECKERBOARD_STYLE : undefined} className="flex justify-center">
+          <div
+            style={preserveTransparency ? CHECKERBOARD_STYLE : undefined}
+            className="relative flex justify-center bg-[#16151a]"
+          >
             <img
               src={value}
               alt="Selected preview"
-              className={`${aspectClass} ${preserveTransparency ? 'object-contain' : 'w-full object-cover'}`}
+              className={`${aspectClass} ${
+                preserveTransparency || preserveAspect ? 'w-full object-contain' : 'w-full object-cover'
+              }`}
             />
+            {processingFile && (
+              <div className="absolute inset-0 flex items-center justify-center bg-black/55 backdrop-blur-xs">
+                <span className="rounded-full bg-white px-4 py-1.5 text-xs font-bold text-[#1d1d1f] shadow-md">
+                  Optimizing photo…
+                </span>
+              </div>
+            )}
           </div>
           <div className="flex flex-wrap items-center justify-between gap-2 bg-white px-3.5 py-2.5">
-            <button
-              type="button"
-              onClick={() => openEditorWithSrc(value)}
-              className="inline-flex items-center gap-1.5 rounded-full bg-[#f2eef8] px-3.5 py-1.5 text-xs font-semibold text-[#6f5894] transition hover:bg-[#a288c7] hover:text-white"
+            <label
+              htmlFor={inputId}
+              className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full bg-[#1d1d1f] px-4 text-xs font-bold text-white shadow-xs transition hover:bg-[#a288c7] active:scale-95"
             >
-              <CropIcon className="h-3.5 w-3.5" />
-              Crop / Move X·Y
-            </button>
+              <UploadIcon className="h-3.5 w-3.5" />
+              <span>{processingFile ? 'Loading…' : 'Upload from Device'}</span>
+            </label>
             <div className="flex items-center gap-2">
               <button
                 type="button"
-                onClick={() => inputRef.current?.click()}
-                className="inline-flex items-center gap-1 rounded-full bg-[#f5f5f7] px-3.5 py-1.5 text-xs font-semibold text-[#1d1d1f] transition hover:bg-[#e8e8ed]"
+                onClick={() => openEditorWithSrc(value)}
+                className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full bg-[#f2eef8] px-3.5 text-xs font-semibold text-[#6f5894] transition hover:bg-[#a288c7] hover:text-white active:scale-95"
               >
-                <ImagePlusIcon className="h-3.5 w-3.5 text-[#a288c7]" />
-                Drop / Change
+                <CropIcon className="h-3.5 w-3.5" />
+                <span>Crop / Rotate</span>
               </button>
               <button
                 type="button"
-                onClick={() => onChange('')}
-                className="rounded-full bg-[#f5f5f7] px-3.5 py-1.5 text-xs font-semibold text-red-600 transition hover:bg-red-50"
+                onClick={() => {
+                  setUploadedName(null)
+                  setUploadError(null)
+                  onChange('')
+                }}
+                className="h-9 cursor-pointer rounded-full bg-[#f5f5f7] px-3.5 text-xs font-semibold text-red-600 transition hover:bg-red-50 active:scale-95"
               >
                 Remove
               </button>
             </div>
           </div>
+          {uploadedName && value.startsWith('data:image/') && (
+            <div className="border-t border-[#1d1d1f]/6 bg-[#faf9fc] px-3.5 py-1.5 text-[11px] font-medium text-[#6f5894]">
+              Uploaded: <span className="font-semibold text-[#1d1d1f]">{uploadedName}</span>
+            </div>
+          )}
         </div>
       ) : (
-        <button
-          type="button"
-          onClick={() => inputRef.current?.click()}
+        <label
+          htmlFor={inputId}
           onDragOver={e => {
             e.preventDefault()
             setDraggingFile(true)
@@ -465,26 +572,40 @@ export function PhotoUploader({
           onDrop={e => {
             e.preventDefault()
             setDraggingFile(false)
-            handleFile(e.dataTransfer.files?.[0])
+            void handleFile(e.dataTransfer.files?.[0])
           }}
-          className={`flex h-40 w-full flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed px-6 text-center transition ${
+          className={`flex min-h-[168px] w-full cursor-pointer flex-col items-center justify-center gap-2.5 rounded-2xl border-2 border-dashed px-5 py-6 text-center transition ${
             draggingFile
-              ? 'border-[#a288c7] bg-[#a288c7]/8'
-              : 'border-[#1d1d1f]/15 bg-[#f5f5f7]/70 hover:border-[#a288c7]/60 hover:bg-[#f5f5f7]'
+              ? 'border-[#a288c7] bg-[#f3eef9]'
+              : 'border-[#1d1d1f]/18 bg-[#faf9fc] hover:border-[#a288c7] hover:bg-[#f5f1fb]'
           }`}
         >
-          <div className="grid h-11 w-11 place-items-center rounded-full bg-white text-[#a288c7] shadow-sm">
-            <ImagePlusIcon className="h-5 w-5" />
+          <div className="grid h-12 w-12 place-items-center rounded-2xl bg-white text-[#a288c7] shadow-sm ring-1 ring-[#1d1d1f]/8">
+            {processingFile ? (
+              <ImagePlusIcon className="h-5.5 w-5.5 animate-pulse" />
+            ) : (
+              <UploadIcon className="h-5.5 w-5.5" />
+            )}
           </div>
-          <p className="text-sm font-semibold text-[#1d1d1f]">
-            {preserveTransparency ? 'Drop transparent PNG / WebP here, or click' : 'Drop a photo here, or click to choose'}
-          </p>
-          <p className="text-xs text-[#6e6e73]">
-            {preserveTransparency
-              ? 'Background stays 100% transparent · Crop, zoom & move X/Y'
-              : 'You can crop, zoom & rotate before saving'}
-          </p>
-        </button>
+          <div>
+            <p className="text-[14px] font-bold text-[#1d1d1f]">
+              {processingFile
+                ? 'Optimizing your photo…'
+                : preserveTransparency
+                  ? 'Upload Transparent PNG / WebP'
+                  : 'Upload from PC or Mobile Photos'}
+            </p>
+            <p className="mt-0.5 text-[12px] text-[#6e6e73]">
+              {preserveTransparency
+                ? 'Pick from device or drop here · Keeps transparent background'
+                : 'Choose from Photo Library or Files · Drag & drop · Or paste (Ctrl+V)'}
+            </p>
+          </div>
+          <span className="mt-0.5 inline-flex h-9 items-center gap-1.5 rounded-full bg-[#1d1d1f] px-4 text-[12px] font-bold text-white shadow-xs">
+            <ImagePlusIcon className="h-3.5 w-3.5 text-[#c4b1e1]" />
+            <span>Choose Photo / File</span>
+          </span>
+        </label>
       )}
     </div>
   )

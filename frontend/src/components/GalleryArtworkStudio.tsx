@@ -85,7 +85,7 @@ export const GalleryArtworkStudio = memo(function GalleryArtworkStudio({
   const [draftArtist, setDraftArtist] = useState(editingItem?.artist ?? '')
   const [draftArtistUrl, setDraftArtistUrl] = useState(editingItem?.artistUrl ?? '')
   const [draftDescription, setDraftDescription] = useState(editingItem?.description ?? '')
-  const [draftImageUrl, setDraftImageUrl] = useState(editingItem?.imageUrl ?? '/images/Body.jpg')
+  const [draftImageUrl, setDraftImageUrl] = useState(editingItem?.imageUrl ?? '')
   const [draftImageFit, setDraftImageFit] = useState<GalleryImageFit>(initFraming.imageFit)
   const [draftFocusX, setDraftFocusX] = useState(initFraming.focusX)
   const [draftFocusY, setDraftFocusY] = useState(initFraming.focusY)
@@ -103,7 +103,7 @@ export const GalleryArtworkStudio = memo(function GalleryArtworkStudio({
     setDraftArtist(editingItem?.artist ?? '')
     setDraftArtistUrl(editingItem?.artistUrl ?? '')
     setDraftDescription(editingItem?.description ?? '')
-    setDraftImageUrl(editingItem?.imageUrl ?? '/images/Body.jpg')
+    setDraftImageUrl(editingItem?.imageUrl ?? '')
     setDraftImageFit(f.imageFit)
     setDraftFocusX(f.focusX)
     setDraftFocusY(f.focusY)
@@ -562,23 +562,39 @@ export const GalleryArtworkStudio = memo(function GalleryArtworkStudio({
         )}
 
         <PhotoUploader
-          label="1. Upload & Crop Artwork"
+          label="1. Upload Artwork (PC / Mobile Photo)"
           value={draftImageUrl}
           onChange={setDraftImageUrl}
           aspect="16/10"
+          preserveAspect
         />
 
         <div>
           <label className="mb-1.5 block text-[12px] font-bold text-[#1d1d1f]">
             Or Paste Image URL
           </label>
-          <input
-            type="text"
-            value={draftImageUrl}
-            onChange={e => setDraftImageUrl(e.target.value)}
-            placeholder="https://... or /images/Body.jpg"
-            className="h-11 w-full rounded-xl border border-[#d2d2d7] bg-[#fbfbfd] px-3.5 text-[14px] text-[#1d1d1f] focus:border-[#a288c7] focus:bg-white focus:outline-none"
-          />
+          {draftImageUrl.startsWith('data:image/') ? (
+            <div className="flex h-11 items-center justify-between gap-2 rounded-xl border border-[#a288c7]/40 bg-[#f6f3fb] px-3.5 text-[12.5px]">
+              <span className="truncate font-semibold text-[#5f448a]">
+                Photo uploaded from device · Ready to publish
+              </span>
+              <button
+                type="button"
+                onClick={() => setDraftImageUrl('')}
+                className="shrink-0 cursor-pointer rounded-full bg-white px-2.5 py-1 text-[11px] font-bold text-[#1d1d1f] ring-1 ring-[#1d1d1f]/10 transition hover:bg-[#1d1d1f] hover:text-white"
+              >
+                Use URL instead
+              </button>
+            </div>
+          ) : (
+            <input
+              type="text"
+              value={draftImageUrl}
+              onChange={e => setDraftImageUrl(e.target.value)}
+              placeholder="https://... or /images/Body.jpg"
+              className="h-11 w-full rounded-xl border border-[#d2d2d7] bg-[#fbfbfd] px-3.5 text-[14px] text-[#1d1d1f] focus:border-[#a288c7] focus:bg-white focus:outline-none"
+            />
+          )}
         </div>
 
         {/* Apple-Clean Framing & Full-Bleed Adjuster */}
