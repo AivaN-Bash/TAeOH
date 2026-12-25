@@ -851,6 +851,9 @@ export const GallerySection = memo(function GallerySection({
   const [saving, setSaving] = useState(false)
   const [confirmDelete, setConfirmDelete] = useState(false)
   const [formError, setFormError] = useState<string | null>(null)
+  const [previewMode, setPreviewMode] = useState<'carousel' | 'collection'>('carousel')
+  const [previewTone, setPreviewTone] = useState<'white' | 'black'>('white')
+  const [previewSlot, setPreviewSlot] = useState<'wide' | 'compact'>('wide')
 
   const selectedIndex = useMemo(
     () => (selectedId ? displayItems.findIndex(i => i.id === selectedId) : -1),
@@ -1133,7 +1136,7 @@ export const GallerySection = memo(function GallerySection({
         </div>
       </div>
 
-      {/* 4. LayoutGrid-Studied Spotlight Polaroid Lightbox (Fixed Overlay, Works at Any Scroll Position) */}
+      {/* 4. Uniform Spotlight Polaroid Lightbox (Locked Identical Size Across All Artworks, Zero Numbers) */}
       <AnimatePresence>
         {selectedItem && (
           <m.div
@@ -1149,20 +1152,24 @@ export const GallerySection = memo(function GallerySection({
             className="fixed inset-0 z-[90] flex items-center justify-center bg-[#0d0b14]/78 p-3 backdrop-blur-sm sm:p-6"
           >
             <m.div
-              key={selectedItem.id}
-              initial={prefersReduced ? false : { opacity: 0, scale: 0.93, y: 18 }}
+              key="gallery-lightbox-card"
+              initial={prefersReduced ? false : { opacity: 0, scale: 0.94, y: 16 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
-              exit={prefersReduced ? undefined : { opacity: 0, scale: 0.95, y: 12 }}
-              transition={{ duration: prefersReduced ? 0 : 0.3, ease: APPLE_EASE }}
+              exit={prefersReduced ? undefined : { opacity: 0, scale: 0.96, y: 10 }}
+              transition={{ duration: prefersReduced ? 0 : 0.28, ease: APPLE_EASE }}
               onClick={e => e.stopPropagation()}
-              className="relative flex max-h-[92svh] w-full max-w-[780px] flex-col overflow-hidden rounded-[26px] border-2 border-[#1d1d1f] bg-white p-3.5 pb-4 text-left not-italic shadow-[8px_8px_0px_#a288c7,0_32px_80px_-20px_rgba(0,0,0,0.55)] sm:p-5"
+              className="relative flex h-[min(86svh,620px)] w-full max-w-[760px] flex-col overflow-hidden rounded-[26px] border-2 border-[#1d1d1f] bg-white p-3.5 pb-4 text-left not-italic shadow-[8px_8px_0px_#a288c7,0_32px_80px_-20px_rgba(0,0,0,0.55)] sm:h-[min(86svh,680px)] sm:p-5"
             >
-              {/* Full Uncropped Artwork Stage */}
-              <div className="relative flex min-h-[220px] w-full items-center justify-center overflow-hidden rounded-[18px] bg-[#16151a]">
-                <img
+              {/* Fixed-Size Uncropped Artwork Stage (never jumps or resizes when switching items) */}
+              <div className="relative flex min-h-0 w-full flex-1 items-center justify-center overflow-hidden rounded-[18px] bg-[#16151a]">
+                <m.img
+                  key={selectedItem.id}
                   src={selectedItem.imageUrl}
                   alt={`${selectedItem.title} by ${selectedItem.artist}`}
-                  className="max-h-[52svh] w-full object-contain sm:max-h-[58svh]"
+                  initial={prefersReduced ? false : { opacity: 0, scale: 0.985 }}
+                  animate={{ opacity: 1, scale: 1 }}
+                  transition={{ duration: prefersReduced ? 0 : 0.22, ease: APPLE_EASE }}
+                  className="h-full w-full object-contain"
                 />
 
                 {/* Close Button */}
@@ -1175,7 +1182,7 @@ export const GallerySection = memo(function GallerySection({
                   <XIcon className="h-4 w-4" />
                 </button>
 
-                {/* Prev / Next Polaroid Navigation */}
+                {/* Prev / Next Polaroid Navigation (locked to identical coordinates on every slide) */}
                 {displayItems.length > 1 && (
                   <>
                     <button
@@ -1198,16 +1205,17 @@ export const GallerySection = memo(function GallerySection({
                 )}
               </div>
 
-              {/* Sliding SelectedCard-Style Polaroid Caption Panel */}
+              {/* Consistent-Height Polaroid Caption Panel (zero index numbers) */}
               <m.div
-                initial={prefersReduced ? false : { opacity: 0, y: 18 }}
+                key={`cap-${selectedItem.id}`}
+                initial={prefersReduced ? false : { opacity: 0, y: 10 }}
                 animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: prefersReduced ? 0 : 0.28, delay: prefersReduced ? 0 : 0.06, ease: APPLE_EASE }}
-                className="mt-4 overflow-y-auto px-1 pb-1"
+                transition={{ duration: prefersReduced ? 0 : 0.24, ease: APPLE_EASE }}
+                className="mt-4 h-[138px] shrink-0 overflow-y-auto px-1 pb-1 sm:h-[148px]"
               >
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div className="min-w-0 flex-1">
-                    <h3 className="text-[20px] leading-tight font-bold tracking-[-0.02em] text-[#1d1d1f] sm:text-[23px]">
+                    <h3 className="truncate text-[19px] leading-tight font-bold tracking-[-0.02em] text-[#1d1d1f] sm:text-[22px]">
                       {selectedItem.title}
                     </h3>
                     <div className="mt-1.5 flex flex-wrap items-center gap-2">
@@ -1229,25 +1237,20 @@ export const GallerySection = memo(function GallerySection({
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-2">
-                    <span className="rounded-full bg-[#f5f5f7] px-2.5 py-1 font-mono text-[11px] font-bold text-[#6e6e73] tabular-nums">
-                      {String(selectedIndex + 1).padStart(2, '0')} / {String(displayItems.length).padStart(2, '0')}
-                    </span>
-                    {canAdminManage && (
-                      <button
-                        type="button"
-                        onClick={() => openEditSheet(selectedItem)}
-                        className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full bg-[#1d1d1f] px-3.5 text-[11px] font-bold tracking-[0.06em] text-white uppercase transition hover:bg-[#a288c7]"
-                      >
-                        <PencilIcon className="h-3 w-3" />
-                        <span>Edit</span>
-                      </button>
-                    )}
-                  </div>
+                  {canAdminManage && (
+                    <button
+                      type="button"
+                      onClick={() => openEditSheet(selectedItem)}
+                      className="inline-flex h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-full bg-[#1d1d1f] px-3.5 text-[11px] font-bold tracking-[0.06em] text-white uppercase transition hover:bg-[#a288c7]"
+                    >
+                      <PencilIcon className="h-3 w-3" />
+                      <span>Edit</span>
+                    </button>
+                  )}
                 </div>
 
                 {selectedItem.description && (
-                  <p className="mt-3 whitespace-pre-line text-[14px] leading-relaxed text-[#4b4b52]">
+                  <p className="mt-2.5 whitespace-pre-line text-[13.5px] leading-relaxed text-[#4b4b52] sm:text-[14px]">
                     {selectedItem.description}
                   </p>
                 )}
@@ -1257,7 +1260,7 @@ export const GallerySection = memo(function GallerySection({
         )}
       </AnimatePresence>
 
-      {/* 5. Effortless Admin Fan Art Add / Edit / Delete Sheet */}
+      {/* 5. Effortless Apple-Style Admin Fan Art Studio with Live Carousel & Collection Previews */}
       <AnimatePresence>
         {editorOpen && canAdminManage && (
           <m.div
@@ -1278,14 +1281,15 @@ export const GallerySection = memo(function GallerySection({
               exit={prefersReduced ? undefined : { opacity: 0, y: 20, scale: 0.97 }}
               transition={{ duration: prefersReduced ? 0 : 0.26, ease: APPLE_EASE }}
               onClick={e => e.stopPropagation()}
-              className="relative flex max-h-[92svh] w-full max-w-[580px] flex-col overflow-hidden rounded-t-[28px] bg-white text-[#1d1d1f] not-italic shadow-[0_32px_90px_-20px_rgba(0,0,0,0.45)] sm:max-h-[90vh] sm:rounded-[28px]"
+              className="relative flex max-h-[94svh] w-full max-w-[620px] flex-col overflow-hidden rounded-t-[28px] bg-white text-[#1d1d1f] not-italic shadow-[0_32px_90px_-20px_rgba(0,0,0,0.45)] sm:max-h-[90vh] sm:rounded-[28px] lg:max-w-[980px]"
             >
-              <div className="flex items-center justify-between border-b border-[#1d1d1f]/10 px-5 py-4 sm:px-6">
+              {/* Top Studio Header */}
+              <div className="flex shrink-0 items-center justify-between border-b border-[#1d1d1f]/10 px-5 py-3.5 sm:px-6 sm:py-4">
                 <div>
                   <p className="text-[10.5px] font-bold tracking-[0.14em] text-[#6f5894] uppercase">
                     Fan Art Studio
                   </p>
-                  <h3 className="text-[18px] font-bold tracking-[-0.02em] text-[#1d1d1f]">
+                  <h3 className="text-[17px] font-bold tracking-[-0.02em] text-[#1d1d1f] sm:text-[19px]">
                     {editingItem
                       ? isRealSavedItem
                         ? 'Edit Fan Art Polaroid'
@@ -1304,160 +1308,425 @@ export const GallerySection = memo(function GallerySection({
                 </button>
               </div>
 
-              <form
-                onSubmit={handleSave}
-                className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain px-5 py-5 pb-[max(24px,env(safe-area-inset-bottom))] sm:px-6"
-              >
-                {formError && (
-                  <div className="rounded-xl bg-red-50 px-3.5 py-2.5 text-[12.5px] font-semibold text-red-600">
-                    {formError}
-                  </div>
-                )}
-
-                <Suspense
-                  fallback={
-                    <div className="flex h-40 items-center justify-center rounded-2xl border border-[#d2d2d7] bg-[#f5f5f7] text-xs font-medium text-[#6e6e73]">
-                      Loading photo uploader…
+              {/* Studio Body: Side-by-Side Live Preview + Form on Desktop, Stacked Live Preview + Form on Phone/Tablet */}
+              <div className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain lg:flex-row lg:overflow-hidden">
+                {/* LIVE PREVIEW PANEL (Carousel Polaroid + Static Collection Card) */}
+                <div className="flex shrink-0 flex-col border-b border-[#1d1d1f]/10 bg-[#f6f4fa] p-4 sm:p-5 lg:w-[400px] lg:border-r lg:border-b-0">
+                  <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-[11px] font-bold tracking-[0.12em] text-[#6f5894] uppercase">
+                      Live Preview
+                    </span>
+                    {/* Primary Segmented Control: Carousel vs Static Collection */}
+                    <div className="inline-flex rounded-full bg-white p-0.5 shadow-xs ring-1 ring-[#1d1d1f]/10">
+                      <button
+                        type="button"
+                        onClick={() => setPreviewMode('carousel')}
+                        className={cn(
+                          'cursor-pointer rounded-full px-3 py-1 text-[11px] font-bold transition',
+                          previewMode === 'carousel'
+                            ? 'bg-[#1d1d1f] text-white shadow-xs'
+                            : 'text-[#6e6e73] hover:text-[#1d1d1f]'
+                        )}
+                      >
+                        Carousel
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setPreviewMode('collection')}
+                        className={cn(
+                          'cursor-pointer rounded-full px-3 py-1 text-[11px] font-bold transition',
+                          previewMode === 'collection'
+                            ? 'bg-[#1d1d1f] text-white shadow-xs'
+                            : 'text-[#6e6e73] hover:text-[#1d1d1f]'
+                        )}
+                      >
+                        Collection
+                      </button>
                     </div>
-                  }
-                >
-                  <PhotoUploader
-                    label="Fan Art Image (Upload & Crop)"
-                    value={draftImageUrl}
-                    onChange={setDraftImageUrl}
-                    aspect="16/10"
-                  />
-                </Suspense>
-
-                <div>
-                  <label className="mb-1.5 block text-[12px] font-bold text-[#1d1d1f]">
-                    Or Paste Image URL
-                  </label>
-                  <input
-                    type="text"
-                    value={draftImageUrl}
-                    onChange={e => setDraftImageUrl(e.target.value)}
-                    placeholder="https://... or /images/Body.jpg"
-                    className="h-11 w-full rounded-xl border border-[#d2d2d7] bg-[#fbfbfd] px-3.5 text-[14px] text-[#1d1d1f] focus:border-[#a288c7] focus:bg-white focus:outline-none"
-                  />
-                </div>
-
-                <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
-                  <div>
-                    <label className="mb-1.5 block text-[12px] font-bold text-[#1d1d1f]">
-                      Artwork Title <span className="text-[#a288c7]">*</span>
-                    </label>
-                    <input
-                      type="text"
-                      required
-                      maxLength={200}
-                      value={draftTitle}
-                      onChange={e => setDraftTitle(e.target.value)}
-                      placeholder="e.g. Under Lavender Skies"
-                      className="h-11 w-full rounded-xl border border-[#d2d2d7] bg-[#fbfbfd] px-3.5 text-[14px] text-[#1d1d1f] focus:border-[#a288c7] focus:bg-white focus:outline-none"
-                    />
                   </div>
 
-                  <div>
-                    <label className="mb-1.5 block text-[12px] font-bold text-[#1d1d1f]">
-                      Drawn By (Artist) <span className="text-[#a288c7]">*</span>
-                    </label>
-                    <input
-                      type="text"
-                      required
-                      maxLength={160}
-                      value={draftArtist}
-                      onChange={e => setDraftArtist(e.target.value)}
-                      placeholder="e.g. @artist_handle"
-                      className="h-11 w-full rounded-xl border border-[#d2d2d7] bg-[#fbfbfd] px-3.5 text-[14px] text-[#1d1d1f] focus:border-[#a288c7] focus:bg-white focus:outline-none"
-                    />
-                  </div>
-                </div>
+                  {/* Preview Canvas */}
+                  {previewMode === 'carousel' ? (
+                    <div className="gallery-exhibition-wall relative flex min-h-[290px] flex-1 flex-col items-center justify-start overflow-hidden rounded-[20px] border border-[#1d1d1f]/12 pt-[22px] pb-7 sm:min-h-[320px]">
+                      {/* Wire Rail */}
+                      <div
+                        aria-hidden="true"
+                        className="gallery-wire-rail pointer-events-none absolute inset-x-0 top-[26px] z-[1] h-[2.5px]"
+                      />
+                      {/* Hanging Polaroid 600 Preview */}
+                      <div className="relative z-[2] flex w-[184px] flex-col items-center sm:w-[206px]">
+                        <span aria-hidden="true" className="relative z-10 flex flex-col items-center">
+                          <span className="gallery-clip-slider block h-[10px] w-[7px] rounded-[2.5px]" />
+                          <span className="-mt-[1px] block h-[5px] w-[5px] rounded-full border border-[#3a334c] bg-[#f4f0fa]" />
+                        </span>
+                        <span
+                          className="flex w-full flex-col items-center"
+                          style={{ transform: 'rotate(-1.2deg)', transformOrigin: '50% 0%' }}
+                        >
+                          <svg
+                            aria-hidden="true"
+                            viewBox="0 0 100 100"
+                            preserveAspectRatio="none"
+                            className="-mt-[1px] h-[20px] w-[86px] overflow-visible"
+                          >
+                            <line
+                              x1="50"
+                              y1="0"
+                              x2="32"
+                              y2="100"
+                              stroke="rgba(46,38,66,0.56)"
+                              strokeWidth="1.2"
+                              vectorEffect="non-scaling-stroke"
+                            />
+                            <line
+                              x1="50"
+                              y1="0"
+                              x2="68"
+                              y2="100"
+                              stroke="rgba(46,38,66,0.56)"
+                              strokeWidth="1.2"
+                              vectorEffect="non-scaling-stroke"
+                            />
+                          </svg>
+                          <span
+                            aria-hidden="true"
+                            className="relative z-10 -mt-[2px] -mb-[7px] flex flex-col items-center"
+                          >
+                            <span className="gallery-clip-bar block h-[4px] w-[38px] rounded-full" />
+                            <span className="gallery-clip-jaw -mt-[1px] flex h-[9px] w-[20px] items-center justify-center rounded-b-[3px]">
+                              <span className="block h-[1px] w-[9px] rounded-full bg-white/45" />
+                            </span>
+                          </span>
+                          <span
+                            className={cn(
+                              'gallery-hang-card flex w-full flex-col rounded-[5px] p-2.5 pb-3.5',
+                              previewTone === 'black'
+                                ? 'gallery-hang-card--black'
+                                : 'gallery-hang-card--white'
+                            )}
+                          >
+                            <span
+                              className={cn(
+                                'block w-full rounded-[3px] p-[1.5px]',
+                                previewTone === 'black' ? 'bg-white/14' : 'bg-[#1c1926]'
+                              )}
+                            >
+                              <span className="gallery-polaroid-photo relative block aspect-square w-full overflow-hidden rounded-[1.5px] bg-[#14121b]">
+                                {draftImageUrl.trim() ? (
+                                  <img
+                                    src={draftImageUrl}
+                                    alt="Carousel preview"
+                                    className="absolute inset-0 h-full w-full object-cover object-top"
+                                  />
+                                ) : (
+                                  <span className="grid h-full w-full place-items-center text-[11px] font-medium text-white/50">
+                                    No image yet
+                                  </span>
+                                )}
+                                <span
+                                  aria-hidden="true"
+                                  className="gallery-polaroid-glare pointer-events-none absolute inset-0 opacity-70"
+                                />
+                              </span>
+                            </span>
+                            <span className="mt-2.5 flex flex-col items-center px-1 text-center">
+                              <span
+                                className={cn(
+                                  'block w-full truncate text-[12.5px] leading-snug font-semibold tracking-[-0.015em]',
+                                  previewTone === 'black' ? 'text-[#f6f4fb]' : 'text-[#1b1824]'
+                                )}
+                              >
+                                {draftTitle.trim() || 'Artwork Title'}
+                              </span>
+                              <span
+                                className={cn(
+                                  'mt-0.5 block w-full truncate text-[11px] font-medium',
+                                  previewTone === 'black' ? 'text-[#c9b7e6]' : 'text-[#6c5f85]'
+                                )}
+                              >
+                                {draftArtist.trim() || '@artist_handle'}
+                              </span>
+                            </span>
+                          </span>
+                        </span>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="relative flex min-h-[290px] flex-1 items-center justify-center overflow-hidden rounded-[20px] bg-[#a288c7] p-4 sm:min-h-[320px] sm:p-5">
+                      <div
+                        className={cn(
+                          'flex w-full flex-col overflow-hidden rounded-[20px] border-2 border-[#1d1d1f] bg-white p-2.5 pb-3.5 text-left shadow-[5px_5px_0px_#1d1d1f]',
+                          previewSlot === 'compact' ? 'max-w-[238px]' : 'max-w-[340px]'
+                        )}
+                      >
+                        <div
+                          className={cn(
+                            'relative w-full shrink-0 overflow-hidden rounded-[12px] border border-[#1d1d1f]/10 bg-[#16151a]',
+                            previewSlot === 'compact' ? 'aspect-[4/3]' : 'aspect-[16/9]'
+                          )}
+                        >
+                          {draftImageUrl.trim() ? (
+                            <img
+                              src={draftImageUrl}
+                              alt="Collection preview"
+                              className="absolute inset-0 h-full w-full object-cover object-top"
+                            />
+                          ) : (
+                            <div className="grid h-full w-full place-items-center text-[11px] font-medium text-white/50">
+                              No image yet
+                            </div>
+                          )}
+                        </div>
+                        <div className="mt-3 flex flex-col px-0.5">
+                          <p className="truncate text-[14.5px] leading-snug font-bold tracking-[-0.015em] text-[#1d1d1f]">
+                            {draftTitle.trim() || 'Artwork Title'}
+                          </p>
+                          <p className="mt-0.5 inline-flex items-center gap-1.5 text-[11.5px] font-bold text-[#6f5894]">
+                            <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#a288c7]" aria-hidden="true" />
+                            <span className="truncate">Art by {draftArtist.trim() || '@artist_handle'}</span>
+                          </p>
+                          <p className="mt-1 line-clamp-2 text-[12px] leading-relaxed text-[#5c5c64]">
+                            {draftDescription.trim() ||
+                              'Fan art shared in the TAeOH Starlight Polaroid collection.'}
+                          </p>
+                        </div>
+                      </div>
+                    </div>
+                  )}
 
-                <div>
-                  <label className="mb-1.5 block text-[12px] font-bold text-[#1d1d1f]">
-                    Artist Link <span className="font-normal text-[#6e6e73]">(Optional — X, IG, Pixiv)</span>
-                  </label>
-                  <input
-                    type="url"
-                    maxLength={1000}
-                    value={draftArtistUrl}
-                    onChange={e => setDraftArtistUrl(e.target.value)}
-                    placeholder="https://x.com/artist_handle"
-                    className="h-11 w-full rounded-xl border border-[#d2d2d7] bg-[#fbfbfd] px-3.5 text-[14px] text-[#1d1d1f] focus:border-[#a288c7] focus:bg-white focus:outline-none"
-                  />
-                </div>
-
-                <div>
-                  <label className="mb-1.5 block text-[12px] font-bold text-[#1d1d1f]">
-                    Description / Story About This Fan Art
-                  </label>
-                  <textarea
-                    rows={3}
-                    maxLength={1500}
-                    value={draftDescription}
-                    onChange={e => setDraftDescription(e.target.value)}
-                    placeholder="Share a note about the fan art, special occasion, or message for the artist..."
-                    className="w-full resize-y rounded-xl border border-[#d2d2d7] bg-[#fbfbfd] px-3.5 py-2.5 text-[14px] leading-relaxed text-[#1d1d1f] focus:border-[#a288c7] focus:bg-white focus:outline-none"
-                  />
-                </div>
-
-                <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#1d1d1f]/10 pt-4">
-                  {isRealSavedItem && onDeleteItem ? (
-                    confirmDelete ? (
-                      <div className="flex items-center gap-2">
+                  {/* Secondary Preview Variant Toggle (White/Black Polaroid OR Wide/Compact Bento Tile) */}
+                  <div className="mt-3 flex items-center justify-between gap-2">
+                    <span className="text-[11px] font-medium text-[#6e6e73]">
+                      {previewMode === 'carousel'
+                        ? 'Square 1:1 hanging preview'
+                        : 'Static grid card preview'}
+                    </span>
+                    {previewMode === 'carousel' ? (
+                      <div className="inline-flex rounded-full bg-white p-0.5 ring-1 ring-[#1d1d1f]/10">
                         <button
                           type="button"
-                          disabled={saving}
-                          onClick={() => void handleDelete()}
-                          className="inline-flex h-10 cursor-pointer items-center gap-1.5 rounded-full bg-red-600 px-4 text-[12px] font-bold text-white transition hover:bg-red-700 disabled:opacity-50"
+                          onClick={() => setPreviewTone('white')}
+                          className={cn(
+                            'cursor-pointer rounded-full px-2.5 py-0.5 text-[10.5px] font-bold transition',
+                            previewTone === 'white'
+                              ? 'bg-[#a288c7] text-white'
+                              : 'text-[#6e6e73] hover:text-[#1d1d1f]'
+                          )}
                         >
-                          <Trash2Icon className="h-3.5 w-3.5" />
-                          <span>Confirm Delete</span>
+                          White
                         </button>
                         <button
                           type="button"
-                          disabled={saving}
-                          onClick={() => setConfirmDelete(false)}
-                          className="h-10 cursor-pointer rounded-full px-3 text-[12px] font-semibold text-[#6e6e73] hover:text-[#1d1d1f]"
+                          onClick={() => setPreviewTone('black')}
+                          className={cn(
+                            'cursor-pointer rounded-full px-2.5 py-0.5 text-[10.5px] font-bold transition',
+                            previewTone === 'black'
+                              ? 'bg-[#1d1d1f] text-white'
+                              : 'text-[#6e6e73] hover:text-[#1d1d1f]'
+                          )}
                         >
-                          Cancel
+                          Black
                         </button>
                       </div>
                     ) : (
+                      <div className="inline-flex rounded-full bg-white p-0.5 ring-1 ring-[#1d1d1f]/10">
+                        <button
+                          type="button"
+                          onClick={() => setPreviewSlot('wide')}
+                          className={cn(
+                            'cursor-pointer rounded-full px-2.5 py-0.5 text-[10.5px] font-bold transition',
+                            previewSlot === 'wide'
+                              ? 'bg-[#a288c7] text-white'
+                              : 'text-[#6e6e73] hover:text-[#1d1d1f]'
+                          )}
+                        >
+                          Wide
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setPreviewSlot('compact')}
+                          className={cn(
+                            'cursor-pointer rounded-full px-2.5 py-0.5 text-[10.5px] font-bold transition',
+                            previewSlot === 'compact'
+                              ? 'bg-[#a288c7] text-white'
+                              : 'text-[#6e6e73] hover:text-[#1d1d1f]'
+                          )}
+                        >
+                          Compact
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                {/* EDIT FORM COLUMN (Effortless 1-2 Flow) */}
+                <form
+                  id="gallery-admin-form"
+                  onSubmit={handleSave}
+                  className="min-h-0 flex-1 space-y-4 px-5 py-4 sm:px-6 sm:py-5 lg:overflow-y-auto lg:overscroll-contain"
+                >
+                  {editingItem && !isRealSavedItem && (
+                    <div className="flex items-center gap-2 rounded-xl bg-[#f3eef9] px-3.5 py-2.5 text-[12px] font-semibold text-[#5f448a]">
+                      <SparklesIcon className="h-4 w-4 shrink-0 text-[#a288c7]" />
+                      <span>Saving publishes this as a real fan art and replaces the placeholder set.</span>
+                    </div>
+                  )}
+
+                  {formError && (
+                    <div className="rounded-xl bg-red-50 px-3.5 py-2.5 text-[12.5px] font-semibold text-red-600">
+                      {formError}
+                    </div>
+                  )}
+
+                  <Suspense
+                    fallback={
+                      <div className="flex h-40 items-center justify-center rounded-2xl border border-[#d2d2d7] bg-[#f5f5f7] text-xs font-medium text-[#6e6e73]">
+                        Loading photo uploader…
+                      </div>
+                    }
+                  >
+                    <PhotoUploader
+                      label="1. Upload & Crop Artwork"
+                      value={draftImageUrl}
+                      onChange={setDraftImageUrl}
+                      aspect="16/10"
+                    />
+                  </Suspense>
+
+                  <div>
+                    <label className="mb-1.5 block text-[12px] font-bold text-[#1d1d1f]">
+                      Or Paste Image URL
+                    </label>
+                    <input
+                      type="text"
+                      value={draftImageUrl}
+                      onChange={e => setDraftImageUrl(e.target.value)}
+                      placeholder="https://... or /images/Body.jpg"
+                      className="h-11 w-full rounded-xl border border-[#d2d2d7] bg-[#fbfbfd] px-3.5 text-[14px] text-[#1d1d1f] focus:border-[#a288c7] focus:bg-white focus:outline-none"
+                    />
+                  </div>
+
+                  <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
+                    <div>
+                      <label className="mb-1.5 block text-[12px] font-bold text-[#1d1d1f]">
+                        2. Artwork Title <span className="text-[#a288c7]">*</span>
+                      </label>
+                      <input
+                        type="text"
+                        required
+                        maxLength={200}
+                        value={draftTitle}
+                        onChange={e => setDraftTitle(e.target.value)}
+                        placeholder="e.g. Under Lavender Skies"
+                        className="h-11 w-full rounded-xl border border-[#d2d2d7] bg-[#fbfbfd] px-3.5 text-[14px] text-[#1d1d1f] focus:border-[#a288c7] focus:bg-white focus:outline-none"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="mb-1.5 block text-[12px] font-bold text-[#1d1d1f]">
+                        Drawn By (Artist) <span className="text-[#a288c7]">*</span>
+                      </label>
+                      <input
+                        type="text"
+                        required
+                        maxLength={160}
+                        value={draftArtist}
+                        onChange={e => setDraftArtist(e.target.value)}
+                        placeholder="e.g. @artist_handle"
+                        className="h-11 w-full rounded-xl border border-[#d2d2d7] bg-[#fbfbfd] px-3.5 text-[14px] text-[#1d1d1f] focus:border-[#a288c7] focus:bg-white focus:outline-none"
+                      />
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="mb-1.5 block text-[12px] font-bold text-[#1d1d1f]">
+                      Artist Link <span className="font-normal text-[#6e6e73]">(Optional — X, IG, Pixiv)</span>
+                    </label>
+                    <input
+                      type="url"
+                      maxLength={1000}
+                      value={draftArtistUrl}
+                      onChange={e => setDraftArtistUrl(e.target.value)}
+                      placeholder="https://x.com/artist_handle"
+                      className="h-11 w-full rounded-xl border border-[#d2d2d7] bg-[#fbfbfd] px-3.5 text-[14px] text-[#1d1d1f] focus:border-[#a288c7] focus:bg-white focus:outline-none"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="mb-1.5 block text-[12px] font-bold text-[#1d1d1f]">
+                      Description / Story About This Fan Art
+                    </label>
+                    <textarea
+                      rows={3}
+                      maxLength={1500}
+                      value={draftDescription}
+                      onChange={e => setDraftDescription(e.target.value)}
+                      placeholder="Share a note about the fan art, special occasion, or message for the artist..."
+                      className="w-full resize-y rounded-xl border border-[#d2d2d7] bg-[#fbfbfd] px-3.5 py-2.5 text-[14px] leading-relaxed text-[#1d1d1f] focus:border-[#a288c7] focus:bg-white focus:outline-none"
+                    />
+                  </div>
+                </form>
+              </div>
+
+              {/* Sticky Bottom Action Bar (Always 1-Tap Accessible on PC, Tablet, and Mobile) */}
+              <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-t border-[#1d1d1f]/10 bg-white px-5 py-3.5 pb-[max(14px,env(safe-area-inset-bottom))] sm:px-6">
+                {isRealSavedItem && onDeleteItem ? (
+                  confirmDelete ? (
+                    <div className="flex items-center gap-2">
                       <button
                         type="button"
                         disabled={saving}
-                        onClick={() => setConfirmDelete(true)}
+                        onClick={() => void handleDelete()}
                         className="inline-flex h-10 cursor-pointer items-center gap-1.5 rounded-full bg-red-600 px-4 text-[12px] font-bold text-white transition hover:bg-red-700 disabled:opacity-50"
                       >
                         <Trash2Icon className="h-3.5 w-3.5" />
-                        <span>Delete</span>
+                        <span>Confirm Delete</span>
                       </button>
-                    )
+                      <button
+                        type="button"
+                        disabled={saving}
+                        onClick={() => setConfirmDelete(false)}
+                        className="h-10 cursor-pointer rounded-full px-3 text-[12px] font-semibold text-[#6e6e73] hover:text-[#1d1d1f]"
+                      >
+                        Cancel
+                      </button>
+                    </div>
                   ) : (
-                    <span />
-                  )}
-
-                  <div className="flex items-center gap-2">
                     <button
                       type="button"
                       disabled={saving}
-                      onClick={() => setEditorOpen(false)}
-                      className="h-10 cursor-pointer rounded-full border border-[#d2d2d7] bg-white px-4 text-[12.5px] font-semibold text-[#1d1d1f] transition hover:bg-[#f5f5f7] disabled:opacity-50"
+                      onClick={() => setConfirmDelete(true)}
+                      className="inline-flex h-10 cursor-pointer items-center gap-1.5 rounded-full bg-red-600 px-4 text-[12px] font-bold text-white transition hover:bg-red-700 disabled:opacity-50"
                     >
-                      Cancel
+                      <Trash2Icon className="h-3.5 w-3.5" />
+                      <span>Delete</span>
                     </button>
-                    <button
-                      type="submit"
-                      disabled={saving}
-                      className="inline-flex h-10 cursor-pointer items-center gap-1.5 rounded-full bg-[#1d1d1f] px-6 text-[12.5px] font-bold text-white shadow-[3px_3px_0px_#a288c7] transition hover:bg-[#a288c7] disabled:opacity-50"
-                    >
-                      <span>{saving ? 'Saving…' : editingItem ? 'Save Changes' : 'Publish Artwork'}</span>
-                    </button>
-                  </div>
+                  )
+                ) : (
+                  <span className="hidden text-[11.5px] font-medium text-[#8e8e93] sm:inline">
+                    Changes update the preview live
+                  </span>
+                )}
+
+                <div className="ml-auto flex items-center gap-2">
+                  <button
+                    type="button"
+                    disabled={saving}
+                    onClick={() => setEditorOpen(false)}
+                    className="h-10 cursor-pointer rounded-full border border-[#d2d2d7] bg-white px-4 text-[12.5px] font-semibold text-[#1d1d1f] transition hover:bg-[#f5f5f7] disabled:opacity-50"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    form="gallery-admin-form"
+                    disabled={saving}
+                    className="inline-flex h-10 cursor-pointer items-center gap-1.5 rounded-full bg-[#1d1d1f] px-6 text-[12.5px] font-bold text-white shadow-[3px_3px_0px_#a288c7] transition hover:bg-[#a288c7] disabled:opacity-50"
+                  >
+                    <span>{saving ? 'Saving…' : editingItem ? 'Save Changes' : 'Publish Artwork'}</span>
+                  </button>
                 </div>
-              </form>
+              </div>
             </m.div>
           </m.div>
         )}
