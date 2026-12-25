@@ -551,7 +551,7 @@ export const GalleryArtworkStudio = memo(function GalleryArtworkStudio({
         {editingItem && !isRealSavedItem && (
           <div className="flex items-center gap-2 rounded-xl bg-[#f3eef9] px-3.5 py-2.5 text-[12px] font-semibold text-[#5f448a]">
             <SparklesIcon className="h-4 w-4 shrink-0 text-[#a288c7]" />
-            <span>Saving publishes this as a real fan art and replaces the placeholder set.</span>
+            <span>Saving publishes this artwork directly to the live Fan Art Gallery.</span>
           </div>
         )}
 

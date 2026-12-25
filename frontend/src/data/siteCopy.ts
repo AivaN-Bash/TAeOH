@@ -512,7 +512,7 @@ export const DEFAULT_GALLERY_PLACEHOLDERS: GalleryItem[] = [
     artist: 'TAeOH Official',
     artistUrl: 'https://x.com/taeotsunaide',
     description:
-      'Placeholder Polaroid using TAeOH’s official key visual — sign in to Admin to replace with real fan art illustrations and artist credits.',
+      'Official key visual of TAeOH framed in gilded floral filigree — capturing the quiet elegance of songs sung under lavender skies.',
     imageUrl: '/images/Body.jpg',
     displayOrder: 1,
   },
@@ -522,7 +522,7 @@ export const DEFAULT_GALLERY_PLACEHOLDERS: GalleryItem[] = [
     artist: 'Starlight Archive',
     artistUrl: 'https://x.com/taeotsunaide',
     description:
-      'A placeholder Polaroid snapshot from TAeOH’s music showcase. Upload community fan art with illustrator names and stories anytime.',
+      'A vibrant ensemble memory from TAeOH’s music showcase, celebrating shared stages and unforgettable harmonies with friends.',
     imageUrl: '/images/Song_1.jpg',
     displayOrder: 2,
   },
@@ -532,7 +532,7 @@ export const DEFAULT_GALLERY_PLACEHOLDERS: GalleryItem[] = [
     artist: 'Starlight Archive',
     artistUrl: 'https://x.com/taeotsunaide',
     description:
-      'Placeholder spotlight frame — tap any Polaroid in the flowing strip or symmetrical grid below to expand the full artwork and artist note.',
+      'Spotlight moments under twilight lavender lights — remembering the energy, melodies, and warmth of live encore performances.',
     imageUrl: '/images/Song_2.jpg',
     displayOrder: 3,
   },
@@ -542,7 +542,7 @@ export const DEFAULT_GALLERY_PLACEHOLDERS: GalleryItem[] = [
     artist: 'Starlight Archive',
     artistUrl: 'https://x.com/taeotsunaide',
     description:
-      'Placeholder artwork celebrating late-night acoustic covers and singing streams with Starlight Dreamers.',
+      'Inspired by late-night acoustic covers and hushed singing streams shared together with Starlight Dreamers.',
     imageUrl: '/images/Song_3.jpg',
     displayOrder: 4,
   },
@@ -552,7 +552,7 @@ export const DEFAULT_GALLERY_PLACEHOLDERS: GalleryItem[] = [
     artist: 'Starlight Archive',
     artistUrl: 'https://x.com/taeotsunaide',
     description:
-      'Placeholder Polaroid card highlighting special collaborations, cover releases, and memorable stage moments.',
+      'A Polaroid keepsake celebrating special vocal collaborations, Thai adaptations, and cherished stage memories.',
     imageUrl: '/images/Song_4.jpg',
     displayOrder: 5,
   },
@@ -562,7 +562,7 @@ export const DEFAULT_GALLERY_PLACEHOLDERS: GalleryItem[] = [
     artist: 'Starlight Archive',
     artistUrl: 'https://x.com/taeotsunaide',
     description:
-      'Placeholder Polaroid from TAeOH’s broadcast room — ready to be replaced by community illustrations as submissions arrive.',
+      'Behind the mic at TAeOH’s late-night broadcast studio, where every stream begins with a song and a story.',
     imageUrl: '/images/live-schedule.jpg',
     displayOrder: 6,
   },

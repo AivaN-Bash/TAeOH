@@ -2086,7 +2086,7 @@ export function AdminModal({
                     <div className="mb-3 flex items-center gap-2 rounded-2xl bg-[#f3eef9] px-3.5 py-2.5 text-[12px] font-medium text-[#5f448a]">
                       <SparklesIcon className="h-4 w-4 shrink-0 text-[#a288c7]" />
                       <span>
-                        Showing placeholder Polaroids — edit any item or add a new fan art to publish your live gallery.
+                        Showing curated Starlight Archive cards — edit any piece or add community fan art to update the live gallery.
                       </span>
                     </div>
                   )}
@@ -2126,8 +2126,8 @@ export function AdminModal({
                                 </span>
                               )}
                               {!isSaved && (
-                                <span className="rounded-full bg-amber-50 px-2 py-0.5 text-[10px] font-semibold text-amber-700">
-                                  Placeholder
+                                <span className="rounded-full bg-[#f3eef9] px-2 py-0.5 text-[10px] font-semibold text-[#6f5894]">
+                                  Starter
                                 </span>
                               )}
                             </div>

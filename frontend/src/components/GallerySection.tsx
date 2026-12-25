@@ -951,12 +951,12 @@ export const GallerySection = memo(function GallerySection({
       data-offscreen={inView ? undefined : 'true'}
       className="min-h-[calc(100svh-56px)] overflow-x-clip bg-[#a288c7] pt-10 pb-14 text-white sm:pt-12 sm:pb-18 lg:pt-14 lg:pb-20"
     >
-      {/* 1. Editorial Header (symmetrically balanced above the prism-framed Polaroid wall) */}
+      {/* 1. Editorial Header (clean mobile rhythm + symmetrically balanced desktop split above the prism-framed Polaroid wall) */}
       <div className="mx-auto w-[min(100%-32px,1440px)] sm:w-[min(100%-48px,1440px)] lg:w-[min(100%-80px,1440px)]">
-        <div className="mb-7 flex flex-col gap-4 sm:mb-9 lg:mb-10 md:flex-row md:items-end md:justify-between">
-          <div>
+        <div className="mb-6 flex flex-col gap-3.5 sm:mb-9 sm:gap-5 md:flex-row md:items-end md:justify-between lg:mb-10">
+          <div className="min-w-0">
             <div className="flex flex-col items-start gap-1.5 sm:flex-row sm:flex-wrap sm:items-baseline sm:gap-x-4 sm:gap-y-1">
-              <h1 className="font-impact text-[clamp(44px,7vw,92px)] leading-[0.9] tracking-[0.01em] text-white uppercase [text-shadow:0.06em_0.06em_0_#1d1d1f,0_10px_22px_rgba(29,29,31,0.28)]">
+              <h1 className="font-impact text-[clamp(40px,10.5vw,92px)] leading-[0.9] tracking-[0.01em] text-white uppercase [text-shadow:0.06em_0.06em_0_#1d1d1f,0_10px_22px_rgba(29,29,31,0.28)] sm:text-[clamp(48px,7vw,92px)]">
                 {siteCopy.galleryPageTitle}
               </h1>
               <span className="font-script inline-flex flex-wrap items-baseline gap-x-2 gap-y-1 text-[23px] leading-tight font-bold text-white select-none sm:text-[clamp(25px,3.2vw,33px)]">
@@ -964,27 +964,44 @@ export const GallerySection = memo(function GallerySection({
                 <HandwritingHighlightBadge text="Polaroids" variant="paper" />
               </span>
             </div>
-            {isUsingPlaceholders && canAdminManage && (
-              <p className="mt-3 inline-flex items-center gap-1.5 rounded-full border border-white/30 bg-white/15 px-3.5 py-1 text-[11.5px] font-semibold text-white not-italic">
-                <SparklesIcon className="h-3.5 w-3.5 shrink-0" />
-                <span>Showing placeholder Polaroids — tap Add Fan Art to publish your real gallery</span>
-              </p>
-            )}
           </div>
 
-          <div className="flex flex-col items-start gap-3 md:items-end">
-            <p className="max-w-md text-sm leading-relaxed text-white/90 md:text-right">
+          <div className="flex flex-col items-stretch gap-3.5 md:items-end md:gap-3">
+            <p className="max-w-md text-[13.5px] leading-relaxed text-white/90 sm:text-sm md:text-right">
               {siteCopy.galleryPageSubtitle}
             </p>
             {canAdminManage && (
-              <button
-                type="button"
-                onClick={openAddSheet}
-                className="inline-flex h-11 cursor-pointer items-center gap-2 rounded-full bg-white px-5 text-xs font-bold tracking-[0.1em] text-[#1d1d1f] uppercase not-italic shadow-[3.5px_3.5px_0px_#1d1d1f] transition hover:-translate-y-0.5 hover:bg-[#1d1d1f] hover:text-white active:translate-y-0 active:scale-[0.98]"
-              >
-                <PlusIcon className="h-4 w-4 text-[#a288c7]" />
-                <span>Add Fan Art</span>
-              </button>
+              <div className="flex items-center justify-between gap-3 rounded-2xl border border-white/25 bg-white/14 px-3.5 py-2.5 not-italic backdrop-blur-xs md:justify-end md:rounded-none md:border-0 md:bg-transparent md:p-0 md:backdrop-blur-none">
+                <div className="flex min-w-0 items-center gap-2 md:hidden">
+                  <span className="grid h-8 w-8 shrink-0 place-items-center rounded-xl bg-white/18 text-white">
+                    <SparklesIcon className="h-4 w-4" />
+                  </span>
+                  <div className="min-w-0">
+                    <p className="truncate text-[12px] leading-tight font-bold text-white">
+                      {isUsingPlaceholders ? 'Starlight Showcase' : 'Community Gallery'}
+                    </p>
+                    <p className="truncate text-[11px] leading-tight text-white/80">
+                      {isUsingPlaceholders
+                        ? 'Curated archive · Upload fan art anytime'
+                        : 'Manage & add fan art Polaroids'}
+                    </p>
+                  </div>
+                </div>
+                {isUsingPlaceholders && (
+                  <span className="hidden items-center gap-1.5 rounded-full border border-white/25 bg-white/14 px-3 py-1.5 text-[11.5px] font-semibold text-white/95 md:inline-flex">
+                    <SparklesIcon className="h-3.5 w-3.5 shrink-0" />
+                    <span>Starlight Showcase · Upload fan art anytime</span>
+                  </span>
+                )}
+                <button
+                  type="button"
+                  onClick={openAddSheet}
+                  className="inline-flex h-10 shrink-0 cursor-pointer items-center gap-1.5 rounded-full bg-white px-4 text-[11.5px] font-bold tracking-[0.08em] text-[#1d1d1f] uppercase not-italic shadow-[3px_3px_0px_#1d1d1f] transition hover:-translate-y-0.5 hover:bg-[#1d1d1f] hover:text-white active:translate-y-0 active:scale-[0.98] sm:h-11 sm:gap-2 sm:px-5 sm:text-xs sm:tracking-[0.1em] sm:shadow-[3.5px_3.5px_0px_#1d1d1f]"
+                >
+                  <PlusIcon className="h-4 w-4 text-[#a288c7]" />
+                  <span>Add Fan Art</span>
+                </button>
+              </div>
             )}
           </div>
         </div>
