@@ -11,6 +11,16 @@ import {
   XIcon,
 } from 'lucide-react'
 import { ScrollReveal } from '@/components/ScrollReveal'
+import {
+  COLLECTION_ASPECT,
+  COLLECTION_CONTOUR_LENGTHS,
+  COLLECTION_CONTOURS,
+  COLLECTION_FULL_PATH,
+  COLLECTION_VIEWBOX,
+  QUILL_DOT,
+  QUILL_STROKE_LENGTHS,
+  QUILL_STROKES,
+} from '@/data/collectionHeadingPaths'
 import { DEFAULT_GALLERY_PLACEHOLDERS, DEFAULT_SITE_COPY, type SiteCopy } from '@/data/siteCopy'
 import type { GalleryItem, GalleryItemPayload } from '@/types'
 import { useSectionInView } from '@/lib/useInView'
@@ -46,6 +56,199 @@ const HANG_SLOTS: readonly HangSlot[] = [
 ] as const
 
 const APPLE_EASE = [0.22, 1, 0.36, 1] as const
+
+const CollectionHandwritingTitle = memo(function CollectionHandwritingTitle({
+  prefersReduced,
+}: {
+  prefersReduced: boolean
+}) {
+  const hostRef = useRef<HTMLDivElement>(null)
+  const [drawn, setDrawn] = useState(prefersReduced)
+
+  useEffect(() => {
+    if (prefersReduced) {
+      setDrawn(true)
+      return undefined
+    }
+    const el = hostRef.current
+    if (!el || drawn) return undefined
+
+    let raf1 = 0
+    let raf2 = 0
+
+    const triggerDraw = () => {
+      // Two frames commit the initial hidden dashoffset before CSS transitions enable
+      raf1 = requestAnimationFrame(() => {
+        raf2 = requestAnimationFrame(() => setDrawn(true))
+      })
+    }
+
+    const rect = el.getBoundingClientRect()
+    if (rect.top <= window.innerHeight * 0.96 && rect.bottom >= 0) {
+      triggerDraw()
+      return () => {
+        cancelAnimationFrame(raf1)
+        cancelAnimationFrame(raf2)
+      }
+    }
+
+    if (typeof IntersectionObserver === 'undefined') {
+      triggerDraw()
+      return undefined
+    }
+
+    const obs = new IntersectionObserver(
+      entries => {
+        for (const entry of entries) {
+          if (entry.isIntersecting) {
+            obs.disconnect()
+            triggerDraw()
+            break
+          }
+        }
+      },
+      { threshold: 0.15 }
+    )
+    obs.observe(el)
+
+    return () => {
+      obs.disconnect()
+      cancelAnimationFrame(raf1)
+      cancelAnimationFrame(raf2)
+    }
+  }, [prefersReduced, drawn])
+
+  const contourCount = COLLECTION_CONTOURS.length
+  const writeDuration = 1.28
+  const writeDelay = 0.08
+  const eachContour = (writeDuration / contourCount) * 2.4
+
+  return (
+    <div ref={hostRef} className="mb-7 flex flex-col items-center text-center not-italic sm:mb-9 lg:mb-10">
+      <h2 className="font-serif-display flex flex-wrap items-baseline justify-center gap-x-[0.34em] gap-y-2 text-[clamp(30px,6.8vw,54px)] leading-[1.05] font-extrabold tracking-[-0.025em]">
+        <span className="text-white not-italic [text-shadow:2px_2.5px_0_#1b1629,0_8px_18px_rgba(24,16,44,0.22)]">
+          Polaroid
+        </span>
+
+        {/* High-contrast bright paper highlight swipe + live-inked Playfair calligraphy + TAeOH Bird Quill */}
+        <span className="relative inline-block px-[0.22em]">
+          <span
+            aria-hidden="true"
+            className="gallery-highlight-swipe pointer-events-none absolute inset-x-0 top-[0.18em] bottom-[-0.04em] z-0 rounded-[5px]"
+            style={{
+              transform: drawn ? 'rotate(-1deg) scaleX(1)' : 'rotate(-1deg) scaleX(0)',
+              transition: prefersReduced ? 'none' : undefined,
+            }}
+          />
+
+          <svg
+            viewBox={COLLECTION_VIEWBOX}
+            role="img"
+            aria-label="Collection"
+            className="relative z-10 inline-block overflow-visible text-[#171421]"
+            style={{
+              height: '1.14em',
+              width: `calc(1.14em * ${COLLECTION_ASPECT.toFixed(4)})`,
+              verticalAlign: '-0.14em',
+            }}
+          >
+            {/* Unified filled silhouette fades in cleanly once contours cross the word (keeps counters crisp) */}
+            <path
+              d={COLLECTION_FULL_PATH}
+              fill="currentColor"
+              stroke="none"
+              style={{
+                opacity: drawn ? 1 : 0,
+                transition:
+                  drawn && !prefersReduced
+                    ? `opacity 0.44s ease-out ${(writeDelay + writeDuration * 0.68).toFixed(3)}s`
+                    : 'none',
+              }}
+            />
+
+            {/* Per-contour progressive left-to-right calligraphy pen strokes */}
+            {COLLECTION_CONTOURS.map((d, i) => {
+              const len = (COLLECTION_CONTOUR_LENGTHS[i] || 120) + 2
+              const start = writeDelay + (i / contourCount) * writeDuration
+              return (
+                <path
+                  key={`c-${i}`}
+                  d={d}
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth={2.15}
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  style={{
+                    strokeDasharray: len,
+                    strokeDashoffset: drawn ? 0 : len,
+                    transition:
+                      drawn && !prefersReduced
+                        ? `stroke-dashoffset ${eachContour.toFixed(3)}s ease-out ${start.toFixed(3)}s`
+                        : 'none',
+                  }}
+                />
+              )
+            })}
+
+            {/* Hand-drawn curling ink tail & Bird Quill feather sketching itself at the end */}
+            {QUILL_STROKES.map((d, i) => {
+              const len = (QUILL_STROKE_LENGTHS[i] || 60) + 2
+              const strokeW = i === 1 ? 3.1 : i === 0 ? 2.6 : i <= 3 ? 2.45 : 1.7
+              const start = writeDelay + writeDuration * 0.88 + i * 0.085
+              const dur = i <= 3 ? 0.34 : 0.22
+              return (
+                <path
+                  key={`q-${i}`}
+                  d={d}
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth={strokeW}
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  style={{
+                    strokeDasharray: len,
+                    strokeDashoffset: drawn ? 0 : len,
+                    transition:
+                      drawn && !prefersReduced
+                        ? `stroke-dashoffset ${dur.toFixed(3)}s cubic-bezier(0.22, 1, 0.36, 1) ${start.toFixed(3)}s`
+                        : 'none',
+                  }}
+                />
+              )
+            })}
+
+            {/* Signature TAeOH lavender ink dot resting beside the quill nib */}
+            <g
+              style={{
+                opacity: drawn ? 1 : 0,
+                transition:
+                  drawn && !prefersReduced
+                    ? `opacity 0.35s ease-out ${(writeDelay + writeDuration + 0.45).toFixed(3)}s`
+                    : 'none',
+              }}
+            >
+              <circle cx={QUILL_DOT.cx} cy={QUILL_DOT.cy} r={QUILL_DOT.r + 3.2} fill="#fdfcff" />
+              <circle
+                cx={QUILL_DOT.cx}
+                cy={QUILL_DOT.cy}
+                r={QUILL_DOT.r}
+                fill="#a288c7"
+                stroke="#171421"
+                strokeOpacity="0.22"
+                strokeWidth="1.2"
+              />
+            </g>
+          </svg>
+        </span>
+      </h2>
+
+      <p className="mt-3 text-[12px] font-medium tracking-[0.03em] text-white/90 sm:text-[13px]">
+        Tap any Polaroid to inspect
+      </p>
+    </div>
+  )
+})
 
 interface PolaroidWireMarqueeProps {
   items: GalleryItem[]
@@ -779,25 +982,9 @@ export const GallerySection = memo(function GallerySection({
         </div>
       )}
 
-      {/* 3. Polaroid Collection — Centered Editorial Playfair Heading + Alternating 2:1 / 1:2 Bento Grid */}
+      {/* 3. Polaroid Collection — Live-Written Calligraphic Heading + Bird Quill + Alternating Bento Grid */}
       <div className="mx-auto w-[min(100%-32px,1440px)] sm:w-[min(100%-48px,1440px)] lg:w-[min(100%-80px,1440px)]">
-        <div className="mb-7 flex flex-col items-center text-center not-italic sm:mb-9 lg:mb-10">
-          <h2 className="font-serif-display flex flex-wrap items-baseline justify-center gap-x-[0.26em] text-[clamp(34px,5.2vw,56px)] leading-[1.04] font-extrabold tracking-[-0.025em]">
-            <span className="text-white not-italic [text-shadow:2px_2.5px_0_#1e162e,0_8px_18px_rgba(24,16,44,0.22)]">
-              Polaroid
-            </span>
-            <span className="gallery-collection-accent inline-block py-[0.04em] pr-[0.14em] pl-[0.02em] text-[1.04em] italic">
-              Collection.
-            </span>
-          </h2>
-          <p className="mt-3 inline-flex items-center gap-2 rounded-full bg-[#1e162e]/26 px-3.5 py-1 text-[11.5px] font-semibold tracking-[0.02em] text-white/95 ring-1 ring-white/20 sm:text-[12.5px]">
-            <span
-              aria-hidden="true"
-              className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#f3bdf5] shadow-[0_0_8px_rgba(243,189,245,0.85)]"
-            />
-            <span>Tap any Polaroid to inspect</span>
-          </p>
-        </div>
+        <CollectionHandwritingTitle prefersReduced={Boolean(prefersReduced)} />
 
         <div className="grid grid-cols-1 gap-5 md:grid-cols-3 md:gap-6">
           {displayItems.map((item, idx) => {
