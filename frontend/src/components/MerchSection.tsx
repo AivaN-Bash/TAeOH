@@ -21,6 +21,7 @@ import {
   TagIcon,
   XIcon,
 } from 'lucide-react'
+import { ScrollReveal } from '@/components/ScrollReveal'
 import { StarlightButton } from '@/components/ui/starlight-button'
 import {
   DEFAULT_MERCH_CATEGORIES,
@@ -502,7 +503,7 @@ export const MerchSection = memo(function MerchSection({
     >
       <div className="mx-auto w-[min(100%-32px,1440px)] sm:w-[min(100%-48px,1440px)] lg:w-[min(100%-80px,1440px)]">
         {/* Section Header */}
-        <div
+        <ScrollReveal
           className={cn(
             'flex flex-col gap-5 border-b border-[#1d1d1f]/12 pb-8 md:flex-row md:items-end md:justify-between',
             mode === 'page' ? 'mb-8' : 'mb-14'
@@ -690,7 +691,7 @@ export const MerchSection = memo(function MerchSection({
               )}
             </div>
           )}
-        </div>
+        </ScrollReveal>
 
         {/* TAeOH Editorial Filter, Category & Sort Studio (Merchandise Page) */}
         {mode === 'page' && items.length > 0 && (
@@ -1100,7 +1101,10 @@ export const MerchSection = memo(function MerchSection({
                     }
                     className="relative z-[1] flex flex-col"
                   >
-                    <div
+                    <ScrollReveal
+                      disabled={mode !== 'home'}
+                      delay={Math.min(idx * 60, 240)}
+                      scale
                       className={cn(
                         'flex flex-1 flex-col',
                         animateShuffle &&
@@ -1312,7 +1316,7 @@ export const MerchSection = memo(function MerchSection({
                     </div>
                   </div>
                     </article>
-                    </div>
+                    </ScrollReveal>
                   </m.div>
                 )
               })}
@@ -1322,7 +1326,7 @@ export const MerchSection = memo(function MerchSection({
 
         {/* Compact Modern Drop Alerts Card on Merch Page */}
         {mode === 'page' && (
-          <div className="relative z-[2] mx-auto mt-14 flex max-w-3xl flex-col items-start justify-between gap-6 rounded-[24px] border-2 border-[#1d1d1f] bg-[#16151a] px-6 py-6 text-white shadow-[5px_5px_0px_#a288c7] sm:flex-row sm:items-center sm:px-8 sm:py-7">
+          <ScrollReveal delay={70} scale className="relative z-[2] mx-auto mt-14 flex max-w-3xl flex-col items-start justify-between gap-6 rounded-[24px] border-2 border-[#1d1d1f] bg-[#16151a] px-6 py-6 text-white shadow-[5px_5px_0px_#a288c7] sm:flex-row sm:items-center sm:px-8 sm:py-7">
             <div className="min-w-0 space-y-1.5">
               <h3 className="text-[19px] leading-snug font-bold tracking-[-0.02em] text-white sm:text-[22px]">
                 {siteCopy.dropAlertTitle}
@@ -1342,7 +1346,7 @@ export const MerchSection = memo(function MerchSection({
                 <ArrowUpRightIcon className="h-4 w-4 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
               </StarlightButton>
             </div>
-          </div>
+          </ScrollReveal>
         )}
       </div>
     </section>

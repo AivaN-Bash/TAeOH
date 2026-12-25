@@ -1,5 +1,5 @@
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { domMax, LazyMotion } from 'motion/react'
+import { AnimatePresence, domMax, LazyMotion, m, useReducedMotion } from 'motion/react'
 import { PencilIcon } from 'lucide-react'
 import { TaeohHero, type TaeohShowcaseDisc } from '@/components/TaeohHero'
 import { PageNavbar, type PageRoute } from '@/components/PageNavbar'
@@ -418,14 +418,30 @@ export function App() {
     [markAdminMutation]
   )
 
+  const prefersReducedMotion = useReducedMotion()
+  const pageRef = useRef<PageRoute>(page)
+  pageRef.current = page
+
   const navigate = useCallback((next: PageRoute) => {
     const targetPath = next === 'home' ? '/' : next === 'not-found' ? '/404' : `/${next}`
     if (window.location.pathname !== targetPath) {
       window.history.pushState({}, '', targetPath)
     }
+    if (next === pageRef.current) {
+      // Already on this page — glide smoothly back to top
+      try {
+        window.scrollTo({ top: 0, behavior: 'smooth' })
+      } catch {
+        window.scrollTo(0, 0)
+      }
+      return
+    }
     setPage(next)
+  }, [])
+
+  const resetScrollInstant = useCallback(() => {
     try {
-      window.scrollTo({ top: 0, behavior: 'smooth' })
+      window.scrollTo({ top: 0, left: 0, behavior: 'instant' as ScrollBehavior })
     } catch {
       window.scrollTo(0, 0)
     }
@@ -744,48 +760,120 @@ export function App() {
           isAdminLoggedIn={isAdminLoggedIn}
         />
 
-        {page === 'home' && (
-          <>
-            <TaeohHero
-              brand={heroBrand}
-              navStatus={HERO_NAV_STATUS}
-              navCta={HERO_NAV_CTA}
-              name={heroName}
-              intro={heroIntro}
-              portrait={heroPortrait}
-              stageLayouts={heroLayouts}
-              onSaveHeroModel={handleSaveHeroModel}
-              discs={showcaseDiscs}
-              discCard={HERO_DISC_CARD}
-              letter={heroLetter}
-              onSelectSongFilter={setSongFilter}
-              onNavigate={navigate}
-              onOpenAdmin={handleOpenAdmin}
-              isAdminLoggedIn={isAdminLoggedIn}
-              editMode={isAdminLoggedIn && editMode}
-              onEditSection={openCopyEditor}
-            />
+        <AnimatePresence mode="wait" initial={false} onExitComplete={resetScrollInstant}>
+          {page === 'home' && (
+            <m.div
+              key="page-home"
+              initial={prefersReducedMotion ? false : { opacity: 0, y: 12 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={prefersReducedMotion ? undefined : { opacity: 0, y: -8 }}
+              transition={
+                prefersReducedMotion
+                  ? { duration: 0 }
+                  : { duration: 0.34, ease: [0.22, 1, 0.36, 1] }
+              }
+            >
+              <TaeohHero
+                brand={heroBrand}
+                navStatus={HERO_NAV_STATUS}
+                navCta={HERO_NAV_CTA}
+                name={heroName}
+                intro={heroIntro}
+                portrait={heroPortrait}
+                stageLayouts={heroLayouts}
+                onSaveHeroModel={handleSaveHeroModel}
+                discs={showcaseDiscs}
+                discCard={HERO_DISC_CARD}
+                letter={heroLetter}
+                onSelectSongFilter={setSongFilter}
+                onNavigate={navigate}
+                onOpenAdmin={handleOpenAdmin}
+                isAdminLoggedIn={isAdminLoggedIn}
+                editMode={isAdminLoggedIn && editMode}
+                onEditSection={openCopyEditor}
+              />
 
-            <main>
-              <Suspense fallback={<section id="upcoming-events" className="min-h-[560px] bg-[#f5f5f7]" />}>
-                <UpcomingEventsSection
-                  events={upcomingEvents}
-                  siteCopy={siteCopy}
-                  isAdminLoggedIn={isAdminLoggedIn}
-                  onCreateEvent={handleCreateUpcomingEvent}
-                  onUpdateEvent={handleUpdateUpcomingEvent}
-                  onDeleteEvent={handleDeleteUpcomingEvent}
-                />
-              </Suspense>
-              <Suspense fallback={<section id="songs" className="min-h-[680px] bg-[#a288c7]" />}>
+              <main>
+                <Suspense fallback={<section id="upcoming-events" className="min-h-[560px] bg-[#f5f5f7]" />}>
+                  <UpcomingEventsSection
+                    events={upcomingEvents}
+                    siteCopy={siteCopy}
+                    isAdminLoggedIn={isAdminLoggedIn}
+                    onCreateEvent={handleCreateUpcomingEvent}
+                    onUpdateEvent={handleUpdateUpcomingEvent}
+                    onDeleteEvent={handleDeleteUpcomingEvent}
+                  />
+                </Suspense>
+                <Suspense fallback={<section id="songs" className="min-h-[680px] bg-[#a288c7]" />}>
+                  <SongsSection
+                    songs={homeSongs}
+                    totalCount={songs.length}
+                    activeFilter={songFilter}
+                    onFilterChange={setSongFilter}
+                    dataSource={dataSource}
+                    mode="home"
+                    onViewAll={handleViewAllSongs}
+                    siteCopy={siteCopy}
+                    isAdminLoggedIn={isAdminLoggedIn}
+                    onManageSongs={handleManageSongs}
+                    onAddSong={handleAddSong}
+                    onEditSongItem={openSongItemEditor}
+                    editMode={isAdminLoggedIn && editMode}
+                    onEditSection={handleEditSongsCopy}
+                  />
+                </Suspense>
+                <Suspense fallback={<section id="merch" className="min-h-[680px] bg-[#f5f5f7]" />}>
+                  <MerchSection
+                    items={homeMerch}
+                    totalCount={merch.length}
+                    mode="home"
+                    onViewAll={handleViewAllMerch}
+                    siteCopy={siteCopy}
+                    merchCategories={merchCategories}
+                    onSaveMerchCategories={handleSaveMerchCategories}
+                    isAdminLoggedIn={isAdminLoggedIn}
+                    onManageMerch={handleManageMerch}
+                    onAddMerch={handleAddMerch}
+                    onEditMerchItem={openMerchItemEditor}
+                    editMode={isAdminLoggedIn && editMode}
+                    onEditSection={handleEditMerchCopy}
+                  />
+                </Suspense>
+                <Suspense fallback={<section id="schedule" className="min-h-[460px] bg-[#ede7f6]" />}>
+                  <LiveScheduleSection
+                    siteCopy={siteCopy}
+                    isAdminLoggedIn={isAdminLoggedIn}
+                    onSaveScheduleEvents={handleSaveScheduleEvents}
+                    editMode={isAdminLoggedIn && editMode}
+                    onEditSection={handleEditScheduleCopy}
+                  />
+                </Suspense>
+                <BrandStrip onNavigate={navigate} />
+              </main>
+            </m.div>
+          )}
+
+          {page === 'songs' && (
+            <m.main
+              key="page-songs"
+              initial={prefersReducedMotion ? false : { opacity: 0, y: 14 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={prefersReducedMotion ? undefined : { opacity: 0, y: -8 }}
+              transition={
+                prefersReducedMotion
+                  ? { duration: 0 }
+                  : { duration: 0.34, ease: [0.22, 1, 0.36, 1] }
+              }
+            >
+              <Suspense
+                fallback={<section id="songs" className="min-h-[calc(100svh-56px)] bg-[#a288c7]" />}
+              >
                 <SongsSection
-                  songs={homeSongs}
-                  totalCount={songs.length}
+                  songs={songs}
                   activeFilter={songFilter}
                   onFilterChange={setSongFilter}
                   dataSource={dataSource}
-                  mode="home"
-                  onViewAll={handleViewAllSongs}
+                  mode="page"
                   siteCopy={siteCopy}
                   isAdminLoggedIn={isAdminLoggedIn}
                   onManageSongs={handleManageSongs}
@@ -795,15 +883,32 @@ export function App() {
                   onEditSection={handleEditSongsCopy}
                 />
               </Suspense>
-              <Suspense fallback={<section id="merch" className="min-h-[680px] bg-[#f5f5f7]" />}>
+              <BrandStrip onNavigate={navigate} />
+            </m.main>
+          )}
+
+          {page === 'merch' && (
+            <m.main
+              key="page-merch"
+              initial={prefersReducedMotion ? false : { opacity: 0, y: 14 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={prefersReducedMotion ? undefined : { opacity: 0, y: -8 }}
+              transition={
+                prefersReducedMotion
+                  ? { duration: 0 }
+                  : { duration: 0.34, ease: [0.22, 1, 0.36, 1] }
+              }
+            >
+              <Suspense
+                fallback={<section id="merch" className="min-h-[calc(100svh-56px)] bg-[#f5f5f7]" />}
+              >
                 <MerchSection
-                  items={homeMerch}
-                  totalCount={merch.length}
-                  mode="home"
-                  onViewAll={handleViewAllMerch}
+                  items={merch}
+                  mode="page"
                   siteCopy={siteCopy}
                   merchCategories={merchCategories}
                   onSaveMerchCategories={handleSaveMerchCategories}
+                  onSaveMerchSubtitle={handleSaveMerchSubtitle}
                   isAdminLoggedIn={isAdminLoggedIn}
                   onManageMerch={handleManageMerch}
                   onAddMerch={handleAddMerch}
@@ -812,79 +917,32 @@ export function App() {
                   onEditSection={handleEditMerchCopy}
                 />
               </Suspense>
-              <Suspense fallback={<section id="schedule" className="min-h-[460px] bg-[#ede7f6]" />}>
-                <LiveScheduleSection
-                  siteCopy={siteCopy}
-                  isAdminLoggedIn={isAdminLoggedIn}
-                  onSaveScheduleEvents={handleSaveScheduleEvents}
-                  editMode={isAdminLoggedIn && editMode}
-                  onEditSection={handleEditScheduleCopy}
-                />
-              </Suspense>
               <BrandStrip onNavigate={navigate} />
-            </main>
-          </>
-        )}
+            </m.main>
+          )}
 
-        {page === 'songs' && (
-          <main>
-            <Suspense
-              fallback={<section id="songs" className="min-h-[calc(100svh-56px)] bg-[#a288c7]" />}
+          {page === 'not-found' && (
+            <m.main
+              key="page-404"
+              initial={prefersReducedMotion ? false : { opacity: 0, y: 12 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={prefersReducedMotion ? undefined : { opacity: 0, y: -8 }}
+              transition={
+                prefersReducedMotion
+                  ? { duration: 0 }
+                  : { duration: 0.3, ease: [0.22, 1, 0.36, 1] }
+              }
             >
-              <SongsSection
-                songs={songs}
-                activeFilter={songFilter}
-                onFilterChange={setSongFilter}
-                dataSource={dataSource}
-                mode="page"
-                siteCopy={siteCopy}
-                isAdminLoggedIn={isAdminLoggedIn}
-                onManageSongs={handleManageSongs}
-                onAddSong={handleAddSong}
-                onEditSongItem={openSongItemEditor}
-                editMode={isAdminLoggedIn && editMode}
-                onEditSection={handleEditSongsCopy}
+              <StatusScreen
+                badge="404 · WORK IN PROGRESS"
+                title="PAGE UNDER CONSTRUCTION"
+                description="The page you're looking for is either still being crafted or moved. Jump back to Home, Songs, or Merchandise anytime."
+                onGoHome={() => navigate('home')}
               />
-            </Suspense>
-            <BrandStrip onNavigate={navigate} />
-          </main>
-        )}
-
-        {page === 'merch' && (
-          <main>
-            <Suspense
-              fallback={<section id="merch" className="min-h-[calc(100svh-56px)] bg-[#f5f5f7]" />}
-            >
-              <MerchSection
-                items={merch}
-                mode="page"
-                siteCopy={siteCopy}
-                merchCategories={merchCategories}
-                onSaveMerchCategories={handleSaveMerchCategories}
-                onSaveMerchSubtitle={handleSaveMerchSubtitle}
-                isAdminLoggedIn={isAdminLoggedIn}
-                onManageMerch={handleManageMerch}
-                onAddMerch={handleAddMerch}
-                onEditMerchItem={openMerchItemEditor}
-                editMode={isAdminLoggedIn && editMode}
-                onEditSection={handleEditMerchCopy}
-              />
-            </Suspense>
-            <BrandStrip onNavigate={navigate} />
-          </main>
-        )}
-
-        {page === 'not-found' && (
-          <main>
-            <StatusScreen
-              badge="404 · WORK IN PROGRESS"
-              title="PAGE UNDER CONSTRUCTION"
-              description="The page you're looking for is either still being crafted or moved. Jump back to Home, Songs, or Merchandise anytime."
-              onGoHome={() => navigate('home')}
-            />
-            <BrandStrip onNavigate={navigate} />
-          </main>
-        )}
+              <BrandStrip onNavigate={navigate} />
+            </m.main>
+          )}
+        </AnimatePresence>
 
         <BackToTop />
 

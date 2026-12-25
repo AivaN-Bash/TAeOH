@@ -585,13 +585,53 @@ summary {
   animation: card-settle-b 0.34s cubic-bezier(0.22, 1, 0.36, 1) backwards;
 }
 
+/* Apple Motion compositor-only scroll reveals (transform + opacity, zero layout/blur cost) */
+.apple-reveal {
+  opacity: 0;
+  transform: translate3d(0, 20px, 0);
+  transition:
+    opacity 0.56s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 0.68s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.apple-reveal-scale {
+  transform: translate3d(0, 22px, 0) scale(0.986);
+}
+
+.apple-reveal.is-visible {
+  opacity: 1;
+  transform: translate3d(0, 0, 0) scale(1);
+}
+
+@keyframes apple-content-swap {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 6px, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.apple-content-swap {
+  animation: apple-content-swap 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .animate-card-settle-a,
   .animate-card-settle-b,
   .animate-wave-slow,
   .animate-wave-fast,
-  .animate-prism {
+  .animate-prism,
+  .apple-content-swap {
     animation: none;
+  }
+  .apple-reveal,
+  .apple-reveal-scale {
+    opacity: 1 !important;
+    transform: none !important;
+    transition: none !important;
   }
 }
 

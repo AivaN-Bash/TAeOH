@@ -1,6 +1,7 @@
 import { memo } from 'react'
 import { TaeohLogo } from '@/components/TaeohLogo'
 import type { PageRoute } from '@/components/PageNavbar'
+import { ScrollReveal } from '@/components/ScrollReveal'
 import { useSectionInView } from '@/lib/useInView'
 
 interface BrandStripProps {
@@ -88,14 +89,20 @@ export const BrandStrip = memo(function BrandStrip({ onNavigate }: BrandStripPro
       data-offscreen={inView ? undefined : 'true'}
       className="relative z-[2] overflow-hidden bg-[#0b0b0c] text-[#f5f5f7]"
     >
-      {/* Sleek flowing prism glow edge along the top of the footer (GPU-composited) */}
+      {/* Sleek flowing prism glow edge along the top of the footer (zero-blur GPU-composited) */}
       <div aria-hidden="true" className="pointer-events-none relative w-full overflow-hidden">
         <div className="animate-prism h-[2px] w-[200%] bg-[linear-gradient(90deg,#a288c7,#9da8e8,#d4c4ec,#e5b8dc,#a288c7,#9da8e8,#d4c4ec,#e5b8dc,#a288c7)]" />
-        <div className="absolute top-0 left-1/2 h-4 w-4/5 -translate-x-1/2 rounded-full bg-[linear-gradient(90deg,#a288c7,#9da8e8,#d4c4ec,#e5b8dc,#a288c7)] opacity-40 blur-lg" />
+        <div
+          className="pointer-events-none absolute top-0 left-1/2 h-8 w-full max-w-[780px] -translate-x-1/2 opacity-40"
+          style={{
+            background:
+              'radial-gradient(ellipse 50% 100% at 50% 0%, rgba(162, 136, 199, 0.72) 0%, rgba(157, 168, 232, 0.28) 46%, transparent 74%)',
+          }}
+        />
       </div>
 
       {/* Symmetrical equal-width 6-column icon grid (3x2 on mobile, 6x1 on sm+) */}
-      <div className="mx-auto max-w-[680px] px-6 py-11 sm:py-12">
+      <ScrollReveal className="mx-auto max-w-[680px] px-6 py-11 sm:py-12">
         <div className="grid grid-cols-3 items-center justify-items-center gap-x-4 gap-y-7 sm:grid-cols-6 sm:gap-x-4 sm:gap-y-0">
           {PLATFORMS.map(item => {
             const isExternal = item.href.startsWith('http')
@@ -139,7 +146,7 @@ export const BrandStrip = memo(function BrandStrip({ onNavigate }: BrandStripPro
             taeohnomemo@gmail.com
           </a>
         </div>
-      </div>
+      </ScrollReveal>
     </footer>
   )
 })

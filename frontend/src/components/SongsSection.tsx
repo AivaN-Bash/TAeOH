@@ -10,6 +10,7 @@ import {
   SearchIcon,
   XIcon,
 } from 'lucide-react'
+import { ScrollReveal } from '@/components/ScrollReveal'
 import { DEFAULT_SITE_COPY, type SiteCopy } from '@/data/siteCopy'
 import type { Song } from '@/types'
 import { cn } from '@/lib/utils'
@@ -212,7 +213,7 @@ export const SongsSection = memo(function SongsSection({
     >
       <div className="mx-auto w-[min(100%-32px,1440px)] sm:w-[min(100%-48px,1440px)] lg:w-[min(100%-80px,1440px)]">
         {/* Editorial Header Row */}
-        <div className="mb-10 flex flex-col gap-6 border-b border-white/25 pb-8 lg:flex-row lg:items-end lg:justify-between">
+        <ScrollReveal className="mb-10 flex flex-col gap-6 border-b border-white/25 pb-8 lg:flex-row lg:items-end lg:justify-between">
           <div>
             {editMode && onEditSection && (
               <button
@@ -313,7 +314,7 @@ export const SongsSection = memo(function SongsSection({
               </div>
             </div>
           )}
-        </div>
+        </ScrollReveal>
 
         {/* Sort Menu + Quick Admin Add/Manage (Left) + Live Track Counter (Right) */}
         {mode === 'page' && (
@@ -467,7 +468,10 @@ export const SongsSection = memo(function SongsSection({
                     }
                     className="group relative z-[1] flex flex-col"
                   >
-                  <div
+                  <ScrollReveal
+                    disabled={mode !== 'home'}
+                    delay={Math.min(idx * 55, 220)}
+                    scale
                     className={cn(
                       'flex flex-1 flex-col',
                       animateShuffle &&
@@ -553,7 +557,7 @@ export const SongsSection = memo(function SongsSection({
                       </div>
                     </div>
                   </div>
-                  </div>
+                  </ScrollReveal>
                   </m.article>
                 )
               })}

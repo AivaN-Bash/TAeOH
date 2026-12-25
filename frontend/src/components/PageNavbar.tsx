@@ -1,5 +1,5 @@
 import { memo, useEffect, useRef, useState } from 'react'
-import { AnimatePresence, m } from 'motion/react'
+import { AnimatePresence, m, useReducedMotion } from 'motion/react'
 import { ArrowUpRightIcon, ChevronDownIcon, HeartIcon, LockIcon, MenuIcon, XIcon } from 'lucide-react'
 import { TaeohLogo } from '@/components/TaeohLogo'
 import { cn } from '@/lib/utils'
@@ -41,6 +41,7 @@ export const PageNavbar = memo(function PageNavbar({
   const [mobileOpen, setMobileOpen] = useState(false)
   const [donateOpen, setDonateOpen] = useState(false)
   const donateRef = useRef<HTMLDivElement>(null)
+  const prefersReduced = useReducedMotion()
 
   useEffect(() => {
     if (!donateOpen) return
@@ -97,13 +98,21 @@ export const PageNavbar = memo(function PageNavbar({
                 type="button"
                 onClick={() => go(item.id)}
                 className={cn(
-                  'h-9 rounded-full px-4 text-[12px] font-bold tracking-[0.1em] uppercase transition',
+                  'relative h-9 cursor-pointer rounded-full px-4 text-[12px] font-bold tracking-[0.1em] uppercase transition-colors duration-200',
                   active
-                    ? '-skew-x-6 bg-[#a288c7] text-white shadow-[3px_3px_0px_#1d1d1f]'
+                    ? 'text-white'
                     : 'text-[#1d1d1f] hover:bg-[#f2eef8] hover:text-[#6f5894]'
                 )}
               >
-                {item.label}
+                {active && (
+                  <m.span
+                    layoutId={prefersReduced ? undefined : 'taeoh-nav-active-pill'}
+                    transition={{ type: 'spring', stiffness: 420, damping: 34, mass: 0.75 }}
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-0 -skew-x-6 rounded-full bg-[#a288c7] shadow-[3px_3px_0px_#1d1d1f]"
+                  />
+                )}
+                <span className="relative z-10">{item.label}</span>
               </button>
             )
           })}

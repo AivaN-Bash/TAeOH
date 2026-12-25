@@ -12,6 +12,7 @@ import {
   SparklesIcon,
   Trash2Icon,
 } from 'lucide-react'
+import { ScrollReveal } from '@/components/ScrollReveal'
 import { TypedDateInput } from '@/components/TypedDateInput'
 import {
   DEFAULT_SITE_COPY,
@@ -834,10 +835,16 @@ export const UpcomingEventsSection = memo(function UpcomingEventsSection({
       data-offscreen={inView ? undefined : 'true'}
       className="relative overflow-hidden bg-[#f5f5f7] py-16 text-[#1d1d1f] sm:py-22"
     >
-      {/* Sleek flowing prism glow edge separating Hero and Upcoming Events (GPU-composited) */}
+      {/* Sleek flowing prism glow edge separating Hero and Upcoming Events (zero-blur GPU-composited) */}
       <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 z-20 w-full overflow-hidden">
         <div className="animate-prism h-[4px] w-[200%] bg-[linear-gradient(90deg,#8d72b5,#a288c7,#8b9ae8,#d99bc9,#8d72b5,#a288c7,#8b9ae8,#d99bc9,#8d72b5)]" />
-        <div className="absolute top-0 left-1/2 h-5 w-4/5 -translate-x-1/2 rounded-full bg-[linear-gradient(90deg,#8d72b5,#a288c7,#8b9ae8,#d99bc9,#8d72b5)] opacity-45 blur-lg" />
+        <div
+          className="pointer-events-none absolute top-0 left-1/2 h-9 w-full max-w-[960px] -translate-x-1/2 opacity-45"
+          style={{
+            background:
+              'radial-gradient(ellipse 52% 100% at 50% 0%, rgba(162, 136, 199, 0.72) 0%, rgba(139, 154, 232, 0.3) 48%, transparent 76%)',
+          }}
+        />
       </div>
 
       {/* Subtle Apple Dot Grid Backdrop */}
@@ -854,7 +861,7 @@ export const UpcomingEventsSection = memo(function UpcomingEventsSection({
 
       <div className="relative z-10 mx-auto w-[min(100%-32px,1180px)] sm:w-[min(100%-48px,1180px)]">
         {/* Header Row */}
-        <div className="mb-8 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+        <ScrollReveal className="mb-8 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
           <div>
             <div className="flex flex-col items-start gap-1.5 sm:flex-row sm:flex-wrap sm:items-baseline sm:gap-x-3.5 sm:gap-y-1">
               <h2 className="font-impact text-[clamp(34px,5.5vw,58px)] leading-[0.92] tracking-[0.015em] text-[#1d1d1f] uppercase [text-shadow:0.04em_0.04em_0_#a288c7]">
@@ -927,7 +934,7 @@ export const UpcomingEventsSection = memo(function UpcomingEventsSection({
               </button>
             )}
           </div>
-        </div>
+        </ScrollReveal>
 
         {/* Inline Event Editor (Admin Only — Persists to PostgreSQL upcoming_events) */}
         {editing && (
@@ -1054,7 +1061,7 @@ export const UpcomingEventsSection = memo(function UpcomingEventsSection({
       </div>
 
       {/* Metallic Hanging Rail + Swinging Event Passes */}
-      <div className="relative z-10 mt-2 w-full">
+      <ScrollReveal delay={80} scale className="relative z-10 mt-2 w-full">
         {/* Continuous Brushed Metallic Rail */}
         <div
           aria-hidden="true"
@@ -1105,7 +1112,7 @@ export const UpcomingEventsSection = memo(function UpcomingEventsSection({
             <div
               ref={railRef}
               onScroll={syncCarouselMetrics}
-              className={`flex snap-x snap-mandatory gap-4 overflow-x-auto scroll-smooth px-5 pt-0 pb-12 [scrollbar-width:none] sm:gap-5 sm:px-8 lg:gap-4 xl:gap-5 xl:px-7 [&::-webkit-scrollbar]:hidden ${
+              className={`flex snap-x snap-mandatory gap-4 overflow-x-auto px-5 pt-0 pb-12 [scrollbar-width:none] sm:gap-5 sm:px-8 lg:gap-4 xl:gap-5 xl:px-7 [&::-webkit-scrollbar]:hidden ${
                 events.length <= 2 ? 'md:justify-center' : ''
               } ${
                 events.length <= 4 ? 'lg:justify-center' : 'lg:justify-start'
@@ -1192,7 +1199,7 @@ export const UpcomingEventsSection = memo(function UpcomingEventsSection({
             </p>
           </div>
         )}
-      </div>
+      </ScrollReveal>
     </section>
   )
 })

@@ -13,6 +13,7 @@ import {
   UsersIcon,
 } from 'lucide-react'
 import { Calendar } from '@/components/ui/calendar'
+import { ScrollReveal } from '@/components/ScrollReveal'
 import {
   DEFAULT_SITE_COPY,
   getBangkokTodayKey,
@@ -187,7 +188,7 @@ export const LiveScheduleSection = memo(function LiveScheduleSection({
     >
       <div className="mx-auto w-[min(100%-32px,960px)] sm:w-[min(100%-48px,960px)]">
         {/* Compact Editorial Header */}
-        <div className="mb-7 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+        <ScrollReveal className="mb-7 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
           <div>
             {editMode && onEditSection && (
               <button
@@ -292,10 +293,10 @@ export const LiveScheduleSection = memo(function LiveScheduleSection({
               <ArrowUpRightIcon className="h-3.5 w-3.5" />
             </a>
           </div>
-        </div>
+        </ScrollReveal>
 
         {/* Interactive Calendar + Day Stream Details Card */}
-        <div className="grid grid-cols-1 overflow-hidden rounded-3xl border-2 border-[#1d1d1f] bg-white shadow-[6px_6px_0px_#a288c7] md:grid-cols-[auto_1fr]">
+        <ScrollReveal delay={85} scale className="grid grid-cols-1 overflow-hidden rounded-3xl border-2 border-[#1d1d1f] bg-white shadow-[6px_6px_0px_#a288c7] md:grid-cols-[auto_1fr]">
           {/* Left: Calendar Picker */}
           <div className="flex flex-col items-center justify-center border-b border-[#1d1d1f]/10 bg-[#fbfafd] p-4 sm:p-6 md:border-r md:border-b-0">
             <Calendar
@@ -339,7 +340,7 @@ export const LiveScheduleSection = memo(function LiveScheduleSection({
 
           {/* Right: Selected Day Details + Effortless Inline Editor */}
           <div className="flex flex-col justify-between p-5 sm:p-7">
-            <div>
+            <div key={selectedKey} className="apple-content-swap">
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#1d1d1f]/8 pb-4">
                 <div>
                   <p className="text-[11px] font-semibold tracking-[0.14em] text-[#6e6e73] uppercase">
@@ -702,7 +703,7 @@ export const LiveScheduleSection = memo(function LiveScheduleSection({
               </div>
             )}
           </div>
-        </div>
+        </ScrollReveal>
       </div>
     </section>
   )
