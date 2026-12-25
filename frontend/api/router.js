@@ -762,6 +762,7 @@ export default async function handler(req, res) {
         const vErr = validateGalleryBody(b)
         if (vErr) return res.status(400).json({ error: vErr })
 
+        const framing = sanitizeGalleryFraming(b)
         const countRows = await sql`SELECT COUNT(*)::int AS cnt FROM public.gallery_items`
         if ((countRows[0]?.cnt ?? 0) >= 60) {
           return res.status(400).json({ error: 'Maximum of 60 gallery artworks reached' })
@@ -769,13 +770,17 @@ export default async function handler(req, res) {
 
         const inserted = await sql`
           INSERT INTO public.gallery_items (
-            title, artist, artist_url, description, image_url, display_order, created_at, updated_at
+            title, artist, artist_url, description, image_url, image_fit, focus_x, focus_y, image_scale, display_order, created_at, updated_at
           ) VALUES (
             ${b.title.trim()},
             ${b.artist.trim()},
             ${String(b.artistUrl || '').trim()},
             ${String(b.description || '').trim()},
             ${b.imageUrl.trim()},
+            ${framing.imageFit},
+            ${framing.focusX},
+            ${framing.focusY},
+            ${framing.imageScale},
             ${(countRows[0]?.cnt ?? 0) + 1},
             NOW(),
             NOW()
@@ -796,6 +801,7 @@ export default async function handler(req, res) {
           const vErr = validateGalleryBody(b)
           if (vErr) return res.status(400).json({ error: vErr })
 
+          const framing = sanitizeGalleryFraming(b)
           const updated = await sql`
             UPDATE public.gallery_items
             SET title = ${b.title.trim()},
@@ -803,6 +809,10 @@ export default async function handler(req, res) {
                 artist_url = ${String(b.artistUrl || '').trim()},
                 description = ${String(b.description || '').trim()},
                 image_url = ${b.imageUrl.trim()},
+                image_fit = ${framing.imageFit},
+                focus_x = ${framing.focusX},
+                focus_y = ${framing.focusY},
+                image_scale = ${framing.imageScale},
                 updated_at = NOW()
             WHERE id = ${id}
             RETURNING *
@@ -1048,6 +1058,19 @@ function validateUpcomingEventBody(b) {
     return 'ctaUrl must be a valid http(s) URL or /path'
   }
   return null
+}
+
+function sanitizeGalleryFraming(b) {
+  const imageFit = b?.imageFit === 'contain' ? 'contain' : 'cover'
+  const rawX = Number(b?.focusX)
+  const rawY = Number(b?.focusY)
+  const rawScale = Number(b?.imageScale)
+  return {
+    imageFit,
+    focusX: Number.isFinite(rawX) ? Math.max(0, Math.min(100, Math.round(rawX))) : 50,
+    focusY: Number.isFinite(rawY) ? Math.max(0, Math.min(100, Math.round(rawY))) : 20,
+    imageScale: Number.isFinite(rawScale) ? Math.max(100, Math.min(160, Math.round(rawScale))) : 100,
+  }
 }
 
 function validateGalleryBody(b) {

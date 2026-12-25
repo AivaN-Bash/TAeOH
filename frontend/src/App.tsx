@@ -135,7 +135,7 @@ export function App() {
   const [adminOpen, setAdminOpen] = useState(false)
   const [isAdminLoggedIn, setIsAdminLoggedIn] = useState(() => hasValidStoredToken())
   const [editMode, setEditMode] = useState(false)
-  const [initialAdminTab, setInitialAdminTab] = useState<'songs' | 'merch' | 'copy' | null>(null)
+  const [initialAdminTab, setInitialAdminTab] = useState<'songs' | 'merch' | 'gallery' | 'copy' | null>(null)
   const [initialCreateTab, setInitialCreateTab] = useState<'songs' | 'merch' | null>(null)
   const [initialEditSongId, setInitialEditSongId] = useState<number | null>(null)
   const [initialEditMerchId, setInitialEditMerchId] = useState<number | null>(null)
@@ -1000,6 +1000,10 @@ export function App() {
             onClose={() => setAdminOpen(false)}
             songs={songs}
             merch={merch}
+            galleryItems={galleryItems}
+            onCreateGalleryItem={handleCreateGalleryItem}
+            onUpdateGalleryItem={handleUpdateGalleryItem}
+            onDeleteGalleryItem={handleDeleteGalleryItem}
             merchCategories={merchCategories}
             onSaveMerchCategories={handleSaveMerchCategories}
             siteCopy={siteCopy}

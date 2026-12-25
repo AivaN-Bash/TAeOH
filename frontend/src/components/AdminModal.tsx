@@ -7,6 +7,7 @@ import {
   ChevronRightIcon,
   HistoryIcon,
   HomeIcon,
+  ImageIcon,
   LayersIcon,
   LockIcon,
   LogOutIcon,
@@ -28,10 +29,12 @@ import {
   XIcon,
 } from 'lucide-react'
 import { TaeohLogo } from '@/components/TaeohLogo'
+import { GalleryArtworkStudio, getGalleryFraming, getGalleryImageStyle } from '@/components/GalleryArtworkStudio'
 import { PhotoUploader } from '@/components/PhotoUploader'
 import { TypedDateInput } from '@/components/TypedDateInput'
 import {
   buildHeroLayoutPatch,
+  DEFAULT_GALLERY_PLACEHOLDERS,
   DEFAULT_HERO_STAGE_LAYOUT,
   DEFAULT_SITE_COPY,
   detectHeroViewport,
@@ -67,7 +70,15 @@ import {
   resolveMerchCategories,
   resolveMerchStatuses,
 } from '@/components/MerchSection'
-import type { MerchCategory, MerchItem, MerchStatus, Song, SongCategory } from '@/types'
+import type {
+  GalleryItem,
+  GalleryItemPayload,
+  MerchCategory,
+  MerchItem,
+  MerchStatus,
+  Song,
+  SongCategory,
+} from '@/types'
 
 const MERCH_STATUS_OPTIONS: readonly { id: MerchStatus; label: string }[] = [
   { id: 'AVAILABLE', label: 'In Stock' },
@@ -82,13 +93,17 @@ interface AdminModalProps {
   onClose: () => void
   songs: Song[]
   merch: MerchItem[]
+  galleryItems?: GalleryItem[]
+  onCreateGalleryItem?: (payload: GalleryItemPayload) => Promise<GalleryItem>
+  onUpdateGalleryItem?: (id: string, payload: GalleryItemPayload) => Promise<GalleryItem>
+  onDeleteGalleryItem?: (id: string) => Promise<void>
   merchCategories?: string[]
   onSaveMerchCategories?: (nextCategories: string[], deletedCategory?: string) => Promise<number>
   siteCopy: SiteCopy
   onSiteCopyChange: (next: SiteCopy) => void
   editMode: boolean
   onToggleEditMode: () => void
-  initialTab: 'songs' | 'merch' | 'copy' | null
+  initialTab: 'songs' | 'merch' | 'gallery' | 'copy' | null
   onClearInitialTab: () => void
   initialCreateTab?: 'songs' | 'merch' | null
   onClearInitialCreateTab?: () => void
@@ -188,6 +203,10 @@ export function AdminModal({
   onClose,
   songs,
   merch,
+  galleryItems = [],
+  onCreateGalleryItem,
+  onUpdateGalleryItem,
+  onDeleteGalleryItem,
   merchCategories: propMerchCategories,
   onSaveMerchCategories,
   siteCopy,
@@ -219,7 +238,7 @@ export function AdminModal({
   onLocalMerchOrderChange,
   dataSource,
 }: AdminModalProps) {
-  const [tab, setTab] = useState<'songs' | 'merch' | 'copy'>('songs')
+  const [tab, setTab] = useState<'songs' | 'merch' | 'gallery' | 'copy'>('songs')
   const [copySection, setCopySection] = useState<SiteCopySection>('hero')
   const [copyPage, setCopyPage] = useState<'menu' | 'detail'>('menu')
   const [copyDraft, setCopyDraft] = useState<SiteCopy>(siteCopy)
@@ -234,6 +253,8 @@ export function AdminModal({
   const [view, setView] = useState<'form' | 'list'>('list')
   const [editingSongId, setEditingSongId] = useState<number | null>(null)
   const [editingMerchId, setEditingMerchId] = useState<number | null>(null)
+  const [editingGalleryItem, setEditingGalleryItem] = useState<GalleryItem | null>(null)
+  const [gallerySaving, setGallerySaving] = useState(false)
   const [confirmDelete, setConfirmDelete] = useState(false)
   const [showStagePosition, setShowStagePosition] = useState(false)
   const [stageViewport, setStageViewport] = useState<HeroViewport>(() => detectHeroViewport())
@@ -919,7 +940,10 @@ export function AdminModal({
     }
   }
 
-  const isEditing = (tab === 'songs' && editingSongId !== null) || (tab === 'merch' && editingMerchId !== null)
+  const isEditing =
+    (tab === 'songs' && editingSongId !== null) ||
+    (tab === 'merch' && editingMerchId !== null) ||
+    (tab === 'gallery' && editingGalleryItem !== null)
   const isInSubView =
     isLoggedIn && ((tab !== 'copy' && view === 'form') || (tab === 'copy' && copyPage === 'detail'))
   const hasCopyChanges = JSON.stringify(copyDraft) !== JSON.stringify(siteCopy)
@@ -942,7 +966,11 @@ export function AdminModal({
       }}
       className="fixed inset-0 z-[100] flex items-end justify-center bg-black/55 p-0 backdrop-blur-sm sm:items-center sm:p-4"
     >
-      <div className="relative flex max-h-[92svh] w-full max-w-[600px] flex-col overflow-hidden rounded-t-[28px] bg-white text-[#1d1d1f] shadow-[0_32px_90px_-20px_rgba(0,0,0,0.42)] sm:max-h-[90vh] sm:rounded-[28px]">
+      <div
+        className={`relative flex max-h-[92svh] w-full flex-col overflow-hidden rounded-t-[28px] bg-white text-[#1d1d1f] shadow-[0_32px_90px_-20px_rgba(0,0,0,0.42)] transition-[max-width] duration-200 sm:max-h-[90vh] sm:rounded-[28px] ${
+          tab === 'gallery' && view === 'form' ? 'max-w-[680px]' : 'max-w-[600px]'
+        }`}
+      >
         {/* Fixed Apple + Spotify Sheet Header */}
         <div className="shrink-0 border-b border-[#1d1d1f]/[0.07] bg-white px-5 pt-2.5 pb-3.5 sm:px-7 sm:pt-5">
           {/* Mobile sheet grabber */}
@@ -964,24 +992,39 @@ export function AdminModal({
                     } else {
                       resetSongForm()
                       resetMerchForm()
+                      setEditingGalleryItem(null)
                       setView('list')
                     }
                   }}
                   className="inline-flex h-10 shrink-0 cursor-pointer items-center gap-0.5 rounded-full bg-[#f5f5f7] pr-3 pl-2 text-[13px] font-semibold text-[#6f5894] transition hover:bg-[#f2eef8] active:scale-95"
                 >
                   <ChevronLeftIcon className="h-4 w-4" />
-                  <span>{tab === 'copy' ? 'Customize' : tab === 'songs' ? 'Songs' : 'Merch'}</span>
+                  <span>
+                    {tab === 'copy'
+                      ? 'Customize'
+                      : tab === 'songs'
+                        ? 'Songs'
+                        : tab === 'merch'
+                          ? 'Merch'
+                          : 'Gallery'}
+                  </span>
                 </button>
                 <h2 className="truncate text-[17px] font-bold tracking-tight text-[#1d1d1f]">
                   {tab === 'copy'
                     ? copySectionTitle[copySection]
-                    : isEditing
-                      ? tab === 'songs'
-                        ? 'Edit Song'
-                        : 'Edit Item'
-                      : tab === 'songs'
-                        ? 'New Song'
-                        : 'New Item'}
+                    : tab === 'gallery'
+                      ? editingGalleryItem
+                        ? /^\d+$/.test(editingGalleryItem.id)
+                          ? 'Edit Fan Art'
+                          : 'Publish Fan Art'
+                        : 'New Fan Art'
+                      : isEditing
+                        ? tab === 'songs'
+                          ? 'Edit Song'
+                          : 'Edit Item'
+                        : tab === 'songs'
+                          ? 'New Song'
+                          : 'New Item'}
                 </h2>
               </div>
             ) : (
@@ -1044,25 +1087,26 @@ export function AdminModal({
             </div>
           </div>
 
-          {/* Full-Width Touch-Friendly Apple / Spotify 3-Tab Segmented Bar (Root Views) */}
+          {/* Full-Width Touch-Friendly Apple / Spotify 4-Tab Segmented Bar (Root Views) */}
           {isLoggedIn && !isInSubView && (
-            <div className="mt-3.5 grid grid-cols-3 gap-1 rounded-2xl bg-[#f5f5f7] p-1">
+            <div className="mt-3.5 grid grid-cols-4 gap-1 rounded-2xl bg-[#f5f5f7] p-1">
               <button
                 type="button"
                 onClick={() => {
                   setTab('songs')
                   setEditingMerchId(null)
+                  setEditingGalleryItem(null)
                   setView('list')
                 }}
-                className={`inline-flex h-10 cursor-pointer items-center justify-center gap-1.5 rounded-xl px-2 text-[12.5px] font-bold transition ${
+                className={`inline-flex cursor-pointer flex-col items-center justify-center gap-0.5 rounded-xl px-1.5 py-1.5 text-[11px] font-bold transition sm:h-10 sm:flex-row sm:gap-1.5 sm:px-2 sm:py-0 sm:text-[12.5px] ${
                   tab === 'songs'
                     ? 'bg-white text-[#1d1d1f] shadow-xs'
                     : 'text-[#6e6e73] hover:text-[#1d1d1f]'
                 }`}
               >
                 <Music2Icon className={`h-3.5 w-3.5 shrink-0 ${tab === 'songs' ? 'text-[#6f5894]' : ''}`} />
-                <span>Songs</span>
-                <span className="rounded-full bg-[#f2eef8] px-1.5 py-0.5 text-[10px] leading-none text-[#6f5894] tabular-nums">
+                <span className="truncate">Songs</span>
+                <span className="hidden rounded-full bg-[#f2eef8] px-1.5 py-0.5 text-[10px] leading-none text-[#6f5894] tabular-nums sm:inline">
                   {songs.length}
                 </span>
               </button>
@@ -1071,19 +1115,43 @@ export function AdminModal({
                 onClick={() => {
                   setTab('merch')
                   setEditingSongId(null)
+                  setEditingGalleryItem(null)
                   setView('list')
                 }}
-                className={`inline-flex h-10 cursor-pointer items-center justify-center gap-1.5 rounded-xl px-2 text-[12.5px] font-bold transition ${
+                className={`inline-flex cursor-pointer flex-col items-center justify-center gap-0.5 rounded-xl px-1.5 py-1.5 text-[11px] font-bold transition sm:h-10 sm:flex-row sm:gap-1.5 sm:px-2 sm:py-0 sm:text-[12.5px] ${
                   tab === 'merch'
                     ? 'bg-white text-[#1d1d1f] shadow-xs'
                     : 'text-[#6e6e73] hover:text-[#1d1d1f]'
                 }`}
               >
                 <ShoppingBagIcon className={`h-3.5 w-3.5 shrink-0 ${tab === 'merch' ? 'text-[#6f5894]' : ''}`} />
-                <span>Merch</span>
-                <span className="rounded-full bg-[#f2eef8] px-1.5 py-0.5 text-[10px] leading-none text-[#6f5894] tabular-nums">
+                <span className="truncate">Merch</span>
+                <span className="hidden rounded-full bg-[#f2eef8] px-1.5 py-0.5 text-[10px] leading-none text-[#6f5894] tabular-nums sm:inline">
                   {merch.length}
                 </span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setTab('gallery')
+                  setEditingSongId(null)
+                  setEditingMerchId(null)
+                  setEditingGalleryItem(null)
+                  setView('list')
+                }}
+                className={`inline-flex cursor-pointer flex-col items-center justify-center gap-0.5 rounded-xl px-1.5 py-1.5 text-[11px] font-bold transition sm:h-10 sm:flex-row sm:gap-1.5 sm:px-2 sm:py-0 sm:text-[12.5px] ${
+                  tab === 'gallery'
+                    ? 'bg-white text-[#1d1d1f] shadow-xs'
+                    : 'text-[#6e6e73] hover:text-[#1d1d1f]'
+                }`}
+              >
+                <ImageIcon className={`h-3.5 w-3.5 shrink-0 ${tab === 'gallery' ? 'text-[#6f5894]' : ''}`} />
+                <span className="truncate">Gallery</span>
+                {galleryItems.length > 0 && (
+                  <span className="hidden rounded-full bg-[#f2eef8] px-1.5 py-0.5 text-[10px] leading-none text-[#6f5894] tabular-nums sm:inline">
+                    {galleryItems.length}
+                  </span>
+                )}
               </button>
               <button
                 type="button"
@@ -1092,15 +1160,16 @@ export function AdminModal({
                   setCopyPage('menu')
                   setEditingSongId(null)
                   setEditingMerchId(null)
+                  setEditingGalleryItem(null)
                 }}
-                className={`inline-flex h-10 cursor-pointer items-center justify-center gap-1.5 rounded-xl px-2 text-[12.5px] font-bold transition ${
+                className={`inline-flex cursor-pointer flex-col items-center justify-center gap-0.5 rounded-xl px-1.5 py-1.5 text-[11px] font-bold transition sm:h-10 sm:flex-row sm:gap-1.5 sm:px-2 sm:py-0 sm:text-[12.5px] ${
                   tab === 'copy'
                     ? 'bg-white text-[#1d1d1f] shadow-xs'
                     : 'text-[#6e6e73] hover:text-[#1d1d1f]'
                 }`}
               >
                 <SlidersHorizontalIcon className={`h-3.5 w-3.5 shrink-0 ${tab === 'copy' ? 'text-[#6f5894]' : ''}`} />
-                <span>Customize</span>
+                <span className="truncate">Customize</span>
               </button>
             </div>
           )}
@@ -1936,6 +2005,173 @@ export function AdminModal({
                             >
                               <Trash2Icon className="h-4 w-4" />
                             </button>
+                          </div>
+                        </li>
+                      )
+                    })}
+                  </ul>
+                </div>
+              )
+            })()}
+
+            {/* GALLERY ADD / EDIT FORM (Full-Screen Framing + Live Popup/Carousel/Collection Preview) */}
+            {tab === 'gallery' && view === 'form' && (
+              <GalleryArtworkStudio
+                editingItem={editingGalleryItem}
+                formId="admin-modal-gallery-form"
+                inlineActions
+                saving={gallerySaving}
+                setSaving={setGallerySaving}
+                onSave={async payload => {
+                  setErrorMsg(null)
+                  setStatusMsg(null)
+                  if (editingGalleryItem && onUpdateGalleryItem) {
+                    await onUpdateGalleryItem(editingGalleryItem.id, payload)
+                    setStatusMsg(`Saved framing & details for "${payload.title}".`)
+                  } else if (onCreateGalleryItem) {
+                    await onCreateGalleryItem(payload)
+                    setStatusMsg(`Published "${payload.title}" to Gallery.`)
+                  }
+                  setEditingGalleryItem(null)
+                  setView('list')
+                }}
+                onDelete={
+                  editingGalleryItem && /^\d+$/.test(editingGalleryItem.id) && onDeleteGalleryItem
+                    ? async () => {
+                        setErrorMsg(null)
+                        setStatusMsg(null)
+                        const removedTitle = editingGalleryItem.title
+                        await onDeleteGalleryItem(editingGalleryItem.id)
+                        setStatusMsg(`Deleted "${removedTitle}" from Gallery.`)
+                        setEditingGalleryItem(null)
+                        setView('list')
+                      }
+                    : undefined
+                }
+                onCancel={() => {
+                  setEditingGalleryItem(null)
+                  setView('list')
+                }}
+              />
+            )}
+
+            {/* GALLERY MANAGE LIST */}
+            {tab === 'gallery' && view === 'list' && (() => {
+              const isPlaceholderGallery = galleryItems.length === 0
+              const visibleGallery = isPlaceholderGallery
+                ? DEFAULT_GALLERY_PLACEHOLDERS
+                : galleryItems
+
+              return (
+                <div>
+                  <p className="mb-3 text-[12px] text-[#6e6e73]">
+                    Tap any fan art to adjust <span className="font-semibold text-[#1d1d1f]">Full-Screen Fill / Fit</span>, focal position, zoom, and artist details with live Popup, Carousel, and Collection previews.
+                  </p>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setErrorMsg(null)
+                      setStatusMsg(null)
+                      setEditingGalleryItem(null)
+                      setView('form')
+                    }}
+                    className="mb-4 inline-flex h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-2xl bg-[#1d1d1f] text-[13.5px] font-semibold text-white transition hover:bg-[#a288c7] active:scale-[0.99]"
+                  >
+                    <PlusIcon className="h-4 w-4" />
+                    <span>Add New Fan Art</span>
+                  </button>
+
+                  {isPlaceholderGallery && (
+                    <div className="mb-3 flex items-center gap-2 rounded-2xl bg-[#f3eef9] px-3.5 py-2.5 text-[12px] font-medium text-[#5f448a]">
+                      <SparklesIcon className="h-4 w-4 shrink-0 text-[#a288c7]" />
+                      <span>
+                        Showing placeholder Polaroids — edit any item or add a new fan art to publish your live gallery.
+                      </span>
+                    </div>
+                  )}
+
+                  <ul className="space-y-2.5">
+                    {visibleGallery.map(item => {
+                      const framing = getGalleryFraming(item)
+                      const isSaved = /^\d+$/.test(item.id)
+                      return (
+                        <li
+                          key={item.id}
+                          className="flex items-center gap-3 rounded-2xl border border-[#1d1d1f]/[0.07] bg-[#fbfbfd] p-2.5 transition hover:border-[#a288c7]/40 hover:bg-white"
+                        >
+                          <div className="relative h-14 w-20 shrink-0 overflow-hidden rounded-xl border border-[#1d1d1f]/10 bg-[#16151a]">
+                            <img
+                              src={item.imageUrl}
+                              alt={item.title}
+                              style={getGalleryImageStyle(item)}
+                              className="h-full w-full"
+                            />
+                          </div>
+
+                          <div className="min-w-0 flex-1">
+                            <p className="truncate text-[13.5px] font-semibold text-[#1d1d1f]">
+                              {item.title}
+                            </p>
+                            <p className="truncate text-[11.5px] font-medium text-[#6f5894]">
+                              Art by {item.artist}
+                            </p>
+                            <div className="mt-1 flex flex-wrap items-center gap-1.5">
+                              <span className="rounded-full bg-[#f2eef8] px-2 py-0.5 text-[10px] font-bold text-[#6f5894]">
+                                {framing.imageFit === 'contain' ? 'Fit Whole' : 'Fill Full'}
+                              </span>
+                              {framing.imageScale > 100 && (
+                                <span className="rounded-full bg-[#f5f5f7] px-2 py-0.5 text-[10px] font-semibold text-[#6e6e73] tabular-nums">
+                                  Zoom {framing.imageScale}%
+                                </span>
+                              )}
+                              {!isSaved && (
+                                <span className="rounded-full bg-amber-50 px-2 py-0.5 text-[10px] font-semibold text-amber-700">
+                                  Placeholder
+                                </span>
+                              )}
+                            </div>
+                          </div>
+
+                          <div className="flex shrink-0 items-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setErrorMsg(null)
+                                setStatusMsg(null)
+                                setEditingGalleryItem(item)
+                                setView('form')
+                              }}
+                              aria-label={`Edit ${item.title}`}
+                              title="Edit framing & details"
+                              className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full bg-white px-3 text-[11.5px] font-bold text-[#1d1d1f] ring-1 ring-[#1d1d1f]/10 transition hover:bg-[#1d1d1f] hover:text-white"
+                            >
+                              <PencilIcon className="h-3.5 w-3.5" />
+                              <span className="hidden sm:inline">Adjust</span>
+                            </button>
+                            {isSaved && onDeleteGalleryItem && (
+                              <button
+                                type="button"
+                                onClick={async () => {
+                                  if (!window.confirm(`Delete "${item.title}" from Gallery?`)) return
+                                  setErrorMsg(null)
+                                  setStatusMsg(null)
+                                  try {
+                                    await onDeleteGalleryItem(item.id)
+                                    setStatusMsg(`Deleted "${item.title}" from Gallery.`)
+                                  } catch (err) {
+                                    setErrorMsg(
+                                      err instanceof Error ? err.message : 'Could not delete fan art.'
+                                    )
+                                  }
+                                }}
+                                aria-label={`Delete ${item.title}`}
+                                title="Delete fan art"
+                                className="grid h-9 w-9 cursor-pointer place-items-center rounded-full bg-white text-[#6e6e73] ring-1 ring-[#1d1d1f]/10 transition hover:bg-red-50 hover:text-red-600"
+                              >
+                                <Trash2Icon className="h-4 w-4" />
+                              </button>
+                            )}
                           </div>
                         </li>
                       )

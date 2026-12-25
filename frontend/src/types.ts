@@ -70,6 +70,8 @@ export interface CreateMerchPayload {
   displayOrder?: number
 }
 
+export type GalleryImageFit = 'cover' | 'contain'
+
 export interface GalleryItem {
   id: string
   title: string
@@ -77,6 +79,10 @@ export interface GalleryItem {
   artistUrl?: string
   description: string
   imageUrl: string
+  imageFit?: GalleryImageFit
+  focusX?: number
+  focusY?: number
+  imageScale?: number
   displayOrder?: number
   createdAt?: string
   updatedAt?: string
@@ -88,4 +94,8 @@ export type GalleryItemPayload = {
   artistUrl?: string
   description: string
   imageUrl: string
+  imageFit?: GalleryImageFit
+  focusX?: number
+  focusY?: number
+  imageScale?: number
 }

@@ -87,6 +87,10 @@ CREATE TABLE IF NOT EXISTS public.gallery_items (
   artist_url VARCHAR(1000) NOT NULL DEFAULT '',
   description TEXT NOT NULL DEFAULT '',
   image_url TEXT NOT NULL,
+  image_fit VARCHAR(16) NOT NULL DEFAULT 'cover' CHECK (image_fit IN ('cover', 'contain')),
+  focus_x SMALLINT NOT NULL DEFAULT 50 CHECK (focus_x BETWEEN 0 AND 100),
+  focus_y SMALLINT NOT NULL DEFAULT 20 CHECK (focus_y BETWEEN 0 AND 100),
+  image_scale SMALLINT NOT NULL DEFAULT 100 CHECK (image_scale BETWEEN 100 AND 160),
   display_order INTEGER NOT NULL DEFAULT 0,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
