@@ -67,16 +67,6 @@ export const PageNavbar = memo(function PageNavbar({
     }
   }, [])
 
-  // Lock background page scroll while mobile overlay menu is open
-  useEffect(() => {
-    if (!mobileOpen) return undefined
-    const prevOverflow = document.body.style.overflow
-    document.body.style.overflow = 'hidden'
-    return () => {
-      document.body.style.overflow = prevOverflow
-    }
-  }, [mobileOpen])
-
   useEffect(() => {
     if (!donateOpen && !mobileOpen) return
     const onPointerDown = (e: PointerEvent) => {
