@@ -25,7 +25,8 @@ flowchart LR
 1. HTML routes are served uncached so deploys take effect immediately, while versioned JS/CSS assets are cached long-term as a single atomic bundle (preventing stale-chunk errors across Chromium, Safari, Firefox, and Vivaldi).
 2. On boot, the client paints immediately from its sanitized `localStorage` snapshot (with strict size caps and `data:` URI stripping) or bundled defaults, then hydrates from a single `/api/bootstrap` round trip covering songs, merch, schedule, countdown events, gallery artwork, and editable copy with zero inline base64 blobs.
 3. Uploaded artwork and cover images are streamed as raw raster bytes via `/api/media/:kind/:id?v=<hash>` (`image/webp`, `image/png`, `image/jpeg` allowlist only, `X-Content-Type-Options: nosniff`, `ETag`/`304`, and `Cache-Control: public, max-age=31536000, immutable` with content-hash cache busting).
-4. Edge responses use stale-while-revalidate so repeat traffic stays fast even when the database scales to zero.
+4. Social crawlers (`Twitterbot`, Meta/IG DM, LINE, Discord) hitting `/songs?song=:id`, `/merch?merch=:id`, or `/gallery?art=:id` are rewritten to crawler-only Dynamic OG metadata (`summary_large_image`) with zero latency impact on regular browsers or in-app WebViews.
+5. Edge responses use stale-while-revalidate so repeat traffic stays fast even when the database scales to zero.
 
 ### Live Admin Workflow & Security
 1. Content updates run through an authenticated in-app workspace instead of code edits or manual redeploys.

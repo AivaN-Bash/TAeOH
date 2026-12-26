@@ -208,6 +208,39 @@
       "destination": "/images/vtuber-model-hd.webp"
     },
     {
+      "source": "/songs",
+      "has": [
+        {
+          "type": "header",
+          "key": "user-agent",
+          "value": ".*(Twitterbot|facebookexternalhit|Facebot|Meta-ExternalAgent|line-poker|Linespider|Discordbot|Slackbot|TelegramBot|WhatsApp|LinkedInBot|Embedly|Iframely).*"
+        }
+      ],
+      "destination": "/api/router?__path=og&route=songs"
+    },
+    {
+      "source": "/merch",
+      "has": [
+        {
+          "type": "header",
+          "key": "user-agent",
+          "value": ".*(Twitterbot|facebookexternalhit|Facebot|Meta-ExternalAgent|line-poker|Linespider|Discordbot|Slackbot|TelegramBot|WhatsApp|LinkedInBot|Embedly|Iframely).*"
+        }
+      ],
+      "destination": "/api/router?__path=og&route=merch"
+    },
+    {
+      "source": "/gallery",
+      "has": [
+        {
+          "type": "header",
+          "key": "user-agent",
+          "value": ".*(Twitterbot|facebookexternalhit|Facebot|Meta-ExternalAgent|line-poker|Linespider|Discordbot|Slackbot|TelegramBot|WhatsApp|LinkedInBot|Embedly|Iframely).*"
+        }
+      ],
+      "destination": "/api/router?__path=og&route=gallery"
+    },
+    {
       "source": "/((?!api/|assets/|images/|favicon\\.svg|favicon\\.ico|robots\\.txt|sitemap\\.xml|manifest\\.webmanifest).*)",
       "destination": "/index.html"
     }

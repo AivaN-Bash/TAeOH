@@ -18,6 +18,7 @@ import {
   MAX_IMAGE_DATA_URI_CHARS,
   toMediaUrl,
 } from './_lib/media.js'
+import { renderDynamicOgHtml } from './_lib/og.js'
 import {
   checkLoginRateLimitDistributed,
   clearLoginFailuresDistributed,
@@ -455,6 +456,11 @@ export default async function handler(req, res) {
 
       res.setHeader('Cache-Control', 'no-store')
       return res.status(404).json({ error: 'Media not found' })
+    }
+
+    // 5c. PUBLIC CRAWLER-ONLY DYNAMIC OG HTML (X / Twitter, IG DM, LINE, Discord)
+    if (pathname === '/api/og' && (method === 'GET' || method === 'HEAD')) {
+      return renderDynamicOgHtml(req, res, sql, searchParams)
     }
 
     // --- ALL /api/admin/** ROUTES REQUIRE VALID ADMIN JWT ---
