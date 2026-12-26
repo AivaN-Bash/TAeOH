@@ -7,8 +7,6 @@ type RevealHandler = (visible: boolean, from?: RevealDirection) => void
 let sharedObserver: IntersectionObserver | null = null
 const observedTargets = new WeakMap<Element, RevealHandler>()
 
-const OFF_SCREEN_HYSTERESIS_PX = 40
-
 function getSharedRevealObserver(): IntersectionObserver | null {
   if (typeof window === 'undefined' || typeof IntersectionObserver === 'undefined') {
     return null
@@ -23,21 +21,17 @@ function getSharedRevealObserver(): IntersectionObserver | null {
 
           if (entry.isIntersecting) {
             handler(true)
-            continue
-          }
-
-          // Re-arm only when completely past the viewport + hysteresis buffer so edges never flicker
-          const rect = entry.boundingClientRect
-          if (rect.bottom < -OFF_SCREEN_HYSTERESIS_PX) {
-            handler(false, 'top')
-          } else if (rect.top > vh + OFF_SCREEN_HYSTERESIS_PX) {
-            handler(false, 'bottom')
+          } else {
+            // Fires reliably the instant an element leaves the viewport (above or below)
+            const rect = entry.boundingClientRect
+            const from: RevealDirection = rect.bottom <= vh * 0.5 ? 'top' : 'bottom'
+            handler(false, from)
           }
         }
       },
       {
-        rootMargin: '0px 0px -3% 0px',
-        threshold: [0, 0.02],
+        rootMargin: '0px 0px -4% 0px',
+        threshold: 0.01,
       }
     )
   }
@@ -71,9 +65,9 @@ interface ScrollRevealProps {
 
 /**
  * Bidirectional GPU-composited scroll reveal backed by a single shared IntersectionObserver.
- * Animates only transform & opacity, snaps above-the-fold elements immediately on route mount
- * (preventing ViewTransition double-animation), and cleanly re-arms when scrolled completely off-screen
- * so scrolling both down and back up replays smoothly without edge flicker.
+ * Animates only transform & opacity, snaps initial above-the-fold elements immediately on route
+ * mount (preventing ViewTransition double-animation), and reliably re-arms whenever scrolled out
+ * of view so scrolling down AND back up replays smoothly every time.
  */
 export const ScrollReveal = memo(function ScrollReveal({
   children,
@@ -102,11 +96,11 @@ export const ScrollReveal = memo(function ScrollReveal({
     // Snap elements already inside the initial viewport BEFORE first paint / View Transition snapshot
     const rect = el.getBoundingClientRect()
     const vh = window.innerHeight || 800
-    if (rect.top <= vh * 0.98 && rect.bottom >= 0) {
+    if (rect.top <= vh * 0.96 && rect.bottom >= 0) {
       el.classList.add('is-visible', 'is-instant')
       setInstant(true)
       setVisible(true)
-    } else if (rect.bottom < -OFF_SCREEN_HYSTERESIS_PX) {
+    } else if (rect.bottom < 0) {
       setFromDir('top')
     }
 

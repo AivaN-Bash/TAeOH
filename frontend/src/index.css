@@ -671,67 +671,77 @@ summary {
   animation: card-settle-b 0.34s cubic-bezier(0.22, 1, 0.36, 1) backwards;
 }
 
-/* Apple iPhone-grade compositor-only scroll reveals (transform + opacity, quintic deceleration, zero layout/blur cost) */
+/* Apple iPhone-grade compositor-only bidirectional scroll reveals (instant off-screen re-arm, quintic enter glide) */
 .apple-reveal {
   opacity: 0;
-  transform: translate3d(0, 24px, 0);
-  transition:
-    opacity 0.62s cubic-bezier(0.16, 1, 0.3, 1),
-    transform 0.82s cubic-bezier(0.16, 1, 0.3, 1);
+  transform: translate3d(0, 26px, 0);
+  transition: none;
 }
 
 .apple-reveal-headline {
-  transform: translate3d(0, 30px, 0) scale(0.992);
-  transition:
-    opacity 0.66s cubic-bezier(0.16, 1, 0.3, 1),
-    transform 0.88s cubic-bezier(0.16, 1, 0.3, 1);
+  transform: translate3d(0, 32px, 0) scale(0.99);
 }
 
 .apple-reveal-stage {
-  transform: translate3d(0, 28px, 0) scale(0.968);
-  transition:
-    opacity 0.68s cubic-bezier(0.16, 1, 0.3, 1),
-    transform 0.92s cubic-bezier(0.16, 1, 0.3, 1);
+  transform: translate3d(0, 30px, 0) scale(0.968);
 }
 
 .apple-reveal-scale {
-  transform: translate3d(0, 24px, 0) scale(0.976);
-  transition:
-    opacity 0.6s cubic-bezier(0.16, 1, 0.3, 1),
-    transform 0.8s cubic-bezier(0.16, 1, 0.3, 1);
+  transform: translate3d(0, 26px, 0) scale(0.974);
 }
 
 @media (max-width: 639px) {
   .apple-reveal {
-    transform: translate3d(0, 18px, 0);
+    transform: translate3d(0, 20px, 0);
   }
   .apple-reveal-headline {
-    transform: translate3d(0, 22px, 0) scale(0.994);
+    transform: translate3d(0, 24px, 0) scale(0.992);
   }
   .apple-reveal-stage {
-    transform: translate3d(0, 20px, 0) scale(0.978);
+    transform: translate3d(0, 22px, 0) scale(0.976);
   }
   .apple-reveal-scale {
-    transform: translate3d(0, 18px, 0) scale(0.984);
+    transform: translate3d(0, 20px, 0) scale(0.98);
   }
 }
 
 .apple-reveal.is-visible {
   opacity: 1;
   transform: translate3d(0, 0, 0) scale(1);
+  transition:
+    opacity 0.56s cubic-bezier(0.16, 1, 0.3, 1),
+    transform 0.76s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.apple-reveal-headline.is-visible {
+  transition:
+    opacity 0.6s cubic-bezier(0.16, 1, 0.3, 1),
+    transform 0.82s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.apple-reveal-stage.is-visible {
+  transition:
+    opacity 0.62s cubic-bezier(0.16, 1, 0.3, 1),
+    transform 0.86s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.apple-reveal-scale.is-visible {
+  transition:
+    opacity 0.54s cubic-bezier(0.16, 1, 0.3, 1),
+    transform 0.74s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .apple-reveal[data-reveal-from='top']:not(.is-visible) {
-  transform: translate3d(0, -18px, 0);
+  transform: translate3d(0, -22px, 0);
 }
 
 .apple-reveal-headline[data-reveal-from='top']:not(.is-visible) {
-  transform: translate3d(0, -22px, 0) scale(0.992);
+  transform: translate3d(0, -26px, 0) scale(0.99);
 }
 
 .apple-reveal-stage[data-reveal-from='top']:not(.is-visible),
 .apple-reveal-scale[data-reveal-from='top']:not(.is-visible) {
-  transform: translate3d(0, -18px, 0) scale(0.978);
+  transform: translate3d(0, -22px, 0) scale(0.976);
 }
 
 .apple-reveal.is-instant {
