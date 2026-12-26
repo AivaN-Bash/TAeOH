@@ -350,10 +350,7 @@ export const PageNavbar = memo(function PageNavbar({
             aria-controls="mobile-nav-drawer"
             aria-label={mobileOpen ? 'Close menu' : 'Open menu'}
             className={cn(
-              'grid h-9 w-9 shrink-0 cursor-pointer place-items-center rounded-full touch-manipulation transition-[background-color,color,transform] duration-200 active:scale-90 lg:hidden',
-              mobileOpen
-                ? 'bg-[#1d1d1f] text-white'
-                : 'bg-[#1d1d1f]/[0.07] text-[#1d1d1f]',
+              'grid h-9 w-9 shrink-0 cursor-pointer place-items-center rounded-full bg-[#1d1d1f]/[0.06] text-[#1d1d1f] touch-manipulation transition-transform duration-150 active:scale-90 lg:hidden',
               FOCUS_RING
             )}
           >
@@ -362,108 +359,103 @@ export const PageNavbar = memo(function PageNavbar({
         </div>
       </div>
 
-      {/* Mobile GPU Overlay Sheet + Dimmed Tap-Outside Scrim (zero layout reflow / zero page push) */}
+      {/* Mobile Slide-Down Sheet (exact original style, pure GPU transform/opacity overlay — zero page push) */}
       <AnimatePresence>
         {mobileOpen && (
-          <>
-            <m.div
-              key="mobile-nav-scrim"
-              aria-hidden="true"
-              initial={prefersReduced ? false : { opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              transition={prefersReduced ? { duration: 0 } : { duration: 0.18, ease: 'easeOut' }}
-              onClick={() => setMobileOpen(false)}
-              className="fixed inset-0 top-14 z-30 bg-[#16151a]/38 lg:hidden"
-            />
-            <m.nav
-              key="mobile-nav-sheet"
-              id="mobile-nav-drawer"
-              aria-label="Mobile Navigation"
-              initial={prefersReduced ? false : { opacity: 0, y: -12 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={prefersReduced ? { opacity: 0 } : { opacity: 0, y: -8 }}
-              transition={
-                prefersReduced
-                  ? { duration: 0 }
-                  : { duration: 0.22, ease: [0.22, 1, 0.36, 1] }
-              }
-              className="fixed inset-x-0 top-14 z-40 max-h-[calc(100svh-56px)] overflow-y-auto overscroll-contain rounded-b-[24px] border-t border-[#1d1d1f]/[0.08] bg-white shadow-[0_24px_48px_-16px_rgba(22,21,26,0.34)] lg:hidden"
-            >
-              <div className="mx-auto flex w-[min(100%-32px,1440px)] flex-col gap-1.5 pt-3.5 pb-5">
-                {(
-                  [
-                    { id: 'home', label: 'Home' },
-                    { id: 'songs', label: 'Songs & Covers' },
-                    { id: 'merch', label: 'Merchandise' },
-                    { id: 'gallery', label: 'Fan Art Gallery' },
-                  ] as const
-                ).map(item => {
-                  const active = currentPage === item.id
-                  return (
-                    <button
-                      key={item.id}
-                      type="button"
-                      aria-current={active ? 'page' : undefined}
-                      onClick={() => go(item.id)}
-                      className={cn(
-                        'flex h-12 w-full cursor-pointer items-center justify-between rounded-2xl px-4 text-left text-[16.5px] font-semibold not-italic touch-manipulation transition-[background-color,color,transform] duration-150 active:scale-[0.985]',
-                        FOCUS_RING,
-                        active
-                          ? 'bg-[#f2eef8] text-[#5a4280]'
-                          : 'text-[#1d1d1f] active:bg-[#f5f5f7]'
-                      )}
-                    >
-                      <span>{item.label}</span>
-                      {active && (
-                        <span
-                          aria-hidden="true"
-                          className="h-2 w-2 rounded-full bg-[#a288c7]"
-                        />
-                      )}
-                    </button>
-                  )
-                })}
+          <m.nav
+            id="mobile-nav-drawer"
+            aria-label="Mobile Navigation"
+            initial={prefersReduced ? false : { opacity: 0, y: -8 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={prefersReduced ? { opacity: 0 } : { opacity: 0, y: -6 }}
+            transition={
+              prefersReduced
+                ? { duration: 0 }
+                : { duration: 0.2, ease: [0.22, 1, 0.36, 1] }
+            }
+            className="absolute inset-x-0 top-full z-40 max-h-[calc(100svh-56px)] overflow-y-auto overscroll-contain border-t border-[#1d1d1f]/[0.07] bg-white/98 shadow-[0_18px_36px_-16px_rgba(29,29,31,0.18)] lg:hidden"
+          >
+            <div className="mx-auto flex w-[min(100%-32px,1440px)] flex-col gap-1.5 py-4">
+              {(
+                [
+                  { id: 'home', label: 'Home' },
+                  { id: 'songs', label: 'Songs & Covers' },
+                  { id: 'merch', label: 'Merchandise' },
+                  { id: 'gallery', label: 'Fan Art Gallery' },
+                ] as const
+              ).map(item => (
+                <button
+                  key={item.id}
+                  type="button"
+                  aria-current={currentPage === item.id ? 'page' : undefined}
+                  onClick={() => go(item.id)}
+                  className={cn(
+                    'flex h-12 cursor-pointer items-center justify-between rounded-2xl px-4 text-left text-[17px] font-semibold touch-manipulation transition-[background-color,color,transform] duration-150 active:scale-[0.985]',
+                    FOCUS_RING,
+                    currentPage === item.id
+                      ? 'bg-[#f2eef8] text-[#6f5894]'
+                      : 'text-[#1d1d1f] active:bg-[#f5f5f7]'
+                  )}
+                >
+                  <span>{item.label}</span>
+                  {currentPage === item.id && (
+                    <span
+                      aria-hidden="true"
+                      className="h-2 w-2 rounded-full bg-[#a288c7] shadow-[0_0_8px_rgba(162,136,199,0.75)]"
+                    />
+                  )}
+                </button>
+              ))}
 
-                {/* Mobile Quick Support Links */}
-                <div className="mt-2.5 border-t border-[#1d1d1f]/[0.08] pt-3">
-                  <p className="mb-2 px-1 text-[10.5px] font-bold tracking-[0.14em] text-[#6e6e73] uppercase not-italic">
-                    Support TAeOH
-                  </p>
-                  <div className="grid grid-cols-2 gap-2.5">
-                    {DONATE_LINKS.map(link => (
-                      <a
-                        key={link.name}
-                        href={link.href}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        onClick={() => setMobileOpen(false)}
-                        className={cn(
-                          'flex h-11 items-center justify-center gap-1.5 rounded-full text-[13px] font-bold not-italic touch-manipulation transition-[transform,box-shadow] duration-150 active:scale-[0.97]',
-                          FOCUS_RING,
-                          link.primary
-                            ? 'p5-prism-donate'
-                            : 'border-[1.5px] border-[#1d1d1f] bg-gradient-to-r from-[#D4E7FA] via-[#E1DAFA] to-[#EEDCF8] text-[#2A1E35] shadow-[2px_2px_0px_#1d1d1f]'
-                        )}
-                      >
-                        {link.primary ? (
-                          <span className="flex h-full w-full items-center justify-center gap-1.5 rounded-full bg-gradient-to-r from-[#FCE1EE] via-[#ECE0F8] to-[#E2EEFC] text-[#2A1E35]">
-                            <HeartIcon className="h-3.5 w-3.5 fill-[#e05793] text-[#e05793]" />
-                            <span>{link.name}</span>
-                          </span>
-                        ) : (
-                          <>
-                            <span>{link.name}</span>
-                            <ArrowUpRightIcon className="h-3.5 w-3.5 text-[#1d1d1f]" />
-                          </>
-                        )}
-                      </a>
-                    ))}
-                  </div>
-                </div>
+              {/* Mobile Quick Support Links */}
+              <div className="mt-2 grid grid-cols-2 gap-2">
+                {DONATE_LINKS.map(link => (
+                  <a
+                    key={link.name}
+                    href={link.href}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    onClick={() => setMobileOpen(false)}
+                    className={cn(
+                      'flex h-11 items-center justify-center gap-1.5 rounded-full text-[13px] font-bold not-italic touch-manipulation transition-[transform,box-shadow] duration-150 active:scale-[0.98]',
+                      FOCUS_RING,
+                      link.primary
+                        ? 'p5-prism-donate'
+                        : 'border-[1.5px] border-[#1d1d1f] bg-gradient-to-r from-[#D4E7FA] via-[#E1DAFA] to-[#EEDCF8] text-[#2A1E35] shadow-[2px_2px_0px_#1d1d1f]'
+                    )}
+                  >
+                    {link.primary ? (
+                      <span className="flex h-full w-full items-center justify-center gap-1.5 rounded-full bg-gradient-to-r from-[#FCE1EE] via-[#ECE0F8] to-[#E2EEFC] text-[#2A1E35]">
+                        <HeartIcon className="h-3.5 w-3.5 fill-[#e05793] text-[#e05793]" />
+                        <span>{link.name}</span>
+                      </span>
+                    ) : (
+                      <>
+                        <span>{link.name}</span>
+                        <ArrowUpRightIcon className="h-3.5 w-3.5 text-[#1d1d1f]" />
+                      </>
+                    )}
+                  </a>
+                ))}
               </div>
-            </m.nav>
-          </>
+
+              {/* Mobile YouTube CTA with Matching Orbiting Crimson-Lavender Light */}
+              <span className="p5-prism-yt mt-1.5 flex w-full">
+                <a
+                  href="https://www.youtube.com/c/TAeOH"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className={cn(
+                    'flex h-11 w-full items-center justify-center gap-2 rounded-full bg-[#1d1d1f] text-[14px] font-semibold text-white not-italic',
+                    FOCUS_RING
+                  )}
+                >
+                  <span>Watch on YouTube</span>
+                  <ArrowUpRightIcon className="h-4 w-4 text-[#ff8fa3]" />
+                </a>
+              </span>
+            </div>
+          </m.nav>
         )}
       </AnimatePresence>
     </header>
