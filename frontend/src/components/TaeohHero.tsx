@@ -5,7 +5,6 @@ import {
   useCallback,
   useContext,
   useEffect,
-  useId,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -995,423 +994,156 @@ const VtuberIntro = memo(({ compact }: { compact: boolean }) => {
   )
 })
 
-type Stage = 'typing' | 'pressing' | 'sealing'
-
-const tomorrowLabel = () => {
-  const date = new Date()
-  date.setDate(date.getDate() + 1)
-  return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
-}
-
-const Envelope = ({ date }: { date: string }) => {
-  const { LETTER } = useHeroCtx()
-  const reduceMotion = useReduce()
-  const uid = useId().replace(/:/g, '')
-  const pocketClip = `ea-pocket-${uid}`
-  const leftClip = `ea-left-${uid}`
-  const rightClip = `ea-right-${uid}`
-  const bottomClip = `ea-bottom-${uid}`
-  const flapClip = `ea-flap-${uid}`
-  const timing = (delay: number, duration: number) =>
-    reduceMotion ? { duration: 0 } : { delay, duration, ease: EASE }
-
-  const ringRadii = [30, 58, 86, 114, 142, 170, 198]
-
-  return (
-    <span aria-hidden className="ea-envelope">
-      {/* Inner dark calling-card sleeve backing (visible through open V before flap closes) */}
-      <span className="ea-envelope-cavity" />
-
-      {/* Sliding note card gliding cleanly into the open sleeve */}
-      <m.span
-        className="ea-envelope-letter"
-        initial={{ transform: 'translateY(-78%)' }}
-        animate={{ transform: 'translateY(8%)' }}
-        transition={timing(0.2, 1.0)}
-      >
-        <span className="ea-envelope-letter-bar" />
-      </m.span>
-
-      {/* Crisp single-SVG front pocket with P5-adapted concentric TAeOH lavender/ink rings */}
-      <svg
-        viewBox="0 0 324 200"
-        className="ea-envelope-pocket"
-        fill="none"
-        xmlns="http://www.w3.org/2000/svg"
-      >
-        <defs>
-          <clipPath id={pocketClip}>
-            <rect x="0" y="0" width="324" height="200" rx="9" />
-          </clipPath>
-          <clipPath id={leftClip}>
-            <polygon points="0,0 162,116 0,200" />
-          </clipPath>
-          <clipPath id={rightClip}>
-            <polygon points="324,0 162,116 324,200" />
-          </clipPath>
-          <clipPath id={bottomClip}>
-            <polygon points="0,200 162,96 324,200" />
-          </clipPath>
-        </defs>
-
-        <g clipPath={`url(#${pocketClip})`}>
-          {/* Left fold — soft dusk-lavender concentric rings (blends harmoniously with lavender skies) */}
-          <g clipPath={`url(#${leftClip})`}>
-            <rect x="0" y="0" width="324" height="200" fill="#dcd1ef" />
-            {ringRadii.map(r => (
-              <circle key={`l-${r}`} cx="162" cy="112" r={r} stroke="#c2afe2" strokeWidth="12" />
-            ))}
-          </g>
-
-          {/* Right fold — soft dusk-lavender concentric rings */}
-          <g clipPath={`url(#${rightClip})`}>
-            <rect x="0" y="0" width="324" height="200" fill="#dcd1ef" />
-            {ringRadii.map(r => (
-              <circle key={`r-${r}`} cx="162" cy="112" r={r} stroke="#c2afe2" strokeWidth="12" />
-            ))}
-          </g>
-
-          {/* Bottom fold — luminous sunlit starlight-lilac rings */}
-          <g clipPath={`url(#${bottomClip})`}>
-            <rect x="0" y="0" width="324" height="200" fill="#ece5f8" />
-            {ringRadii.map(r => (
-              <circle key={`b-${r}`} cx="162" cy="112" r={r} stroke="#d5c5ef" strokeWidth="12" />
-            ))}
-            {/* Crisp white inner highlight along bottom-fold crease */}
-            <polyline points="0,202 162,99 324,202" stroke="#ffffff" strokeOpacity="0.88" strokeWidth="1.6" />
-          </g>
-
-          {/* Delicate plum-lavender editorial crease lines (replaces heavy black stripes) */}
-          <polyline points="0,0 162,116 324,0" stroke="#6f5894" strokeOpacity="0.42" strokeWidth="1.75" strokeLinejoin="round" />
-          <polyline points="0,200 162,96 324,200" stroke="#6f5894" strokeOpacity="0.48" strokeWidth="1.75" strokeLinejoin="round" />
-
-          {/* Subtle starlight diamond accents balancing opposite folds */}
-          <path d="M26 170 L28.5 174.5 L33 177 L28.5 179.5 L26 184 L23.5 179.5 L19 177 L23.5 174.5 Z" fill="#6f5894" fillOpacity="0.62" />
-          <path d="M298 68 L299.8 71.2 L303 73 L299.8 74.8 L298 78 L296.2 74.8 L293 73 L296.2 71.2 Z" fill="#ffffff" fillOpacity="0.92" />
-        </g>
-
-        {/* Refined plum-ink outer frame on left, bottom, and right (top stays open for sliding card) */}
-        <path
-          d="M1.25 9 V191 A7.75 7.75 0 0 0 9 198.75 H315 A7.75 7.75 0 0 0 322.75 191 V9"
-          stroke="#5c4680"
-          strokeOpacity="0.65"
-          strokeWidth="2"
-        />
-      </svg>
-
-      {/* Isolated 3D perspective stage so Safari/Firefox never z-fight the folding top flap */}
-      <span className="ea-envelope-flap-stage">
-        <m.span
-          className="ea-envelope-flap"
-          initial={{ transform: 'rotateX(176deg)', opacity: 0 }}
-          animate={{ transform: 'rotateX(0deg)', opacity: 1 }}
-          transition={timing(1.18, 0.9)}
-        >
-          <svg
-            viewBox="0 0 324 124"
-            className="ea-envelope-flap-svg"
-            fill="none"
-            xmlns="http://www.w3.org/2000/svg"
-          >
-            <defs>
-              <clipPath id={flapClip}>
-                <path d="M0 9 A9 9 0 0 1 9 0 H315 A9 9 0 0 1 324 9 V12 L162 118 L0 12 Z" />
-              </clipPath>
-            </defs>
-            {/* Soft twilight-plum drop shadow below flap tip */}
-            <polygon points="0,12 324,12 162,123" fill="#4b356e" fillOpacity="0.22" />
-            <g clipPath={`url(#${flapClip})`}>
-              <rect x="0" y="0" width="324" height="124" fill="#5b4482" />
-              {/* Faint ghost rings tying the twilight-violet flap into the lavender pocket below */}
-              <circle cx="162" cy="112" r="58" stroke="#ffffff" strokeOpacity="0.1" strokeWidth="12" />
-              <circle cx="162" cy="112" r="114" stroke="#ffffff" strokeOpacity="0.08" strokeWidth="12" />
-              {/* Crisp white inner calling-card V-trim */}
-              <polyline points="14,9 310,9 162,107 14,9" stroke="#ffffff" strokeOpacity="0.88" strokeWidth="1.9" strokeLinejoin="miter" />
-              <polyline points="28,15 296,15 162,99 28,15" stroke="#dfd3f5" strokeOpacity="0.5" strokeWidth="1" />
-              {/* Tiny centered starlight crest on upper flap */}
-              <path d="M162 29 L164.5 34.5 L170 37 L164.5 39.5 L162 45 L159.5 39.5 L154 37 L159.5 34.5 Z" fill="#efe8fb" />
-            </g>
-            {/* Top outer plum-ink border joining cleanly once folded shut */}
-            <path d="M1.25 12 V9 A7.75 7.75 0 0 1 9 1.25 H315 A7.75 7.75 0 0 1 322.75 9 V12 L162 117.5 Z" stroke="#473368" strokeOpacity="0.72" strokeWidth="2" strokeLinejoin="round" />
-          </svg>
-        </m.span>
-      </span>
-
-      {/* Bespoke Persona 5-inspired beveled starlight crest seal (softened twilight palette) */}
-      <m.span
-        className="ea-wax-seal"
-        initial={{ transform: 'scale(2.15) rotate(-18deg)', opacity: 0 }}
-        animate={{ transform: 'scale(1) rotate(-3deg)', opacity: 1 }}
-        transition={timing(2.15, 0.48)}
-      >
-        <svg
-          viewBox="-10 -10 104 104"
-          className="ea-wax-seal-svg"
-          fill="none"
-          xmlns="http://www.w3.org/2000/svg"
-        >
-          {/* Soft twilight-plum drop silhouette */}
-          <polygon
-            points="45.2,6.8 66.2,22.8 84.2,45.8 66.2,68.8 45.2,84.8 24.2,68.8 6.2,45.8 24.2,22.8"
-            fill="#473368"
-            fillOpacity="0.32"
-          />
-          {/* Counter-angled lavender cutout back-crest */}
-          <polygon
-            points="42,2 64,18.5 82,42 64,65.5 42,82 20,65.5 2,42 20,18.5"
-            fill="#b69ce0"
-            stroke="#5a4280"
-            strokeWidth="2"
-            strokeLinejoin="miter"
-            transform="rotate(11 42 42) translate(1.5 2)"
-          />
-          {/* Crisp white die-cut outer sticker collar */}
-          <polygon
-            points="42,3 63,19 81,42 63,65 42,81 21,65 3,42 21,19"
-            fill="#ffffff"
-            stroke="#5a4280"
-            strokeWidth="2.1"
-            strokeLinejoin="miter"
-          />
-          {/* Deep twilight-violet beveled core */}
-          <polygon
-            points="42,10.5 59,23.5 73.5,42 59,60.5 42,73.5 25,60.5 10.5,42 25,23.5"
-            fill="#32234d"
-          />
-          {/* Razor-sharp lavender inner hairline frame */}
-          <polygon
-            points="42,15 55.5,25.5 68.5,42 55.5,58.5 42,69 28.5,58.5 15.5,42 28.5,25.5"
-            stroke="#d4c4ef"
-            strokeWidth="1.25"
-            strokeLinejoin="miter"
-          />
-          {/* Crown 4-point concave starlight spark */}
-          <path
-            d="M42 19.2 L43.1 22 L45.9 23.1 L43.1 24.2 L42 27 L40.9 24.2 L38.1 23.1 L40.9 22 Z"
-            fill="#dfd3f5"
-          />
-          {LETTER.seal.trim().toUpperCase() === 'T' ? (
-            <>
-              {/* Offset lavender depth echo */}
-              <g transform="translate(2.5 2.2)" fill="#a288c7">
-                <polygon points="25,36.5 29.2,30 56.5,30 52.3,36.5" />
-                <polygon points="38.2,35 45.8,35 42.4,57.8 38.6,63 35.8,57.8" />
-              </g>
-              {/* Bespoke blade-slanted TAeOH 'T' monogram */}
-              <g fill="#ffffff">
-                <polygon points="25,36.5 29.2,30 56.5,30 52.3,36.5" />
-                <polygon points="38.2,35 45.8,35 42.4,57.8 38.6,63 35.8,57.8" />
-              </g>
-              {/* Tiny diagonal lavender glint notch on the crossbar edge */}
-              <polygon points="25,36.5 29.2,30 33.2,30 29,36.5" fill="#cbb3f2" />
-            </>
-          ) : (
-            <text
-              x="42"
-              y="52"
-              textAnchor="middle"
-              fill="#ffffff"
-              fontSize="28"
-              fontWeight="800"
-              fontFamily="var(--font-ea-display)"
-            >
-              {LETTER.seal}
-            </text>
-          )}
-        </svg>
-      </m.span>
-
-      {/* Slanted high-contrast calling-card date ribbon (text stays un-skewed for crispness) */}
-      <m.span
-        className="ea-postmark"
-        initial={{ transform: 'scale(1.55) rotate(-16deg)', opacity: 0 }}
-        animate={{ transform: 'scale(1) rotate(-5.5deg)', opacity: 1 }}
-        transition={timing(2.6, 0.46)}
-      >
-        <span className="ea-postmark-inner">
-          <span className="ea-postmark-brand">{LETTER.postmark}</span>
-          <span className="ea-postmark-date">{date}</span>
-        </span>
-      </m.span>
-    </span>
-  )
-}
-
 const StarlightLetter = memo(() => {
   const { LETTER, MOTION, isAdminLoggedIn, editMode, onEditSection } = useHeroCtx()
+  const messages = LETTER.messages.filter(m => m.trim().length > 0)
+  const safeMessages = messages.length > 0 ? messages : ['']
   const [index, setIndex] = useState(0)
-  const [typed, setTyped] = useState(0)
-  const [stage, setStage] = useState<Stage>('typing')
-  const waitedRef = useRef({ step: '', ms: 0 })
+  const [paused, setPaused] = useState(false)
+  const [sigPlayCount, setSigPlayCount] = useState(0)
 
   const reduceMotion = useReduce()
   const started = useIntroStarted()
   const instantReveal = useInstantReveal()
   const onScreen = useHeroOnScreen()
 
-  const timing = MOTION.letter
-  const message = LETTER.messages[index]
-  const shown = reduceMotion ? message : message.slice(0, typed)
-  const finished = shown.length === message.length
-  const swap = reduceMotion ? { duration: 0 } : { duration: 0.75, ease: EASE }
+  const safeIndex = index % safeMessages.length
+  const message = safeMessages[safeIndex] ?? ''
+  const variant = LETTER.stampVariant ?? 'live'
+  const stampLines = LETTER.stamp
+    .split('\n')
+    .map(s => s.trim())
+    .filter(Boolean)
+  const stampText = stampLines.join(' · ')
 
+  // Calm 6.2s cross-fade between messages (pauses on hover, focus, offscreen, or reduced motion)
+  useEffect(() => {
+    if (!started || reduceMotion || !onScreen || paused || safeMessages.length <= 1) return
+    const timer = window.setInterval(() => {
+      setIndex(current => (current + 1) % safeMessages.length)
+    }, 6200)
+    return () => window.clearInterval(timer)
+  }, [started, reduceMotion, onScreen, paused, safeMessages.length])
+
+  // Gentle 7-second signature redraw loop on mobile viewports while staying permanently visible
   useEffect(() => {
     if (!started || reduceMotion || !onScreen) return
-    let delay: number
-    let step: () => void
-
-    if (stage === 'typing' && typed < message.length) {
-      const previous = message[typed - 1] ?? ''
-      delay = timing.perCharacter + (/[,.]/.test(previous) ? timing.pauseAfterPunctuation : 0)
-      step = () => setTyped(count => count + 1)
-    } else if (stage === 'typing') {
-      delay = timing.beforeSeal
-      step = () => setStage('pressing')
-    } else if (stage === 'pressing') {
-      delay = timing.press
-      step = () => setStage('sealing')
-    } else {
-      delay = timing.sealHold
-      step = () => {
-        setIndex(current => (current + 1) % LETTER.messages.length)
-        setTyped(0)
-        setStage('typing')
+    if (typeof window === 'undefined' || window.innerWidth >= 640) return
+    const timer = window.setInterval(() => {
+      if (!document.hidden) {
+        setSigPlayCount(c => c + 1)
       }
-    }
-
-    const key = `${index}:${stage}:${typed}`
-    const waited = waitedRef.current.step === key ? waitedRef.current.ms : 0
-    const begun = performance.now() - waited
-    const timer = window.setTimeout(step, Math.max(0, delay * 1000 - waited))
-
-    return () => {
-      waitedRef.current = { step: key, ms: performance.now() - begun }
-      window.clearTimeout(timer)
-    }
-  }, [started, reduceMotion, onScreen, index, stage, typed, message, timing, LETTER.messages.length])
+    }, 8400)
+    return () => window.clearInterval(timer)
+  }, [started, reduceMotion, onScreen])
 
   return (
     <m.section
       aria-label={LETTER.eyebrow}
       className="ea-pad"
-      initial={instantReveal ? false : { opacity: 0, y: 18 }}
+      initial={instantReveal ? false : { opacity: 0, y: 16 }}
       animate={started ? { opacity: 1, y: 0 } : undefined}
-      transition={instantReveal ? { duration: 0 } : reveal(reduceMotion, MOTION.delays.pad, 0.85)}
+      transition={instantReveal ? { duration: 0 } : reveal(reduceMotion, MOTION.delays.pad, 0.8)}
+      onPointerEnter={e => {
+        if (e.pointerType === 'mouse') setPaused(true)
+      }}
+      onPointerLeave={() => setPaused(false)}
+      onFocus={() => setPaused(true)}
+      onBlur={e => {
+        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setPaused(false)
+      }}
     >
-      <p className="sr-only">{`${LETTER.greeting} ${LETTER.messages[0]}`}</p>
-      {(isAdminLoggedIn || editMode) && onEditSection && (
-        <button
-          type="button"
-          onClick={() => onEditSection('letter')}
-          className="ea-edit-note-btn absolute z-20 inline-flex items-center gap-1.5 rounded-full border border-[#a288c7] bg-white/95 px-2.5 py-1 text-[10.5px] font-semibold text-[#6f5894] shadow-sm transition hover:bg-[#a288c7] hover:text-white"
-        >
-          <PencilIcon className="h-3 w-3" />
-          Edit Note
-        </button>
-      )}
-      <div aria-hidden className="ea-pad-inner">
-        <AnimatePresence mode="wait" initial={false}>
-          {stage !== 'sealing' ? (
-            <m.div
-              key={`sheet-${index}`}
-              className="ea-letter-sheet"
-              initial={{ opacity: 0, transform: 'translateY(28px) rotate(-1.4deg)' }}
-              animate={{ opacity: 1, transform: 'translateY(0px) rotate(-1.4deg)' }}
-              exit={{ opacity: 0, transform: 'translateY(40px) scale(0.94) rotate(-1.4deg)' }}
-              transition={swap}
-            >
-              <div className="ea-letter-head">
-                <p className="ea-letter-eyebrow">{LETTER.eyebrow}</p>
-                {(() => {
-                  const variant = LETTER.stampVariant ?? 'live'
-                  const lines = LETTER.stamp.split('\n').filter(Boolean)
-                  return (
-                    <span
-                      className={cn(
-                        'ea-letter-stamp',
-                        `is-${variant}`,
-                        finished && 'is-ready',
-                        stage === 'pressing' && 'is-pressed'
-                      )}
-                    >
-                      {variant === 'upcoming' && finished && stage !== 'pressing' && (
-                        <span aria-hidden className="ea-letter-stamp-sheen" />
-                      )}
-                      <span className="ea-letter-stamp-text">
-                        {lines.length > 1 ? (
-                          <>
-                            <span className="ea-letter-stamp-top">
-                              {variant === 'live' && finished && <span aria-hidden className="ea-letter-live-dot" />}
-                              {variant !== 'live' && <StarMark className="ea-letter-stamp-star" />}
-                              <span>{lines[0]}</span>
-                            </span>
-                            <span className="ea-letter-stamp-main">{lines.slice(1).join(' ')}</span>
-                          </>
-                        ) : (
-                          LETTER.stamp
-                        )}
-                      </span>
-                    </span>
-                  )
-                })()}
-              </div>
-              <p className="ea-letter-greeting">{LETTER.greeting}</p>
-              <p className="ea-letter-field ea-letter-read">
-                {shown}
-                {stage === 'typing' && !reduceMotion && <span className="ea-letter-caret" />}
-              </p>
-              <div className={cn('ea-letter-footer', finished && 'is-signed')}>
-                {!((isAdminLoggedIn || editMode) && onEditSection) && (
-                  <div className="ea-letter-dots" aria-hidden>
-                    {LETTER.messages.map((_, i) => (
-                      <span key={i} className={cn('ea-letter-dot', i === index && 'is-active')} />
+      <div className="ea-pad-inner">
+        <div className="ea-letter-card">
+          {/* Left/Top Editorial Note Body */}
+          <div className="ea-letter-main">
+            <div className="ea-letter-head">
+              <p className="ea-letter-eyebrow">{LETTER.eyebrow}</p>
+              <span className={cn('ea-letter-pill', `is-${variant}`)}>
+                {variant === 'live' ? (
+                  <span aria-hidden className="ea-letter-pill-dot" />
+                ) : (
+                  <StarMark className="ea-letter-pill-star" />
+                )}
+                <span>{stampText}</span>
+              </span>
+            </div>
+
+            <p className="ea-letter-greeting">{LETTER.greeting}</p>
+
+            <div className="ea-letter-body-wrap">
+              <AnimatePresence mode="wait" initial={false}>
+                <m.p
+                  key={safeIndex}
+                  className="ea-letter-field"
+                  initial={reduceMotion ? false : { opacity: 0, y: 5 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={reduceMotion ? undefined : { opacity: 0, y: -4 }}
+                  transition={reduceMotion ? { duration: 0 } : { duration: 0.36, ease: EASE }}
+                >
+                  {message}
+                </m.p>
+              </AnimatePresence>
+            </div>
+
+            {/* Subtle controls row: clickable message switcher + admin Edit Note */}
+            {(safeMessages.length > 1 || ((isAdminLoggedIn || editMode) && onEditSection)) && (
+              <div className="ea-letter-controls">
+                {safeMessages.length > 1 && (
+                  <div className="ea-letter-dots" role="tablist" aria-label="Note messages">
+                    {safeMessages.map((_, i) => (
+                      <button
+                        key={i}
+                        type="button"
+                        role="tab"
+                        aria-selected={i === safeIndex}
+                        aria-label={`Show note ${i + 1}`}
+                        onClick={() => setIndex(i)}
+                        className={cn('ea-letter-dot-btn', i === safeIndex && 'is-active')}
+                      >
+                        <span className="ea-letter-dot" aria-hidden />
+                      </button>
                     ))}
                   </div>
                 )}
-                <div className="ea-letter-signoff">
-                  <span className="ea-letter-signoff-label">With starlight,</span>
-                  <TaeohSignature
-                    active={finished}
-                    reduceMotion={Boolean(reduceMotion)}
-                    duration={1.4}
-                    delay={0.1}
-                    strokeWidth={3.2}
-                    className="ea-letter-sig-svg"
-                  />
-                  <span className="ea-letter-sig-rule" aria-hidden />
-                </div>
+
+                {(isAdminLoggedIn || editMode) && onEditSection && (
+                  <button
+                    type="button"
+                    onClick={() => onEditSection('letter')}
+                    className="ml-auto inline-flex h-7 cursor-pointer items-center gap-1 rounded-full border border-[#a288c7]/60 bg-[#f6f3fb] px-2.5 text-[10.5px] font-semibold text-[#5a4280] not-italic transition hover:border-[#a288c7] hover:bg-[#a288c7] hover:text-white focus-visible:ring-2 focus-visible:ring-[#a288c7] focus-visible:outline-none"
+                  >
+                    <PencilIcon className="h-3 w-3" />
+                    <span>Edit Note</span>
+                  </button>
+                )}
               </div>
-            </m.div>
-          ) : (
-            <m.div
-              key={`envelope-${index}`}
-              className="ea-letter-envelope-view"
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0, x: '70%', rotate: 8 }}
-              transition={reduceMotion ? { duration: 0 } : { duration: 0.9, ease: [0.6, 0, 0.35, 1] }}
+            )}
+          </div>
+
+          {/* Dedicated Starlight Autograph Band — Always Visible, Tap to Replay */}
+          <div className="ea-letter-autograph">
+            <span className="ea-letter-signoff-label">With starlight,</span>
+            <button
+              type="button"
+              onClick={() => setSigPlayCount(c => c + 1)}
+              title="Replay signature"
+              aria-label="Replay TAeOH signature"
+              className="ea-letter-sig-btn"
             >
-              {(() => {
-                const sealDate = LETTER.sealingDate !== undefined ? LETTER.sealingDate : tomorrowLabel()
-                const markDate = LETTER.postmarkDate ?? (sealDate || 'REST WELL')
-                return (
-                  <>
-                    <p className="ea-letter-eyebrow ea-seal-eyebrow">
-                      <span>{LETTER.sealing}</span>
-                      {sealDate && (
-                        <>
-                          <span className="ea-seal-dot" aria-hidden>·</span>
-                          <span className="ea-seal-date">{sealDate}</span>
-                        </>
-                      )}
-                    </p>
-                    <Envelope date={markDate} />
-                  </>
-                )
-              })()}
-            </m.div>
-          )}
-        </AnimatePresence>
+              <TaeohSignature
+                key={sigPlayCount}
+                active={started}
+                reduceMotion={Boolean(reduceMotion)}
+                duration={1.45}
+                delay={sigPlayCount === 0 ? 0.35 : 0.05}
+                strokeWidth={3.3}
+                className="ea-letter-sig-svg"
+              />
+              <span className="ea-letter-sig-rule" aria-hidden />
+            </button>
+          </div>
+        </div>
       </div>
     </m.section>
   )
@@ -1611,7 +1343,6 @@ const FeaturedDiscShowcase = memo(() => {
             const isCenter = offset === 0
             const isVisible = Math.abs(offset) <= 1
             const itemTitle = item.title.replace(/〖歌ってみた〗/g, '').trim()
-            const shotIndex = `${String(idx + 1).padStart(2, '0')}/${String(total).padStart(2, '0')}`
 
             return (
               <m.button
@@ -1654,12 +1385,9 @@ const FeaturedDiscShowcase = memo(() => {
                     <span className="block h-full w-full bg-gradient-to-br from-[#a288c7] to-[#1d1d1f]" />
                   )}
                 </span>
-                <span className="flex h-[clamp(28px,16cqh,36px)] w-full min-w-0 shrink-0 items-center justify-between gap-1.5 overflow-hidden px-2">
-                  <span className="block min-w-0 flex-1 truncate text-[clamp(12px,6.6cqh,14px)] leading-[1.25] font-bold tracking-[-0.02em] text-[#1d1d1f] not-italic">
+                <span className="flex h-[clamp(28px,16cqh,36px)] w-full min-w-0 shrink-0 items-center justify-center overflow-hidden px-2.5">
+                  <span className="block w-full min-w-0 truncate text-center text-[clamp(12px,6.6cqh,14px)] leading-[1.25] font-bold tracking-[-0.02em] text-[#1d1d1f] not-italic">
                     {itemTitle}
-                  </span>
-                  <span className="shrink-0 font-mono text-[9.5px] leading-none font-semibold tracking-[0.04em] text-[#6e6e73] tabular-nums not-italic">
-                    {shotIndex}
                   </span>
                 </span>
               </m.button>
@@ -3787,241 +3515,246 @@ const HERO_CSS = `
 }
 
 .ea-pad { grid-area: pad; position: relative; contain: layout style; }
-.ea-edit-note-btn { left: 18px; bottom: 14px; }
-.ea-pad-inner { display: flex; flex-direction: column; height: 100%; min-height: 360px; }
-.ea-letter-sheet, .ea-letter-envelope-view { position: relative; display: flex; flex: 1; flex-direction: column; }
-.ea-letter-sheet {
-  padding: 20px 22px 20px;
-  border-radius: 10px;
+.ea-pad-inner { display: flex; flex-direction: column; width: 100%; height: auto; min-height: 0; }
+.ea-letter-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  overflow: hidden;
+  border-radius: 16px;
   background: #ffffff;
-  border: 2px solid #16151a;
-  box-shadow: 6px 6px 0px #16151a, 0 18px 36px -18px rgba(29, 29, 31, 0.22);
+  border: 1px solid rgba(29, 29, 31, 0.11);
+  box-shadow: 0 1px 2px rgba(29, 29, 31, 0.05), 0 18px 36px -18px rgba(29, 29, 31, 0.18);
+}
+.ea-letter-card::before {
+  content: '';
+  position: absolute;
+  inset-block: 0;
+  left: 0;
+  width: 3px;
+  background: linear-gradient(180deg, #1d1d1f 0 28%, #a288c7 28% 100%);
+  pointer-events: none;
+  z-index: 2;
+}
+.ea-letter-main {
+  display: flex;
+  flex-direction: column;
+  padding: 16px 18px 14px 21px;
 }
 .ea-letter-head {
-  position: relative;
-  display: flex; align-items: center; justify-content: space-between; gap: 12px;
-  padding-bottom: 12px;
-  border-bottom: 1.5px solid rgba(22, 21, 26, 0.14);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid rgba(29, 29, 31, 0.08);
 }
-.ea-letter-head::after {
-  content: ''; position: absolute; left: 0; bottom: -1.5px; width: 40px; height: 2px;
-  background: #a288c7;
+.ea-letter-eyebrow {
+  min-width: 0;
+  font-family: var(--font-ea-mono);
+  font-style: normal;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+  color: #5a4280;
 }
-.ea-letter-eyebrow { min-width: 0; color: #5a4280; font-size: 10.5px; font-weight: 700; letter-spacing: 0.2em; text-transform: uppercase; }
-.ea-letter-stamp {
-  position: relative; flex-shrink: 0; margin-right: 4px; isolation: isolate;
-  display: inline-flex; align-items: center; justify-content: center;
-  max-width: 126px; padding: 5px 11px;
-  color: #16151a; opacity: 0.78;
-  transform: rotate(-2deg);
-  pointer-events: none; user-select: none;
-  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), color 0.2s ease, opacity 0.24s ease, padding-left 0.22s ease;
-}
-.ea-letter-stamp::before,
-.ea-letter-stamp::after {
-  content: ''; position: absolute; inset: 0; border-radius: 3px; pointer-events: none;
-  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease, opacity 0.24s ease;
-}
-.ea-letter-stamp::before {
-  z-index: -2; background: #a288c7; border: 1.5px solid #16151a;
-  opacity: 0.75;
-  transform: translate(3px, 3px) skewX(-10deg) rotate(1.5deg);
-}
-.ea-letter-stamp::after {
-  z-index: -1;
-  background: #ffffff;
-  border: 2px solid #16151a;
-  transform: skewX(-10deg);
-}
-.ea-letter-stamp-text {
-  position: relative; z-index: 2; display: flex; flex-direction: column; align-items: center; gap: 1px;
-  padding-left: 0.08em;
-  font-size: 9.5px; font-weight: 800; line-height: 1.1;
-  text-align: center; letter-spacing: 0.1em; text-transform: uppercase;
+.ea-letter-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-family: var(--font-ea-mono);
+  font-style: normal;
+  font-size: 9.5px;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
   white-space: nowrap;
+  font-variant-numeric: tabular-nums;
 }
-.ea-letter-stamp-top {
-  display: inline-flex; align-items: center; justify-content: center; gap: 4px;
+.ea-letter-pill.is-live {
+  background: #1d1d1f;
+  color: #ffffff;
 }
-.ea-letter-stamp-main { display: block; }
-.ea-letter-stamp-star { width: 7.5px; height: 7.5px; flex-shrink: 0; color: #8d72b5; }
-
-/* Live today: bold dark Persona calling-card stamp + pulsing broadcast dot */
-.ea-letter-live-dot {
-  position: relative; width: 5.5px; height: 5.5px; flex-shrink: 0;
-  border-radius: 50%; background: #ff4d6d;
+.ea-letter-pill.is-upcoming {
+  background: #f4effb;
+  color: #3f2d61;
+  border: 1px solid rgba(111, 88, 148, 0.28);
 }
-.ea-letter-live-dot::after {
-  content: ''; position: absolute; inset: 0; border-radius: 50%;
+.ea-letter-pill.is-rest {
+  background: #faf6ec;
+  color: #5c4820;
+  border: 1px solid rgba(168, 134, 62, 0.28);
+}
+.ea-letter-pill-dot {
+  position: relative;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
   background: #ff4d6d;
-  animation: ea-breathe 1.8s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+  flex-shrink: 0;
 }
-.ea-letter-stamp.is-live.is-ready {
-  opacity: 1; color: #ffffff; padding-left: 14px; transform: rotate(-2.5deg);
+.ea-letter-pill-dot::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: #ff4d6d;
+  animation: ea-breathe 2s cubic-bezier(0.16, 1, 0.3, 1) infinite;
 }
-.ea-letter-stamp.is-live.is-ready::before {
-  opacity: 1; background: #a288c7;
-  transform: translate(3.5px, 3.5px) skewX(-10deg) rotate(1.8deg);
+.ea-letter-pill-star {
+  width: 8px;
+  height: 8px;
+  flex-shrink: 0;
+  color: #8d72b5;
 }
-.ea-letter-stamp.is-live.is-ready::after {
-  background: #16151a linear-gradient(90deg, #cbb3f2 0, #cbb3f2 3.5px, #16151a 3.5px, #16151a 100%);
-  background-clip: padding-box;
-  border: 1.5px solid #ffffff;
-  box-shadow: 0 0 0 1.5px #16151a, 0 6px 16px -4px rgba(162, 136, 199, 0.55);
+.ea-letter-pill.is-rest .ea-letter-pill-star {
+  color: #b89548;
 }
-.ea-letter-stamp.is-live.is-pressed {
-  opacity: 1; color: #ffffff; padding-left: 14px; transform: translate(3px, 3px) rotate(0deg) scale(0.92);
+.ea-letter-greeting {
+  display: block;
+  margin-top: 12px;
+  color: #5f448a;
+  font-family: var(--font-serif-editorial);
+  font-style: italic;
+  font-size: 15.5px;
+  font-weight: 600;
+  line-height: 1.2;
 }
-.ea-letter-stamp.is-live.is-pressed::before {
-  opacity: 1; background: #cbb3f2;
-  transform: translate(0.5px, 0.5px) skewX(-10deg) rotate(0deg);
+.ea-letter-body-wrap {
+  margin-top: 6px;
+  min-height: 3.1em;
 }
-.ea-letter-stamp.is-live.is-pressed::after {
-  background: #16151a linear-gradient(90deg, #ffffff 0, #ffffff 3.5px, #16151a 3.5px, #16151a 100%);
-  background-clip: padding-box;
-  border: 1.5px solid #cbb3f2;
-  box-shadow: 0 0 0 1.5px #16151a;
+.ea-letter-field {
+  color: #1d1d1f;
+  font-family: var(--font-ea-body);
+  font-style: normal;
+  font-size: 14.5px;
+  line-height: 1.56;
+  max-width: 46ch;
 }
-
-/* Upcoming stream (no live today): soft starlight lavender-periwinkle save-the-date ticket + gentle sheen */
-@keyframes ea-stamp-sheen {
-  0%, 58% { transform: translate3d(-150%, 0, 0) skewX(-18deg); }
-  100% { transform: translate3d(260%, 0, 0) skewX(-18deg); }
-}
-.ea-letter-stamp-sheen {
-  position: absolute; inset: 1.5px; z-index: 1; border-radius: 2px;
-  overflow: hidden; transform: skewX(-10deg); pointer-events: none;
-}
-.ea-letter-stamp-sheen::before {
-  content: ''; position: absolute; top: -20%; left: 0; width: 46%; height: 140%;
-  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.72), transparent);
-  transform: translate3d(-150%, 0, 0) skewX(-18deg);
-  animation: ea-stamp-sheen 4.4s cubic-bezier(0.22, 1, 0.36, 1) infinite;
-  will-change: transform;
-}
-.ea-letter-stamp.is-upcoming {
-  color: #5a4280; transform: rotate(1deg);
-}
-.ea-letter-stamp.is-upcoming::before {
-  background: #d8cce9; border: 1.25px solid rgba(111, 88, 148, 0.35);
-  opacity: 0.7; transform: translate(2.5px, 2.5px) skewX(-10deg) rotate(-1deg);
-}
-.ea-letter-stamp.is-upcoming::after {
-  background: #faf7fe; border: 1.5px dashed rgba(111, 88, 148, 0.55);
-}
-.ea-letter-stamp.is-upcoming .ea-letter-stamp-text {
-  font-family: var(--font-ea-mono); font-style: normal; font-weight: 600; gap: 1.5px;
-}
-.ea-letter-stamp.is-upcoming .ea-letter-stamp-top {
-  font-size: 7.5px; letter-spacing: 0.14em; color: #6f5894;
-}
-.ea-letter-stamp.is-upcoming .ea-letter-stamp-main {
-  font-size: 10.5px; letter-spacing: 0.1em; color: #261b3d; font-variant-numeric: tabular-nums;
-}
-.ea-letter-stamp.is-upcoming.is-ready {
-  opacity: 1; padding-left: 14px; transform: rotate(1.2deg);
-}
-.ea-letter-stamp.is-upcoming.is-ready::before {
-  opacity: 1; background: linear-gradient(135deg, #c4b1e1, #9da8e8);
-  border-color: rgba(90, 66, 128, 0.45);
-  transform: translate(3px, 3px) skewX(-10deg) rotate(-1.2deg);
-}
-.ea-letter-stamp.is-upcoming.is-ready::after {
-  background:
-    linear-gradient(180deg, #9da8e8 0%, #8d72b5 100%) 0 0 / 3.5px 100% no-repeat,
-    linear-gradient(135deg, #f6f2fc 0%, #eae3f7 100%);
-  background-clip: padding-box;
-  border: 1.5px solid #6f5894;
-  box-shadow: 0 4px 12px -4px rgba(111, 88, 148, 0.34);
-}
-.ea-letter-stamp.is-upcoming.is-pressed {
-  opacity: 1; padding-left: 14px; transform: translate(2.5px, 2.5px) rotate(0deg) scale(0.94);
-}
-.ea-letter-stamp.is-upcoming.is-pressed::before {
-  transform: translate(0.5px, 0.5px) skewX(-10deg);
-}
-.ea-letter-stamp.is-upcoming.is-pressed::after {
-  background: linear-gradient(90deg, #6f5894 0 3.5px, #e5daf5 3.5px 100%);
-  background-clip: padding-box;
-  border-color: #5a4280;
-}
-
-/* No upcoming stream scheduled: calm warm champagne-mist rest note */
-@keyframes ea-stamp-rest-glow {
-  0%, 100% { opacity: 0.86; }
-  50% { opacity: 1; }
-}
-.ea-letter-stamp.is-rest {
-  color: #6b562d; transform: rotate(0.8deg);
-}
-.ea-letter-stamp.is-rest .ea-letter-stamp-star { color: #c4a052; }
-.ea-letter-stamp.is-rest::before {
-  background: #efe4cc; border: 1.25px solid rgba(168, 134, 62, 0.35);
-  opacity: 0.75; transform: translate(2px, 2px) skewX(-10deg);
-}
-.ea-letter-stamp.is-rest::after {
-  background: #fcf9f2; border: 1.5px solid rgba(168, 134, 62, 0.55);
-}
-.ea-letter-stamp.is-rest .ea-letter-stamp-text {
-  font-family: var(--font-ea-mono); font-style: normal; font-weight: 600; gap: 1.5px;
-}
-.ea-letter-stamp.is-rest .ea-letter-stamp-top { font-size: 7.5px; letter-spacing: 0.14em; color: #8c7036; }
-.ea-letter-stamp.is-rest .ea-letter-stamp-main { font-size: 10px; letter-spacing: 0.12em; color: #54421f; }
-.ea-letter-stamp.is-rest.is-ready {
-  opacity: 1; padding-left: 14px; animation: ea-stamp-rest-glow 3.8s ease-in-out infinite;
-}
-.ea-letter-stamp.is-rest.is-ready::after {
-  background: linear-gradient(90deg, #d8b566 0 3.5px, #faf4e6 3.5px 100%);
-  background-clip: padding-box;
-  border-color: #b89548;
-  box-shadow: 0 4px 12px -5px rgba(184, 149, 72, 0.32);
-}
-.ea-letter-stamp.is-rest.is-pressed {
-  opacity: 1; padding-left: 14px; transform: translate(2px, 2px) rotate(0deg) scale(0.95);
-  animation: none;
-}
-.ea-letter-greeting { display: block; margin-top: 16px; color: #16151a; font-family: var(--font-ea-mono); font-size: 16px; font-weight: 700; }
-.ea-letter-field { flex: 1; width: 100%; min-height: 68px; margin-top: 8px; color: #1d1d1f; font-family: var(--font-ea-mono); font-size: 15px; line-height: 1.65; }
-.ea-letter-read { white-space: pre-wrap; }
-.ea-letter-caret { display: inline-block; width: 0.55em; height: 1.1em; margin-left: 2px; background: var(--color-ea-accent); vertical-align: -0.2em; animation: ea-caret 1s steps(2, jump-none) infinite; }
-@keyframes ea-caret { 50% { opacity: 0; } }
-.ea-letter-footer {
-  margin-top: auto; padding-top: 10px;
-  display: flex; align-items: flex-end; justify-content: space-between; gap: 12px;
+.ea-letter-controls {
+  margin-top: 10px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
 }
 .ea-letter-dots {
-  display: inline-flex; align-items: center; gap: 5px; padding-bottom: 5px; flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+.ea-letter-dot-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 24px;
+  padding: 0 3px;
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+  border-radius: 999px;
+}
+.ea-letter-dot-btn:focus-visible {
+  outline: 2px solid #a288c7;
+  outline-offset: 1px;
 }
 .ea-letter-dot {
-  display: block; width: 12px; height: 3px; border-radius: 1px;
-  background: #d8cce9; transform: skewX(-16deg);
-  transition: width 0.3s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.25s ease;
+  display: block;
+  width: 6px;
+  height: 4px;
+  border-radius: 999px;
+  background: #d8cce9;
+  transition: width 0.28s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.2s ease;
 }
-.ea-letter-dot.is-active { width: 22px; background: #16151a; }
-.ea-letter-signoff {
-  margin-left: auto;
-  display: flex; flex-direction: column; align-items: flex-end;
-  width: clamp(160px, 60%, 225px); max-width: 78%;
+.ea-letter-dot-btn:hover .ea-letter-dot {
+  background: #a288c7;
+}
+.ea-letter-dot-btn.is-active .ea-letter-dot {
+  width: 18px;
+  background: #5a4280;
+}
+.ea-letter-autograph {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 11px 18px 13px 21px;
+  background: #f7f4fc;
+  border-top: 1px solid rgba(90, 66, 128, 0.12);
 }
 .ea-letter-signoff-label {
-  color: #5a4280; font-family: var(--font-serif-editorial); font-style: italic;
-  font-size: 14px; line-height: 1; letter-spacing: 0.01em;
-  opacity: 0; transform: translateY(3px);
-  transition: opacity 0.3s ease, transform 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+  color: #5a4280;
+  font-family: var(--font-serif-editorial);
+  font-style: italic;
+  font-size: 13.5px;
+  line-height: 1.1;
+  white-space: nowrap;
+  opacity: 0.9;
+}
+.ea-letter-sig-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  width: clamp(152px, 54%, 208px);
+  padding: 0;
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+  border-radius: 6px;
+  transition: opacity 0.2s ease, transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.ea-letter-sig-btn:hover {
+  opacity: 0.82;
+}
+.ea-letter-sig-btn:active {
+  transform: scale(0.98);
+}
+.ea-letter-sig-btn:focus-visible {
+  outline: 2px solid #a288c7;
+  outline-offset: 3px;
 }
 .ea-letter-sig-svg {
-  display: block; width: 100%; height: auto;
-  margin: 12px 0 4px; color: #1f172e;
-  pointer-events: none; user-select: none;
+  display: block;
+  width: 100%;
+  height: auto;
+  margin: 0 0 4px;
+  color: #1f172e;
+  pointer-events: none;
+  user-select: none;
 }
 .ea-letter-sig-rule {
-  display: block; width: 100%; min-width: 120px; height: 1.5px;
-  background: linear-gradient(90deg, #16151a 0 74%, #a288c7 74% 100%);
-  transform-origin: left center; transform: scaleX(0); opacity: 0;
-  transition: transform 0.5s cubic-bezier(0.22, 1, 0.36, 1) 0.15s, opacity 0.2s ease 0.15s;
+  display: block;
+  width: 100%;
+  height: 1.5px;
+  background: linear-gradient(90deg, #1d1d1f 0 72%, #a288c7 72% 100%);
+  opacity: 0.72;
 }
-.ea-letter-footer.is-signed .ea-letter-signoff-label { opacity: 0.92; transform: translateY(0); }
-.ea-letter-footer.is-signed .ea-letter-sig-rule { transform: scaleX(1); opacity: 0.85; }
+
+@media (min-width: 640px) and (max-width: 1023px) {
+  .ea-letter-card {
+    display: grid;
+    grid-template-columns: minmax(0, 1.35fr) minmax(200px, 0.85fr);
+  }
+  .ea-letter-autograph {
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 16px 18px;
+    border-top: 0;
+    border-left: 1px solid rgba(90, 66, 128, 0.12);
+  }
+  .ea-letter-sig-btn {
+    width: min(204px, 88%);
+    align-items: center;
+  }
+}
 
 .ea-letter-envelope-view { align-items: center; justify-content: center; gap: 14px; padding-bottom: 14px; text-align: center; }
 .ea-letter-envelope-view .ea-letter-eyebrow { padding-right: 0; }
@@ -4178,32 +3911,30 @@ const HERO_CSS = `
   .ea-ink-first, .ea-ink-last, .ea-ink-last .ea-glyph-accent { text-shadow: none !important; }
 
   .ea-pad {
-    position: absolute; z-index: 1;
-    top: calc(var(--ea-last-base) + 16 * var(--ea-u));
-    left: calc(640 * var(--ea-u));
-    width: calc(100% - 640 * var(--ea-u));
-    height: calc(100% - var(--ea-last-base) - 16 * var(--ea-u));
+    position: absolute;
+    z-index: 3;
+    top: calc(var(--ea-last-base) + 18 * var(--ea-u));
+    bottom: calc(24 * var(--ea-u));
+    right: 0;
+    left: auto;
+    width: clamp(328px, calc(430 * var(--ea-u)), calc(100cqw - var(--ea-shoulder-r) - 18 * var(--ea-u)));
+    display: flex;
+    align-items: center;
   }
   .ea-pad-inner {
+    width: 100%;
+    height: auto;
+    max-height: 100%;
     min-height: 0;
-    padding: calc(14 * var(--ea-u)) calc(18 * var(--ea-u)) 0 max(120 * var(--ea-u), 150 * var(--ea-u));
+    padding: 0;
   }
-  .ea-edit-note-btn { left: calc(max(120 * var(--ea-u), 150 * var(--ea-u)) + 24 * var(--ea-u)); bottom: calc(20 * var(--ea-u)); }
-  .ea-letter-sheet { padding: calc(20 * var(--ea-u)) calc(28 * var(--ea-u)) calc(22 * var(--ea-u)); border-radius: 8px 8px 0 0; }
-  .ea-letter-eyebrow { font-size: max(10px, 11 * var(--ea-u)); }
-  .ea-letter-stamp { max-width: 140px; padding: 5.5px 12px; }
-  .ea-letter-stamp.is-ready, .ea-letter-stamp.is-pressed { padding-left: 15px; }
-  .ea-letter-stamp-text { font-size: max(9.5px, 10.5 * var(--ea-u)); }
-  .ea-letter-stamp.is-upcoming .ea-letter-stamp-top,
-  .ea-letter-stamp.is-rest .ea-letter-stamp-top { font-size: max(7.5px, 8 * var(--ea-u)); }
-  .ea-letter-stamp.is-upcoming .ea-letter-stamp-main { font-size: max(10.5px, 11.5 * var(--ea-u)); }
-  .ea-letter-stamp.is-rest .ea-letter-stamp-main { font-size: max(10px, 11 * var(--ea-u)); }
-  .ea-letter-greeting { margin-top: calc(16 * var(--ea-u)); font-size: max(14px, 16.5 * var(--ea-u)); }
-  .ea-letter-field { min-height: 0; font-size: max(13.5px, 15.5 * var(--ea-u)); }
-  .ea-letter-signoff { width: clamp(175px, 24cqh, 255px); max-width: 68%; }
-  .ea-letter-signoff-label { font-size: max(13px, 15 * var(--ea-u)); }
-  .ea-letter-sig-svg { margin: clamp(12px, 2.1cqh, 17px) 0 4px; }
-  .ea-envelope { width: min(94%, 304 * var(--ea-u)); }
+  .ea-letter-main { padding: calc(15 * var(--ea-u)) calc(18 * var(--ea-u)) calc(12 * var(--ea-u)) calc(20 * var(--ea-u)); }
+  .ea-letter-eyebrow { font-size: max(9.5px, 10 * var(--ea-u)); }
+  .ea-letter-greeting { margin-top: calc(10 * var(--ea-u)); font-size: max(14px, 15.5 * var(--ea-u)); }
+  .ea-letter-field { font-size: max(13.5px, 14.5 * var(--ea-u)); }
+  .ea-letter-autograph { padding: calc(10 * var(--ea-u)) calc(18 * var(--ea-u)) calc(12 * var(--ea-u)) calc(20 * var(--ea-u)); }
+  .ea-letter-signoff-label { font-size: max(12.5px, 13.5 * var(--ea-u)); }
+  .ea-letter-sig-btn { width: clamp(160px, 46%, 212px); }
 
   .ea-portrait { z-index: 2; top: calc(100% - var(--ea-portrait-h)); bottom: auto; left: var(--ea-portrait-left); right: auto; margin-inline: 0; height: var(--ea-portrait-h); max-width: none; }
 
