@@ -108,9 +108,16 @@ function resolveRequestPathAndQuery(req) {
   const parsed = new URL(rawUrl, 'http://localhost')
   let pathname = parsed.pathname
 
-  // When invoked via vercel.json rewrite (/api/:path* -> /api/router?__path=:path*)
+  // When invoked via vercel.json rewrite (/api/:path* or crawler /songs|/merch|/gallery -> /api/router?__path=...)
   const rewritten = parsed.searchParams.get('__path')
-  if ((pathname === '/api/router' || pathname === '/api/router.js') && rewritten !== null) {
+  if (
+    rewritten !== null &&
+    (pathname === '/api/router' ||
+      pathname === '/api/router.js' ||
+      pathname === '/songs' ||
+      pathname === '/merch' ||
+      pathname === '/gallery')
+  ) {
     const cleanSub = rewritten.replace(/^\/+/, '')
     pathname = `/api/${cleanSub}`
     parsed.searchParams.delete('__path')
