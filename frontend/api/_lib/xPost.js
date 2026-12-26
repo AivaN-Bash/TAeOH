@@ -207,16 +207,23 @@ export async function resolveXPostMeta(rawUrlOrId) {
   }
 
   // Plan B + Plan C in parallel (FxTwitter & VxTwitter): returns as soon as the fastest mirror finds photos
-  const fetchFromFx = async () => {
+  const fetchFromFx = async signal => {
     const r = await fetch(`https://api.fxtwitter.com/i/status/${encodeURIComponent(tweetId)}`, {
       headers: {
         'User-Agent': 'TAeOH-Starlight-Gallery/1.0',
         Accept: 'application/json',
       },
-      signal: AbortSignal.timeout(5500),
+      signal,
     })
     if (!r.ok) return { kind: 'miss' }
-    const root = await r.json()
+    const contentType = String(r.headers.get('content-type') || '').toLowerCase()
+    if (!contentType.includes('application/json')) return { kind: 'miss' }
+    let root
+    try {
+      root = await r.json()
+    } catch {
+      return { kind: 'miss' }
+    }
     const tweet = root?.tweet
     if (!tweet?.id) return { kind: 'miss' }
 
@@ -255,18 +262,23 @@ export async function resolveXPostMeta(rawUrlOrId) {
     }
   }
 
-  const fetchFromVx = async () => {
+  const fetchFromVx = async signal => {
     const r = await fetch(`https://api.vxtwitter.com/i/status/${encodeURIComponent(tweetId)}`, {
       headers: {
         'User-Agent': 'TAeOH-Starlight-Gallery/1.0',
         Accept: 'application/json',
       },
-      signal: AbortSignal.timeout(5500),
+      signal,
     })
     if (!r.ok) return { kind: 'miss' }
     const contentType = String(r.headers.get('content-type') || '').toLowerCase()
     if (!contentType.includes('application/json')) return { kind: 'miss' }
-    const root = await r.json()
+    let root
+    try {
+      root = await r.json()
+    } catch {
+      return { kind: 'miss' }
+    }
     if (!root?.tweetID) return { kind: 'miss' }
 
     const ext = Array.isArray(root.media_extended) ? root.media_extended : []
@@ -295,18 +307,35 @@ export async function resolveXPostMeta(rawUrlOrId) {
     }
   }
 
+  const runWithTimeout = fn => {
+    const controller = new AbortController()
+    const timer = setTimeout(() => controller.abort(), 5500)
+    const promise = fn(controller.signal).finally(() => clearTimeout(timer))
+    return { controller, timer, promise }
+  }
+
+  const racers = [runWithTimeout(fetchFromFx), runWithTimeout(fetchFromVx)]
   const raceWinner = await new Promise(resolve => {
-    const tasks = [fetchFromFx(), fetchFromVx()]
-    let pending = tasks.length
+    let pending = racers.length
     let sawNoMedia = false
     let settled = false
 
-    for (const task of tasks) {
-      task
+    const abortOthers = winnerIdx => {
+      for (let i = 0; i < racers.length; i++) {
+        if (i !== winnerIdx) {
+          clearTimeout(racers[i].timer)
+          racers[i].controller.abort()
+        }
+      }
+    }
+
+    racers.forEach(({ promise }, idx) => {
+      promise
         .then(res => {
           if (settled) return
           if (res.kind === 'ok') {
             settled = true
+            abortOthers(idx)
             resolve(res)
             return
           }
@@ -320,7 +349,7 @@ export async function resolveXPostMeta(rawUrlOrId) {
             resolve({ kind: sawNoMedia ? 'no-media' : 'miss' })
           }
         })
-    }
+    })
   })
 
   if (raceWinner.kind === 'ok') {

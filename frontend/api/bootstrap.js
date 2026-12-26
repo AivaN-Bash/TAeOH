@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import {
   computeNearestUpcomingEventId,
   ensureSchema,
@@ -22,6 +23,32 @@ let lastGoodBootstrapJson = null
 
 function sleep(ms) {
   return new Promise(resolve => setTimeout(resolve, ms))
+}
+
+function computeWeakEtag(jsonStr) {
+  const canonical = jsonStr.replace(/,?"generatedAt":\d+,?/, m => (m.startsWith(',') && m.endsWith(',') ? ',' : ''))
+  const digest = createHash('sha256').update(canonical).digest('hex').slice(0, 16)
+  return `W/"${digest}"`
+}
+
+function matchesIfNoneMatch(headerVal, etag) {
+  if (typeof headerVal !== 'string' || !headerVal.trim()) return false
+  const trimmed = headerVal.trim()
+  if (trimmed === '*') return true
+  const target = etag.replace(/^W\//, '')
+  return trimmed.split(',').some(part => part.trim().replace(/^W\//, '') === target)
+}
+
+function sendBootstrapJson(req, res, jsonStr, { cacheControl, engine, isCacheBust }) {
+  const etag = computeWeakEtag(jsonStr)
+  res.setHeader('Cache-Control', cacheControl)
+  res.setHeader('ETag', etag)
+  res.setHeader('X-TAeOH-Engine', engine)
+  if (!isCacheBust && matchesIfNoneMatch(req.headers?.['if-none-match'], etag)) {
+    return res.status(304).end()
+  }
+  res.setHeader('Content-Type', 'application/json; charset=utf-8')
+  return res.status(200).send(jsonStr)
 }
 
 async function queryBootstrapFromNeon(sql) {
@@ -157,15 +184,23 @@ async function backfillMissingSongDates(sql, songs, ytKey) {
 
 async function fetchRenderBootstrapWithRetry(base) {
   for (let attempt = 0; attempt < 2; attempt++) {
-    const res = await fetch(`${base}/api/bootstrap`, {
-      headers: { Accept: 'application/json' },
-      signal: AbortSignal.timeout(attempt === 0 ? 32000 : 22000),
-    })
-    if ((res.status === 502 || res.status === 503 || res.status === 504) && attempt === 0) {
-      await sleep(3500)
-      continue
+    try {
+      const res = await fetch(`${base}/api/bootstrap`, {
+        headers: { Accept: 'application/json' },
+        signal: AbortSignal.timeout(attempt === 0 ? 13000 : 10000),
+      })
+      if ((res.status === 502 || res.status === 503 || res.status === 504) && attempt === 0) {
+        await sleep(1500)
+        continue
+      }
+      return res
+    } catch (err) {
+      if (attempt === 0) {
+        await sleep(1500)
+        continue
+      }
+      throw err
     }
-    return res
   }
   throw new Error('Upstream unavailable')
 }
@@ -175,6 +210,8 @@ export default async function handler(req, res) {
     res.setHeader('Allow', 'GET, HEAD')
     return res.status(405).json({ error: 'Method not allowed' })
   }
+
+  const isCacheBust = typeof req.url === 'string' && req.url.includes('_t=')
 
   // Plan A: Direct Vercel (sin1) -> Neon PostgreSQL (~45ms warm / 0.8-2.2s cold wake!)
   if (hasDatabaseConfig()) {
@@ -194,18 +231,18 @@ export default async function handler(req, res) {
       }
       const jsonStr = JSON.stringify(payload)
       lastGoodBootstrapJson = jsonStr
-      const isCacheBust = typeof req.url === 'string' && req.url.includes('_t=')
-      res.setHeader('Cache-Control', isCacheBust ? 'no-store' : EDGE_CACHE_CONTROL)
-      res.setHeader('Content-Type', 'application/json; charset=utf-8')
-      res.setHeader('X-TAeOH-Engine', 'vercel-sin1-neon')
-      return res.status(200).send(jsonStr)
+      return sendBootstrapJson(req, res, jsonStr, {
+        cacheControl: isCacheBust ? 'no-store' : EDGE_CACHE_CONTROL,
+        engine: 'vercel-sin1-neon',
+        isCacheBust,
+      })
     } catch {
-      const isCacheBust = typeof req.url === 'string' && req.url.includes('_t=')
       if (!isCacheBust && lastGoodBootstrapJson) {
-        res.setHeader('Cache-Control', 'public, max-age=5, s-maxage=10, stale-while-revalidate=604800')
-        res.setHeader('Content-Type', 'application/json; charset=utf-8')
-        res.setHeader('X-TAeOH-Engine', 'vercel-sin1-neon-stale')
-        return res.status(200).send(lastGoodBootstrapJson)
+        return sendBootstrapJson(req, res, lastGoodBootstrapJson, {
+          cacheControl: 'public, max-age=5, s-maxage=10, stale-while-revalidate=604800',
+          engine: 'vercel-sin1-neon-stale',
+          isCacheBust,
+        })
       }
       res.setHeader('Cache-Control', 'no-store')
       return res.status(503).json({ error: 'Database waking up' })
@@ -223,11 +260,11 @@ export default async function handler(req, res) {
     const upstreamRes = await fetchRenderBootstrapWithRetry(base)
     if (upstreamRes.ok) {
       const data = await upstreamRes.json()
-      const isCacheBust = typeof req.url === 'string' && req.url.includes('_t=')
-      res.setHeader('Cache-Control', isCacheBust ? 'no-store' : EDGE_CACHE_CONTROL)
-      res.setHeader('Content-Type', 'application/json; charset=utf-8')
-      res.setHeader('X-TAeOH-Engine', 'render-fallback')
-      return res.status(200).send(JSON.stringify(data))
+      return sendBootstrapJson(req, res, JSON.stringify(data), {
+        cacheControl: isCacheBust ? 'no-store' : EDGE_CACHE_CONTROL,
+        engine: 'render-fallback',
+        isCacheBust,
+      })
     }
     res.setHeader('Cache-Control', 'no-store')
     return res.status(503).json({ error: `Upstream unavailable (${upstreamRes.status})` })

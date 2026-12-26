@@ -32,6 +32,10 @@
         {
           "key": "Strict-Transport-Security",
           "value": "max-age=31536000; includeSubDomains"
+        },
+        {
+          "key": "Content-Security-Policy",
+          "value": "default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https:; frame-src https://www.youtube.com https://www.youtube-nocookie.com; connect-src 'self' blob: https://noembed.com https://taeoh-spring-api.onrender.com"
         }
       ]
     },
@@ -40,7 +44,7 @@
       "headers": [
         {
           "key": "Cache-Control",
-          "value": "no-cache, no-store, must-revalidate"
+          "value": "no-cache, must-revalidate"
         },
         {
           "key": "CDN-Cache-Control",
@@ -57,7 +61,7 @@
       "headers": [
         {
           "key": "Cache-Control",
-          "value": "no-cache, no-store, must-revalidate"
+          "value": "no-cache, must-revalidate"
         },
         {
           "key": "CDN-Cache-Control",
@@ -74,7 +78,7 @@
       "headers": [
         {
           "key": "Cache-Control",
-          "value": "no-cache, no-store, must-revalidate"
+          "value": "no-cache, must-revalidate"
         },
         {
           "key": "CDN-Cache-Control",
@@ -91,7 +95,7 @@
       "headers": [
         {
           "key": "Cache-Control",
-          "value": "no-cache, no-store, must-revalidate"
+          "value": "no-cache, must-revalidate"
         },
         {
           "key": "CDN-Cache-Control",
@@ -108,7 +112,7 @@
       "headers": [
         {
           "key": "Cache-Control",
-          "value": "no-cache, no-store, must-revalidate"
+          "value": "no-cache, must-revalidate"
         },
         {
           "key": "CDN-Cache-Control",
@@ -125,7 +129,7 @@
       "headers": [
         {
           "key": "Cache-Control",
-          "value": "no-cache, no-store, must-revalidate"
+          "value": "no-cache, must-revalidate"
         },
         {
           "key": "CDN-Cache-Control",
@@ -142,7 +146,7 @@
       "headers": [
         {
           "key": "Cache-Control",
-          "value": "no-cache, no-store, must-revalidate"
+          "value": "no-cache, must-revalidate"
         },
         {
           "key": "CDN-Cache-Control",
@@ -159,7 +163,7 @@
       "headers": [
         {
           "key": "Cache-Control",
-          "value": "no-cache, no-store, must-revalidate"
+          "value": "no-cache, must-revalidate"
         },
         {
           "key": "CDN-Cache-Control",
@@ -200,7 +204,7 @@
       "destination": "/api/router?__path=:path*"
     },
     {
-      "source": "/((?!api/|assets/|images/|favicon\\.svg|favicon\\.ico|robots\\.txt|sitemap\\.xml).*)",
+      "source": "/((?!api/|assets/|images/|favicon\\.svg|favicon\\.ico|robots\\.txt|sitemap\\.xml|manifest\\.webmanifest).*)",
       "destination": "/index.html"
     }
   ]

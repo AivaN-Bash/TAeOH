@@ -162,10 +162,14 @@ export class ErrorBoundary extends Component<{ children: ReactNode }, ErrorBound
           badge="RECOVERY MODE"
           title="SOMETHING WENT OFF-BEAT"
           description="We caught an unexpected glitch so the page won't go blank. Tap Reload or Back to Home to jump right back in."
-          detail={this.state.errorDetail || undefined}
+          detail={import.meta.env.DEV ? this.state.errorDetail || undefined : undefined}
           onGoHome={() => {
             this.setState({ hasError: false, reloadingForUpdate: false, errorDetail: '' })
             forceFreshReload('/')
+          }}
+          onReload={() => {
+            this.setState({ hasError: false, reloadingForUpdate: false, errorDetail: '' })
+            forceFreshReload()
           }}
         />
       )

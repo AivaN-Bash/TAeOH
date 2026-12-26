@@ -39,6 +39,52 @@ const VALID_MERCH_STATUS = new Set([
   'COMING_SOON',
   'SOLD_OUT',
 ])
+const ALLOWED_SITE_COPY_KEYS = new Set([
+  'heroFirstName',
+  'heroLastName',
+  'heroRoles',
+  'heroHeadlineLine1',
+  'heroHeadlineLine2',
+  'heroDescription',
+  'heroImageUrl',
+  'heroImageScale',
+  'heroImageOffsetX',
+  'heroImageOffsetY',
+  'heroImageLayer',
+  'heroWord1Scale',
+  'heroWord1OffsetX',
+  'heroWord1OffsetY',
+  'heroWord2Scale',
+  'heroWord2OffsetX',
+  'heroWord2OffsetY',
+  'heroLayoutsJson',
+  'letterEyebrow',
+  'letterGreeting',
+  'letterStamp',
+  'letterMessage1',
+  'letterMessage2',
+  'letterMessage3',
+  'scheduleTitle',
+  'scheduleSubtitle',
+  'scheduleImageUrl',
+  'scheduleEventsJson',
+  'upcomingTitle',
+  'upcomingSubtitle',
+  'upcomingEventsJson',
+  'nearestUpcomingEventId',
+  'homeSongsTitle',
+  'pageSongsTitle',
+  'homeMerchTitle',
+  'pageMerchTitle',
+  'merchPageSubtitle',
+  'merchCategoriesJson',
+  'dropAlertTitle',
+  'dropAlertSubtitle',
+  'dropAlertButton',
+  'dropAlertUrl',
+  'galleryPageTitle',
+  'galleryPageSubtitle',
+])
 
 function parseJsonBody(req) {
   if (req.body === undefined || req.body === null || req.body === '') return {}
@@ -172,8 +218,7 @@ async function swapFeaturedOrder(sql, tableName, id, reqOrder) {
 
 export default async function handler(req, res) {
   if (req.method === 'OPTIONS') {
-    res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, PATCH, DELETE, OPTIONS')
-    res.setHeader('Access-Control-Allow-Headers', 'Authorization, Content-Type, Cache-Control, Pragma, If-None-Match')
+    res.setHeader('Allow', 'GET, POST, PUT, PATCH, DELETE, OPTIONS')
     return res.status(204).end()
   }
 
@@ -515,7 +560,7 @@ export default async function handler(req, res) {
           return res.status(400).json({ error: 'fromCategory and toCategory are required (max 60 chars)' })
         }
         const idSet = new Set(itemIds)
-        const allRows = await sql`SELECT * FROM public.merch_items ORDER BY display_order ASC, id ASC`
+        const allRows = await sql`SELECT id, category, categories FROM public.merch_items`
         const updates = []
         for (const r of allRows) {
           const curCats =
@@ -934,15 +979,8 @@ export default async function handler(req, res) {
         const response = {}
         for (const [key, val] of entries) {
           if (key === 'nearestUpcomingEventId' || key === 'upcomingEventsTableSeeded') continue
-          if (
-            key === '__proto__' ||
-            key === 'constructor' ||
-            key === 'prototype' ||
-            !key ||
-            key.length > 120 ||
-            !/^[a-zA-Z0-9_.-]+$/.test(key)
-          ) {
-            return res.status(400).json({ error: 'Invalid setting key' })
+          if (!ALLOWED_SITE_COPY_KEYS.has(key)) {
+            return res.status(400).json({ error: 'Unknown setting key' })
           }
           if (typeof val !== 'string') {
             return res.status(400).json({ error: 'Invalid setting value' })

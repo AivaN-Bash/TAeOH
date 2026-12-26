@@ -626,7 +626,7 @@ export function App() {
       if (next === pageRef.current) {
         // Already on this page — glide smoothly back to top
         try {
-          window.scrollTo({ top: 0, behavior: 'smooth' })
+          window.scrollTo({ top: 0, behavior: prefersReducedRef.current ? 'auto' : 'smooth' })
         } catch {
           window.scrollTo(0, 0)
         }
@@ -643,6 +643,24 @@ export function App() {
       document.documentElement.style.backgroundColor =
         page === 'songs' || page === 'gallery' ? '#a288c7' : '#f5f5f7'
     }
+
+    const path = page === 'home' ? '/' : page === 'not-found' ? '/404' : `/${page}`
+    const canonicalHref = `https://frontend-cdov.vercel.app${path}`
+    let canonical = document.querySelector<HTMLLinkElement>('link[rel="canonical"]')
+    if (!canonical) {
+      canonical = document.createElement('link')
+      canonical.rel = 'canonical'
+      document.head.appendChild(canonical)
+    }
+    canonical.href = canonicalHref
+
+    let robots = document.querySelector<HTMLMetaElement>('meta[name="robots"]')
+    if (!robots) {
+      robots = document.createElement('meta')
+      robots.name = 'robots'
+      document.head.appendChild(robots)
+    }
+    robots.content = page === 'not-found' ? 'noindex, nofollow' : 'index, follow'
   }, [page])
 
   useEffect(() => {
@@ -681,10 +699,12 @@ export function App() {
     // Only poll direct backend if BOTH Edge and direct missed (e.g. cold Edge POP during Render cold boot).
     // When res.source === 'edge', Vercel CDN already served the cached snapshot and revalidates asynchronously.
     if (res.source === 'cache' || res.source === 'local') {
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) return
       const delays = [3500, 8000, 14000, 22000]
       for (const waitMs of delays) {
         await new Promise(resolve => window.setTimeout(resolve, waitMs))
         if (state?.cancelled || mutationVersionRef.current !== startVersion) return
+        if (typeof navigator !== 'undefined' && navigator.onLine === false) return
         const direct = await fetchBootstrap({ timeoutMs: 20000 })
         if (state?.cancelled || mutationVersionRef.current !== startVersion) return
         if (direct.source === 'api' || direct.source === 'edge') {
@@ -713,8 +733,15 @@ export function App() {
   useEffect(() => {
     const state = { cancelled: false }
     void loadCatalog(state)
+    const onOnline = () => {
+      if (!state.cancelled) {
+        void loadCatalog(state)
+      }
+    }
+    window.addEventListener('online', onOnline)
     return () => {
       state.cancelled = true
+      window.removeEventListener('online', onOnline)
     }
   }, [loadCatalog])
 
@@ -945,6 +972,8 @@ export function App() {
         : 'apple-page-fallback-back'
       : undefined
 
+  const mainClassName = fallbackPageClass ? `${fallbackPageClass} outline-none` : 'outline-none'
+
   return (
     <LazyMotion features={domMax}>
       <div
@@ -952,8 +981,19 @@ export function App() {
           isLavenderPage ? 'bg-[#a288c7]' : 'bg-[#f5f5f7]'
         }`}
       >
+        <div role="status" aria-live="polite" aria-atomic="true" className="sr-only">
+          {PAGE_TITLES[page]}
+        </div>
+
         {/* Razor-thin Apple-style Starlight scroll progress & directional route sweep hairline */}
         <AppleScrollProgress routeKey={page} navDir={navDir} />
+
+        <a
+          href="#main-content"
+          className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[100] focus:rounded-full focus:bg-[#1d1d1f] focus:px-4 focus:py-2 focus:text-xs focus:font-bold focus:text-white focus:shadow-lg focus:outline-none focus:ring-2 focus:ring-[#a288c7]"
+        >
+          Skip to content
+        </a>
 
         {/* One unified, crystal-clear Apple navbar on EVERY page (Home, Songs, Merch, Gallery) */}
         <PageNavbar
@@ -964,83 +1004,90 @@ export function App() {
         />
 
         {page === 'home' && (
-          <div key={`page-home-${fallbackAnimSeq}`} className={fallbackPageClass}>
-              <TaeohHero
-                brand={heroBrand}
-                navStatus={HERO_NAV_STATUS}
-                navCta={HERO_NAV_CTA}
-                name={heroName}
-                intro={heroIntro}
-                portrait={heroPortrait}
-                stageLayouts={heroLayouts}
-                onSaveHeroModel={handleSaveHeroModel}
-                discs={showcaseDiscs}
-                discCard={HERO_DISC_CARD}
-                letter={heroLetter}
-                onSelectSongFilter={setSongFilter}
-                onNavigate={navigate}
-                onOpenAdmin={handleOpenAdmin}
-                isAdminLoggedIn={isAdminLoggedIn}
-                editMode={isAdminLoggedIn && editMode}
-                onEditSection={openCopyEditor}
-              />
-
-              <main>
-                <UpcomingEventsSection
-                  events={upcomingEvents}
-                  siteCopy={siteCopy}
-                  isAdminLoggedIn={isAdminLoggedIn}
-                  onCreateEvent={handleCreateUpcomingEvent}
-                  onUpdateEvent={handleUpdateUpcomingEvent}
-                  onDeleteEvent={handleDeleteUpcomingEvent}
-                />
-                <SongsSection
-                  songs={homeSongs}
-                  totalCount={songs.length}
-                  activeFilter={songFilter}
-                  onFilterChange={setSongFilter}
-                  dataSource={dataSource}
-                  mode="home"
-                  onViewAll={handleViewAllSongs}
-                  siteCopy={siteCopy}
-                  isAdminLoggedIn={isAdminLoggedIn}
-                  onManageSongs={handleManageSongs}
-                  onAddSong={handleAddSong}
-                  onEditSongItem={openSongItemEditor}
-                  editMode={isAdminLoggedIn && editMode}
-                  onEditSection={handleEditSongsCopy}
-                />
-                <MerchSection
-                  items={homeMerch}
-                  totalCount={merch.length}
-                  mode="home"
-                  dataSource={dataSource}
-                  onViewAll={handleViewAllMerch}
-                  siteCopy={siteCopy}
-                  merchCategories={merchCategories}
-                  onSaveMerchCategories={handleSaveMerchCategories}
-                  isAdminLoggedIn={isAdminLoggedIn}
-                  onManageMerch={handleManageMerch}
-                  onAddMerch={handleAddMerch}
-                  onEditMerchItem={openMerchItemEditor}
-                  editMode={isAdminLoggedIn && editMode}
-                  onEditSection={handleEditMerchCopy}
-                />
-                <LiveScheduleSection
-                  siteCopy={siteCopy}
-                  bkkTodayKey={bkkTodayKey}
-                  isAdminLoggedIn={isAdminLoggedIn}
-                  onSaveScheduleEvents={handleSaveScheduleEvents}
-                  editMode={isAdminLoggedIn && editMode}
-                  onEditSection={handleEditScheduleCopy}
-                />
-                <BrandStrip onNavigate={navigate} />
-              </main>
-          </div>
+          <main
+            id="main-content"
+            tabIndex={-1}
+            key={`page-home-${fallbackAnimSeq}`}
+            className={mainClassName}
+          >
+            <TaeohHero
+              brand={heroBrand}
+              navStatus={HERO_NAV_STATUS}
+              navCta={HERO_NAV_CTA}
+              name={heroName}
+              intro={heroIntro}
+              portrait={heroPortrait}
+              stageLayouts={heroLayouts}
+              onSaveHeroModel={handleSaveHeroModel}
+              discs={showcaseDiscs}
+              discCard={HERO_DISC_CARD}
+              letter={heroLetter}
+              onSelectSongFilter={setSongFilter}
+              onNavigate={navigate}
+              onOpenAdmin={handleOpenAdmin}
+              isAdminLoggedIn={isAdminLoggedIn}
+              editMode={isAdminLoggedIn && editMode}
+              onEditSection={openCopyEditor}
+            />
+            <UpcomingEventsSection
+              events={upcomingEvents}
+              siteCopy={siteCopy}
+              isAdminLoggedIn={isAdminLoggedIn}
+              onCreateEvent={handleCreateUpcomingEvent}
+              onUpdateEvent={handleUpdateUpcomingEvent}
+              onDeleteEvent={handleDeleteUpcomingEvent}
+            />
+            <SongsSection
+              songs={homeSongs}
+              totalCount={songs.length}
+              activeFilter={songFilter}
+              onFilterChange={setSongFilter}
+              dataSource={dataSource}
+              mode="home"
+              onViewAll={handleViewAllSongs}
+              siteCopy={siteCopy}
+              isAdminLoggedIn={isAdminLoggedIn}
+              onManageSongs={handleManageSongs}
+              onAddSong={handleAddSong}
+              onEditSongItem={openSongItemEditor}
+              editMode={isAdminLoggedIn && editMode}
+              onEditSection={handleEditSongsCopy}
+            />
+            <MerchSection
+              items={homeMerch}
+              totalCount={merch.length}
+              mode="home"
+              dataSource={dataSource}
+              onViewAll={handleViewAllMerch}
+              siteCopy={siteCopy}
+              merchCategories={merchCategories}
+              onSaveMerchCategories={handleSaveMerchCategories}
+              isAdminLoggedIn={isAdminLoggedIn}
+              onManageMerch={handleManageMerch}
+              onAddMerch={handleAddMerch}
+              onEditMerchItem={openMerchItemEditor}
+              editMode={isAdminLoggedIn && editMode}
+              onEditSection={handleEditMerchCopy}
+            />
+            <LiveScheduleSection
+              siteCopy={siteCopy}
+              bkkTodayKey={bkkTodayKey}
+              isAdminLoggedIn={isAdminLoggedIn}
+              onSaveScheduleEvents={handleSaveScheduleEvents}
+              editMode={isAdminLoggedIn && editMode}
+              onEditSection={handleEditScheduleCopy}
+            />
+            <BrandStrip onNavigate={navigate} />
+          </main>
         )}
 
         {page === 'songs' && (
-          <main key={`page-songs-${fallbackAnimSeq}`} className={fallbackPageClass}>
+          <main
+            id="main-content"
+            tabIndex={-1}
+            key={`page-songs-${fallbackAnimSeq}`}
+            className={mainClassName}
+          >
               <SongsSection
                 songs={songs}
                 activeFilter={songFilter}
@@ -1060,7 +1107,12 @@ export function App() {
         )}
 
         {page === 'merch' && (
-          <main key={`page-merch-${fallbackAnimSeq}`} className={fallbackPageClass}>
+          <main
+            id="main-content"
+            tabIndex={-1}
+            key={`page-merch-${fallbackAnimSeq}`}
+            className={mainClassName}
+          >
               <MerchSection
                 items={merch}
                 mode="page"
@@ -1081,7 +1133,12 @@ export function App() {
         )}
 
         {page === 'gallery' && (
-          <main key={`page-gallery-${fallbackAnimSeq}`} className={fallbackPageClass}>
+          <main
+            id="main-content"
+            tabIndex={-1}
+            key={`page-gallery-${fallbackAnimSeq}`}
+            className={mainClassName}
+          >
               <GallerySection
                 items={galleryItems}
                 siteCopy={siteCopy}
@@ -1095,7 +1152,12 @@ export function App() {
         )}
 
         {page === 'not-found' && (
-          <main key={`page-404-${fallbackAnimSeq}`} className={fallbackPageClass}>
+          <main
+            id="main-content"
+            tabIndex={-1}
+            key={`page-404-${fallbackAnimSeq}`}
+            className={mainClassName}
+          >
               <StatusScreen
                 badge="404 · WORK IN PROGRESS"
                 title="PAGE UNDER CONSTRUCTION"

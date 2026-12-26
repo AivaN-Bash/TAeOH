@@ -1,5 +1,3 @@
-import { lazy, type ComponentType } from 'react'
-
 const RELOAD_STORAGE_KEY = 'taeoh_deploy_reload_ts'
 const BOOT_RELOAD_STORAGE_KEY = 'taeoh_boot_reload_ts'
 const RELOAD_COOLDOWN_MS = 15_000
@@ -73,7 +71,7 @@ export function isChunkLoadError(error: unknown): boolean {
 
 /**
  * Performs a single guarded cache-busting reload when a fresh deployment replaces hashed /assets/* chunks.
- * Returns true if a reload is already in flight so concurrent React.lazy sections never race into ErrorBoundary.
+ * Returns true if a reload is already in flight so concurrent listeners never race into ErrorBoundary.
  */
 export function triggerSafeChunkReload(): boolean {
   if (typeof window === 'undefined') return false
@@ -163,38 +161,4 @@ export function installChunkRecoveryListeners(): void {
   } else {
     window.addEventListener('load', verifyLoadedStylesheets, { once: true })
   }
-}
-
-/**
- * Wraps React.lazy so a stale dynamic import after a fresh deploy triggers a seamless reload
- * instead of flashing the ErrorBoundary recovery screen.
- */
-export function lazyWithRetry<T extends ComponentType<any>>(
-  loader: () => Promise<{ default: T }>
-) {
-  return lazy(async () => {
-    try {
-      return await loader()
-    } catch (firstErr) {
-      if (isChunkReloadInFlight()) {
-        return new Promise<{ default: T }>(() => {})
-      }
-      // Transient mobile hiccup or edge propagation: retry once briefly before reloading
-      if (isChunkLoadError(firstErr)) {
-        await new Promise(resolve => window.setTimeout(resolve, 250))
-        if (isChunkReloadInFlight()) {
-          return new Promise<{ default: T }>(() => {})
-        }
-        try {
-          return await loader()
-        } catch (retryErr) {
-          if (isChunkLoadError(retryErr) && triggerSafeChunkReload()) {
-            return new Promise<{ default: T }>(() => {})
-          }
-          throw retryErr
-        }
-      }
-      throw firstErr
-    }
-  })
 }

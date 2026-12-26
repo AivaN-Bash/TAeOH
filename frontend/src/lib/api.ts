@@ -208,13 +208,12 @@ export function writeCachedSnapshot(partial: {
   }
 }
 
-let edgeRefreshTimerA: number | null = null
-let edgeRefreshTimerB: number | null = null
+let edgeRefreshTimer: number | null = null
 
 /**
  * Stamps the exact admin write timestamp locally and warms Vercel's Edge /api/bootstrap
- * cache at 1.2s (right after s-maxage=1 expires while Render is awake) and 3.4s so
- * newly added/edited Merch, Songs, and Site Settings stay live even after Render hibernates.
+ * cache once at 5.5s (right after s-maxage=5 expires) so newly added/edited Merch, Songs,
+ * Gallery, and Site Settings refresh cleanly without redundant Serverless/Neon invocations.
  */
 export function scheduleEdgeCacheRefresh() {
   if (typeof window === 'undefined') return
@@ -223,19 +222,11 @@ export function scheduleEdgeCacheRefresh() {
   } catch {
     // Ignore storage errors
   }
-  const ping = () => {
+  if (edgeRefreshTimer !== null) window.clearTimeout(edgeRefreshTimer)
+  edgeRefreshTimer = window.setTimeout(() => {
+    edgeRefreshTimer = null
     fetch('/api/bootstrap', { headers: { Accept: 'application/json' } }).catch(() => {})
-  }
-  if (edgeRefreshTimerA !== null) window.clearTimeout(edgeRefreshTimerA)
-  if (edgeRefreshTimerB !== null) window.clearTimeout(edgeRefreshTimerB)
-  edgeRefreshTimerA = window.setTimeout(() => {
-    edgeRefreshTimerA = null
-    ping()
-  }, 1200)
-  edgeRefreshTimerB = window.setTimeout(() => {
-    edgeRefreshTimerB = null
-    ping()
-  }, 5800)
+  }, 5500)
 }
 
 /**
@@ -255,11 +246,39 @@ async function sleep(ms: number) {
   return new Promise<void>(resolve => setTimeout(resolve, ms))
 }
 
+async function parseJsonResponse<T>(res: Response): Promise<T> {
+  const contentType = res.headers.get('content-type') || ''
+  if (contentType && !/\bjson\b/i.test(contentType)) {
+    throw new Error(`HTTP ${res.status}: Unexpected non-JSON response`)
+  }
+  try {
+    return (await res.json()) as T
+  } catch {
+    throw new Error(`HTTP ${res.status}: Unexpected non-JSON response`)
+  }
+}
+
+function createAbortError(signal: AbortSignal): Error {
+  const reason = (signal as AbortSignal & { reason?: unknown }).reason
+  if (reason instanceof Error) return reason
+  try {
+    return new DOMException('The operation was aborted.', 'AbortError')
+  } catch {
+    const err = new Error('The operation was aborted.')
+    err.name = 'AbortError'
+    return err
+  }
+}
+
 async function apiFetch<T>(
   path: string,
   init?: RequestInit,
   options?: { baseOverride?: string; timeoutMs?: number; retriesOnWake?: number }
 ): Promise<T> {
+  if (init?.signal?.aborted) {
+    throw createAbortError(init.signal)
+  }
+
   const base = options?.baseOverride !== undefined ? options.baseOverride : PRIMARY_API_BASE
   const timeoutMs = options?.timeoutMs ?? 28000
   const maxRetries = options?.retriesOnWake ?? 1
@@ -278,6 +297,9 @@ async function apiFetch<T>(
 
   let lastErr: unknown
   for (let attempt = 0; attempt <= maxRetries; attempt++) {
+    if (init?.signal?.aborted) {
+      throw createAbortError(init.signal)
+    }
     const timeout = init?.signal ? null : createTimeoutController(timeoutMs)
     try {
       const res = await fetch(`${base}${path}`, {
@@ -287,7 +309,7 @@ async function apiFetch<T>(
       })
 
       if (!res.ok) {
-        if (attempt < maxRetries && isTransientGatewayStatus(res.status)) {
+        if (!init?.signal?.aborted && attempt < maxRetries && isTransientGatewayStatus(res.status)) {
           await sleep(1600 * (attempt + 1))
           continue
         }
@@ -311,12 +333,17 @@ async function apiFetch<T>(
         return undefined as T
       }
 
-      return (await res.json()) as T
+      return await parseJsonResponse<T>(res)
     } catch (err) {
+      if (init?.signal?.aborted) {
+        throw err instanceof Error ? err : createAbortError(init.signal)
+      }
       lastErr = err
       const isHttpAuthOrClientErr =
         err instanceof Error && /^HTTP (4\d\d):/.test(err.message)
-      if (isHttpAuthOrClientErr || attempt >= maxRetries) {
+      const isNonJsonErr =
+        err instanceof Error && err.message.includes('Unexpected non-JSON response')
+      if (isHttpAuthOrClientErr || isNonJsonErr || attempt >= maxRetries) {
         break
       }
       await sleep(1600 * (attempt + 1))
@@ -328,22 +355,22 @@ async function apiFetch<T>(
   // Plan-C Safety Net: for public GET reads only, try legacy upstream once if same-origin fails
   const method = (init?.method || 'GET').toUpperCase()
   const isAuthError = lastErr instanceof Error && /^HTTP (401|403|400|404|429):/.test(lastErr.message)
-  if (!isAuthError && !isAdminPath && method === 'GET' && base === '' && LEGACY_API_BASE) {
-    const fbTimeout = createTimeoutController(35000)
+  if (!init?.signal?.aborted && !isAuthError && !isAdminPath && method === 'GET' && base === '' && LEGACY_API_BASE) {
+    const fbTimeout = init?.signal ? null : createTimeoutController(35000)
     try {
       const fallbackRes = await fetch(`${LEGACY_API_BASE}${path}`, {
         ...init,
         headers,
-        signal: fbTimeout.signal,
+        signal: init?.signal ?? fbTimeout?.signal,
       })
       if (fallbackRes.ok) {
         if (fallbackRes.status === 204) return undefined as T
-        return (await fallbackRes.json()) as T
+        return await parseJsonResponse<T>(fallbackRes)
       }
     } catch {
       // Keep primary error
     } finally {
-      fbTimeout.cancel()
+      fbTimeout?.cancel()
     }
   }
 
@@ -377,123 +404,143 @@ async function fetchDirectLegacyBundle(): Promise<BootstrapPayload> {
   }
 }
 
+type BootstrapResult = {
+  data: BootstrapPayload
+  source: 'api' | 'edge' | 'cache' | 'local'
+  needsDirectConfirm?: boolean
+}
+
+const inFlightBootstrap = new Map<boolean, Promise<BootstrapResult>>()
+
 /**
  * Fetches songs, merch, and siteCopy in a single round-trip:
  * 1. Hits same-origin /api/bootstrap first (served in ~20ms from Vercel Edge CDN even when Render is asleep!).
  * 2. If API_BASE is configured and Edge isn't primed yet, falls back to direct API_BASE/api/bootstrap
  *    (or legacy 3-endpoint bundle during rollout).
+ * Concurrent calls with the same bypassEdgeCache mode share a single in-flight Promise.
  */
-export async function fetchBootstrap(options?: {
+export function fetchBootstrap(options?: {
   directOnly?: boolean
   timeoutMs?: number
-}): Promise<{
-  data: BootstrapPayload
-  source: 'api' | 'edge' | 'cache' | 'local'
-  needsDirectConfirm?: boolean
-}> {
+}): Promise<BootstrapResult> {
   const timeoutMs = options?.timeoutMs ?? 12000
   const lastWriteAt = getLastAdminWriteAt()
   const recentAdminWrite = Date.now() - lastWriteAt < 45_000
   const bypassEdgeCache = Boolean(options?.directOnly) || recentAdminWrite
+
+  const existing = inFlightBootstrap.get(bypassEdgeCache)
+  if (existing) return existing
+
   const bootstrapPath = bypassEdgeCache ? `/api/bootstrap?_t=${Date.now()}` : '/api/bootstrap'
 
-  try {
-    const primaryData = await apiFetch<BootstrapPayload>(bootstrapPath, undefined, {
-      baseOverride: PRIMARY_API_BASE,
-      timeoutMs,
-      retriesOnWake: 1,
-    })
-    if (Array.isArray(primaryData?.songs) && Array.isArray(primaryData?.merch)) {
-      const isOlderThanWrite =
-        lastWriteAt > 0 &&
-        typeof primaryData.generatedAt === 'number' &&
-        primaryData.generatedAt + 1500 < lastWriteAt
+  const run = async (): Promise<BootstrapResult> => {
+    try {
+      const primaryData = await apiFetch<BootstrapPayload>(bootstrapPath, undefined, {
+        baseOverride: PRIMARY_API_BASE,
+        timeoutMs,
+        retriesOnWake: 1,
+      })
+      if (Array.isArray(primaryData?.songs) && Array.isArray(primaryData?.merch)) {
+        const isOlderThanWrite =
+          lastWriteAt > 0 &&
+          typeof primaryData.generatedAt === 'number' &&
+          primaryData.generatedAt + 1500 < lastWriteAt
 
-      if (!isOlderThanWrite || bypassEdgeCache) {
-        writeCachedSnapshot({
-          songs: primaryData.songs,
-          merch: primaryData.merch,
-          ...(Array.isArray(primaryData.upcomingEvents) ? { upcomingEvents: primaryData.upcomingEvents } : {}),
-          ...(Array.isArray(primaryData.galleryItems) ? { galleryItems: primaryData.galleryItems } : {}),
-          siteCopy: primaryData.siteCopy ?? {},
-        })
-        return {
-          data: {
+        if (!isOlderThanWrite || bypassEdgeCache) {
+          writeCachedSnapshot({
             songs: primaryData.songs,
             merch: primaryData.merch,
             ...(Array.isArray(primaryData.upcomingEvents) ? { upcomingEvents: primaryData.upcomingEvents } : {}),
             ...(Array.isArray(primaryData.galleryItems) ? { galleryItems: primaryData.galleryItems } : {}),
             siteCopy: primaryData.siteCopy ?? {},
-            generatedAt: primaryData.generatedAt,
-          },
-          source: bypassEdgeCache ? 'api' : 'edge',
-          needsDirectConfirm: false,
+          })
+          return {
+            data: {
+              songs: primaryData.songs,
+              merch: primaryData.merch,
+              ...(Array.isArray(primaryData.upcomingEvents) ? { upcomingEvents: primaryData.upcomingEvents } : {}),
+              ...(Array.isArray(primaryData.galleryItems) ? { galleryItems: primaryData.galleryItems } : {}),
+              siteCopy: primaryData.siteCopy ?? {},
+              generatedAt: primaryData.generatedAt,
+            },
+            source: bypassEdgeCache ? 'api' : 'edge',
+            needsDirectConfirm: false,
+          }
         }
       }
+    } catch {
+      // Fall through to legacy upstream or localStorage snapshot
     }
-  } catch {
-    // Fall through to legacy upstream or localStorage snapshot
-  }
 
-  if (LEGACY_API_BASE && LEGACY_API_BASE !== PRIMARY_API_BASE) {
-    try {
-      const directData = await apiFetch<BootstrapPayload>('/api/bootstrap', undefined, {
-        baseOverride: LEGACY_API_BASE,
-        timeoutMs,
-        retriesOnWake: 0,
-      })
-      if (Array.isArray(directData?.songs) && Array.isArray(directData?.merch)) {
-        writeCachedSnapshot({
-          songs: directData.songs,
-          merch: directData.merch,
-          ...(Array.isArray(directData.upcomingEvents) ? { upcomingEvents: directData.upcomingEvents } : {}),
-          ...(Array.isArray(directData.galleryItems) ? { galleryItems: directData.galleryItems } : {}),
-          siteCopy: directData.siteCopy ?? {},
+    if (LEGACY_API_BASE && LEGACY_API_BASE !== PRIMARY_API_BASE) {
+      try {
+        const directData = await apiFetch<BootstrapPayload>('/api/bootstrap', undefined, {
+          baseOverride: LEGACY_API_BASE,
+          timeoutMs,
+          retriesOnWake: 0,
         })
-        return {
-          data: {
+        if (Array.isArray(directData?.songs) && Array.isArray(directData?.merch)) {
+          writeCachedSnapshot({
             songs: directData.songs,
             merch: directData.merch,
             ...(Array.isArray(directData.upcomingEvents) ? { upcomingEvents: directData.upcomingEvents } : {}),
             ...(Array.isArray(directData.galleryItems) ? { galleryItems: directData.galleryItems } : {}),
             siteCopy: directData.siteCopy ?? {},
-            generatedAt: directData.generatedAt,
-          },
-          source: 'api',
+          })
+          return {
+            data: {
+              songs: directData.songs,
+              merch: directData.merch,
+              ...(Array.isArray(directData.upcomingEvents) ? { upcomingEvents: directData.upcomingEvents } : {}),
+              ...(Array.isArray(directData.galleryItems) ? { galleryItems: directData.galleryItems } : {}),
+              siteCopy: directData.siteCopy ?? {},
+              generatedAt: directData.generatedAt,
+            },
+            source: 'api',
+          }
         }
-      }
-    } catch (err) {
-      if (err instanceof Error && err.message.startsWith('HTTP 404')) {
-        try {
-          const legacy = await fetchDirectLegacyBundle()
-          writeCachedSnapshot(legacy)
-          return { data: legacy, source: 'api' }
-        } catch {
-          // Fall through to cached snapshot
+      } catch (err) {
+        if (err instanceof Error && err.message.startsWith('HTTP 404')) {
+          try {
+            const legacy = await fetchDirectLegacyBundle()
+            writeCachedSnapshot(legacy)
+            return { data: legacy, source: 'api' }
+          } catch {
+            // Fall through to cached snapshot
+          }
         }
       }
     }
-  }
 
-  const cached = readCachedSnapshot()
-  if (cached) {
+    const cached = readCachedSnapshot()
+    if (cached) {
+      return {
+        data: {
+          songs: cached.songs,
+          merch: cached.merch,
+          ...(Array.isArray(cached.upcomingEvents) ? { upcomingEvents: cached.upcomingEvents } : {}),
+          ...(Array.isArray(cached.galleryItems) ? { galleryItems: cached.galleryItems } : {}),
+          siteCopy: cached.siteCopy,
+          generatedAt: cached.savedAt,
+        },
+        source: 'cache',
+      }
+    }
+
     return {
-      data: {
-        songs: cached.songs,
-        merch: cached.merch,
-        ...(Array.isArray(cached.upcomingEvents) ? { upcomingEvents: cached.upcomingEvents } : {}),
-        ...(Array.isArray(cached.galleryItems) ? { galleryItems: cached.galleryItems } : {}),
-        siteCopy: cached.siteCopy,
-        generatedAt: cached.savedAt,
-      },
-      source: 'cache',
+      data: { songs: SEED_SONGS, merch: SEED_MERCH, siteCopy: {} },
+      source: 'local',
     }
   }
 
-  return {
-    data: { songs: SEED_SONGS, merch: SEED_MERCH, siteCopy: {} },
-    source: 'local',
-  }
+  let task!: Promise<BootstrapResult>
+  task = run().finally(() => {
+    if (inFlightBootstrap.get(bypassEdgeCache) === task) {
+      inFlightBootstrap.delete(bypassEdgeCache)
+    }
+  })
+  inFlightBootstrap.set(bypassEdgeCache, task)
+  return task
 }
 
 export async function fetchSongs(): Promise<{ songs: Song[]; source: 'api' | 'local' }> {

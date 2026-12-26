@@ -1,0 +1,17 @@
+{
+  "name": "TAeOH テオ — VTuber · Music, Live Schedule & Merch",
+  "short_name": "TAeOH",
+  "description": "Official web platform for VTuber TAeOH テオ — songs, covers, live schedule, merch drops, and fan art gallery.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f5f5f7",
+  "theme_color": "#a288c7",
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

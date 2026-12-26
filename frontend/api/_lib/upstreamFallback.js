@@ -40,11 +40,11 @@ export async function proxyToRenderFallback(req, res, cleanPathAndQuery) {
         method,
         headers,
         body: bodyPayload,
-        signal: AbortSignal.timeout(attempt === 0 ? 32000 : 22000),
+        signal: AbortSignal.timeout(attempt === 0 ? 13000 : 10000),
       })
 
       if ((upstream.status === 502 || upstream.status === 503 || upstream.status === 504) && attempt === 0) {
-        await sleep(3200)
+        await sleep(1500)
         continue
       }
 
@@ -59,9 +59,10 @@ export async function proxyToRenderFallback(req, res, cleanPathAndQuery) {
       return res.status(upstream.status).send(text)
     } catch {
       if (attempt === 0) {
-        await sleep(3200)
+        await sleep(1500)
         continue
       }
+      res.setHeader('Cache-Control', 'no-store')
       return res.status(503).json({ error: 'Upstream API is waking up — please retry in a few seconds.' })
     }
   }
