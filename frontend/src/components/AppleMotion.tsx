@@ -287,9 +287,8 @@ export const AppleShowcaseStage = memo(function AppleShowcaseStage({
       const atBottom = window.scrollY + vh >= document.documentElement.scrollHeight - 24
       const p = atBottom && rect.top < vh ? 1 : clamp01(raw)
 
-      // Smoothly progress forward (never flicker backward if user micro-bounces on iOS rubber band)
-      // while allowing subtle re-settle only if scrolled well above the element again
-      if (rect.top > vh * 1.15) {
+      // Re-arm cleanly when scrolled completely off-screen (above or below) so bidirectional scroll replays smoothly
+      if (rect.top > vh * 1.12 || rect.bottom < -60) {
         maxProgress = 0
         settled = false
       } else if (p > maxProgress) {

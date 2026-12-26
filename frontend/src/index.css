@@ -30,6 +30,20 @@
 :root {
   color-scheme: only light;
   --taeoh-css-rev: 2;
+
+  /* Semantic Design Tokens (Lagom / Encore-style) */
+  --surface-canvas: #f5f5f7;
+  --surface-elevated: #ffffff;
+  --surface-obsidian: #16151a;
+  --surface-lavender: #a288c7;
+  --surface-tint: #f2eef8;
+  --text-primary: #1d1d1f;
+  --text-muted: #6e6e73;
+  --text-inverse: #f5f5f7;
+  --accent-primary: #a288c7;
+  --accent-deep: #5a4280;
+  --space-section-y: clamp(3.5rem, 6vw, 7rem);
+  --space-card-pad: clamp(1rem, 2vw, 1.5rem);
 }
 
 html {
@@ -705,6 +719,19 @@ summary {
 .apple-reveal.is-visible {
   opacity: 1;
   transform: translate3d(0, 0, 0) scale(1);
+}
+
+.apple-reveal[data-reveal-from='top']:not(.is-visible) {
+  transform: translate3d(0, -18px, 0);
+}
+
+.apple-reveal-headline[data-reveal-from='top']:not(.is-visible) {
+  transform: translate3d(0, -22px, 0) scale(0.992);
+}
+
+.apple-reveal-stage[data-reveal-from='top']:not(.is-visible),
+.apple-reveal-scale[data-reveal-from='top']:not(.is-visible) {
+  transform: translate3d(0, -18px, 0) scale(0.978);
 }
 
 .apple-reveal.is-instant {
