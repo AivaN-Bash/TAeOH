@@ -707,6 +707,12 @@ summary {
   transform: translate3d(0, 0, 0) scale(1);
 }
 
+.apple-reveal.is-instant {
+  opacity: 1;
+  transform: none;
+  transition: none !important;
+}
+
 @keyframes apple-content-swap {
   0% {
     opacity: 0;
@@ -767,6 +773,21 @@ summary {
   }
 }
 
+@keyframes apple-route-sweep-back {
+  0% {
+    opacity: 0.95;
+    transform: translate3d(100%, 0, 0);
+  }
+  70% {
+    opacity: 0.95;
+    transform: translate3d(0%, 0, 0);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(-20%, 0, 0);
+  }
+}
+
 .apple-route-shimmer {
   opacity: 0;
   transform: translate3d(-100%, 0, 0);
@@ -780,17 +801,29 @@ summary {
   );
 }
 
-.apple-route-shimmer.is-sweeping {
-  animation: apple-route-sweep 0.56s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+.apple-route-shimmer.is-sweeping,
+.apple-route-shimmer.is-sweeping-fwd {
+  animation: apple-route-sweep 0.38s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
-/* 120fps Hardware-Composited Apple Spatial Cross-Glide Page Transitions (View Transitions API) */
+.apple-route-shimmer.is-sweeping-back {
+  animation: apple-route-sweep-back 0.38s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+/* 120fps Hardware-Composited Apple + Atlus Layered Surface-Deck Page Transitions (View Transitions API) */
 html[data-vt-nav='pinned'] .taeoh-navbar-vt {
   view-transition-name: taeoh-navbar;
 }
 
-html[data-vt-nav='pinned'] .taeoh-progress-vt {
+html[data-vt-active='1'] .taeoh-progress-vt {
   view-transition-name: taeoh-progress;
+}
+
+::view-transition-group(root) {
+  animation-duration: 0.34s;
+}
+::view-transition-image-pair(root) {
+  isolation: isolate;
 }
 
 ::view-transition-group(taeoh-navbar) {
@@ -820,88 +853,112 @@ html[data-vt-nav='pinned'] .taeoh-progress-vt {
 }
 
 @keyframes taeoh-vt-out-fwd {
-  from {
+  0% {
     opacity: 1;
-    transform: translate3d(0, 0, 0) scale(1);
+    transform: translate3d(0, 0, 0);
   }
-  to {
-    opacity: 0;
-    transform: translate3d(-2.4vw, 0, 0) scale(0.992);
+  55% {
+    opacity: 0.92;
+  }
+  100% {
+    opacity: 0.35;
+    transform: translate3d(-14px, 0, 0);
   }
 }
 
 @keyframes taeoh-vt-in-fwd {
-  from {
+  0% {
     opacity: 0;
-    transform: translate3d(3vw, 0, 0);
+    transform: translate3d(22px, 0, 0);
   }
-  to {
+  18% {
+    opacity: 1;
+  }
+  100% {
     opacity: 1;
     transform: translate3d(0, 0, 0);
   }
 }
 
 @keyframes taeoh-vt-out-back {
-  from {
+  0% {
     opacity: 1;
-    transform: translate3d(0, 0, 0) scale(1);
+    transform: translate3d(0, 0, 0);
   }
-  to {
-    opacity: 0;
-    transform: translate3d(2.4vw, 0, 0) scale(0.992);
+  55% {
+    opacity: 0.92;
+  }
+  100% {
+    opacity: 0.35;
+    transform: translate3d(14px, 0, 0);
   }
 }
 
 @keyframes taeoh-vt-in-back {
-  from {
+  0% {
     opacity: 0;
-    transform: translate3d(-3vw, 0, 0);
+    transform: translate3d(-22px, 0, 0);
   }
-  to {
+  18% {
+    opacity: 1;
+  }
+  100% {
     opacity: 1;
     transform: translate3d(0, 0, 0);
   }
 }
 
 @keyframes taeoh-vt-out-fwd-sm {
-  from {
+  0% {
     opacity: 1;
-    transform: translate3d(0, 0, 0) scale(1);
+    transform: translate3d(0, 0, 0);
   }
-  to {
-    opacity: 0;
-    transform: translate3d(-5vw, 0, 0) scale(0.99);
+  55% {
+    opacity: 0.92;
+  }
+  100% {
+    opacity: 0.35;
+    transform: translate3d(-16px, 0, 0);
   }
 }
 
 @keyframes taeoh-vt-in-fwd-sm {
-  from {
+  0% {
     opacity: 0;
-    transform: translate3d(6.5vw, 0, 0);
+    transform: translate3d(28px, 0, 0);
   }
-  to {
+  18% {
+    opacity: 1;
+  }
+  100% {
     opacity: 1;
     transform: translate3d(0, 0, 0);
   }
 }
 
 @keyframes taeoh-vt-out-back-sm {
-  from {
+  0% {
     opacity: 1;
-    transform: translate3d(0, 0, 0) scale(1);
+    transform: translate3d(0, 0, 0);
   }
-  to {
-    opacity: 0;
-    transform: translate3d(5vw, 0, 0) scale(0.99);
+  55% {
+    opacity: 0.92;
+  }
+  100% {
+    opacity: 0.35;
+    transform: translate3d(16px, 0, 0);
   }
 }
 
 @keyframes taeoh-vt-in-back-sm {
-  from {
+  0% {
     opacity: 0;
-    transform: translate3d(-6.5vw, 0, 0);
+    transform: translate3d(-28px, 0, 0);
   }
-  to {
+  18% {
+    opacity: 1;
+  }
+  100% {
     opacity: 1;
     transform: translate3d(0, 0, 0);
   }
@@ -910,37 +967,43 @@ html[data-vt-nav='pinned'] .taeoh-progress-vt {
 html[data-page-dir='forward']::view-transition-old(root) {
   z-index: 1;
   mix-blend-mode: normal;
-  animation: taeoh-vt-out-fwd 0.3s cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: taeoh-vt-out-fwd 0.32s cubic-bezier(0.32, 0.72, 0, 1) both;
 }
 html[data-page-dir='forward']::view-transition-new(root) {
   z-index: 2;
   mix-blend-mode: normal;
-  animation: taeoh-vt-in-fwd 0.36s cubic-bezier(0.16, 1, 0.3, 1) both;
+  box-shadow: -16px 0 36px -12px rgba(29, 29, 31, 0.22);
+  animation: taeoh-vt-in-fwd 0.34s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 html[data-page-dir='back']::view-transition-old(root) {
   z-index: 1;
   mix-blend-mode: normal;
-  animation: taeoh-vt-out-back 0.3s cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: taeoh-vt-out-back 0.32s cubic-bezier(0.32, 0.72, 0, 1) both;
 }
 html[data-page-dir='back']::view-transition-new(root) {
   z-index: 2;
   mix-blend-mode: normal;
-  animation: taeoh-vt-in-back 0.36s cubic-bezier(0.16, 1, 0.3, 1) both;
+  box-shadow: 16px 0 36px -12px rgba(29, 29, 31, 0.22);
+  animation: taeoh-vt-in-back 0.34s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 @media (max-width: 639px) {
   html[data-page-dir='forward']::view-transition-old(root) {
     animation-name: taeoh-vt-out-fwd-sm;
+    animation-duration: 0.26s;
   }
   html[data-page-dir='forward']::view-transition-new(root) {
     animation-name: taeoh-vt-in-fwd-sm;
+    animation-duration: 0.28s;
   }
   html[data-page-dir='back']::view-transition-old(root) {
     animation-name: taeoh-vt-out-back-sm;
+    animation-duration: 0.26s;
   }
   html[data-page-dir='back']::view-transition-new(root) {
     animation-name: taeoh-vt-in-back-sm;
+    animation-duration: 0.28s;
   }
 }
 
@@ -968,11 +1031,13 @@ html[data-page-dir='back']::view-transition-new(root) {
 }
 
 .apple-page-fallback-fwd {
-  animation: apple-page-fallback-fwd 0.32s cubic-bezier(0.16, 1, 0.3, 1) both;
+  will-change: transform, opacity;
+  animation: apple-page-fallback-fwd 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .apple-page-fallback-back {
-  animation: apple-page-fallback-back 0.32s cubic-bezier(0.16, 1, 0.3, 1) both;
+  will-change: transform, opacity;
+  animation: apple-page-fallback-back 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 /* High-contrast Twilight Starlight Prism ribbon (deep plum, velvet violet, dusk periwinkle, pure starlight pearl — zero RGB gamer rainbow) */
@@ -1231,6 +1296,8 @@ html[data-page-dir='back']::view-transition-new(root) {
   .apple-content-swap-fwd,
   .apple-content-swap-back,
   .apple-route-shimmer.is-sweeping,
+  .apple-route-shimmer.is-sweeping-fwd,
+  .apple-route-shimmer.is-sweeping-back,
   .apple-page-fallback-fwd,
   .apple-page-fallback-back {
     animation: none;
@@ -1252,7 +1319,30 @@ html[data-page-dir='back']::view-transition-new(root) {
   }
 }
 
-/* Pause infinite GPU/paint animations in off-screen sections or when the browser tab is hidden */
+/* Pause infinite GPU/paint animations during route glides, in off-screen sections, or when the browser tab is hidden */
+html.is-route-gliding .animate-prism,
+html.is-route-gliding .animate-prism-reverse,
+html.is-route-gliding .script-prism-text,
+html.is-route-gliding .prism-meta-text,
+html.is-route-gliding .gallery-artist-name,
+html.is-route-gliding .gallery-artist-name--dark,
+html.is-route-gliding .animate-wave-slow,
+html.is-route-gliding .animate-wave-fast,
+html.is-route-gliding .p5-prism-frame::before,
+html.is-route-gliding .p5-prism-card::before,
+html.is-route-gliding .p5-prism-pass::before,
+html.is-route-gliding .p5-prism-badge::before,
+html.is-route-gliding .p5-prism-pill::before,
+html.is-route-gliding .p5-prism-donate::before,
+html.is-route-gliding .p5-prism-yt::before,
+html.is-route-gliding .p5-prism-tile::before,
+html.is-route-gliding .p5-prism-day > button::before,
+html.is-route-gliding .ea-cheki-aura::before,
+html.is-route-gliding .ea-cheki-aura::after,
+html.is-route-gliding .ea-cheki-sheen,
+html.is-route-gliding .ea-cheki-mote,
+html.is-route-gliding .ea-cheki-focus,
+html.is-route-gliding .gallery-hang-track,
 html.is-tab-hidden .animate-prism,
 html.is-tab-hidden .animate-prism-reverse,
 html.is-tab-hidden .script-prism-text,

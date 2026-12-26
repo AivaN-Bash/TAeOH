@@ -75,15 +75,19 @@ export const ScrollReveal = memo(function ScrollReveal({
 }: ScrollRevealProps) {
   const ref = useRef<HTMLDivElement | null>(null)
   const [visible, setVisible] = useState(() => disabled || prefersReducedMotionNow())
+  const [instant, setInstant] = useState(() => disabled || prefersReducedMotionNow())
 
   useLayoutEffect(() => {
     if (disabled || visible) return undefined
     const el = ref.current
     if (!el) return undefined
 
-    // Synchronously reveal elements already within or above the viewport BEFORE first paint / View Transition snapshot
+    // Synchronously snap elements already inside/above the viewport BEFORE first paint & View Transition snapshot
+    // so incoming pages never double-animate or pop in late after the route glide settles.
     const rect = el.getBoundingClientRect()
     if (rect.top <= window.innerHeight * 0.98) {
+      el.classList.add('is-visible', 'is-instant')
+      setInstant(true)
       setVisible(true)
       return undefined
     }
@@ -123,9 +127,10 @@ export const ScrollReveal = memo(function ScrollReveal({
         effectiveVariant === 'stage' && 'apple-reveal-stage',
         effectiveVariant === 'card' && 'apple-reveal-scale',
         visible && 'is-visible',
+        instant && 'is-instant',
         className
       )}
-      style={delay > 0 ? { ...style, transitionDelay: `${delay}ms` } : style}
+      style={!instant && delay > 0 ? { ...style, transitionDelay: `${delay}ms` } : style}
     >
       {children}
     </div>

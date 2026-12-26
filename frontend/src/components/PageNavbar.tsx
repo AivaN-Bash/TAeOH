@@ -1,4 +1,5 @@
-import { memo, useEffect, useRef, useState } from 'react'
+import { memo, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
 import { AnimatePresence, m, useReducedMotion } from 'motion/react'
 import { ArrowUpRightIcon, ChevronDownIcon, HeartIcon, LockIcon, MenuIcon, XIcon } from 'lucide-react'
 import { TaeohLogo } from '@/components/TaeohLogo'
@@ -91,9 +92,22 @@ export const PageNavbar = memo(function PageNavbar({
     }
   }, [donateOpen, mobileOpen])
 
+  // Keep scrolled glass state synchronously aligned on route changes so mobile header never flickers mid-glide
+  useLayoutEffect(() => {
+    if (window.scrollY <= 12) {
+      setScrolled(false)
+    }
+  }, [currentPage])
+
   const go = (page: PageRoute) => {
-    setMobileOpen(false)
-    setDonateOpen(false)
+    const switchingPage = page !== currentPage
+    if (mobileOpen || donateOpen || (switchingPage && scrolled)) {
+      flushSync(() => {
+        setMobileOpen(false)
+        setDonateOpen(false)
+        if (switchingPage) setScrolled(false)
+      })
+    }
     onNavigate(page)
   }
 
@@ -151,7 +165,7 @@ export const PageNavbar = memo(function PageNavbar({
                 {active && (
                   <m.span
                     layoutId={prefersReduced ? undefined : 'taeoh-nav-active-pill'}
-                    transition={{ type: 'spring', stiffness: 420, damping: 34, mass: 0.75 }}
+                    transition={{ type: 'spring', stiffness: 460, damping: 36, mass: 0.72 }}
                     aria-hidden="true"
                     className="pointer-events-none absolute inset-0 -skew-x-6 rounded-full bg-[#a288c7] shadow-[3px_3px_0px_#1d1d1f]"
                   />
@@ -164,8 +178,8 @@ export const PageNavbar = memo(function PageNavbar({
 
         {/* Right Controls */}
         <div className="flex items-center gap-2 lg:justify-self-end">
-          {/* Donate Me Button with Orbiting Prism Light + Popover (Desktop & Mobile) */}
-          <div ref={donateRef} className="relative">
+          {/* Donate Me Button with Orbiting Prism Light + Popover (Desktop; available inside mobile menu on < lg) */}
+          <div ref={donateRef} className="relative hidden lg:block">
             <span className="p5-prism-donate inline-flex transition duration-200 hover:-translate-y-0.5">
               <button
                 type="button"
@@ -260,14 +274,14 @@ export const PageNavbar = memo(function PageNavbar({
             </AnimatePresence>
           </div>
 
-          {/* YouTube Button with Orbiting Crimson-Rose-Lavender Light (Desktop) */}
-          <span className="p5-prism-yt hidden transition duration-200 hover:-translate-y-0.5 lg:inline-flex">
+          {/* YouTube Primary CTA Button with Orbiting Crimson-Rose-Lavender Light (Main CTA on Mobile & Desktop) */}
+          <span className="p5-prism-yt inline-flex shrink-0 transition duration-200 hover:-translate-y-0.5 active:scale-[0.97]">
             <a
               href="https://www.youtube.com/c/TAeOH"
               target="_blank"
               rel="noopener noreferrer"
               className={cn(
-                'inline-flex h-9 items-center gap-1.5 rounded-full bg-[#1d1d1f] px-4 text-[11px] font-bold tracking-[0.12em] text-white uppercase not-italic transition hover:bg-[#27242c]',
+                'inline-flex h-8 items-center gap-1.5 rounded-full bg-[#1d1d1f] px-3.5 text-[11px] font-bold tracking-[0.1em] text-white uppercase not-italic transition hover:bg-[#27242c] lg:h-9 lg:px-4 lg:tracking-[0.12em]',
                 FOCUS_RING
               )}
             >

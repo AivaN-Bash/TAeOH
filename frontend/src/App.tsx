@@ -546,6 +546,16 @@ export function App() {
   prefersReducedRef.current = prefersReducedMotion
   const activeVtRef = useRef<ViewTransitionLike | null>(null)
   const vtTokenRef = useRef(0)
+  const routeGlideTimerRef = useRef<number | null>(null)
+
+  useEffect(() => {
+    return () => {
+      if (routeGlideTimerRef.current !== null) {
+        window.clearTimeout(routeGlideTimerRef.current)
+      }
+      document.documentElement.classList.remove('is-route-gliding')
+    }
+  }, [])
 
   const resetScrollInstant = useCallback(() => {
     try {
@@ -579,12 +589,26 @@ export function App() {
         !document.hidden
 
       if (!canUseVt) {
+        const root = document.documentElement
+        try {
+          window.scrollTo({ top: 0, left: 0, behavior: 'instant' as ScrollBehavior })
+        } catch {
+          window.scrollTo(0, 0)
+        }
         setNavDir(dir)
         if (!prefersReducedRef.current) {
+          root.classList.add('is-route-gliding')
+          if (routeGlideTimerRef.current !== null) {
+            window.clearTimeout(routeGlideTimerRef.current)
+          }
+          routeGlideTimerRef.current = window.setTimeout(() => {
+            routeGlideTimerRef.current = null
+            root.classList.remove('is-route-gliding')
+          }, 340)
           setFallbackAnimSeq(s => s + 1)
         }
         setPage(next)
-        resetScrollInstant()
+        refreshAppleScroll()
         return
       }
 
@@ -596,18 +620,26 @@ export function App() {
 
       const token = ++vtTokenRef.current
       const root = document.documentElement
-      const pinNavbar = window.scrollY < 8 || window.innerWidth < 1024
-      root.style.backgroundColor = next === 'songs' || next === 'gallery' ? '#a288c7' : '#f5f5f7'
+      const pinNavbar = window.scrollY < 48 || window.innerWidth < 1024
+      root.classList.add('is-route-gliding')
+      root.dataset.vtActive = '1'
       root.dataset.pageDir = dir > 0 ? 'forward' : 'back'
       root.dataset.vtNav = pinNavbar ? 'pinned' : 'scroll'
 
       try {
         const vt = doc.startViewTransition!(() => {
+          // Scroll to top BEFORE mounting incoming page so above-the-fold ScrollReveal & AppleShowcaseStage measure at y=0
+          try {
+            window.scrollTo({ top: 0, left: 0, behavior: 'instant' as ScrollBehavior })
+          } catch {
+            window.scrollTo(0, 0)
+          }
+          root.style.backgroundColor = next === 'songs' || next === 'gallery' ? '#a288c7' : '#f5f5f7'
           flushSync(() => {
             setNavDir(dir)
             setPage(next)
           })
-          resetScrollInstant()
+          refreshAppleScroll()
         })
         activeVtRef.current = vt
         vt.finished
@@ -615,17 +647,21 @@ export function App() {
           .finally(() => {
             if (vtTokenRef.current === token) {
               activeVtRef.current = null
+              root.classList.remove('is-route-gliding')
+              delete root.dataset.vtActive
               delete root.dataset.pageDir
               delete root.dataset.vtNav
             }
           })
       } catch {
+        root.classList.remove('is-route-gliding')
+        delete root.dataset.vtActive
         delete root.dataset.pageDir
         delete root.dataset.vtNav
+        resetScrollInstant()
         setNavDir(dir)
         setFallbackAnimSeq(s => s + 1)
         setPage(next)
-        resetScrollInstant()
       }
     },
     [resetScrollInstant]
@@ -966,8 +1002,8 @@ export function App() {
           isLavenderPage ? 'bg-[#a288c7]' : 'bg-[#f5f5f7]'
         }`}
       >
-        {/* Razor-thin Apple-style Starlight scroll progress & route sweep hairline */}
-        <AppleScrollProgress routeKey={page} />
+        {/* Razor-thin Apple-style Starlight scroll progress & directional route sweep hairline */}
+        <AppleScrollProgress routeKey={page} navDir={navDir} />
 
         {/* One unified, crystal-clear Apple navbar on EVERY page (Home, Songs, Merch, Gallery) */}
         <PageNavbar

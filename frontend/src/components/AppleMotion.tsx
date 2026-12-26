@@ -97,16 +97,18 @@ function easeOutCubic(t: number): number {
  */
 export const AppleScrollProgress = memo(function AppleScrollProgress({
   routeKey,
+  navDir = 1,
 }: {
   routeKey: string
+  navDir?: 1 | -1
 }) {
   const wrapRef = useRef<HTMLDivElement>(null)
   const barRef = useRef<HTMLDivElement>(null)
   const shimmerRef = useRef<HTMLDivElement>(null)
   const mountedRef = useRef(false)
 
-  // Subtle Apple Safari-style starlight sweep whenever navigating between pages
-  useEffect(() => {
+  // Directional Starlight hairline sweep on frame 1 of route change, locked to the 340ms page glide
+  useLayoutEffect(() => {
     if (!mountedRef.current) {
       mountedRef.current = true
       return
@@ -114,13 +116,10 @@ export const AppleScrollProgress = memo(function AppleScrollProgress({
     if (prefersReducedMotionNow()) return
     const shimmer = shimmerRef.current
     if (!shimmer) return
-    shimmer.classList.remove('is-sweeping')
-    // Trigger CSS animation restart cleanly in next frame
-    const raf = window.requestAnimationFrame(() => {
-      shimmer.classList.add('is-sweeping')
-    })
-    return () => window.cancelAnimationFrame(raf)
-  }, [routeKey])
+    shimmer.classList.remove('is-sweeping', 'is-sweeping-fwd', 'is-sweeping-back')
+    void shimmer.offsetWidth
+    shimmer.classList.add(navDir < 0 ? 'is-sweeping-back' : 'is-sweeping-fwd')
+  }, [routeKey, navDir])
 
   // Continuous 60/120Hz GPU scroll progress tracking
   useEffect(() => {
@@ -216,6 +215,7 @@ export const AppleShowcaseStage = memo(function AppleShowcaseStage({
 
     let settled = false
     let maxProgress = 0
+    let isInitialPass = true
 
     const update = () => {
       const node = ref.current
@@ -223,6 +223,19 @@ export const AppleShowcaseStage = memo(function AppleShowcaseStage({
       const vh = window.innerHeight || 800
       const isCompact = window.innerWidth < 768
       const rect = node.getBoundingClientRect()
+
+      // Above-the-fold showcase stages settle immediately on mount so View Transitions never snapshot them faded
+      if (isInitialPass) {
+        isInitialPass = false
+        if (rect.top < vh * 0.88) {
+          maxProgress = 1
+          settled = true
+          node.style.transform = ''
+          node.style.opacity = ''
+          node.style.willChange = ''
+          return
+        }
+      }
 
       // Normalize progress: 0 when top enters bottom edge of viewport, 1 once ~36% inside viewport
       const startY = vh * 1.02
