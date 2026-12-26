@@ -1686,91 +1686,50 @@ const FeaturedDiscShowcase = memo(() => {
         </span>
       </m.div>
 
-      <figcaption className="ea-book-caption flex flex-col gap-2 rounded-[15px] border border-[#1d1d1f]/[0.12] bg-white px-3.5 py-2.5 shadow-[0_1px_2px_rgba(29,29,31,0.06),0_12px_26px_-14px_rgba(29,29,31,0.2)]">
-        {/* Row 1: Editorial Eyebrow + Artist + Docked Snap Control + Obsidian Play Circle */}
-        <div className="ea-book-row flex items-center gap-2">
-          <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-            <div className="flex items-center gap-1.5">
-              <span
-                aria-hidden
-                className={cn(
-                  'inline-flex h-2.5 shrink-0 items-end gap-[2px]',
-                  eqPaused && 'ea-eq-paused'
-                )}
-              >
-                <span className="taeoh-eq-bar h-full w-[2px] rounded-full bg-[#7d5fb2]" />
-                <span className="taeoh-eq-bar taeoh-eq-bar--2 h-full w-[2px] rounded-full bg-[#7d5fb2]" />
-                <span className="taeoh-eq-bar taeoh-eq-bar--3 h-full w-[2px] rounded-full bg-[#7d5fb2]" />
-              </span>
-              <m.span
-                key={`lbl-${safeIndex}`}
-                className="ea-book-label truncate font-mono text-[10px] leading-none font-bold tracking-[0.12em] text-[#6e6e73] uppercase not-italic"
-                initial={{ opacity: 0, transform: 'translateY(4px)' }}
-                animate={{ opacity: 1, transform: 'translateY(0px)' }}
-              >
-                {disc.label}
-              </m.span>
-            </div>
-
-            {artistText && (
-              <m.span
-                key={`art-${safeIndex}`}
-                className="ea-book-topics block min-w-0 truncate text-[13.5px] leading-[1.25] font-bold tracking-[-0.015em] text-[#1d1d1f] not-italic"
-                initial={{ opacity: 0, transform: 'translateY(4px)' }}
-                animate={{ opacity: 1, transform: 'translateY(0px)' }}
-              >
-                {artistText}
-              </m.span>
-            )}
-          </div>
-
-          <div className="ml-auto flex shrink-0 items-center gap-1.5">
-            {total > 1 && (
-              <button
-                type="button"
-                onClick={handleClick}
-                aria-label="Next release snapshot"
-                className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-full border border-[#1d1d1f]/[0.14] bg-[#f5f5f7] px-2.5 text-[10.5px] leading-none font-bold tracking-[0.08em] text-[#1d1d1f] uppercase not-italic transition hover:border-[#a288c7] hover:bg-[#f2eef8] hover:text-[#5a4280] active:scale-[0.96] focus-visible:ring-2 focus-visible:ring-[#a288c7] focus-visible:outline-none"
-              >
-                <span>Snap</span>
-                <span aria-hidden>→</span>
-              </button>
-            )}
-
-            <m.span
-              className="flex shrink-0 items-center"
-              initial={{ opacity: 0, scale: 0.84 }}
-              animate={started ? { opacity: 1, scale: 1 } : undefined}
-              transition={reveal(reduceMotion, delays.book + 0.64, 0.55)}
+      <figcaption className="ea-book-caption mt-2.5 flex flex-col items-center gap-[7px] text-center">
+        {/* Row 1: Centered Editorial Release Eyebrow + Artist */}
+        <div className="flex w-full min-w-0 flex-col items-center gap-0.5 px-1">
+          <div className="flex items-center justify-center gap-1.5">
+            <span
+              aria-hidden
+              className={cn(
+                'inline-flex h-2 shrink-0 items-end gap-[2px]',
+                eqPaused && 'ea-eq-paused'
+              )}
             >
-              <a
-                href={listenHref}
-                target={disc.youtubeId ? '_blank' : undefined}
-                rel={disc.youtubeId ? 'noreferrer' : undefined}
-                title={`Play ${disc.title} on YouTube`}
-                aria-label={`Play ${disc.title} on YouTube`}
-                className="ea-book-listen relative after:absolute after:-inset-1.5"
-              >
-                <svg
-                  aria-hidden
-                  viewBox="0 0 16 16"
-                  className="ea-book-listen-play"
-                  fill="currentColor"
-                >
-                  <path d="M4.8 4.1 Q4.8 2.85 5.88 3.48 L12.62 7.38 Q13.7 8 12.62 8.62 L5.88 12.52 Q4.8 13.15 4.8 11.9 Z" />
-                </svg>
-              </a>
+              <span className="taeoh-eq-bar h-full w-[2px] rounded-full bg-[#7d5fb2]" />
+              <span className="taeoh-eq-bar taeoh-eq-bar--2 h-full w-[2px] rounded-full bg-[#7d5fb2]" />
+              <span className="taeoh-eq-bar taeoh-eq-bar--3 h-full w-[2px] rounded-full bg-[#7d5fb2]" />
+            </span>
+            <m.span
+              key={`lbl-${safeIndex}`}
+              className="ea-book-label truncate font-mono text-[9.5px] leading-none font-bold tracking-[0.14em] text-[#6e6e73] uppercase not-italic"
+              initial={{ opacity: 0, transform: 'translateY(3px)' }}
+              animate={{ opacity: 1, transform: 'translateY(0px)' }}
+            >
+              {disc.label}
             </m.span>
           </div>
+
+          {artistText && (
+            <m.span
+              key={`art-${safeIndex}`}
+              className="ea-book-topics block max-w-full truncate text-[13.5px] leading-[1.25] font-bold tracking-[-0.015em] text-[#1d1d1f] not-italic"
+              initial={{ opacity: 0, transform: 'translateY(3px)' }}
+              animate={{ opacity: 1, transform: 'translateY(0px)' }}
+            >
+              {artistText}
+            </m.span>
+          )}
         </div>
 
-        {/* Row 2: Flush-Aligned Starlight Audio Scrubber — live 60fps cycle indicator synced to Polaroid snap */}
+        {/* Row 2: Flush Centered Starlight Audio Scrubber */}
         <m.div
-          className="ea-book-scrubber flex items-center gap-2 select-none"
+          className="ea-book-scrubber flex w-full max-w-[310px] items-center gap-2 select-none"
           aria-hidden
           initial={{ opacity: 0, y: 4 }}
           animate={started ? { opacity: 1, y: 0 } : undefined}
-          transition={reveal(reduceMotion, delays.book + 0.68, 0.65)}
+          transition={reveal(reduceMotion, delays.book + 0.62, 0.6)}
         >
           <span className="ea-scrubber-time text-[#6e6e73]">00:00</span>
 
@@ -1804,6 +1763,60 @@ const FeaturedDiscShowcase = memo(() => {
             <span className="ea-scrubber-time font-semibold text-[#1d1d1f]">
               {formattedDuration}
             </span>
+          )}
+        </m.div>
+
+        {/* Row 3: Symmetrical Apple Music / Spotify Centered Transport (Prev · Play · Next) */}
+        <m.div
+          className="ea-book-transport flex items-center justify-center gap-3.5"
+          initial={{ opacity: 0, y: 4 }}
+          animate={started ? { opacity: 1, y: 0 } : undefined}
+          transition={reveal(reduceMotion, delays.book + 0.68, 0.55)}
+        >
+          {total > 1 && (
+            <button
+              type="button"
+              onClick={() => jumpToDisc(safeIndex - 1)}
+              aria-label="Previous release"
+              title="Previous release"
+              className="ea-book-step"
+            >
+              <svg viewBox="0 0 16 16" className="h-3.5 w-3.5" fill="currentColor" aria-hidden>
+                <path d="M3.25 3.5a.75.75 0 0 1 .75.75v3.1L10.7 3.6a.9.9 0 0 1 1.35.78v7.24a.9.9 0 0 1-1.35.78L4 8.65v3.1a.75.75 0 0 1-1.5 0v-7.5a.75.75 0 0 1 .75-.75Z" />
+              </svg>
+            </button>
+          )}
+
+          <a
+            href={listenHref}
+            target={disc.youtubeId ? '_blank' : undefined}
+            rel={disc.youtubeId ? 'noreferrer' : undefined}
+            title={`Play ${disc.title} on YouTube`}
+            aria-label={`Play ${disc.title} on YouTube`}
+            className="ea-book-listen relative after:absolute after:-inset-1.5"
+          >
+            <svg
+              aria-hidden
+              viewBox="0 0 16 16"
+              className="ea-book-listen-play"
+              fill="currentColor"
+            >
+              <path d="M4.8 4.1 Q4.8 2.85 5.88 3.48 L12.62 7.38 Q13.7 8 12.62 8.62 L5.88 12.52 Q4.8 13.15 4.8 11.9 Z" />
+            </svg>
+          </a>
+
+          {total > 1 && (
+            <button
+              type="button"
+              onClick={handleClick}
+              aria-label="Next release"
+              title="Next release"
+              className="ea-book-step"
+            >
+              <svg viewBox="0 0 16 16" className="h-3.5 w-3.5" fill="currentColor" aria-hidden>
+                <path d="M12.75 3.5a.75.75 0 0 0-.75.75v3.1L5.3 3.6a.9.9 0 0 0-1.35.78v7.24a.9.9 0 0 0 1.35.78L12 8.65v3.1a.75.75 0 0 0 1.5 0v-7.5a.75.75 0 0 0-.75-.75Z" />
+              </svg>
+            </button>
           )}
         </m.div>
       </figcaption>
@@ -4219,12 +4232,39 @@ const HERO_CSS = `
     right: 0;
     width: clamp(296px, calc(376 * var(--ea-u)), calc(100cqw - 820 * var(--ea-u)));
   }
-  .ea-book-frame { border-radius: calc(14 * var(--ea-u)); height: calc(168 * var(--ea-u)); aspect-ratio: auto; }
-  .ea-book-caption { gap: calc(7 * var(--ea-u)); margin-top: calc(8 * var(--ea-u)); }
-  .ea-book-row { gap: calc(8 * var(--ea-u)); }
+  .ea-book-frame { border-radius: calc(14 * var(--ea-u)); height: calc(154 * var(--ea-u)); aspect-ratio: auto; }
+  .ea-book-caption { gap: calc(6 * var(--ea-u)); margin-top: calc(7 * var(--ea-u)); }
   .ea-book-label { font-size: max(9.5px, 10 * var(--ea-u)); }
   .ea-book-topics { font-size: max(12.5px, 13.5 * var(--ea-u)); }
   .ea-scrubber-time { font-size: max(10.5px, 11 * var(--ea-u)); }
+}
+
+.ea-book-step {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 999px;
+  color: rgba(29, 29, 31, 0.68);
+  background: transparent;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition:
+    transform 160ms cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    color 180ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.ea-book-step:hover {
+  background: rgba(162, 136, 199, 0.16);
+  color: #5a4280;
+}
+.ea-book-step:active {
+  transform: scale(0.9);
+}
+.ea-book-step:focus-visible {
+  outline: 2px solid #a288c7;
+  outline-offset: 2px;
 }
 
 .ea-eq-paused .taeoh-eq-bar {

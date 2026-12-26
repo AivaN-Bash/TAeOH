@@ -516,7 +516,7 @@ const MerchInspectModal = memo(function MerchInspectModal({
           onPointerCancel={handlePointerCancel}
           style={{ touchAction: 'none' }}
           className={cn(
-            'relative flex h-[42svh] min-h-[240px] max-h-[380px] w-full shrink-0 items-center justify-center overflow-hidden bg-[#16151a] select-none sm:h-[48svh] lg:h-full lg:max-h-none',
+            'relative flex h-[34svh] min-h-[200px] max-h-[300px] w-full shrink-0 items-center justify-center overflow-hidden bg-[#16151a] select-none sm:h-[42svh] sm:max-h-[360px] lg:h-full lg:max-h-none',
             isZoomed ? (isDragging ? 'cursor-grabbing' : 'cursor-grab') : 'cursor-zoom-in'
           )}
         >
@@ -586,7 +586,7 @@ const MerchInspectModal = memo(function MerchInspectModal({
         </div>
 
         {/* Product Details & Action Panel */}
-        <div className="flex min-h-0 flex-1 flex-col justify-between bg-white p-5 sm:p-6 lg:border-l lg:border-[#1d1d1f]/10 lg:p-7">
+        <div className="flex min-h-0 flex-1 flex-col justify-between bg-white p-4 sm:p-6 lg:border-l lg:border-[#1d1d1f]/10 lg:p-7">
           <div className="min-h-0 flex-1 overflow-y-auto pr-1">
             {/* Categories + Status Pills */}
             <div className="flex flex-wrap items-center gap-1.5 lg:pr-10">
@@ -665,58 +665,63 @@ const MerchInspectModal = memo(function MerchInspectModal({
             </p>
           </div>
 
-          <div className="mt-5 flex flex-col gap-2.5 border-t border-[#1d1d1f]/10 pt-4">
+          <div className="mt-4 flex shrink-0 flex-col gap-2 border-t border-[#1d1d1f]/10 pt-3.5 sm:mt-5 sm:pt-4">
             {isSoldOut && (
               <p className="text-[12px] font-medium text-[#6e6e73]">
                 Sold out — archived here for collectors to inspect.
               </p>
             )}
-            <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center">
-              <button
-                type="button"
-                onClick={() => onCopyLink(item.id)}
-                className={cn(
-                  'inline-flex h-11 shrink-0 cursor-pointer items-center justify-center gap-2 rounded-full border-2 border-[#1d1d1f] px-4.5 text-xs font-bold tracking-[0.08em] uppercase transition-colors focus-visible:ring-2 focus-visible:ring-[#a288c7] focus-visible:outline-none active:scale-95',
-                  copied
-                    ? 'bg-[#a288c7] text-white shadow-[2px_2px_0px_#1d1d1f]'
-                    : 'bg-white text-[#1d1d1f] shadow-[3px_3px_0px_#a288c7] hover:bg-[#f2eef8]'
-                )}
-              >
-                {copied ? (
-                  <>
-                    <CheckIcon className="h-4 w-4 shrink-0" />
-                    <span>Copied!</span>
-                  </>
-                ) : (
-                  <>
-                    <Link2Icon className="h-4 w-4 shrink-0 text-[#6f5894]" />
-                    <span>Copy Link</span>
-                  </>
-                )}
-              </button>
-
+            <div className="flex items-center gap-2.5">
               {isSoldOut ? (
                 <button
                   type="button"
                   disabled
                   aria-disabled="true"
-                  className="inline-flex h-11 flex-1 cursor-not-allowed items-center justify-center gap-2 rounded-full bg-[#e8e8ed] px-5 text-xs font-bold tracking-[0.12em] text-[#6e6e73] uppercase select-none"
+                  className="inline-flex h-11 min-w-0 flex-1 cursor-not-allowed items-center justify-center gap-2 rounded-full bg-[#e8e8ed] px-4 text-xs font-bold tracking-[0.1em] text-[#6e6e73] uppercase select-none"
                 >
-                  <ShoppingBagIcon className="h-4 w-4 opacity-60" />
-                  <span>Sold Out</span>
+                  <ShoppingBagIcon className="h-4 w-4 shrink-0 opacity-60" />
+                  <span className="truncate">Sold Out</span>
                 </button>
               ) : (
                 <a
                   href={safeExternalHref(item.googleFormUrl, 'https://docs.google.com/forms')}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-full bg-[#1d1d1f] px-5 text-xs font-bold tracking-[0.12em] text-white uppercase transition-colors hover:bg-[#a288c7] focus-visible:ring-2 focus-visible:ring-[#a288c7] focus-visible:outline-none"
+                  className="inline-flex h-11 min-w-0 flex-1 items-center justify-center gap-2 rounded-full bg-[#1d1d1f] px-4 text-xs font-bold tracking-[0.1em] text-white uppercase shadow-[3px_3px_0px_#a288c7] transition-colors hover:bg-[#5a4280] active:scale-[0.98] focus-visible:ring-2 focus-visible:ring-[#a288c7] focus-visible:outline-none"
                 >
                   <ShoppingBagIcon className="h-4 w-4 shrink-0" />
-                  <span>{isComingSoon ? 'Notify · Google Form' : 'Buy · Google Form'}</span>
+                  <span className="truncate">
+                    {isComingSoon ? 'Notify · Google Form' : 'Buy · Google Form'}
+                  </span>
                   <ExternalLinkIcon className="h-3.5 w-3.5 shrink-0" />
                 </a>
               )}
+
+              <button
+                type="button"
+                onClick={() => onCopyLink(item.id)}
+                title={copied ? 'Link copied!' : 'Copy item link'}
+                aria-label={copied ? 'Link copied!' : 'Copy item link'}
+                className={cn(
+                  'inline-flex h-11 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-full border-2 border-[#1d1d1f] px-3.5 text-xs font-bold tracking-[0.06em] uppercase transition-colors focus-visible:ring-2 focus-visible:ring-[#a288c7] focus-visible:outline-none active:scale-95 sm:px-4',
+                  copied
+                    ? 'bg-[#a288c7] text-white shadow-[2px_2px_0px_#1d1d1f]'
+                    : 'bg-white text-[#1d1d1f] shadow-[2.5px_2.5px_0px_#a288c7] hover:bg-[#f2eef8]'
+                )}
+              >
+                {copied ? (
+                  <>
+                    <CheckIcon className="h-4 w-4 shrink-0" />
+                    <span>Copied</span>
+                  </>
+                ) : (
+                  <>
+                    <Link2Icon className="h-4 w-4 shrink-0 text-[#6f5894]" />
+                    <span className="hidden sm:inline">Copy Link</span>
+                    <span className="sm:hidden">Share</span>
+                  </>
+                )}
+              </button>
             </div>
           </div>
         </div>
