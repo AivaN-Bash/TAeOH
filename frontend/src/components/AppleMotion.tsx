@@ -35,6 +35,15 @@ function prefersReducedMotionNow(): boolean {
   }
 }
 
+function isMobileOrCoarseNow(): boolean {
+  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return false
+  try {
+    return window.matchMedia('(max-width: 767px), (hover: none) and (pointer: coarse)').matches
+  } catch {
+    return false
+  }
+}
+
 function flushSubscribers() {
   rafScheduled = false
   scrollSubscribers.forEach(fn => {
@@ -121,30 +130,64 @@ export const AppleScrollProgress = memo(function AppleScrollProgress({
     shimmer.classList.add(navDir < 0 ? 'is-sweeping-back' : 'is-sweeping-fwd')
   }, [routeKey, navDir])
 
-  // Continuous 60/120Hz GPU scroll progress tracking
+  // Continuous 60/120Hz GPU scroll progress tracking (cached maxScroll avoids per-frame scrollHeight reflows)
   useEffect(() => {
+    let cachedMaxScroll = Math.max(0, document.documentElement.scrollHeight - window.innerHeight)
+    let lastScale = ''
+    let lastOpacity = ''
+
+    const recomputeBounds = () => {
+      cachedMaxScroll = Math.max(0, document.documentElement.scrollHeight - window.innerHeight)
+    }
+
     const update = () => {
       const wrap = wrapRef.current
       const bar = barRef.current
       if (!wrap || !bar) return
-      const doc = document.documentElement
-      const maxScroll = Math.max(0, doc.scrollHeight - window.innerHeight)
       const y = window.scrollY
-      if (maxScroll < 140 || y < 10) {
-        wrap.style.opacity = '0'
-        bar.style.transform = 'scaleX(0)'
+      if (cachedMaxScroll < 140 || y < 10) {
+        if (lastOpacity !== '0') {
+          wrap.style.opacity = '0'
+          lastOpacity = '0'
+        }
+        if (lastScale !== '0') {
+          bar.style.transform = 'scaleX(0)'
+          lastScale = '0'
+        }
         return
       }
-      const p = clamp01(y / maxScroll)
-      wrap.style.opacity = clamp01((y - 10) / 36).toFixed(3)
-      bar.style.transform = `scaleX(${p.toFixed(4)})`
+      const p = clamp01(y / cachedMaxScroll)
+      const nextOpacity = clamp01((y - 10) / 36).toFixed(2)
+      const nextScale = p.toFixed(3)
+      if (nextOpacity !== lastOpacity) {
+        wrap.style.opacity = nextOpacity
+        lastOpacity = nextOpacity
+      }
+      if (nextScale !== lastScale) {
+        bar.style.transform = `scaleX(${nextScale})`
+        lastScale = nextScale
+      }
     }
 
+    const onResize = () => {
+      recomputeBounds()
+      update()
+    }
     const unsub = subscribeAppleScroll(update)
-    const settleId = window.setTimeout(update, 420)
+    window.addEventListener('resize', onResize, { passive: true })
+    const settleId = window.setTimeout(() => {
+      recomputeBounds()
+      update()
+    }, 450)
+    const lateSettleId = window.setTimeout(() => {
+      recomputeBounds()
+      update()
+    }, 1500)
     return () => {
       unsub()
+      window.removeEventListener('resize', onResize)
       window.clearTimeout(settleId)
+      window.clearTimeout(lateSettleId)
     }
   }, [routeKey])
 
@@ -206,7 +249,7 @@ export const AppleShowcaseStage = memo(function AppleShowcaseStage({
     const el = ref.current
     if (!el) return undefined
 
-    if (disabled || prefersReducedMotionNow()) {
+    if (disabled || prefersReducedMotionNow() || isMobileOrCoarseNow()) {
       el.style.transform = ''
       el.style.opacity = ''
       el.style.willChange = ''

@@ -1242,7 +1242,9 @@ const StarlightLetter = memo(() => {
   const [index, setIndex] = useState(0)
   const [typed, setTyped] = useState(0)
   const [stage, setStage] = useState<Stage>('typing')
+  const [scrollPaused, setScrollPaused] = useState(false)
   const waitedRef = useRef({ step: '', ms: 0 })
+  const scrollResumeTimerRef = useRef<number | null>(null)
 
   const reduceMotion = useReduce()
   const started = useIntroStarted()
@@ -1256,7 +1258,33 @@ const StarlightLetter = memo(() => {
   const swap = reduceMotion ? { duration: 0 } : { duration: 0.75, ease: EASE }
 
   useEffect(() => {
-    if (!started || reduceMotion || !onScreen) return
+    if (!onScreen || reduceMotion) {
+      setScrollPaused(false)
+      return
+    }
+    const handleScroll = () => {
+      setScrollPaused(prev => (prev ? prev : true))
+      if (scrollResumeTimerRef.current !== null) {
+        window.clearTimeout(scrollResumeTimerRef.current)
+      }
+      scrollResumeTimerRef.current = window.setTimeout(() => {
+        scrollResumeTimerRef.current = null
+        setScrollPaused(false)
+      }, 180)
+    }
+    window.addEventListener('scroll', handleScroll, { passive: true })
+    return () => {
+      window.removeEventListener('scroll', handleScroll)
+      if (scrollResumeTimerRef.current !== null) {
+        window.clearTimeout(scrollResumeTimerRef.current)
+        scrollResumeTimerRef.current = null
+      }
+      setScrollPaused(false)
+    }
+  }, [onScreen, reduceMotion])
+
+  useEffect(() => {
+    if (!started || reduceMotion || !onScreen || scrollPaused) return
     let delay: number
     let step: () => void
 
@@ -1288,7 +1316,7 @@ const StarlightLetter = memo(() => {
       waitedRef.current = { step: key, ms: performance.now() - begun }
       window.clearTimeout(timer)
     }
-  }, [started, reduceMotion, onScreen, index, stage, typed, message, timing, LETTER.messages.length])
+  }, [started, reduceMotion, onScreen, scrollPaused, index, stage, typed, message, timing, LETTER.messages.length])
 
   return (
     <m.section
@@ -3304,6 +3332,17 @@ const HERO_CSS = `
 @keyframes ea-cheki-ring-breathe {
   0% { transform: translate3d(-50%, -50%, 0) rotate(-5deg) scale(0.985); }
   100% { transform: translate3d(-50%, -50%, 0) rotate(5deg) scale(1.018); }
+}
+@media (max-width: 767px), (hover: none) and (pointer: coarse) {
+  .ea-cheki-aura::before,
+  .ea-cheki-aura::after,
+  .ea-cheki-sheen,
+  .ea-cheki-mote,
+  .ea-cheki-orb,
+  .ea-cheki-focus {
+    animation: none !important;
+    will-change: auto !important;
+  }
 }
 .ea-cheki-vf {
   position: absolute;

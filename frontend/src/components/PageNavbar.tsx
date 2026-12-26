@@ -115,10 +115,10 @@ export const PageNavbar = memo(function PageNavbar({
     <header
       ref={headerRef}
       className={cn(
-        'taeoh-navbar-vt sticky top-0 z-40 w-full border-b transition-[background-color,box-shadow,border-color] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] lg:static lg:border-[#1d1d1f]/[0.08] lg:bg-[#f5f5f7] lg:shadow-none lg:backdrop-blur-none',
+        'taeoh-navbar-vt sticky top-0 z-40 w-full border-b transition-[background-color,box-shadow,border-color] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] lg:static lg:border-[#1d1d1f]/[0.08] lg:bg-[#f5f5f7] lg:shadow-none',
         scrolled || mobileOpen
-          ? 'border-[#1d1d1f]/12 bg-[#f5f5f7]/84 shadow-[0_8px_28px_-14px_rgba(29,29,31,0.18)] backdrop-blur-xl'
-          : 'border-[#1d1d1f]/[0.08] bg-[#f5f5f7]/96'
+          ? 'border-[#1d1d1f]/12 bg-[#f5f5f7]/96 shadow-[0_8px_24px_-14px_rgba(29,29,31,0.16)]'
+          : 'border-[#1d1d1f]/[0.08] bg-[#f5f5f7]'
       )}
     >
       <div className="mx-auto flex h-14 w-[min(100%-32px,1440px)] items-center justify-between gap-2 sm:w-[min(100%-48px,1440px)] lg:grid lg:h-[76px] lg:w-[min(100%-80px,1440px)] lg:grid-cols-[1fr_auto_1fr] lg:items-center">

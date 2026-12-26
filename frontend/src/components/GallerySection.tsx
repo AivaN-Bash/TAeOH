@@ -88,6 +88,11 @@ const CollectionHandwritingTitle = memo(function CollectionHandwritingTitle({
   prefersReduced: boolean
 }) {
   const hostRef = useRef<HTMLDivElement>(null)
+  const [isCoarsePointer] = useState(
+    () =>
+      typeof window !== 'undefined' &&
+      Boolean(window.matchMedia?.('(hover: none) and (pointer: coarse)').matches)
+  )
   const [inView, setInView] = useState(false)
   const [tabVisible, setTabVisible] = useState(() =>
     typeof document === 'undefined' ? true : !document.hidden
@@ -161,6 +166,7 @@ const CollectionHandwritingTitle = memo(function CollectionHandwritingTitle({
         })
       })
     } else if (phase === 'writing') {
+      if (isCoarsePointer) return undefined
       // Total write duration including ink flourish & bird quill (~2.05s) + 5000ms hold
       const totalWriteMs = Math.round(
         (writeDelay + writeDuration * 0.86 + QUILL_STROKES.length * 0.078 + 0.34) * 1000
@@ -179,7 +185,7 @@ const CollectionHandwritingTitle = memo(function CollectionHandwritingTitle({
       cancelAnimationFrame(raf2)
       window.clearTimeout(timer)
     }
-  }, [prefersReduced, inView, tabVisible, phase, writeDuration, writeDelay])
+  }, [prefersReduced, isCoarsePointer, inView, tabVisible, phase, writeDuration, writeDelay])
 
   const isWriting = phase === 'writing'
   const isFading = phase === 'fading'
@@ -359,6 +365,18 @@ const PolaroidWireMarquee = memo(function PolaroidWireMarquee({
   const suppressClickUntilRef = useRef(0)
   const cleanupDragRef = useRef<(() => void) | null>(null)
   const [isDraggingUi, setIsDraggingUi] = useState(false)
+  const [isMobileViewport, setIsMobileViewport] = useState(
+    () => typeof window !== 'undefined' && window.innerWidth < 768
+  )
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || !window.matchMedia) return undefined
+    const mql = window.matchMedia('(max-width: 767px)')
+    const onChange = (e: MediaQueryListEvent) => setIsMobileViewport(e.matches)
+    setIsMobileViewport(mql.matches)
+    mql.addEventListener('change', onChange)
+    return () => mql.removeEventListener('change', onChange)
+  }, [])
 
   useEffect(() => () => cleanupDragRef.current?.(), [])
 
@@ -685,9 +703,9 @@ const PolaroidWireMarquee = memo(function PolaroidWireMarquee({
         className="pointer-events-none absolute inset-y-0 right-0 z-20 w-7 bg-gradient-to-l from-[#f4f0fa] via-[#f4f0fa]/82 to-transparent sm:w-16 lg:w-28"
       />
 
-      {/* 3 identical cycles guarantee zero blank right edges even on 2560px–3440px ultrawide screens */}
+      {/* 2 loop copies on mobile (<768px) cut Polaroid DOM/VRAM by 33%; 3 copies on tablet/desktop/ultrawide */}
       <div ref={trackRef} className="gallery-wire-track relative z-[2] flex w-max items-start">
-        {[0, 1, 2].map(loopCopy => (
+        {(isMobileViewport ? [0, 1] : [0, 1, 2]).map(loopCopy => (
           <div
             key={loopCopy}
             ref={loopCopy === 0 ? firstCopyRef : undefined}
@@ -812,7 +830,7 @@ const PolaroidWireMarquee = memo(function PolaroidWireMarquee({
                             <img
                               src={item.imageUrl}
                               alt={item.title}
-                              loading={loopCopy === 0 ? 'eager' : 'lazy'}
+                              loading="lazy"
                               decoding="async"
                               draggable={false}
                               style={getGalleryImageStyle(item, true)}
@@ -868,6 +886,11 @@ export const GallerySection = memo(function GallerySection({
 }: GallerySectionProps) {
   const { ref: sectionRef, inView } = useSectionInView<HTMLElement>()
   const prefersReduced = useReducedMotion()
+  const [isCoarsePointer] = useState(
+    () =>
+      typeof window !== 'undefined' &&
+      Boolean(window.matchMedia?.('(hover: none) and (pointer: coarse)').matches)
+  )
 
   const isUsingPlaceholders = items.length === 0
   const displayItems = useMemo(
@@ -1318,7 +1341,7 @@ export const GallerySection = memo(function GallerySection({
               {siteCopy.galleryPageSubtitle}
             </p>
             {canAdminManage && (
-              <div className="flex items-center justify-between gap-3 rounded-2xl border border-white/25 bg-white/14 px-3.5 py-2.5 not-italic backdrop-blur-xs md:justify-end md:rounded-none md:border-0 md:bg-transparent md:p-0 md:backdrop-blur-none">
+              <div className="flex items-center justify-between gap-3 rounded-2xl border border-white/25 bg-[#16151a]/92 px-3.5 py-2.5 not-italic md:justify-end md:rounded-none md:border-0 md:bg-transparent md:p-0">
                 <div className="min-w-0 md:hidden">
                   <p className="truncate text-[12px] leading-tight font-bold text-white">
                     {isUsingPlaceholders ? 'Starlight Showcase' : 'Community Gallery'}
@@ -1378,7 +1401,7 @@ export const GallerySection = memo(function GallerySection({
                 onChange={e => setSearchQuery(e.target.value)}
                 placeholder="Search title, artist, or note…"
                 aria-label="Search gallery artworks"
-                className="h-10 w-full rounded-full border border-white/30 bg-white/14 pr-10 pl-10 text-[13.5px] font-medium text-white backdrop-blur-xs transition placeholder:text-white/75 focus:border-white/75 focus:bg-white/22 focus:outline-none focus-visible:ring-2 focus-visible:ring-white/85 sm:h-11 [&::-webkit-search-cancel-button]:appearance-none"
+                className="h-10 w-full rounded-full border border-white/30 bg-[#16151a]/92 pr-10 pl-10 text-[13.5px] font-medium text-white transition placeholder:text-white/75 focus:border-white/75 focus:bg-[#16151a] focus:outline-none focus-visible:ring-2 focus-visible:ring-white/85 sm:h-11 sm:bg-white/14 sm:backdrop-blur-xs sm:focus:bg-white/22 [&::-webkit-search-cancel-button]:appearance-none"
               />
               {searchQuery && (
                 <button
@@ -1460,7 +1483,7 @@ export const GallerySection = memo(function GallerySection({
         )}
 
         {filteredItems.length === 0 && hasActiveFilter ? (
-          <div className="mx-auto flex max-w-[460px] flex-col items-center rounded-[22px] border border-white/30 bg-white/14 px-6 py-10 text-center not-italic backdrop-blur-xs">
+          <div className="mx-auto flex max-w-[460px] flex-col items-center rounded-[22px] border border-white/30 bg-[#16151a]/92 px-6 py-10 text-center not-italic sm:bg-white/14 sm:backdrop-blur-xs">
             <p className="text-[17px] font-bold tracking-[-0.015em] text-white">
               No Polaroids match your filter
             </p>
@@ -1480,7 +1503,8 @@ export const GallerySection = memo(function GallerySection({
           <AnimatePresence mode="popLayout" initial={false}>
             {bentoLayout.slots.map((slot, idx) => {
               const { item, spanClass } = slot
-              const animateShuffle = !prefersReduced
+              const animateShuffle = !prefersReduced && !isCoarsePointer
+              const allowSettle = !prefersReduced
               const cardSize = normalizeCardSize(item.cardSize)
               const isSaved = /^\d+$/.test(item.id)
 
@@ -1508,12 +1532,12 @@ export const GallerySection = memo(function GallerySection({
                     disabled={idx < 2 || layoutPulse > 0}
                     className={cn(
                       'flex flex-1 flex-col',
-                      animateShuffle &&
+                      allowSettle &&
                         layoutPulse > 0 &&
                         (layoutPulse % 2 === 1 ? 'animate-card-settle-a' : 'animate-card-settle-b')
                     )}
                     style={
-                      animateShuffle && layoutPulse > 0
+                      allowSettle && layoutPulse > 0
                         ? { animationDelay: `${Math.min(idx * 24, 180)}ms` }
                         : undefined
                     }
@@ -1634,7 +1658,7 @@ export const GallerySection = memo(function GallerySection({
             exit={{ opacity: 0 }}
             transition={{ duration: prefersReduced ? 0 : 0.22 }}
             onClick={closeLightbox}
-            className="fixed inset-0 z-[90] flex items-center justify-center bg-[#0d0b14]/78 p-3 backdrop-blur-sm focus:outline-none sm:p-6"
+            className="fixed inset-0 z-[90] flex items-center justify-center bg-[#0d0b14]/92 p-3 focus:outline-none sm:bg-[#0d0b14]/78 sm:p-6 sm:backdrop-blur-sm"
           >
             <m.div
               key="gallery-lightbox-card"
@@ -1823,7 +1847,7 @@ export const GallerySection = memo(function GallerySection({
             exit={{ opacity: 0 }}
             transition={{ duration: prefersReduced ? 0 : 0.2 }}
             onClick={() => !saving && setEditorOpen(false)}
-            className="fixed inset-0 z-[100] flex items-end justify-center bg-black/55 p-0 backdrop-blur-sm sm:items-center sm:p-4"
+            className="fixed inset-0 z-[100] flex items-end justify-center bg-[#0d0b14]/88 p-0 sm:items-center sm:bg-black/55 sm:p-4 sm:backdrop-blur-sm"
           >
             <m.div
               initial={prefersReduced ? false : { opacity: 0, y: 24, scale: 0.97 }}

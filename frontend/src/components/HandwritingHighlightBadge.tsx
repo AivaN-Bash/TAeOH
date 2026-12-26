@@ -41,6 +41,11 @@ export const HandwritingHighlightBadge = memo(function HandwritingHighlightBadge
   className,
 }: HandwritingHighlightBadgeProps) {
   const prefersReduced = Boolean(useReducedMotion())
+  const [isCoarsePointer] = useState(
+    () =>
+      typeof window !== 'undefined' &&
+      Boolean(window.matchMedia?.('(hover: none) and (pointer: coarse)').matches)
+  )
   const hostRef = useRef<HTMLSpanElement>(null)
 
   const [inView, setInView] = useState(false)
@@ -162,6 +167,7 @@ export const HandwritingHighlightBadge = memo(function HandwritingHighlightBadge
         })
       })
     } else if (phase === 'writing') {
+      if (isCoarsePointer) return undefined
       const writeFinishMs = Math.round((0.08 + writeDuration + 0.42) * 1000)
       timer = window.setTimeout(() => {
         setPhase('fading')
@@ -177,7 +183,7 @@ export const HandwritingHighlightBadge = memo(function HandwritingHighlightBadge
       cancelAnimationFrame(raf2)
       window.clearTimeout(timer)
     }
-  }, [prefersReduced, inView, tabVisible, layout, phase, writeDuration, holdMs])
+  }, [prefersReduced, isCoarsePointer, inView, tabVisible, layout, phase, writeDuration, holdMs])
 
   const isWriting = phase === 'writing'
   const isFading = phase === 'fading'

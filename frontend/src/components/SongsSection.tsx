@@ -152,6 +152,11 @@ export const SongsSection = memo(function SongsSection({
   const [sortOpen, setSortOpen] = useState(false)
   const sortRef = useRef<HTMLDivElement>(null)
   const prefersReduced = useReducedMotion()
+  const [isCoarsePointer] = useState(
+    () =>
+      typeof window !== 'undefined' &&
+      Boolean(window.matchMedia?.('(hover: none) and (pointer: coarse)').matches)
+  )
   const [filterPulse, setFilterPulse] = useState(0)
   const didMountFilterRef = useRef(false)
 
@@ -738,7 +743,8 @@ export const SongsSection = memo(function SongsSection({
             <AnimatePresence mode="popLayout" initial={false}>
               {filtered.map((song, idx) => {
                 const num = String(idx + 1).padStart(2, '0')
-                const animateShuffle = mode === 'page' && !prefersReduced
+                const animateShuffle = mode === 'page' && !prefersReduced && !isCoarsePointer
+                const allowSettle = mode === 'page' && !prefersReduced
 
                 return (
                   <m.article
@@ -764,12 +770,12 @@ export const SongsSection = memo(function SongsSection({
                     scale
                     className={cn(
                       'flex flex-1 flex-col',
-                      animateShuffle &&
+                      allowSettle &&
                         filterPulse > 0 &&
                         (filterPulse % 2 === 1 ? 'animate-card-settle-a' : 'animate-card-settle-b')
                     )}
                     style={
-                      animateShuffle && filterPulse > 0
+                      allowSettle && filterPulse > 0
                         ? { animationDelay: `${Math.min(idx * 24, 180)}ms` }
                         : undefined
                     }

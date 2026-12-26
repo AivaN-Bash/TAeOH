@@ -234,6 +234,11 @@ const EventCountdown = memo(function EventCountdown({
   onExpire: () => void
 }) {
   const [nowMs, setNowMs] = useState(() => Date.now())
+  const [isCoarsePointer] = useState(
+    () =>
+      typeof window !== 'undefined' &&
+      Boolean(window.matchMedia?.('(hover: none) and (pointer: coarse)').matches)
+  )
   const expiredRef = useRef(false)
 
   useEffect(() => {
@@ -280,9 +285,9 @@ const EventCountdown = memo(function EventCountdown({
             }`}
           >
             <span
-              key={idx === 3 ? `sec-${unit.value}` : unit.label}
+              key={!isCoarsePointer && idx === 3 ? `sec-${unit.value}` : unit.label}
               className={`inline-block text-[15px] leading-none font-bold text-white tabular-nums xl:text-[16px] ${
-                idx === 3 ? 'taeoh-chrono-tick' : ''
+                !isCoarsePointer && idx === 3 ? 'taeoh-chrono-tick' : ''
               }`}
             >
               {unit.value}
@@ -336,34 +341,21 @@ const HangingEventCard = memo(function HangingEventCard({
   const swing = useSpring(rawSwing, { stiffness: 120, damping: 11, mass: 1.1 })
   const cordScaleY = useTransform(pullY, y => Math.max(1, (18 + y) / 18))
 
-  const dragStartRef = useRef<{ x: number; y: number; axis: 'x' | 'y' | null } | null>(null)
+  const dragStartRef = useRef<{ x: number; y: number } | null>(null)
 
   const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (prefersReduced) return
+    if (prefersReduced || e.pointerType !== 'mouse') return
     if ((e.target as HTMLElement).closest('a, button')) return
-    dragStartRef.current = { x: e.clientX, y: e.clientY, axis: null }
-    // On mouse, capture immediately for lanyard tug; on touch, let horizontal swipe pass through cleanly!
-    if (e.pointerType === 'mouse') {
-      e.currentTarget.setPointerCapture(e.pointerId)
-    }
+    dragStartRef.current = { x: e.clientX, y: e.clientY }
+    e.currentTarget.setPointerCapture(e.pointerId)
   }
 
   const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (e.pointerType !== 'mouse') return
     const start = dragStartRef.current
     if (!start || prefersReduced) return
     const dx = e.clientX - start.x
     const dy = e.clientY - start.y
-
-    if (e.pointerType !== 'mouse' && start.axis === null) {
-      if (Math.abs(dx) > Math.abs(dy) + 6) {
-        start.axis = 'x'
-      } else if (dy > Math.abs(dx) + 8) {
-        start.axis = 'y'
-      } else {
-        return
-      }
-    }
-    if (start.axis === 'x') return
 
     const clampedDy = Math.max(0, dy)
     const stretched = Math.min(46, clampedDy * 0.45)
@@ -468,7 +460,7 @@ const HangingEventCard = memo(function HangingEventCard({
           onPointerMove={handlePointerMove}
           onPointerUp={handlePointerUp}
           onPointerCancel={handlePointerUp}
-          className="relative -mt-1 flex w-full cursor-grab flex-col items-center touch-pan-x active:cursor-grabbing"
+          className="relative -mt-1 flex w-full cursor-grab flex-col items-center touch-manipulation active:cursor-grabbing"
         >
           {/* Badge Clip */}
           <span

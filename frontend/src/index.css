@@ -1549,3 +1549,55 @@ html.is-tab-hidden .taeoh-horizon-breath,
 [data-offscreen="true"] .taeoh-horizon-breath {
   animation-play-state: paused !important;
 }
+
+/* Mobile & touch browser 60/120fps performance mode:
+   Eliminates CPU-painted background-position loops, oversized rotating conic-gradient VRAM textures,
+   and multi-layer shadow/filter raster storms while preserving exact colors, prism borders & Polaroid style. */
+@media (max-width: 767px), (hover: none) and (pointer: coarse) {
+  .script-prism-text,
+  .prism-meta-text,
+  .gallery-artist-name,
+  .gallery-artist-name--dark {
+    animation: none !important;
+    background-position: 35% 50%;
+    filter: none !important;
+  }
+
+  .p5-prism-frame::before,
+  .p5-prism-card::before,
+  .p5-prism-pass::before,
+  .p5-prism-badge::before,
+  .p5-prism-pill::before,
+  .p5-prism-donate::before,
+  .p5-prism-yt::before,
+  .p5-prism-tile::before,
+  .p5-prism-day > button::before {
+    animation: none !important;
+    will-change: auto !important;
+    transform: translate3d(-50%, -50%, 0) rotate(35deg);
+  }
+
+  .taeoh-lanyard-sway,
+  .taeoh-horizon-breath,
+  .animate-prism,
+  .animate-prism-reverse {
+    animation: none !important;
+    will-change: auto !important;
+  }
+
+  .gallery-hang-pendulum {
+    will-change: auto !important;
+  }
+
+  .gallery-hang-card--white {
+    box-shadow:
+      0 0 0 1px rgba(111, 88, 148, 0.16),
+      0 10px 22px -10px rgba(42, 30, 68, 0.24) !important;
+  }
+
+  .gallery-hang-card--black {
+    box-shadow:
+      0 0 0 0.5px rgba(24, 18, 38, 0.45),
+      0 12px 24px -10px rgba(24, 14, 46, 0.34) !important;
+  }
+}

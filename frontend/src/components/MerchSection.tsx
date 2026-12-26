@@ -481,7 +481,7 @@ const MerchInspectModal = memo(function MerchInspectModal({
       exit={{ opacity: 0 }}
       transition={{ duration: prefersReduced ? 0 : 0.2 }}
       onClick={onClose}
-      className="fixed inset-0 z-[120] flex items-center justify-center bg-[#0d0b14]/82 p-3 backdrop-blur-sm sm:p-6"
+      className="fixed inset-0 z-[120] flex items-center justify-center bg-[#0d0b14]/92 p-3 sm:bg-[#0d0b14]/82 sm:p-6 sm:backdrop-blur-sm"
     >
       <m.div
         ref={dialogRef}
@@ -539,7 +539,7 @@ const MerchInspectModal = memo(function MerchInspectModal({
               type="button"
               onClick={toggleZoom}
               aria-label={isZoomed ? 'Reset zoom to 1x' : 'Zoom in to 2x'}
-              className="inline-flex h-8.5 cursor-pointer items-center gap-1.5 rounded-full border border-white/20 bg-[#16151a]/82 px-3 text-[11px] font-bold tracking-[0.06em] text-white uppercase shadow-md backdrop-blur-xs transition-colors hover:border-[#d4c4ec] hover:bg-[#a288c7] focus-visible:ring-2 focus-visible:ring-white focus-visible:outline-none"
+              className="inline-flex h-8.5 cursor-pointer items-center gap-1.5 rounded-full border border-white/20 bg-[#16151a]/92 px-3 text-[11px] font-bold tracking-[0.06em] text-white uppercase shadow-md transition-colors hover:border-[#d4c4ec] hover:bg-[#a288c7] focus-visible:ring-2 focus-visible:ring-white focus-visible:outline-none"
             >
               {isZoomed ? (
                 <ZoomOutIcon className="h-3.5 w-3.5" />
@@ -550,7 +550,7 @@ const MerchInspectModal = memo(function MerchInspectModal({
             </button>
 
             {canStep && currentIndex >= 0 && (
-              <span className="inline-flex h-8.5 items-center rounded-full border border-white/15 bg-[#16151a]/75 px-3 text-[11px] font-bold tracking-[0.08em] text-white/85 tabular-nums backdrop-blur-xs">
+              <span className="inline-flex h-8.5 items-center rounded-full border border-white/15 bg-[#16151a]/92 px-3 text-[11px] font-bold tracking-[0.08em] text-white/85 tabular-nums">
                 {String(currentIndex + 1).padStart(2, '0')} / {String(totalCount).padStart(2, '0')}
               </span>
             )}
@@ -563,7 +563,7 @@ const MerchInspectModal = memo(function MerchInspectModal({
                 type="button"
                 onClick={() => onStep(-1)}
                 aria-label="Previous merch item"
-                className="absolute top-1/2 left-3 z-20 grid h-10 w-10 -translate-y-1/2 cursor-pointer place-items-center rounded-full border border-white/20 bg-[#16151a]/82 text-white shadow-lg backdrop-blur-xs transition-colors hover:bg-[#a288c7] focus-visible:ring-2 focus-visible:ring-white focus-visible:outline-none active:scale-95"
+                className="absolute top-1/2 left-3 z-20 grid h-10 w-10 -translate-y-1/2 cursor-pointer place-items-center rounded-full border border-white/20 bg-[#16151a]/92 text-white shadow-lg transition-colors hover:bg-[#a288c7] focus-visible:ring-2 focus-visible:ring-white focus-visible:outline-none active:scale-95"
               >
                 <ChevronLeftIcon className="h-5 w-5" />
               </button>
@@ -571,7 +571,7 @@ const MerchInspectModal = memo(function MerchInspectModal({
                 type="button"
                 onClick={() => onStep(1)}
                 aria-label="Next merch item"
-                className="absolute top-1/2 right-3 z-20 grid h-10 w-10 -translate-y-1/2 cursor-pointer place-items-center rounded-full border border-white/20 bg-[#16151a]/82 text-white shadow-lg backdrop-blur-xs transition-colors hover:bg-[#a288c7] focus-visible:ring-2 focus-visible:ring-white focus-visible:outline-none active:scale-95"
+                className="absolute top-1/2 right-3 z-20 grid h-10 w-10 -translate-y-1/2 cursor-pointer place-items-center rounded-full border border-white/20 bg-[#16151a]/92 text-white shadow-lg transition-colors hover:bg-[#a288c7] focus-visible:ring-2 focus-visible:ring-white focus-visible:outline-none active:scale-95"
               >
                 <ChevronRightIcon className="h-5 w-5" />
               </button>
@@ -579,7 +579,7 @@ const MerchInspectModal = memo(function MerchInspectModal({
           )}
 
           {/* Subtle Bottom Gesture Hint */}
-          <span className="pointer-events-none absolute bottom-3 left-1/2 z-10 -translate-x-1/2 rounded-full border border-white/15 bg-[#16151a]/78 px-3 py-1 text-[11px] font-semibold tracking-[0.02em] whitespace-nowrap text-white/85 backdrop-blur-xs">
+          <span className="pointer-events-none absolute bottom-3 left-1/2 z-10 -translate-x-1/2 rounded-full border border-white/15 bg-[#16151a]/92 px-3 py-1 text-[11px] font-semibold tracking-[0.02em] whitespace-nowrap text-white/85">
             {isZoomed ? 'Drag to pan · Tap to reset' : 'Tap or scroll to zoom'}
           </span>
         </div>
@@ -776,6 +776,11 @@ export const MerchSection = memo(function MerchSection({
   const [subtitleError, setSubtitleError] = useState<string | null>(null)
   const subtitleTimerRef = useRef<number | null>(null)
   const prefersReduced = useReducedMotion()
+  const [isCoarsePointer] = useState(
+    () =>
+      typeof window !== 'undefined' &&
+      Boolean(window.matchMedia?.('(hover: none) and (pointer: coarse)').matches)
+  )
   const [filterPulse, setFilterPulse] = useState(0)
   const didMountFilterRef = useRef(false)
 
@@ -1762,7 +1767,8 @@ export const MerchSection = memo(function MerchSection({
             <AnimatePresence mode="popLayout" initial={false}>
               {displayedItems.map((item, idx) => {
                 const num = String(idx + 1).padStart(2, '0')
-                const animateShuffle = mode === 'page' && !prefersReduced
+                const animateShuffle = mode === 'page' && !prefersReduced && !isCoarsePointer
+                const allowSettle = mode === 'page' && !prefersReduced
                 const itemStatuses = resolveMerchStatuses(item)
                 const isSoldOut = itemStatuses.includes('SOLD_OUT')
                 const isComingSoon = !isSoldOut && itemStatuses.includes('COMING_SOON')
@@ -1802,12 +1808,12 @@ export const MerchSection = memo(function MerchSection({
                       scale
                       className={cn(
                         'flex flex-1 flex-col',
-                        animateShuffle &&
+                        allowSettle &&
                           filterPulse > 0 &&
                           (filterPulse % 2 === 1 ? 'animate-card-settle-a' : 'animate-card-settle-b')
                       )}
                       style={
-                        animateShuffle && filterPulse > 0
+                        allowSettle && filterPulse > 0
                           ? { animationDelay: `${Math.min(idx * 28, 180)}ms` }
                           : undefined
                       }
@@ -1947,7 +1953,7 @@ export const MerchSection = memo(function MerchSection({
                       {/* Subtle Bottom-Left Inspect Zoom Cue */}
                       <span
                         aria-hidden="true"
-                        className="pointer-events-none absolute bottom-4 left-4 z-10 grid h-8.5 w-8.5 place-items-center rounded-xl border border-white/25 bg-[#16151a]/72 text-white/90 shadow-sm backdrop-blur-xs transition-colors duration-200 group-hover/photo:border-[#d4c4ec] group-hover/photo:bg-[#a288c7] group-hover/photo:text-white sm:left-5"
+                        className="pointer-events-none absolute bottom-4 left-4 z-10 grid h-8.5 w-8.5 place-items-center rounded-xl border border-white/25 bg-[#16151a]/92 text-white/90 shadow-sm transition-colors duration-200 group-hover/photo:border-[#d4c4ec] group-hover/photo:bg-[#a288c7] group-hover/photo:text-white sm:left-5"
                       >
                         <ZoomInIcon className="h-4 w-4" />
                       </span>
