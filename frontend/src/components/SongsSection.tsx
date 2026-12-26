@@ -765,8 +765,7 @@ export const SongsSection = memo(function SongsSection({
                     className="group relative z-[1] flex flex-col"
                   >
                   <ScrollReveal
-                    disabled={mode !== 'home'}
-                    delay={Math.min(idx * 55, 220)}
+                    delay={Math.min((idx % 3) * 55, 165)}
                     scale
                     className={cn(
                       'flex flex-1 flex-col',

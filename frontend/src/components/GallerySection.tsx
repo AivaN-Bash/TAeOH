@@ -1527,9 +1527,8 @@ export const GallerySection = memo(function GallerySection({
                   className={cn('relative z-[1] flex flex-col', spanClass)}
                 >
                   <ScrollReveal
-                    delay={Math.min((idx % 3) * 60, 120)}
+                    delay={Math.min((idx % 3) * 55, 165)}
                     scale
-                    disabled={idx < 2 || layoutPulse > 0}
                     className={cn(
                       'flex flex-1 flex-col',
                       allowSettle &&

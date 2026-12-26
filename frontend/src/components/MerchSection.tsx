@@ -1803,8 +1803,7 @@ export const MerchSection = memo(function MerchSection({
                     className="relative z-[1] flex flex-col"
                   >
                     <ScrollReveal
-                      disabled={mode !== 'home'}
-                      delay={Math.min(idx * 60, 240)}
+                      delay={Math.min((idx % 3) * 55, 165)}
                       scale
                       className={cn(
                         'flex flex-1 flex-col',

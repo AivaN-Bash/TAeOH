@@ -395,32 +395,40 @@ summary {
     animation: p5-spin 4.5s linear infinite;
   }
 
-  /* Persona 5R-inspired orbiting prism aura for LIMITED merch card frame (GPU-composited) */
+  /* Persona 5R-inspired eye-dropping dual-beam orbiting prism aura for LIMITED merch card frame (GPU-composited) */
   .p5-prism-card {
-    padding: 4px;
-    border-radius: 1.5rem;
+    padding: 5.5px;
+    border-radius: 1.625rem;
     box-shadow:
       6px 6px 0px #1d1d1f,
-      0 14px 32px -8px rgba(141, 114, 181, 0.55);
+      0 0 0 1px rgba(162, 136, 199, 0.35),
+      0 16px 38px -8px rgba(131, 88, 232, 0.56),
+      0 6px 20px -6px rgba(244, 167, 200, 0.38);
   }
   .p5-prism-card::before {
     background: conic-gradient(
-      #1d1d1f 0deg,
-      #8d72b5 50deg,
-      #c4b1e1 100deg,
-      #f3ebff 145deg,
-      #e5b8dc 185deg,
-      #9da8e8 230deg,
-      #6f5894 270deg,
-      #1d1d1f 315deg,
-      #1d1d1f 360deg
+      #241938 0deg,
+      #7c52d4 28deg,
+      #c4a6f7 62deg,
+      #ffffff 88deg,
+      #f2a8d8 112deg,
+      #8ba6f7 146deg,
+      #241938 180deg,
+      #7c52d4 208deg,
+      #c4a6f7 242deg,
+      #ffffff 268deg,
+      #f2a8d8 292deg,
+      #8ba6f7 326deg,
+      #241938 360deg
     );
-    animation: p5-spin 4s linear infinite;
+    animation: p5-spin 3.4s linear infinite;
   }
   .p5-prism-card:hover {
     box-shadow:
       10px 10px 0px #a288c7,
-      0 18px 38px -8px rgba(141, 114, 181, 0.65);
+      0 0 0 1px rgba(196, 177, 225, 0.55),
+      0 22px 44px -8px rgba(131, 88, 232, 0.68),
+      0 10px 26px -6px rgba(244, 167, 200, 0.48);
   }
 
   /* Dual-wave luminous prism aura for the nearest (UP NEXT) Upcoming Event hanging pass (GPU-composited) */
