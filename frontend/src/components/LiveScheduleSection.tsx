@@ -1,16 +1,21 @@
-import { memo, useMemo, useState } from 'react'
+import { memo, useEffect, useMemo, useRef, useState } from 'react'
 import {
   ArrowUpRightIcon,
+  CalendarPlusIcon,
   CheckIcon,
   ChevronRightIcon,
   ClockIcon,
+  DownloadIcon,
   Gamepad2Icon,
+  GlobeIcon,
+  Link2Icon,
   MicIcon,
   PencilIcon,
   PlusIcon,
-  SparklesIcon,
+  RadioIcon,
   Trash2Icon,
   UsersIcon,
+  XIcon,
 } from 'lucide-react'
 import { Calendar } from '@/components/ui/calendar'
 import { AppleShowcaseStage } from '@/components/AppleMotion'
@@ -24,10 +29,21 @@ import {
   type SiteCopy,
   type StreamCategory,
 } from '@/data/siteCopy'
+import {
+  buildGoogleCalendarUrl,
+  downloadEventIcs,
+  formatScheduleTime,
+  getViewerTimezoneShort,
+  isViewerInBangkokTimezone,
+  parseIctScheduleDateTime,
+  type DisplayTimezoneMode,
+} from '@/lib/calendarExport'
 import { useSectionInView } from '@/lib/useInView'
+import { safeExternalHref } from '@/lib/utils'
 
 interface LiveScheduleSectionProps {
   siteCopy?: SiteCopy
+  bkkTodayKey?: string
   isAdminLoggedIn?: boolean
   onSaveScheduleEvents?: (nextEvents: ScheduleEvent[]) => Promise<void>
   editMode?: boolean
@@ -57,7 +73,7 @@ function CategoryBadge({ category }: { category: StreamCategory }) {
     ) : category === 'Collab' ? (
       <UsersIcon className="h-3 w-3" />
     ) : (
-      <SparklesIcon className="h-3 w-3" />
+      <RadioIcon className="h-3 w-3" />
     )
 
   return (
@@ -70,6 +86,7 @@ function CategoryBadge({ category }: { category: StreamCategory }) {
 
 export const LiveScheduleSection = memo(function LiveScheduleSection({
   siteCopy = DEFAULT_SITE_COPY,
+  bkkTodayKey,
   isAdminLoggedIn = false,
   onSaveScheduleEvents,
   editMode,
@@ -81,36 +98,75 @@ export const LiveScheduleSection = memo(function LiveScheduleSection({
     [siteCopy.scheduleEventsJson]
   )
 
-  const todayKey = getBangkokTodayKey()
+  const todayKey = bkkTodayKey || getBangkokTodayKey()
   const upcomingEvents = useMemo(
     () => events.filter(e => e.date >= todayKey),
     [events, todayKey]
   )
+
+  const [tzMode, setTzMode] = useState<DisplayTimezoneMode>('ict')
+  const viewerTzShort = useMemo(() => getViewerTimezoneShort(), [])
+  const inBangkokTz = useMemo(() => isViewerInBangkokTimezone(), [])
+  const localTzButtonLabel =
+    !inBangkokTz && viewerTzShort.length <= 6 ? viewerTzShort : 'Local'
 
   // Always open on Today (Asia/Bangkok) so visitors immediately see today's status & current month
   const [selectedDate, setSelectedDate] = useState<Date>(() => parseDateKey(todayKey))
   const [displayMonth, setDisplayMonth] = useState<Date>(() => parseDateKey(todayKey))
   const [dateDir, setDateDir] = useState<1 | -1 | 0>(0)
 
+  // Effortless inline calendar edit mode (admin only)
+  const [calendarEditing, setCalendarEditing] = useState(false)
+  const [editingEventId, setEditingEventId] = useState<string | null>(null)
+  const [newTitle, setNewTitle] = useState('')
+  const [newTime, setNewTime] = useState('21:00')
+  const [newCategory, setNewCategory] = useState<StreamCategory>('Game')
+  const [newPlatform, setNewPlatform] = useState<'YouTube' | 'Twitch'>('YouTube')
+  const [newStreamUrl, setNewStreamUrl] = useState('')
+  const [saving, setSaving] = useState(false)
+  const [savedNotice, setSavedNotice] = useState<string | null>(null)
+  const [errorNotice, setErrorNotice] = useState<string | null>(null)
+  const savedTimerRef = useRef<number | null>(null)
+
+  const isInlineEditing = Boolean(isAdminLoggedIn && calendarEditing)
+
+  const resetInlineForm = () => {
+    setEditingEventId(null)
+    setNewTitle('')
+    setNewTime('21:00')
+    setNewCategory('Game')
+    setNewPlatform('YouTube')
+    setNewStreamUrl('')
+  }
+
+  useEffect(() => {
+    if (!isAdminLoggedIn) {
+      setCalendarEditing(false)
+      setEditingEventId(null)
+    }
+  }, [isAdminLoggedIn])
+
+  useEffect(
+    () => () => {
+      if (savedTimerRef.current !== null) {
+        window.clearTimeout(savedTimerRef.current)
+      }
+    },
+    []
+  )
+
   const selectScheduleDate = (next: Date) => {
     const curKey = toDateKey(selectedDate)
     const nextKey = toDateKey(next)
     if (nextKey !== curKey) {
       setDateDir(nextKey > curKey ? 1 : -1)
+      if (editingEventId) {
+        resetInlineForm()
+      }
     }
     setSelectedDate(next)
     setDisplayMonth(next)
   }
-
-  // Effortless inline calendar edit mode (admin only)
-  const [calendarEditing, setCalendarEditing] = useState(false)
-  const [newTitle, setNewTitle] = useState('')
-  const [newTime, setNewTime] = useState('21:00')
-  const [newCategory, setNewCategory] = useState<StreamCategory>('Game')
-  const [newPlatform, setNewPlatform] = useState<'YouTube' | 'Twitch'>('YouTube')
-  const [saving, setSaving] = useState(false)
-  const [savedNotice, setSavedNotice] = useState<string | null>(null)
-  const [errorNotice, setErrorNotice] = useState<string | null>(null)
 
   const selectedKey = toDateKey(selectedDate)
 
@@ -160,7 +216,13 @@ export const LiveScheduleSection = memo(function LiveScheduleSection({
     try {
       await onSaveScheduleEvents(nextEvents)
       setSavedNotice(message)
-      window.setTimeout(() => setSavedNotice(null), 2600)
+      if (savedTimerRef.current !== null) {
+        window.clearTimeout(savedTimerRef.current)
+      }
+      savedTimerRef.current = window.setTimeout(() => {
+        setSavedNotice(null)
+        savedTimerRef.current = null
+      }, 2600)
     } catch {
       setErrorNotice('Could not save — please sign in again in Studio.')
     } finally {
@@ -168,26 +230,79 @@ export const LiveScheduleSection = memo(function LiveScheduleSection({
     }
   }
 
-  const handleQuickAdd = async (e: React.FormEvent) => {
+  const startInlineEdit = (evt: ScheduleEvent) => {
+    setErrorNotice(null)
+    setSavedNotice(null)
+    setEditingEventId(evt.id)
+    setNewTitle(evt.title)
+    setNewTime(evt.time || '21:00')
+    setNewCategory(evt.category)
+    setNewPlatform(evt.platform)
+    setNewStreamUrl(evt.streamUrl || '')
+  }
+
+  const handleInlineSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!newTitle.trim() || saving) return
-    const nextEvent: ScheduleEvent = {
-      id: `evt-${Date.now()}`,
-      date: selectedKey,
+
+    const trimmedUrl = newStreamUrl.trim()
+    let validatedStreamUrl: string | undefined
+    if (trimmedUrl) {
+      const sanitized = safeExternalHref(trimmedUrl)
+      if (!/^https?:\/\//i.test(sanitized)) {
+        setErrorNotice('Stream URL must start with https:// or http:// (or leave blank).')
+        return
+      }
+      validatedStreamUrl = sanitized
+    }
+
+    const baseFields = {
       time: newTime.trim() || '21:00',
       title: newTitle.trim(),
       category: newCategory,
       platform: newPlatform,
+      ...(validatedStreamUrl ? { streamUrl: validatedStreamUrl } : {}),
     }
-    const nextEvents = [...events, nextEvent].sort(
-      (a, b) => a.date.localeCompare(b.date) || (a.time || '').localeCompare(b.time || '')
-    )
-    setNewTitle('')
-    await persistEvents(nextEvents, `Added to ${shortSelectedDate}!`)
+
+    let nextEvents: ScheduleEvent[]
+    let successMsg: string
+
+    if (editingEventId) {
+      nextEvents = events
+        .map(ev =>
+          ev.id === editingEventId
+            ? {
+                id: ev.id,
+                date: ev.date,
+                ...baseFields,
+              }
+            : ev
+        )
+        .sort(
+          (a, b) => a.date.localeCompare(b.date) || (a.time || '').localeCompare(b.time || '')
+        )
+      successMsg = `Updated stream on ${shortSelectedDate}!`
+    } else {
+      const nextEvent: ScheduleEvent = {
+        id: `evt-${Date.now()}`,
+        date: selectedKey,
+        ...baseFields,
+      }
+      nextEvents = [...events, nextEvent].sort(
+        (a, b) => a.date.localeCompare(b.date) || (a.time || '').localeCompare(b.time || '')
+      )
+      successMsg = `Added to ${shortSelectedDate}!`
+    }
+
+    resetInlineForm()
+    await persistEvents(nextEvents, successMsg)
   }
 
   const handleQuickDelete = async (id: string) => {
     if (saving) return
+    if (editingEventId === id) {
+      resetInlineForm()
+    }
     const nextEvents = events.filter(ev => ev.id !== id)
     await persistEvents(nextEvents, 'Removed stream!')
   }
@@ -259,28 +374,66 @@ export const LiveScheduleSection = memo(function LiveScheduleSection({
               </span>
             </div>
             <p className="mt-3.5 text-[13px] leading-relaxed text-[#6e6e73] sm:text-[14px]">
-              {calendarEditing
-                ? 'Tap any date on the calendar, type what you will stream, and tap Add — saves automatically!'
+              {isInlineEditing
+                ? 'Tap any date on the calendar to add, edit, or remove streams — saves automatically!'
                 : siteCopy.scheduleSubtitle}
             </p>
           </div>
 
-          <div className="flex shrink-0 flex-wrap items-center gap-2 self-start sm:flex-nowrap sm:self-end">
+          <div className="flex shrink-0 flex-wrap items-center gap-2 self-start sm:justify-end sm:self-end">
+            {/* Compact P5R Timezone Segmented Pill (ICT UTC+7 vs Viewer Local TZ) */}
+            <div
+              role="group"
+              aria-label="Schedule timezone display"
+              className="inline-flex h-9 items-center rounded-full border-2 border-[#1d1d1f] bg-white p-0.5 shadow-[2.5px_2.5px_0px_#a288c7]"
+            >
+              <GlobeIcon className="mr-1 ml-2 h-3.5 w-3.5 shrink-0 text-[#6f5894]" aria-hidden="true" />
+              <button
+                type="button"
+                aria-pressed={tzMode === 'ict'}
+                title="Bangkok Time (ICT · UTC+7)"
+                onClick={() => setTzMode('ict')}
+                className={`h-7 cursor-pointer rounded-full px-2.5 text-[11px] font-bold tracking-[0.03em] whitespace-nowrap transition focus-visible:ring-2 focus-visible:ring-[#a288c7] focus-visible:outline-none ${
+                  tzMode === 'ict'
+                    ? 'bg-[#1d1d1f] text-white'
+                    : 'text-[#6e6e73] hover:text-[#1d1d1f]'
+                }`}
+              >
+                ICT
+              </button>
+              <button
+                type="button"
+                aria-pressed={tzMode === 'local'}
+                title={`Your local timezone (${viewerTzShort})`}
+                onClick={() => setTzMode('local')}
+                className={`h-7 cursor-pointer rounded-full px-2.5 text-[11px] font-bold tracking-[0.03em] whitespace-nowrap transition focus-visible:ring-2 focus-visible:ring-[#a288c7] focus-visible:outline-none ${
+                  tzMode === 'local'
+                    ? 'bg-[#1d1d1f] text-white'
+                    : 'text-[#6e6e73] hover:text-[#1d1d1f]'
+                }`}
+              >
+                {localTzButtonLabel}
+              </button>
+            </div>
+
             {isAdminLoggedIn && onSaveScheduleEvents && (
               <button
                 type="button"
                 onClick={() => {
-                  setCalendarEditing(v => !v)
+                  setCalendarEditing(v => {
+                    if (v) resetInlineForm()
+                    return !v
+                  })
                   setSavedNotice(null)
                   setErrorNotice(null)
                 }}
                 className={`inline-flex h-9 items-center gap-1.5 rounded-full px-4 text-[11.5px] font-semibold shadow-xs transition hover:-translate-y-0.5 ${
-                  calendarEditing
+                  isInlineEditing
                     ? 'bg-[#a288c7] text-white'
                     : 'border border-[#a288c7]/60 bg-white text-[#6f5894] hover:bg-[#a288c7] hover:text-white'
                 }`}
               >
-                {calendarEditing ? (
+                {isInlineEditing ? (
                   <>
                     <CheckIcon className="h-3.5 w-3.5" />
                     <span>Done</span>
@@ -365,7 +518,7 @@ export const LiveScheduleSection = memo(function LiveScheduleSection({
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#1d1d1f]/8 pb-4">
                 <div>
                   <p className="text-[11px] font-semibold tracking-[0.14em] text-[#6e6e73] uppercase">
-                    {calendarEditing ? 'Editing Date' : 'Selected Date'}
+                    {isInlineEditing ? 'Editing Date' : 'Selected Date'}
                   </p>
                   <h3 className="mt-0.5 text-[20px] font-bold tracking-[-0.02em] text-[#1d1d1f] sm:text-[22px]">
                     {formattedSelectedDate}
@@ -402,15 +555,26 @@ export const LiveScheduleSection = memo(function LiveScheduleSection({
               {selectedEvents.length > 0 ? (
                 <ul className="mt-4 space-y-2.5">
                   {selectedEvents.map(evt => {
-                    const streamUrl =
+                    const fallbackChannelUrl =
                       evt.platform === 'Twitch'
                         ? 'https://www.twitch.tv/t4eoh'
                         : 'https://www.youtube.com/c/TAeOH'
+                    const candidateStreamUrl = safeExternalHref(evt.streamUrl)
+                    const streamUrl = /^https?:\/\//i.test(candidateStreamUrl)
+                      ? candidateStreamUrl
+                      : fallbackChannelUrl
+                    const formattedTime = formatScheduleTime(evt.date, evt.time, tzMode)
+                    const exportStartDate = formattedTime.canExport
+                      ? parseIctScheduleDateTime(evt.date, evt.time)
+                      : null
+                    const isBeingEdited = isInlineEditing && editingEventId === evt.id
 
                     return (
                       <li
                         key={evt.id}
-                        className="p5-prism-frame transition duration-300 hover:-translate-y-0.5"
+                        className={`p5-prism-frame transition duration-300 hover:-translate-y-0.5 ${
+                          isBeingEdited ? 'ring-2 ring-[#a288c7] ring-offset-2' : ''
+                        }`}
                       >
                         <div className="flex flex-col gap-3 rounded-[14px] bg-[#fbfafd] p-4 lg:flex-row lg:items-center lg:justify-between">
                           <div className="min-w-0 flex-1">
@@ -418,29 +582,91 @@ export const LiveScheduleSection = memo(function LiveScheduleSection({
                               <div className="flex flex-wrap items-center gap-2">
                                 <span className="inline-flex -skew-x-6 items-center gap-1 rounded-md bg-[#1d1d1f] px-2.5 py-0.5 text-[11px] font-bold text-white tabular-nums shadow-[2px_2px_0px_#a288c7]">
                                   <ClockIcon className="h-3 w-3" />
-                                  {evt.time || 'TBA'}
+                                  <span>{formattedTime.timeLabel}</span>
+                                  {formattedTime.canExport && (
+                                    <span className="text-[10px] font-semibold text-[#d4c4ec]">
+                                      {formattedTime.tzLabel}
+                                    </span>
+                                  )}
                                 </span>
+                                {formattedTime.dateShiftNote && (
+                                  <span className="inline-flex items-center rounded-full border border-[#a288c7]/45 bg-[#f2eef8] px-2 py-0.5 text-[10.5px] font-bold text-[#5a4280]">
+                                    {formattedTime.dateShiftNote}
+                                  </span>
+                                )}
                                 <CategoryBadge category={evt.category} />
                               </div>
 
-                              {calendarEditing && (
-                                <button
-                                  type="button"
-                                  disabled={saving}
-                                  onClick={() => void handleQuickDelete(evt.id)}
-                                  className="inline-flex items-center gap-1 rounded-full bg-red-50 px-2.5 py-1 text-[11px] font-semibold text-red-600 transition hover:bg-red-100 disabled:opacity-40"
-                                >
-                                  <Trash2Icon className="h-3 w-3" />
-                                  Remove
-                                </button>
+                              {isInlineEditing && (
+                                <div className="flex items-center gap-1.5">
+                                  <button
+                                    type="button"
+                                    disabled={saving}
+                                    onClick={() => startInlineEdit(evt)}
+                                    className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold transition disabled:opacity-40 ${
+                                      isBeingEdited
+                                        ? 'bg-[#a288c7] text-white'
+                                        : 'bg-[#f2eef8] text-[#5a4280] hover:bg-[#a288c7] hover:text-white'
+                                    }`}
+                                  >
+                                    <PencilIcon className="h-3 w-3" />
+                                    Edit
+                                  </button>
+                                  <button
+                                    type="button"
+                                    disabled={saving}
+                                    onClick={() => void handleQuickDelete(evt.id)}
+                                    className="inline-flex items-center gap-1 rounded-full bg-red-50 px-2.5 py-1 text-[11px] font-semibold text-red-600 transition hover:bg-red-100 disabled:opacity-40"
+                                  >
+                                    <Trash2Icon className="h-3 w-3" />
+                                    Remove
+                                  </button>
+                                </div>
                               )}
                             </div>
                             <p className="mt-2.5 text-[15px] leading-snug font-bold text-[#1d1d1f] sm:text-[16px]">
                               {evt.title}
                             </p>
+
+                            {!isInlineEditing && exportStartDate && (
+                              <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    downloadEventIcs({
+                                      id: evt.id,
+                                      title: `TAeOH Live · ${evt.title}`,
+                                      startDate: exportStartDate,
+                                      durationHours: 2,
+                                      description: `${evt.category} stream on ${evt.platform}`,
+                                      url: streamUrl,
+                                    })
+                                  }
+                                  className="inline-flex h-7 cursor-pointer items-center gap-1 rounded-full border border-[#1d1d1f]/15 bg-white px-2.5 text-[11px] font-semibold text-[#4b3c63] transition hover:border-[#1d1d1f] hover:bg-[#1d1d1f] hover:text-white active:scale-[0.98] focus-visible:ring-2 focus-visible:ring-[#a288c7] focus-visible:outline-none"
+                                >
+                                  <DownloadIcon className="h-3 w-3" />
+                                  <span>.ics</span>
+                                </button>
+                                <a
+                                  href={buildGoogleCalendarUrl({
+                                    title: `TAeOH Live · ${evt.title}`,
+                                    startDate: exportStartDate,
+                                    durationHours: 2,
+                                    details: `${evt.category} stream on ${evt.platform}`,
+                                    location: streamUrl,
+                                  })}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="inline-flex h-7 items-center gap-1 rounded-full border border-[#1d1d1f]/15 bg-white px-2.5 text-[11px] font-semibold text-[#4b3c63] transition hover:border-[#1d1d1f] hover:bg-[#1d1d1f] hover:text-white active:scale-[0.98] focus-visible:ring-2 focus-visible:ring-[#a288c7] focus-visible:outline-none"
+                                >
+                                  <CalendarPlusIcon className="h-3 w-3" />
+                                  <span>Google Cal</span>
+                                </a>
+                              </div>
+                            )}
                           </div>
 
-                          {!calendarEditing && (
+                          {!isInlineEditing && (
                             <a
                               href={streamUrl}
                               target="_blank"
@@ -466,7 +692,7 @@ export const LiveScheduleSection = memo(function LiveScheduleSection({
                   })}
                 </ul>
               ) : (
-                !calendarEditing && (
+                !isInlineEditing && (
                   <div className="mt-5 rounded-2xl bg-[#f5f5f7] px-5 py-6 text-center">
                     <p className="text-[14px] font-semibold text-[#1d1d1f]">Rest Day</p>
                     <p className="mt-1 text-[12.5px] text-[#6e6e73]">
@@ -476,15 +702,29 @@ export const LiveScheduleSection = memo(function LiveScheduleSection({
                 )
               )}
 
-              {/* Effortless 1-Tap Inline Add Stream Form (Admin Only) */}
-              {calendarEditing && (
+              {/* Effortless 1-Tap Inline Add / Edit Stream Form (Admin Only) */}
+              {isInlineEditing && (
                 <form
-                  onSubmit={handleQuickAdd}
+                  onSubmit={handleInlineSubmit}
                   className="mt-4 space-y-3 rounded-2xl border border-[#a288c7]/40 bg-[#f7f4fb] p-4"
                 >
-                  <p className="text-[12px] font-bold text-[#6f5894]">
-                    Add a live stream on {shortSelectedDate}
-                  </p>
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="text-[12px] font-bold text-[#6f5894]">
+                      {editingEventId
+                        ? `Editing stream on ${shortSelectedDate}`
+                        : `Add a live stream on ${shortSelectedDate}`}
+                    </p>
+                    {editingEventId && (
+                      <button
+                        type="button"
+                        onClick={resetInlineForm}
+                        className="inline-flex items-center gap-1 rounded-full bg-white px-2.5 py-0.5 text-[11px] font-semibold text-[#6e6e73] transition hover:text-[#1d1d1f]"
+                      >
+                        <XIcon className="h-3 w-3" />
+                        Cancel Edit
+                      </button>
+                    )}
+                  </div>
 
                   <input
                     type="text"
@@ -495,16 +735,29 @@ export const LiveScheduleSection = memo(function LiveScheduleSection({
                     className="h-11 w-full rounded-xl border border-[#d2d2d7] bg-white px-3.5 text-[14px] text-[#1d1d1f] placeholder:text-[#6e6e73]/70 focus:border-[#a288c7] focus:outline-none"
                   />
 
-                  {/* Free-text Time Input */}
+                  {/* Free-text Time Input (ICT / UTC+7) */}
                   <div className="relative">
                     <ClockIcon className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-[#6e6e73]" />
                     <input
                       type="text"
                       value={newTime}
                       onChange={e => setNewTime(e.target.value)}
-                      aria-label="Stream time"
-                      placeholder="Time (e.g. 20:30, Late Night, TBA)"
+                      aria-label="Stream time (ICT UTC+7)"
+                      placeholder="Time in ICT (e.g. 20:30, Late Night, TBA)"
                       className="h-10 w-full rounded-xl border border-[#d2d2d7] bg-white pr-3.5 pl-10 text-[13.5px] font-medium text-[#1d1d1f] placeholder:text-[#6e6e73]/70 focus:border-[#a288c7] focus:outline-none"
+                    />
+                  </div>
+
+                  {/* Optional Direct Stream URL */}
+                  <div className="relative">
+                    <Link2Icon className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-[#6e6e73]" />
+                    <input
+                      type="url"
+                      value={newStreamUrl}
+                      onChange={e => setNewStreamUrl(e.target.value)}
+                      aria-label="Stream URL (optional)"
+                      placeholder="Stream URL (optional — defaults to channel)"
+                      className="h-10 w-full rounded-xl border border-[#d2d2d7] bg-white pr-3.5 pl-10 text-[13px] font-medium text-[#1d1d1f] placeholder:text-[#6e6e73]/70 focus:border-[#a288c7] focus:outline-none"
                     />
                   </div>
 
@@ -545,14 +798,33 @@ export const LiveScheduleSection = memo(function LiveScheduleSection({
                     </div>
                   </div>
 
-                  <button
-                    type="submit"
-                    disabled={saving || !newTitle.trim()}
-                    className="inline-flex h-10 w-full items-center justify-center gap-1.5 rounded-full bg-[#a288c7] text-[13px] font-semibold text-white shadow-sm transition hover:bg-[#8d72b5] disabled:opacity-45"
-                  >
-                    <PlusIcon className="h-4 w-4" />
-                    {saving ? 'Saving...' : `Add to ${shortSelectedDate}`}
-                  </button>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="submit"
+                      disabled={saving || !newTitle.trim()}
+                      className="inline-flex h-10 flex-1 items-center justify-center gap-1.5 rounded-full bg-[#a288c7] px-5 text-[13px] font-semibold text-white shadow-sm transition hover:bg-[#8d72b5] disabled:opacity-45"
+                    >
+                      {editingEventId ? (
+                        <CheckIcon className="h-4 w-4" />
+                      ) : (
+                        <PlusIcon className="h-4 w-4" />
+                      )}
+                      {saving
+                        ? 'Saving...'
+                        : editingEventId
+                          ? 'Save Stream'
+                          : `Add to ${shortSelectedDate}`}
+                    </button>
+                    {editingEventId && (
+                      <button
+                        type="button"
+                        onClick={resetInlineForm}
+                        className="inline-flex h-10 items-center justify-center rounded-full border border-[#d2d2d7] bg-white px-4 text-[12.5px] font-semibold text-[#6e6e73] transition hover:text-[#1d1d1f]"
+                      >
+                        Cancel Edit
+                      </button>
+                    )}
+                  </div>
                 </form>
               )}
             </div>
@@ -599,6 +871,9 @@ export const LiveScheduleSection = memo(function LiveScheduleSection({
                           .toUpperCase()
                         const dayNum = d.getDate()
                         const hasTime = Boolean(evt.time && evt.time.trim())
+                        const formattedUpcomingTime = hasTime
+                          ? formatScheduleTime(evt.date, evt.time, tzMode)
+                          : null
 
                         return (
                           <button
@@ -661,13 +936,19 @@ export const LiveScheduleSection = memo(function LiveScheduleSection({
                                     ·
                                   </span>
                                 )}
-                                {hasTime && (
+                                {hasTime && formattedUpcomingTime && (
                                   <span
                                     className={`tabular-nums ${
                                       isSelected ? 'text-white/85' : 'text-[#4b3c63]'
                                     }`}
                                   >
-                                    {evt.time}
+                                    {formattedUpcomingTime.timeLabel}
+                                    {formattedUpcomingTime.canExport
+                                      ? ` ${formattedUpcomingTime.tzLabel}`
+                                      : ''}
+                                    {formattedUpcomingTime.dateShiftNote
+                                      ? ` (${formattedUpcomingTime.dateShiftNote})`
+                                      : ''}
                                   </span>
                                 )}
                                 {hasTime && evt.category && (

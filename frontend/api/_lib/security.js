@@ -12,16 +12,23 @@ const WINDOW_MS = 5 * 60 * 1000
 const failedAttempts = new Map()
 
 function getJwtSecretBytes() {
+  const isProd = Boolean(process.env.VERCEL || process.env.NODE_ENV === 'production')
   const explicit = (process.env.JWT_SECRET || '').trim()
-  if (explicit.length >= 32) {
-    return Buffer.from(explicit, 'utf8')
+  if (explicit) {
+    if (explicit.length >= 32) {
+      return Buffer.from(explicit, 'utf8')
+    }
+    if (isProd) {
+      throw new Error('JWT_SECRET must be at least 32 characters in production')
+    }
+    return crypto.createHash('sha256').update(`taeoh-jwt-v1:${explicit}`).digest()
   }
-  const dbSeed = explicit || resolveDatabaseUrl()
+  const dbSeed = resolveDatabaseUrl()
   if (dbSeed) {
     return crypto.createHash('sha256').update(`taeoh-jwt-v1:${dbSeed}`).digest()
   }
   // Fail closed in production so tokens can never be signed with a public repository fallback string
-  if (process.env.VERCEL || process.env.NODE_ENV === 'production') {
+  if (isProd) {
     throw new Error('JWT_SECRET or DATABASE_URL must be configured in production')
   }
   return crypto
@@ -257,9 +264,9 @@ export async function verifyAdminCredentials(sql, username, password) {
 
   // If ADMIN_PASSWORD was rotated in env, verify against envPassword and sync DB hash once
   if (!ok && admin && username === defaultUsername && hasRealEnvPassword) {
-    const a = Buffer.from(password, 'utf8')
-    const b = Buffer.from(envPassword, 'utf8')
-    if (a.length === b.length && crypto.timingSafeEqual(a, b)) {
+    const a = crypto.createHash('sha256').update(Buffer.from(password, 'utf8')).digest()
+    const b = crypto.createHash('sha256').update(Buffer.from(envPassword, 'utf8')).digest()
+    if (crypto.timingSafeEqual(a, b)) {
       const updatedHash = await bcrypt.hash(envPassword, 10)
       await sql`UPDATE public.admin_users SET password_hash = ${updatedHash} WHERE id = ${admin.id}`
       admin.password_hash = updatedHash
@@ -303,7 +310,7 @@ export function isSafeHttpUrl(raw, { allowRelativePath = false, maxLen = 1000 } 
 }
 
 /**
- * O(1) prefix + structural validator for image URLs and data:image URIs — blocks SVG/HTML XSS
+ * Strict prefix + full-payload validator for image URLs and data:image URIs — blocks SVG/HTML XSS
  * while allowing base64 raster images and safe /relative or http(s) URLs.
  */
 export function isSafeImageUri(raw, maxLen = 850_000) {
@@ -322,13 +329,9 @@ export function isSafeImageUri(raw, maxLen = 850_000) {
       header === 'data:image/jpg;base64' ||
       header === 'data:image/gif;base64'
     if (!allowedHeader) return false
-    const payloadLen = trimmed.length - comma - 1
-    if (payloadLen < 16) return false
-    // Fast sample validation (head + tail) to block HTML/script injection inside data URIs without slow regex backtracking
-    const head = trimmed.slice(comma + 1, comma + 129)
-    const tail = trimmed.slice(Math.max(comma + 1, trimmed.length - 64))
-    const b64Re = /^[A-Za-z0-9+/=\r\n]+$/
-    return b64Re.test(head) && b64Re.test(tail)
+    const payload = trimmed.slice(comma + 1)
+    if (payload.length < 16) return false
+    return /^[A-Za-z0-9+/=\r\n]+$/.test(payload)
   }
 
   return isSafeHttpUrl(trimmed, { allowRelativePath: true, maxLen: 2048 })

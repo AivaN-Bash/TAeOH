@@ -3,13 +3,15 @@ import { m, useMotionValue, useReducedMotion, useSpring, useTransform } from 'mo
 import {
   ArrowUpRightIcon,
   CalendarIcon,
+  CalendarPlusIcon,
   CheckIcon,
   ChevronLeftIcon,
   ChevronRightIcon,
   ClockIcon,
+  GlobeIcon,
   PencilIcon,
   PlusIcon,
-  SparklesIcon,
+  RadioIcon,
   Trash2Icon,
 } from 'lucide-react'
 import { AppleShowcaseStage } from '@/components/AppleMotion'
@@ -24,6 +26,14 @@ import {
   type UpcomingEvent,
 } from '@/data/siteCopy'
 import type { UpcomingEventPayload } from '@/lib/api'
+import {
+  downloadEventIcs,
+  formatUpcomingDateBadge,
+  getViewerTimezoneShort,
+  isViewerInBangkokTimezone,
+  parseUpcomingEventDate,
+  type DisplayTimezoneMode,
+} from '@/lib/calendarExport'
 import { useSectionInView } from '@/lib/useInView'
 import { safeExternalHref } from '@/lib/utils'
 
@@ -77,25 +87,6 @@ function getCountdown(targetIso: string, nowMs: number): CountdownParts {
     minutes: String(minutes).padStart(2, '0'),
     seconds: String(seconds).padStart(2, '0'),
     isPast: false,
-  }
-}
-
-function formatEventDate(targetIso: string): string {
-  const ms = parseLocalDateTimeMs(targetIso)
-  if (!Number.isFinite(ms)) return targetIso
-  try {
-    return new Date(ms).toLocaleDateString('en-GB', {
-      day: '2-digit',
-      month: 'short',
-      year: 'numeric',
-      timeZone: 'Asia/Bangkok',
-    })
-  } catch {
-    return new Date(ms).toLocaleDateString('en-GB', {
-      day: '2-digit',
-      month: 'short',
-      year: 'numeric',
-    })
   }
 }
 
@@ -308,6 +299,7 @@ const HangingEventCard = memo(function HangingEventCard({
   isNearest,
   inView,
   editing,
+  tzMode,
   onEdit,
   onDelete,
   onExpire,
@@ -318,6 +310,7 @@ const HangingEventCard = memo(function HangingEventCard({
   isNearest: boolean
   inView: boolean
   editing: boolean
+  tzMode: DisplayTimezoneMode
   onEdit: (ev: UpcomingEvent) => void
   onDelete: (id: string) => void
   onExpire: () => void
@@ -326,6 +319,11 @@ const HangingEventCard = memo(function HangingEventCard({
   const ribbonColor = RIBBON_COLORS[index % RIBBON_COLORS.length]
   const extraDrop = DROP_OFFSETS[index % DROP_OFFSETS.length]
   const restTilt = index % 2 === 0 ? -1.1 : 1.1
+  const resolvedCtaUrl = safeExternalHref(event.ctaUrl, 'https://www.youtube.com/c/TAeOH')
+  const parsedEventDate = useMemo(
+    () => parseUpcomingEventDate(event.eventDate),
+    [event.eventDate]
+  )
 
   const rawPullY = useMotionValue(0)
   const rawSwing = useMotionValue(restTilt)
@@ -527,12 +525,12 @@ const HangingEventCard = memo(function HangingEventCard({
 
                 <div className="mt-1.5 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[11.5px] text-white/60">
                   <span className="inline-flex items-center gap-1 tabular-nums">
-                    <CalendarIcon className="h-3 w-3 text-[#c4b1e1]" />
-                    {formatEventDate(event.eventDate)}
+                    <CalendarIcon className="h-3 w-3 shrink-0 text-[#c4b1e1]" />
+                    {formatUpcomingDateBadge(event.eventDate, tzMode)}
                   </span>
                   {event.subtitle && (
                     <span className="inline-flex min-w-0 items-center gap-1 truncate">
-                      <SparklesIcon className="h-3 w-3 shrink-0 text-[#c4b1e1]" />
+                      <RadioIcon className="h-3 w-3 shrink-0 text-[#c4b1e1]" />
                       <span className="truncate">{event.subtitle}</span>
                     </span>
                   )}
@@ -541,16 +539,39 @@ const HangingEventCard = memo(function HangingEventCard({
                 {/* Live Ticking Countdown */}
                 <EventCountdown targetIso={event.eventDate} active={inView} onExpire={onExpire} />
 
-                {/* Action CTA Button */}
-                <a
-                  href={safeExternalHref(event.ctaUrl, 'https://www.youtube.com/c/TAeOH')}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="mt-3.5 inline-flex h-10 w-full items-center justify-center gap-1.5 rounded-xl bg-[#f5f5f7] text-[12.5px] font-semibold text-[#1d1d1f] shadow-sm transition hover:bg-[#a288c7] hover:text-white"
-                >
-                  <span>{event.ctaLabel || 'Set Reminder'}</span>
-                  <ArrowUpRightIcon className="h-3.5 w-3.5" />
-                </a>
+                {/* Action CTA + 1-Tap .ics Calendar Export */}
+                <div className="mt-3.5 flex items-center gap-1.5">
+                  <a
+                    href={resolvedCtaUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex h-10 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-xl bg-[#f5f5f7] px-3 text-[12.5px] font-semibold text-[#1d1d1f] shadow-sm transition hover:bg-[#a288c7] hover:text-white"
+                  >
+                    <span className="truncate">{event.ctaLabel || 'Set Reminder'}</span>
+                    <ArrowUpRightIcon className="h-3.5 w-3.5 shrink-0" />
+                  </a>
+                  {parsedEventDate && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        downloadEventIcs({
+                          id: `upcoming-${event.id}`,
+                          title: `TAeOH · ${event.title}`,
+                          startDate: parsedEventDate,
+                          durationHours: 2,
+                          description: event.subtitle || 'TAeOH Upcoming Event',
+                          url: resolvedCtaUrl,
+                        })
+                      }
+                      title="Download calendar file (.ics)"
+                      aria-label={`Add ${event.title} to calendar (.ics)`}
+                      className="inline-flex h-10 shrink-0 cursor-pointer items-center justify-center gap-1 rounded-xl border border-white/15 bg-white/[0.08] px-2.5 text-[11.5px] font-semibold text-white/90 transition hover:border-[#a288c7] hover:bg-[#a288c7] hover:text-white active:scale-95 focus-visible:ring-2 focus-visible:ring-[#a288c7] focus-visible:outline-none"
+                    >
+                      <CalendarPlusIcon className="h-3.5 w-3.5 shrink-0" />
+                      <span>.ics</span>
+                    </button>
+                  )}
+                </div>
               </div>
             </div>
           </article>
@@ -723,6 +744,12 @@ export const UpcomingEventsSection = memo(function UpcomingEventsSection({
     }
   }
 
+  const [tzMode, setTzMode] = useState<DisplayTimezoneMode>('ict')
+  const viewerTzShort = useMemo(() => getViewerTimezoneShort(), [])
+  const inBangkokTz = useMemo(() => isViewerInBangkokTimezone(), [])
+  const localTzButtonLabel =
+    !inBangkokTz && viewerTzShort.length <= 6 ? viewerTzShort : 'Local'
+
   const canManage = Boolean(isAdminLoggedIn && (onCreateEvent || onUpdateEvent))
   const [editing, setEditing] = useState(false)
   const [editingId, setEditingId] = useState<string | null>(null)
@@ -739,6 +766,35 @@ export const UpcomingEventsSection = memo(function UpcomingEventsSection({
   const [saving, setSaving] = useState(false)
   const [notice, setNotice] = useState<string | null>(null)
   const [errorMsg, setErrorMsg] = useState<string | null>(null)
+  const noticeTimerRef = useRef<number | null>(null)
+
+  const isInlineEditing = Boolean(canManage && editing)
+
+  useEffect(() => {
+    if (!isAdminLoggedIn) {
+      setEditing(false)
+      setEditingId(null)
+    }
+  }, [isAdminLoggedIn])
+
+  useEffect(
+    () => () => {
+      if (noticeTimerRef.current !== null) {
+        window.clearTimeout(noticeTimerRef.current)
+      }
+    },
+    []
+  )
+
+  const scheduleNoticeClear = (ms: number) => {
+    if (noticeTimerRef.current !== null) {
+      window.clearTimeout(noticeTimerRef.current)
+    }
+    noticeTimerRef.current = window.setTimeout(() => {
+      setNotice(null)
+      noticeTimerRef.current = null
+    }, ms)
+  }
 
   const defaultFutureIso = () => {
     const d = new Date()
@@ -799,7 +855,7 @@ export const UpcomingEventsSection = memo(function UpcomingEventsSection({
         setNotice('New event added & saved to database!')
       }
       resetForm()
-      window.setTimeout(() => setNotice(null), 3000)
+      scheduleNoticeClear(3000)
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Unknown error'
       setErrorMsg(`Could not save event (${msg})`)
@@ -817,7 +873,7 @@ export const UpcomingEventsSection = memo(function UpcomingEventsSection({
       if (editingId === id) resetForm()
       await onDeleteEvent(id)
       setNotice('Event removed from database!')
-      window.setTimeout(() => setNotice(null), 2600)
+      scheduleNoticeClear(2600)
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Unknown error'
       setErrorMsg(`Could not remove event (${msg})`)
@@ -882,13 +938,48 @@ export const UpcomingEventsSection = memo(function UpcomingEventsSection({
               </span>
             </div>
             <p className="mt-3.5 text-[13.5px] leading-relaxed text-[#6e6e73] sm:text-[14.5px]">
-              {editing
+              {isInlineEditing
                 ? 'Add new events or click Edit on any hanging card — saves directly to database!'
                 : siteCopy.upcomingSubtitle}
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2.5 self-start sm:self-end">
+          <div className="flex flex-wrap items-center gap-2.5 self-start sm:justify-end sm:self-end">
+            {/* Compact P5R Timezone Segmented Pill (ICT UTC+7 vs Viewer Local TZ) */}
+            <div
+              role="group"
+              aria-label="Upcoming events timezone display"
+              className="inline-flex h-9 items-center rounded-full border-2 border-[#1d1d1f] bg-white p-0.5 shadow-[2.5px_2.5px_0px_#a288c7]"
+            >
+              <GlobeIcon className="mr-1 ml-2 h-3.5 w-3.5 shrink-0 text-[#6f5894]" aria-hidden="true" />
+              <button
+                type="button"
+                aria-pressed={tzMode === 'ict'}
+                title="Bangkok Time (ICT · UTC+7)"
+                onClick={() => setTzMode('ict')}
+                className={`h-7 cursor-pointer rounded-full px-2.5 text-[11px] font-bold tracking-[0.03em] whitespace-nowrap transition focus-visible:ring-2 focus-visible:ring-[#a288c7] focus-visible:outline-none ${
+                  tzMode === 'ict'
+                    ? 'bg-[#1d1d1f] text-white'
+                    : 'text-[#6e6e73] hover:text-[#1d1d1f]'
+                }`}
+              >
+                ICT
+              </button>
+              <button
+                type="button"
+                aria-pressed={tzMode === 'local'}
+                title={`Your local timezone (${viewerTzShort})`}
+                onClick={() => setTzMode('local')}
+                className={`h-7 cursor-pointer rounded-full px-2.5 text-[11px] font-bold tracking-[0.03em] whitespace-nowrap transition focus-visible:ring-2 focus-visible:ring-[#a288c7] focus-visible:outline-none ${
+                  tzMode === 'local'
+                    ? 'bg-[#1d1d1f] text-white'
+                    : 'text-[#6e6e73] hover:text-[#1d1d1f]'
+                }`}
+              >
+                {localTzButtonLabel}
+              </button>
+            </div>
+
             {/* Desktop Header Row Slide Buttons when > 4 events */}
             {events.length > 4 && (
               <div className="hidden items-center gap-1.5 lg:flex">
@@ -925,12 +1016,12 @@ export const UpcomingEventsSection = memo(function UpcomingEventsSection({
                   setErrorMsg(null)
                 }}
                 className={`inline-flex h-9 items-center gap-1.5 rounded-full px-4 text-[11.5px] font-semibold shadow-xs transition ${
-                  editing
+                  isInlineEditing
                     ? 'bg-[#a288c7] text-white'
                     : 'border border-[#a288c7]/60 bg-white text-[#6f5894] hover:bg-[#a288c7] hover:text-white'
                 }`}
               >
-                {editing ? (
+                {isInlineEditing ? (
                   <>
                     <CheckIcon className="h-3.5 w-3.5" />
                     <span>Done</span>
@@ -947,7 +1038,7 @@ export const UpcomingEventsSection = memo(function UpcomingEventsSection({
         </ScrollReveal>
 
         {/* Inline Event Editor (Admin Only — Persists to PostgreSQL upcoming_events) */}
-        {editing && (
+        {isInlineEditing && (
           <form
             onSubmit={handleSubmit}
             className="mb-10 rounded-3xl border-2 border-[#1d1d1f] bg-white p-5 shadow-[5px_5px_0px_#a288c7] sm:p-6"
@@ -1134,7 +1225,8 @@ export const UpcomingEventsSection = memo(function UpcomingEventsSection({
                   totalCount={events.length}
                   isNearest={ev.id === nearestEventId}
                   inView={inView}
-                  editing={editing}
+                  editing={isInlineEditing}
+                  tzMode={tzMode}
                   onEdit={startEdit}
                   onDelete={id => void handleDelete(id)}
                   onExpire={handleEventExpire}

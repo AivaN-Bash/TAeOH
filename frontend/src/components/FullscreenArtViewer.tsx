@@ -77,7 +77,8 @@ export const FullscreenArtViewer = memo(function FullscreenArtViewer({
   const auraRef = useRef<HTMLDivElement>(null)
   const stageRef = useRef<HTMLDivElement>(null)
   const contentRef = useRef<HTMLDivElement>(null)
-  const imgRef = useRef<HTMLImageElement>(null)
+  const imgRef = useRef<HTMLImageElement | null>(null)
+  const mouseDragCleanupRef = useRef<(() => void) | null>(null)
 
   // Always start on Whole Art so the entire illustration is visible first on mobile & PC
   const [viewMode, setViewMode] = useState<'whole' | 'fill'>('whole')
@@ -541,13 +542,73 @@ export const FullscreenArtViewer = memo(function FullscreenArtViewer({
     return () => window.removeEventListener('resize', onResize)
   }, [applyDomTransform, getMetrics, getPanBounds])
 
-  // Cleanup RAF & tap timers on unmount
+  // Cleanup RAF, tap timers & active mouse-drag listeners on unmount
   useEffect(() => {
     return () => {
       cancelAnim()
       if (tapTimerRef.current !== null) window.clearTimeout(tapTimerRef.current)
+      mouseDragCleanupRef.current?.()
+      mouseDragCleanupRef.current = null
     }
   }, [cancelAnim])
+
+  // Modal focus management: focus dialog on open, trap Tab/Shift+Tab inside viewer, restore opener focus on unmount
+  useEffect(() => {
+    const prevFocused = document.activeElement instanceof HTMLElement ? document.activeElement : null
+    const container = backdropRef.current
+    container?.focus({ preventScroll: true })
+
+    const FOCUSABLE_SELECTOR =
+      'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== 'Tab') return
+      const dialog = backdropRef.current
+      if (!dialog) return
+
+      const focusables = Array.from(dialog.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)).filter(
+        el => {
+          if (el.getClientRects().length === 0) return false
+          const style = window.getComputedStyle(el)
+          return style.visibility !== 'hidden' && style.pointerEvents !== 'none'
+        }
+      )
+
+      if (focusables.length === 0) {
+        e.preventDefault()
+        dialog.focus({ preventScroll: true })
+        return
+      }
+
+      const first = focusables[0]
+      const last = focusables[focusables.length - 1]
+      const active = document.activeElement as HTMLElement | null
+
+      if (!active || !dialog.contains(active)) {
+        e.preventDefault()
+        ;(e.shiftKey ? last : first).focus()
+        return
+      }
+
+      if (e.shiftKey) {
+        if (active === first || active === dialog) {
+          e.preventDefault()
+          last.focus()
+        }
+      } else if (active === last) {
+        e.preventDefault()
+        first.focus()
+      }
+    }
+
+    document.addEventListener('keydown', onKeyDown)
+    return () => {
+      document.removeEventListener('keydown', onKeyDown)
+      if (prevFocused && prevFocused.isConnected) {
+        prevFocused.focus({ preventScroll: true })
+      }
+    }
+  }, [])
 
   // Native non-passive Touch + Wheel gesture engine (120Hz silky pinch, double-tap, pan inertia, swipe, pull-to-dismiss)
   useEffect(() => {
@@ -856,6 +917,8 @@ export const FullscreenArtViewer = memo(function FullscreenArtViewer({
     if (txRef.current.scale <= 1.03) return
 
     e.preventDefault()
+    mouseDragCleanupRef.current?.()
+    mouseDragCleanupRef.current = null
     cancelAnim()
     setIsDraggingMouse(true)
 
@@ -884,9 +947,16 @@ export const FullscreenArtViewer = memo(function FullscreenArtViewer({
       applyDomTransform()
     }
 
-    const onUp = () => {
+    const cleanup = () => {
       window.removeEventListener('mousemove', onMove)
       window.removeEventListener('mouseup', onUp)
+      if (mouseDragCleanupRef.current === cleanup) {
+        mouseDragCleanupRef.current = null
+      }
+    }
+
+    const onUp = () => {
+      cleanup()
       setIsDraggingMouse(false)
       if (performance.now() - lastTs < 90 && Math.hypot(vx, vy) > 140) {
         launchPanInertia(vx, vy)
@@ -895,6 +965,7 @@ export const FullscreenArtViewer = memo(function FullscreenArtViewer({
       }
     }
 
+    mouseDragCleanupRef.current = cleanup
     window.addEventListener('mousemove', onMove)
     window.addEventListener('mouseup', onUp)
   }
@@ -916,12 +987,13 @@ export const FullscreenArtViewer = memo(function FullscreenArtViewer({
       role="dialog"
       aria-modal="true"
       aria-label={`Full screen view: ${item.title}`}
+      tabIndex={-1}
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
       transition={{ duration: prefersReduced ? 0 : 0.24, ease: APPLE_EASE }}
       style={{ backgroundColor: 'rgba(9, 7, 16, 0.96)' }}
-      className="fixed inset-0 z-[110] flex items-center justify-center overflow-hidden select-none"
+      className="fixed inset-0 z-[110] flex items-center justify-center overflow-hidden outline-none select-none"
     >
       {/* Eye-Dropping Apple Music / Photos Artwork-Tinted Ambient Aura behind Whole Art */}
       {!prefersReduced && (
@@ -982,7 +1054,9 @@ export const FullscreenArtViewer = memo(function FullscreenArtViewer({
               className="absolute inset-0 h-full w-full"
             >
               <img
-                ref={imgRef}
+                ref={el => {
+                  if (el && itemRef.current.id === item.id) imgRef.current = el
+                }}
                 src={item.imageUrl}
                 alt={`${item.title} by ${item.artist}`}
                 onLoad={e => {

@@ -795,6 +795,28 @@ export async function deleteGalleryItem(id: string): Promise<void> {
   scheduleEdgeCacheRefresh()
 }
 
+export async function updateGalleryOrder(
+  id: string,
+  displayOrder: number
+): Promise<GalleryItem | GalleryItem[]> {
+  if (!/^\d+$/.test(id)) {
+    throw new Error('Cannot reorder unsaved placeholder artwork.')
+  }
+  const result = await apiFetch<GalleryItem | GalleryItem[]>(
+    `/api/admin/gallery/${encodeURIComponent(id)}/order`,
+    {
+      method: 'PATCH',
+      body: JSON.stringify({ displayOrder }),
+    },
+    { timeoutMs: 40000, retriesOnWake: 1 }
+  )
+  scheduleEdgeCacheRefresh()
+  if (Array.isArray(result)) {
+    return result.map(item => ({ ...item, id: String(item.id) }))
+  }
+  return { ...result, id: String(result.id) }
+}
+
 export interface YouTubeMeta {
   youtubeId: string
   title: string

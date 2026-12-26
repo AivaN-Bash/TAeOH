@@ -2,12 +2,14 @@ import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { AnimatePresence, m, useReducedMotion } from 'motion/react'
 import {
   ArrowUpRightIcon,
+  CheckIcon,
   ChevronLeftIcon,
   ChevronRightIcon,
+  Link2Icon,
   Maximize2Icon,
   PencilIcon,
   PlusIcon,
-  SparklesIcon,
+  SearchIcon,
   Trash2Icon,
   XIcon,
 } from 'lucide-react'
@@ -64,6 +66,21 @@ const HANG_SLOTS: readonly HangSlot[] = [
 ] as const
 
 const APPLE_EASE = [0.22, 1, 0.36, 1] as const
+
+const FOCUSABLE_SELECTOR =
+  'a[href], button:not([disabled]), textarea:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])'
+
+function readInitialArtParam(): string | null {
+  if (typeof window === 'undefined') return null
+  const value = new URLSearchParams(window.location.search).get('art')?.trim()
+  return value || null
+}
+
+function buildArtworkShareUrl(artId: string): string {
+  const url = new URL(window.location.href)
+  url.searchParams.set('art', artId)
+  return url.toString()
+}
 
 const CollectionHandwritingTitle = memo(function CollectionHandwritingTitle({
   prefersReduced,
@@ -857,7 +874,51 @@ export const GallerySection = memo(function GallerySection({
     () => (isUsingPlaceholders ? DEFAULT_GALLERY_PLACEHOLDERS : items),
     [isUsingPlaceholders, items]
   )
-  const bentoLayout = useMemo(() => computeGalleryBentoLayout(displayItems), [displayItems])
+
+  // Collection Grid search + quick artist filter (marquee always showcases full gallery)
+  const [searchQuery, setSearchQuery] = useState('')
+  const [selectedArtist, setSelectedArtist] = useState<string | null>(null)
+
+  const distinctArtists = useMemo(() => {
+    const seen = new Map<string, string>()
+    for (const item of displayItems) {
+      const raw = item.artist?.trim()
+      if (!raw) continue
+      const key = raw.toLowerCase()
+      if (!seen.has(key)) seen.set(key, raw)
+    }
+    return Array.from(seen.values())
+  }, [displayItems])
+
+  const activeArtist = useMemo(() => {
+    if (!selectedArtist) return null
+    const target = selectedArtist.toLowerCase()
+    return distinctArtists.find(a => a.toLowerCase() === target) ?? null
+  }, [selectedArtist, distinctArtists])
+
+  const normalizedQuery = searchQuery.trim().toLowerCase()
+  const hasActiveFilter = Boolean(normalizedQuery || activeArtist)
+
+  const filteredItems = useMemo(() => {
+    if (!normalizedQuery && !activeArtist) return displayItems
+    const artistKey = activeArtist?.toLowerCase() ?? null
+    return displayItems.filter(item => {
+      if (artistKey && item.artist.trim().toLowerCase() !== artistKey) return false
+      if (!normalizedQuery) return true
+      return (
+        item.title.toLowerCase().includes(normalizedQuery) ||
+        item.artist.toLowerCase().includes(normalizedQuery) ||
+        (item.description || '').toLowerCase().includes(normalizedQuery)
+      )
+    })
+  }, [displayItems, normalizedQuery, activeArtist])
+
+  const clearCollectionFilter = useCallback(() => {
+    setSearchQuery('')
+    setSelectedArtist(null)
+  }, [])
+
+  const bentoLayout = useMemo(() => computeGalleryBentoLayout(filteredItems), [filteredItems])
   const layoutSignature = useMemo(
     () => bentoLayout.slots.map(s => `${s.item.id}:${s.span}`).join('|'),
     [bentoLayout.slots]
@@ -865,6 +926,16 @@ export const GallerySection = memo(function GallerySection({
   const prevLayoutSigRef = useRef(layoutSignature)
   const [layoutPulse, setLayoutPulse] = useState(0)
   const [quickSizingId, setQuickSizingId] = useState<string | null>(null)
+  const [quickSizeError, setQuickSizeError] = useState<string | null>(null)
+  const quickSizeErrorTimerRef = useRef<number | null>(null)
+
+  const dismissQuickSizeError = useCallback(() => {
+    if (quickSizeErrorTimerRef.current !== null) {
+      window.clearTimeout(quickSizeErrorTimerRef.current)
+      quickSizeErrorTimerRef.current = null
+    }
+    setQuickSizeError(null)
+  }, [])
 
   useEffect(() => {
     if (prevLayoutSigRef.current === layoutSignature) return
@@ -878,6 +949,7 @@ export const GallerySection = memo(function GallerySection({
       const cur = normalizeCardSize(item.cardSize)
       const next: GalleryCardSize = cur === 'auto' ? 'wide' : cur === 'wide' ? 'compact' : 'auto'
       const framing = getGalleryFraming(item)
+      dismissQuickSizeError()
       setQuickSizingId(item.id)
       try {
         await onUpdateItem(item.id, {
@@ -893,15 +965,52 @@ export const GallerySection = memo(function GallerySection({
           cardSize: next,
           frameTone: normalizeFrameTone(item.frameTone),
         })
+      } catch (err) {
+        const message =
+          err instanceof Error && err.message.trim()
+            ? err.message
+            : 'Could not update card size. Please check your connection or admin session.'
+        setQuickSizeError(message)
+        if (quickSizeErrorTimerRef.current !== null) {
+          window.clearTimeout(quickSizeErrorTimerRef.current)
+        }
+        quickSizeErrorTimerRef.current = window.setTimeout(() => {
+          setQuickSizeError(null)
+          quickSizeErrorTimerRef.current = null
+        }, 5000)
       } finally {
         setQuickSizingId(null)
       }
     },
-    [onUpdateItem, quickSizingId]
+    [onUpdateItem, quickSizingId, dismissQuickSizeError]
   )
 
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [fullscreenOpen, setFullscreenOpen] = useState(false)
+  const [copiedLink, setCopiedLink] = useState(false)
+  const copyTimerRef = useRef<number | null>(null)
+
+  // Deep-link (?art={id}) state + lightbox focus management refs
+  const initialArtParamRef = useRef<string | null>(readInitialArtParam())
+  const hasConsumedDeepLinkRef = useRef(false)
+  const lightboxDialogRef = useRef<HTMLDivElement>(null)
+  const lightboxOpenerRef = useRef<HTMLElement | null>(null)
+  const wasLightboxOpenRef = useRef(false)
+  const prevFullscreenOpenRef = useRef(false)
+
+  // Cleanup tracked timers on unmount
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current !== null) {
+        window.clearTimeout(copyTimerRef.current)
+        copyTimerRef.current = null
+      }
+      if (quickSizeErrorTimerRef.current !== null) {
+        window.clearTimeout(quickSizeErrorTimerRef.current)
+        quickSizeErrorTimerRef.current = null
+      }
+    }
+  }, [])
 
   // Admin editor sheet state
   const [editorOpen, setEditorOpen] = useState(false)
@@ -916,26 +1025,184 @@ export const GallerySection = memo(function GallerySection({
   )
   const selectedItem = selectedIndex >= 0 ? displayItems[selectedIndex] : null
 
+  const syncArtQueryParam = useCallback((artId: string | null) => {
+    if (typeof window === 'undefined') return
+    const url = new URL(window.location.href)
+    const current = url.searchParams.get('art')
+    if (artId) {
+      if (current === artId) return
+      url.searchParams.set('art', artId)
+    } else {
+      if (current === null) return
+      url.searchParams.delete('art')
+    }
+    const nextUrl = `${url.pathname}${url.search}${url.hash}`
+    window.history.replaceState(window.history.state, '', nextUrl)
+  }, [])
+
+  const selectArtwork = useCallback(
+    (id: string) => {
+      hasConsumedDeepLinkRef.current = true
+      setSelectedId(id)
+      syncArtQueryParam(id)
+    },
+    [syncArtQueryParam]
+  )
+
   const closeLightbox = useCallback(() => {
+    hasConsumedDeepLinkRef.current = true
     setFullscreenOpen(false)
     setSelectedId(null)
-  }, [])
+    syncArtQueryParam(null)
+  }, [syncArtQueryParam])
 
   const stepSelected = useCallback(
     (delta: -1 | 1) => {
       if (displayItems.length <= 1 || selectedIndex < 0) return
       const nextIdx = (selectedIndex + delta + displayItems.length) % displayItems.length
-      setSelectedId(displayItems[nextIdx].id)
+      const nextId = displayItems[nextIdx].id
+      setSelectedId(nextId)
+      syncArtQueryParam(nextId)
     },
-    [displayItems, selectedIndex]
+    [displayItems, selectedIndex, syncArtQueryParam]
   )
 
-  // Keyboard navigation for Spotlight Lightbox, Full-Screen Viewer & Admin Sheet
+  const handleCopyArtworkLink = useCallback(async (id: string) => {
+    if (typeof window === 'undefined') return
+    const shareUrl = buildArtworkShareUrl(id)
+    let copied = false
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(shareUrl)
+        copied = true
+      }
+    } catch {
+      copied = false
+    }
+    if (!copied) {
+      try {
+        const textarea = document.createElement('textarea')
+        textarea.value = shareUrl
+        textarea.setAttribute('readonly', '')
+        textarea.style.position = 'fixed'
+        textarea.style.top = '-9999px'
+        textarea.style.left = '-9999px'
+        document.body.appendChild(textarea)
+        textarea.select()
+        copied = document.execCommand('copy')
+        document.body.removeChild(textarea)
+      } catch {
+        copied = false
+      }
+    }
+    if (copied) {
+      setCopiedLink(true)
+      if (copyTimerRef.current !== null) {
+        window.clearTimeout(copyTimerRef.current)
+      }
+      copyTimerRef.current = window.setTimeout(() => {
+        setCopiedLink(false)
+        copyTimerRef.current = null
+      }, 1800)
+    }
+  }, [])
+
+  // Reset transient "Copied!" badge when switching slides or closing lightbox
+  useEffect(() => {
+    setCopiedLink(false)
+    if (copyTimerRef.current !== null) {
+      window.clearTimeout(copyTimerRef.current)
+      copyTimerRef.current = null
+    }
+  }, [selectedId])
+
+  // Auto-open matching Polaroid lightbox when loaded with ?art={id} (ignore invalid IDs cleanly)
+  useEffect(() => {
+    if (hasConsumedDeepLinkRef.current) return
+    const targetId = initialArtParamRef.current
+    if (!targetId) {
+      hasConsumedDeepLinkRef.current = true
+      return
+    }
+    if (displayItems.some(item => item.id === targetId)) {
+      hasConsumedDeepLinkRef.current = true
+      setSelectedId(targetId)
+      syncArtQueryParam(targetId)
+    } else if (!isUsingPlaceholders) {
+      hasConsumedDeepLinkRef.current = true
+    }
+  }, [displayItems, isUsingPlaceholders, syncArtQueryParam])
+
+  // Lightbox modal focus entry, restoration on close, and return from fullscreen
+  useEffect(() => {
+    const isOpen = Boolean(selectedItem)
+    let rafId = 0
+
+    if (isOpen && !wasLightboxOpenRef.current) {
+      wasLightboxOpenRef.current = true
+      lightboxOpenerRef.current =
+        document.activeElement instanceof HTMLElement ? document.activeElement : null
+      rafId = requestAnimationFrame(() => {
+        lightboxDialogRef.current?.focus({ preventScroll: true })
+      })
+    } else if (!isOpen && wasLightboxOpenRef.current) {
+      wasLightboxOpenRef.current = false
+      const opener = lightboxOpenerRef.current
+      lightboxOpenerRef.current = null
+      if (opener && opener.isConnected && !editorOpen) {
+        rafId = requestAnimationFrame(() => {
+          opener.focus({ preventScroll: true })
+        })
+      }
+    }
+
+    return () => {
+      if (rafId) cancelAnimationFrame(rafId)
+    }
+  }, [selectedItem, editorOpen])
+
+  useEffect(() => {
+    const wasFullscreen = prevFullscreenOpenRef.current
+    prevFullscreenOpenRef.current = fullscreenOpen
+    if (wasFullscreen && !fullscreenOpen && selectedItem) {
+      const rafId = requestAnimationFrame(() => {
+        lightboxDialogRef.current?.focus({ preventScroll: true })
+      })
+      return () => cancelAnimationFrame(rafId)
+    }
+    return undefined
+  }, [fullscreenOpen, selectedItem])
+
+  // Keyboard navigation + focus trap for Spotlight Lightbox, Full-Screen Viewer & Admin Sheet
   useEffect(() => {
     if (!selectedItem && !editorOpen) return undefined
     const onKeyDown = (e: KeyboardEvent) => {
       if (editorOpen) {
         if (e.key === 'Escape' && !saving) setEditorOpen(false)
+        return
+      }
+      if (e.key === 'Tab' && !fullscreenOpen && lightboxDialogRef.current) {
+        const dialog = lightboxDialogRef.current
+        const focusables = Array.from(
+          dialog.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)
+        ).filter(el => el.offsetParent !== null)
+        if (focusables.length === 0) {
+          e.preventDefault()
+          dialog.focus()
+          return
+        }
+        const first = focusables[0]
+        const last = focusables[focusables.length - 1]
+        const active = document.activeElement as HTMLElement | null
+        if (e.shiftKey) {
+          if (!active || active === dialog || active === first || !dialog.contains(active)) {
+            e.preventDefault()
+            last.focus()
+          }
+        } else if (!active || active === last || !dialog.contains(active)) {
+          e.preventDefault()
+          first.focus()
+        }
         return
       }
       if (e.key === 'Escape') {
@@ -988,6 +1255,7 @@ export const GallerySection = memo(function GallerySection({
   }
 
   const openEditSheet = (item: GalleryItem) => {
+    lightboxOpenerRef.current = null
     closeLightbox()
     setEditingItem(item)
     setConfirmDelete(false)
@@ -1051,24 +1319,18 @@ export const GallerySection = memo(function GallerySection({
             </p>
             {canAdminManage && (
               <div className="flex items-center justify-between gap-3 rounded-2xl border border-white/25 bg-white/14 px-3.5 py-2.5 not-italic backdrop-blur-xs md:justify-end md:rounded-none md:border-0 md:bg-transparent md:p-0 md:backdrop-blur-none">
-                <div className="flex min-w-0 items-center gap-2 md:hidden">
-                  <span className="grid h-8 w-8 shrink-0 place-items-center rounded-xl bg-white/18 text-white">
-                    <SparklesIcon className="h-4 w-4" />
-                  </span>
-                  <div className="min-w-0">
-                    <p className="truncate text-[12px] leading-tight font-bold text-white">
-                      {isUsingPlaceholders ? 'Starlight Showcase' : 'Community Gallery'}
-                    </p>
-                    <p className="truncate text-[11px] leading-tight text-white/80">
-                      {isUsingPlaceholders
-                        ? 'Curated archive · Upload fan art anytime'
-                        : 'Manage & add fan art Polaroids'}
-                    </p>
-                  </div>
+                <div className="min-w-0 md:hidden">
+                  <p className="truncate text-[12px] leading-tight font-bold text-white">
+                    {isUsingPlaceholders ? 'Starlight Showcase' : 'Community Gallery'}
+                  </p>
+                  <p className="truncate text-[11px] leading-tight text-white/80">
+                    {isUsingPlaceholders
+                      ? 'Curated archive · Upload fan art anytime'
+                      : 'Manage & add fan art Polaroids'}
+                  </p>
                 </div>
                 {isUsingPlaceholders && (
                   <span className="hidden items-center gap-1.5 rounded-full border border-white/25 bg-white/14 px-3 py-1.5 text-[11.5px] font-semibold text-white/95 md:inline-flex">
-                    <SparklesIcon className="h-3.5 w-3.5 shrink-0" />
                     <span>Starlight Showcase · Upload fan art anytime</span>
                   </span>
                 )}
@@ -1093,7 +1355,7 @@ export const GallerySection = memo(function GallerySection({
             items={displayItems}
             paused={marqueePaused}
             prefersReduced={Boolean(prefersReduced)}
-            onSelect={setSelectedId}
+            onSelect={selectArtwork}
           />
         </AppleShowcaseStage>
       )}
@@ -1102,6 +1364,118 @@ export const GallerySection = memo(function GallerySection({
       <div className="mx-auto w-[min(100%-32px,1440px)] sm:w-[min(100%-48px,1440px)] lg:w-[min(100%-80px,1440px)]">
         <CollectionHandwritingTitle prefersReduced={Boolean(prefersReduced)} />
 
+        {/* Collection Grid Search Bar & Quick Artist Filter Chips */}
+        {displayItems.length > 0 && (
+          <div className="mb-6 flex flex-col items-center gap-3 not-italic sm:mb-8">
+            <div className="relative w-full max-w-[440px]">
+              <SearchIcon
+                aria-hidden="true"
+                className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-white/80"
+              />
+              <input
+                type="search"
+                value={searchQuery}
+                onChange={e => setSearchQuery(e.target.value)}
+                placeholder="Search title, artist, or note…"
+                aria-label="Search gallery artworks"
+                className="h-10 w-full rounded-full border border-white/30 bg-white/14 pr-10 pl-10 text-[13.5px] font-medium text-white backdrop-blur-xs transition placeholder:text-white/75 focus:border-white/75 focus:bg-white/22 focus:outline-none focus-visible:ring-2 focus-visible:ring-white/85 sm:h-11 [&::-webkit-search-cancel-button]:appearance-none"
+              />
+              {searchQuery && (
+                <button
+                  type="button"
+                  onClick={() => setSearchQuery('')}
+                  aria-label="Clear search"
+                  className="absolute top-1/2 right-2 grid h-7 w-7 -translate-y-1/2 cursor-pointer place-items-center rounded-full text-white/80 transition hover:bg-white/20 hover:text-white focus-visible:ring-2 focus-visible:ring-white focus-visible:outline-none"
+                >
+                  <XIcon className="h-3.5 w-3.5" />
+                </button>
+              )}
+            </div>
+
+            {distinctArtists.length > 1 && (
+              <div
+                role="group"
+                aria-label="Filter by artist"
+                className="flex max-w-full flex-wrap items-center justify-center gap-1.5 sm:gap-2"
+              >
+                <button
+                  type="button"
+                  aria-pressed={activeArtist === null}
+                  onClick={() => setSelectedArtist(null)}
+                  className={cn(
+                    'cursor-pointer rounded-full border px-3 py-1 text-[11.5px] font-bold tracking-[0.04em] transition focus-visible:ring-2 focus-visible:ring-white focus-visible:outline-none sm:px-3.5 sm:py-1.5 sm:text-[12px]',
+                    activeArtist === null
+                      ? 'border-[#1d1d1f] bg-white text-[#1d1d1f] shadow-[2px_2px_0px_#1d1d1f]'
+                      : 'border-white/28 bg-white/12 text-white/95 hover:border-white/55 hover:bg-white/22'
+                  )}
+                >
+                  All
+                </button>
+                {distinctArtists.map(artist => {
+                  const isActive = activeArtist?.toLowerCase() === artist.toLowerCase()
+                  return (
+                    <button
+                      key={artist}
+                      type="button"
+                      aria-pressed={isActive}
+                      onClick={() => setSelectedArtist(isActive ? null : artist)}
+                      className={cn(
+                        'max-w-[180px] cursor-pointer truncate rounded-full border px-3 py-1 text-[11.5px] font-bold tracking-[0.02em] transition focus-visible:ring-2 focus-visible:ring-white focus-visible:outline-none sm:px-3.5 sm:py-1.5 sm:text-[12px]',
+                        isActive
+                          ? 'border-[#1d1d1f] bg-white text-[#1d1d1f] shadow-[2px_2px_0px_#1d1d1f]'
+                          : 'border-white/28 bg-white/12 text-white/95 hover:border-white/55 hover:bg-white/22'
+                      )}
+                    >
+                      {artist}
+                    </button>
+                  )
+                })}
+              </div>
+            )}
+
+            {hasActiveFilter && filteredItems.length > 0 && (
+              <p aria-live="polite" className="text-[12px] font-medium text-white/85">
+                Showing {filteredItems.length} of {displayItems.length} Polaroids
+              </p>
+            )}
+          </div>
+        )}
+
+        {/* Inline Dismissible Error Banner for Quick Card Size Actions */}
+        {quickSizeError && (
+          <div
+            role="alert"
+            className="mx-auto mb-5 flex max-w-[680px] items-center justify-between gap-3 rounded-2xl border border-red-200/80 bg-[#fff5f5] px-4 py-2.5 text-[12.5px] font-semibold text-red-700 not-italic shadow-[4px_4px_0px_#1d1d1f]"
+          >
+            <span className="min-w-0 leading-snug">{quickSizeError}</span>
+            <button
+              type="button"
+              onClick={dismissQuickSizeError}
+              aria-label="Dismiss error"
+              className="grid h-7 w-7 shrink-0 cursor-pointer place-items-center rounded-full text-red-600 transition hover:bg-red-100 focus-visible:ring-2 focus-visible:ring-red-500 focus-visible:outline-none"
+            >
+              <XIcon className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        )}
+
+        {filteredItems.length === 0 && hasActiveFilter ? (
+          <div className="mx-auto flex max-w-[460px] flex-col items-center rounded-[22px] border border-white/30 bg-white/14 px-6 py-10 text-center not-italic backdrop-blur-xs">
+            <p className="text-[17px] font-bold tracking-[-0.015em] text-white">
+              No Polaroids match your filter
+            </p>
+            <p className="mt-1.5 text-[13px] leading-relaxed text-white/85">
+              Try a different title, artist name, or reset the collection filter.
+            </p>
+            <button
+              type="button"
+              onClick={clearCollectionFilter}
+              className="mt-5 inline-flex h-10 cursor-pointer items-center rounded-full border border-[#1d1d1f] bg-white px-5 text-[12px] font-bold tracking-[0.06em] text-[#1d1d1f] uppercase shadow-[3px_3px_0px_#1d1d1f] transition hover:-translate-y-0.5 hover:bg-[#1d1d1f] hover:text-white focus-visible:ring-2 focus-visible:ring-white focus-visible:outline-none active:translate-y-0 active:scale-[0.98]"
+            >
+              Clear filter
+            </button>
+          </div>
+        ) : (
         <div className="relative grid grid-cols-1 gap-5 md:grid-cols-6 md:gap-6">
           <AnimatePresence mode="popLayout" initial={false}>
             {bentoLayout.slots.map((slot, idx) => {
@@ -1144,20 +1518,55 @@ export const GallerySection = memo(function GallerySection({
                         : undefined
                     }
                   >
-                    <article
-                      role="button"
-                      tabIndex={0}
-                      onClick={() => setSelectedId(item.id)}
-                      onKeyDown={e => {
-                        if (e.key === 'Enter' || e.key === ' ') {
-                          e.preventDefault()
-                          setSelectedId(item.id)
-                        }
-                      }}
-                      className="group relative flex h-full w-full cursor-pointer flex-col overflow-hidden rounded-[22px] border-2 border-[#1d1d1f] bg-white p-3 pb-4 text-left not-italic shadow-[6px_6px_0px_#1d1d1f] transition-[transform,box-shadow] duration-350 ease-[cubic-bezier(0.16,1,0.3,1)] hover:-translate-y-1.5 hover:shadow-[10px_10px_0px_#1d1d1f] focus-visible:ring-2 focus-visible:ring-white focus-visible:outline-none active:scale-[0.985] md:h-[360px] lg:h-[405px]"
-                    >
+                    <article className="group relative flex h-full w-full flex-col overflow-hidden rounded-[22px] border-2 border-[#1d1d1f] bg-white p-3 pb-4 text-left not-italic shadow-[6px_6px_0px_#1d1d1f] transition-[transform,box-shadow] duration-350 ease-[cubic-bezier(0.16,1,0.3,1)] focus-within:ring-2 focus-within:ring-white focus-within:ring-offset-2 focus-within:ring-offset-[#a288c7] hover:-translate-y-1.5 hover:shadow-[10px_10px_0px_#1d1d1f] active:scale-[0.985] md:h-[360px] lg:h-[405px]">
+                      {/* Primary stretched inspect trigger (sibling to admin controls — zero nested interactive elements) */}
+                      <button
+                        type="button"
+                        onClick={() => selectArtwork(item.id)}
+                        aria-label={`Inspect ${item.title} by ${item.artist}`}
+                        className="absolute inset-0 z-[1] cursor-pointer rounded-[20px] focus-visible:outline-none"
+                      />
+
+                      {/* Admin 1-Tap Size Cycle + Edit Pills (z-20 siblings above stretched inspect trigger) */}
+                      {canAdminManage && (
+                        <div className="pointer-events-none absolute top-[22px] right-[22px] z-20 flex items-center gap-1.5">
+                          {isSaved && onUpdateItem && (
+                            <button
+                              type="button"
+                              disabled={quickSizingId === item.id}
+                              onClick={() => void handleQuickCycleCardSize(item)}
+                              title="Tap to switch card size: Auto → Wide → Compact"
+                              className={cn(
+                                'pointer-events-auto relative z-20 inline-flex h-8 cursor-pointer items-center rounded-full border px-2.5 text-[10.5px] font-bold tracking-[0.05em] uppercase shadow-md transition focus-visible:ring-2 focus-visible:ring-[#1d1d1f] focus-visible:outline-none active:scale-95 disabled:opacity-50',
+                                cardSize === 'wide'
+                                  ? 'border-[#1d1d1f] bg-[#1d1d1f] text-white hover:border-[#a288c7] hover:bg-[#a288c7]'
+                                  : cardSize === 'compact'
+                                    ? 'border-[#1d1d1f]/15 bg-[#a288c7] text-white hover:bg-[#1d1d1f]'
+                                    : 'border-[#1d1d1f]/15 bg-white/95 text-[#6f5894] hover:bg-[#1d1d1f] hover:text-white'
+                              )}
+                            >
+                              {quickSizingId === item.id
+                                ? '…'
+                                : cardSize === 'auto'
+                                  ? 'Auto'
+                                  : cardSize === 'wide'
+                                    ? 'Wide'
+                                    : 'Compact'}
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => openEditSheet(item)}
+                            className="pointer-events-auto relative z-20 inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full border border-[#1d1d1f]/15 bg-white/95 px-3 text-[11px] font-bold tracking-[0.05em] text-[#6f5894] uppercase shadow-md transition hover:bg-[#1d1d1f] hover:text-white focus-visible:ring-2 focus-visible:ring-[#1d1d1f] focus-visible:outline-none active:scale-95"
+                          >
+                            <PencilIcon className="h-3 w-3" />
+                            <span>Edit</span>
+                          </button>
+                        </div>
+                      )}
+
                       {/* Polaroid Photo Window: Uniform 4:3 on mobile, equal row height on md+ */}
-                      <div className="relative aspect-[4/3] w-full shrink-0 overflow-hidden rounded-[14px] border border-[#1d1d1f]/10 bg-[#16151a] md:aspect-auto md:min-h-0 md:flex-1 md:shrink">
+                      <div className="pointer-events-none relative aspect-[4/3] w-full shrink-0 overflow-hidden rounded-[14px] border border-[#1d1d1f]/10 bg-[#16151a] md:aspect-auto md:min-h-0 md:flex-1 md:shrink">
                         <div className="absolute inset-0 h-full w-full transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-[1.045]">
                           <img
                             src={item.imageUrl}
@@ -1171,58 +1580,14 @@ export const GallerySection = memo(function GallerySection({
                         {/* Subtle LayoutGrid-style reveal hint on hover */}
                         <div className="pointer-events-none absolute inset-0 flex items-end justify-between bg-gradient-to-t from-[#12101a]/75 via-[#12101a]/15 to-transparent p-3.5 opacity-0 transition-opacity duration-250 group-hover:opacity-100">
                           <span className="inline-flex items-center gap-1.5 rounded-full bg-white/95 px-3 py-1 text-[11px] font-bold tracking-[0.06em] text-[#1d1d1f] uppercase shadow-sm">
-                            <SparklesIcon className="h-3 w-3 text-[#a288c7]" />
+                            <Maximize2Icon className="h-3 w-3 text-[#6f5894]" />
                             <span>Inspect Polaroid</span>
                           </span>
                         </div>
-
-                        {/* Admin 1-Tap Size Cycle + Edit Pills */}
-                        {canAdminManage && (
-                          <div className="absolute top-2.5 right-2.5 z-10 flex items-center gap-1.5">
-                            {isSaved && onUpdateItem && (
-                              <button
-                                type="button"
-                                disabled={quickSizingId === item.id}
-                                onClick={e => {
-                                  e.stopPropagation()
-                                  void handleQuickCycleCardSize(item)
-                                }}
-                                title="Tap to switch card size: Auto → Wide → Compact"
-                                className={cn(
-                                  'inline-flex h-8 cursor-pointer items-center rounded-full border px-2.5 text-[10.5px] font-bold tracking-[0.05em] uppercase shadow-md transition active:scale-95 disabled:opacity-50',
-                                  cardSize === 'wide'
-                                    ? 'border-[#1d1d1f] bg-[#1d1d1f] text-white hover:bg-[#a288c7] hover:border-[#a288c7]'
-                                    : cardSize === 'compact'
-                                      ? 'border-[#1d1d1f]/15 bg-[#a288c7] text-white hover:bg-[#1d1d1f]'
-                                      : 'border-[#1d1d1f]/15 bg-white/95 text-[#6f5894] hover:bg-[#1d1d1f] hover:text-white'
-                                )}
-                              >
-                                {quickSizingId === item.id
-                                  ? '…'
-                                  : cardSize === 'auto'
-                                    ? 'Auto'
-                                    : cardSize === 'wide'
-                                      ? 'Wide'
-                                      : 'Compact'}
-                              </button>
-                            )}
-                            <button
-                              type="button"
-                              onClick={e => {
-                                e.stopPropagation()
-                                openEditSheet(item)
-                              }}
-                              className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full border border-[#1d1d1f]/15 bg-white/95 px-3 text-[11px] font-bold tracking-[0.05em] text-[#6f5894] uppercase shadow-md transition hover:bg-[#1d1d1f] hover:text-white active:scale-95"
-                            >
-                              <PencilIcon className="h-3 w-3" />
-                              <span>Edit</span>
-                            </button>
-                          </div>
-                        )}
                       </div>
 
                       {/* Polaroid Chin: Uniform fixed height across wide & compact tiles so row baselines stay pixel-aligned */}
-                      <div className="mt-3.5 flex shrink-0 flex-col px-1">
+                      <div className="pointer-events-none mt-3.5 flex shrink-0 flex-col px-1">
                         <h3 className="truncate text-[16px] leading-snug font-bold tracking-[-0.015em] text-[#1d1d1f]">
                           {item.title}
                         </h3>
@@ -1251,6 +1616,7 @@ export const GallerySection = memo(function GallerySection({
             })}
           </AnimatePresence>
         </div>
+        )}
       </div>
 
       {/* 4. Uniform Spotlight Polaroid Lightbox (Full-Bleed Default + True Full-Screen Expand, Zero Numbers) */}
@@ -1258,6 +1624,8 @@ export const GallerySection = memo(function GallerySection({
         {selectedItem && (
           <m.div
             key="gallery-lightbox"
+            ref={lightboxDialogRef}
+            tabIndex={-1}
             role="dialog"
             aria-modal="true"
             aria-label={`${selectedItem.title} by ${selectedItem.artist}`}
@@ -1266,7 +1634,7 @@ export const GallerySection = memo(function GallerySection({
             exit={{ opacity: 0 }}
             transition={{ duration: prefersReduced ? 0 : 0.22 }}
             onClick={closeLightbox}
-            className="fixed inset-0 z-[90] flex items-center justify-center bg-[#0d0b14]/78 p-3 backdrop-blur-sm sm:p-6"
+            className="fixed inset-0 z-[90] flex items-center justify-center bg-[#0d0b14]/78 p-3 backdrop-blur-sm focus:outline-none sm:p-6"
           >
             <m.div
               key="gallery-lightbox-card"
@@ -1304,7 +1672,7 @@ export const GallerySection = memo(function GallerySection({
                     onClick={() => setFullscreenOpen(true)}
                     aria-label="Expand full screen"
                     title="Full screen"
-                    className="grid h-9 w-9 cursor-pointer place-items-center rounded-full border border-white/15 bg-[#16151a]/85 text-white shadow-lg transition hover:bg-[#a288c7] active:scale-95"
+                    className="grid h-9 w-9 cursor-pointer place-items-center rounded-full border border-white/15 bg-[#16151a]/85 text-white shadow-lg transition hover:bg-[#a288c7] focus-visible:ring-2 focus-visible:ring-white focus-visible:outline-none active:scale-95"
                   >
                     <Maximize2Icon className="h-4 w-4" />
                   </button>
@@ -1312,7 +1680,7 @@ export const GallerySection = memo(function GallerySection({
                     type="button"
                     onClick={closeLightbox}
                     aria-label="Close artwork preview"
-                    className="grid h-9 w-9 cursor-pointer place-items-center rounded-full border border-white/15 bg-[#16151a]/85 text-white shadow-lg transition hover:bg-[#a288c7] active:scale-95"
+                    className="grid h-9 w-9 cursor-pointer place-items-center rounded-full border border-white/15 bg-[#16151a]/85 text-white shadow-lg transition hover:bg-[#a288c7] focus-visible:ring-2 focus-visible:ring-white focus-visible:outline-none active:scale-95"
                   >
                     <XIcon className="h-4 w-4" />
                   </button>
@@ -1325,7 +1693,7 @@ export const GallerySection = memo(function GallerySection({
                       type="button"
                       onClick={() => stepSelected(-1)}
                       aria-label="Previous fan art"
-                      className="absolute top-1/2 left-3 z-20 grid h-9 w-9 -translate-y-1/2 cursor-pointer place-items-center rounded-full border border-white/15 bg-[#16151a]/80 text-white shadow-lg transition hover:bg-[#a288c7] active:scale-95 sm:h-10 sm:w-10"
+                      className="absolute top-1/2 left-3 z-20 grid h-9 w-9 -translate-y-1/2 cursor-pointer place-items-center rounded-full border border-white/15 bg-[#16151a]/80 text-white shadow-lg transition hover:bg-[#a288c7] focus-visible:ring-2 focus-visible:ring-white focus-visible:outline-none active:scale-95 sm:h-10 sm:w-10"
                     >
                       <ChevronLeftIcon className="h-4 w-4 sm:h-5 sm:w-5" />
                     </button>
@@ -1333,7 +1701,7 @@ export const GallerySection = memo(function GallerySection({
                       type="button"
                       onClick={() => stepSelected(1)}
                       aria-label="Next fan art"
-                      className="absolute top-1/2 right-3 z-20 grid h-9 w-9 -translate-y-1/2 cursor-pointer place-items-center rounded-full border border-white/15 bg-[#16151a]/80 text-white shadow-lg transition hover:bg-[#a288c7] active:scale-95 sm:h-10 sm:w-10"
+                      className="absolute top-1/2 right-3 z-20 grid h-9 w-9 -translate-y-1/2 cursor-pointer place-items-center rounded-full border border-white/15 bg-[#16151a]/80 text-white shadow-lg transition hover:bg-[#a288c7] focus-visible:ring-2 focus-visible:ring-white focus-visible:outline-none active:scale-95 sm:h-10 sm:w-10"
                     >
                       <ChevronRightIcon className="h-4 w-4 sm:h-5 sm:w-5" />
                     </button>
@@ -1372,12 +1740,35 @@ export const GallerySection = memo(function GallerySection({
                           href={safeExternalHref(selectedItem.artistUrl)}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1 rounded-full border border-[#1d1d1f]/15 bg-white px-3 py-1 text-[11.5px] font-bold text-[#1d1d1f] transition hover:border-[#a288c7] hover:text-[#6f5894]"
+                          className="inline-flex items-center gap-1 rounded-full border border-[#1d1d1f]/15 bg-white px-3 py-1 text-[11.5px] font-bold text-[#1d1d1f] transition hover:border-[#a288c7] hover:text-[#6f5894] focus-visible:ring-2 focus-visible:ring-[#a288c7] focus-visible:outline-none"
                         >
                           <span>Artist Link</span>
                           <ArrowUpRightIcon className="h-3.5 w-3.5" />
                         </a>
                       )}
+                      <button
+                        type="button"
+                        onClick={() => void handleCopyArtworkLink(selectedItem.id)}
+                        aria-live="polite"
+                        className={cn(
+                          'inline-flex cursor-pointer items-center gap-1 rounded-full border px-3 py-1 text-[11.5px] font-bold transition focus-visible:ring-2 focus-visible:ring-[#a288c7] focus-visible:outline-none active:scale-95',
+                          copiedLink
+                            ? 'border-[#1d1d1f] bg-[#1d1d1f] text-white'
+                            : 'border-[#1d1d1f]/15 bg-white text-[#1d1d1f] hover:border-[#a288c7] hover:text-[#6f5894]'
+                        )}
+                      >
+                        {copiedLink ? (
+                          <>
+                            <CheckIcon className="h-3.5 w-3.5" />
+                            <span>Copied!</span>
+                          </>
+                        ) : (
+                          <>
+                            <Link2Icon className="h-3.5 w-3.5" />
+                            <span>Copy Link</span>
+                          </>
+                        )}
+                      </button>
                     </div>
                   </div>
 
@@ -1385,7 +1776,7 @@ export const GallerySection = memo(function GallerySection({
                     <button
                       type="button"
                       onClick={() => openEditSheet(selectedItem)}
-                      className="inline-flex h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-full bg-[#1d1d1f] px-3.5 text-[11px] font-bold tracking-[0.06em] text-white uppercase transition hover:bg-[#a288c7]"
+                      className="inline-flex h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-full bg-[#1d1d1f] px-3.5 text-[11px] font-bold tracking-[0.06em] text-white uppercase transition hover:bg-[#a288c7] focus-visible:ring-2 focus-visible:ring-[#a288c7] focus-visible:outline-none"
                     >
                       <PencilIcon className="h-3 w-3" />
                       <span>Edit</span>

@@ -20,6 +20,7 @@ import {
   PlusIcon,
   RotateCcwIcon,
   SaveIcon,
+  SearchIcon,
   ShoppingBagIcon,
   SlidersHorizontalIcon,
   SmartphoneIcon,
@@ -101,6 +102,7 @@ interface AdminModalProps {
   onCreateGalleryItem?: (payload: GalleryItemPayload) => Promise<GalleryItem>
   onUpdateGalleryItem?: (id: string, payload: GalleryItemPayload) => Promise<GalleryItem>
   onDeleteGalleryItem?: (id: string) => Promise<void>
+  onReorderGallery?: (id: string, displayOrder: number) => Promise<void>
   merchCategories?: string[]
   onSaveMerchCategories?: (nextCategories: string[], deletedCategory?: string) => Promise<number>
   siteCopy: SiteCopy
@@ -138,11 +140,13 @@ function OrderNumberInput({
   value,
   max,
   label,
+  disabled = false,
   onCommit,
 }: {
   value: number
   max: number
   label: string
+  disabled?: boolean
   onCommit: (nextOrder: number) => void
 }) {
   const [draft, setDraft] = useState(String(value))
@@ -154,6 +158,7 @@ function OrderNumberInput({
   }
 
   const commit = () => {
+    if (disabled) return
     const parsed = parseInt(draft, 10)
     if (!Number.isFinite(parsed) || parsed < 1) {
       setDraft(String(value))
@@ -168,7 +173,9 @@ function OrderNumberInput({
 
   return (
     <label
-      className="flex shrink-0 items-center gap-0.5 rounded-xl border border-[#1d1d1f]/12 bg-white px-2 py-1 text-[11px] font-semibold text-[#6e6e73] transition focus-within:border-[#a288c7] focus-within:text-[#6f5894]"
+      className={`flex shrink-0 items-center gap-0.5 rounded-xl border border-[#1d1d1f]/12 bg-white px-2 py-1 text-[11px] font-semibold text-[#6e6e73] transition focus-within:border-[#a288c7] focus-within:text-[#6f5894] ${
+        disabled ? 'opacity-50' : ''
+      }`}
       title={`Swap position for ${label} (1–${max})`}
     >
       <span className="select-none">#</span>
@@ -176,6 +183,7 @@ function OrderNumberInput({
         type="number"
         min={1}
         max={Math.max(1, max)}
+        disabled={disabled}
         aria-label={`Display order for ${label}`}
         value={draft}
         onChange={e => setDraft(e.target.value)}
@@ -185,11 +193,13 @@ function OrderNumberInput({
             e.preventDefault()
             e.currentTarget.blur()
           } else if (e.key === 'Escape') {
+            e.preventDefault()
+            e.stopPropagation()
             setDraft(String(value))
             e.currentTarget.blur()
           }
         }}
-        className="w-8 bg-transparent text-center text-[12px] font-bold text-[#1d1d1f] tabular-nums focus:outline-none [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+        className="w-8 bg-transparent text-center text-[12px] font-bold text-[#1d1d1f] tabular-nums focus:outline-none disabled:cursor-not-allowed [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
       />
     </label>
   )
@@ -211,6 +221,7 @@ export function AdminModal({
   onCreateGalleryItem,
   onUpdateGalleryItem,
   onDeleteGalleryItem,
+  onReorderGallery,
   merchCategories: propMerchCategories,
   onSaveMerchCategories,
   siteCopy,
@@ -260,7 +271,12 @@ export function AdminModal({
   const [editingGalleryItem, setEditingGalleryItem] = useState<GalleryItem | null>(null)
   const [gallerySaving, setGallerySaving] = useState(false)
   const [confirmDeleteGalleryId, setConfirmDeleteGalleryId] = useState<string | null>(null)
+  const [confirmDeleteSongId, setConfirmDeleteSongId] = useState<number | null>(null)
+  const [confirmDeleteMerchId, setConfirmDeleteMerchId] = useState<number | null>(null)
   const [confirmDelete, setConfirmDelete] = useState(false)
+  const [confirmDiscardOpen, setConfirmDiscardOpen] = useState(false)
+  const [songManageQuery, setSongManageQuery] = useState('')
+  const [merchManageQuery, setMerchManageQuery] = useState('')
   const [showStagePosition, setShowStagePosition] = useState(false)
   const [stageViewport, setStageViewport] = useState<HeroViewport>(() => detectHeroViewport())
 
@@ -542,6 +558,142 @@ export function AdminModal({
       return [...prev, cat]
     })
   }
+
+  const hasCopyChanges = JSON.stringify(copyDraft) !== JSON.stringify(siteCopy)
+
+  const hasUnsavedSongForm = (() => {
+    if (!isLoggedIn || tab !== 'songs' || view !== 'form') return false
+    if (editingSongId !== null) {
+      const orig = songs.find(s => s.id === editingSongId)
+      if (!orig) return title.trim().length > 0 || youtubeInput.trim().length > 0
+      const origCats = orig.categories.length > 0 ? orig.categories : ['cover']
+      const origOrder = orig.displayOrder && orig.displayOrder > 0 ? String(orig.displayOrder) : ''
+      return (
+        title !== orig.title ||
+        artist !== orig.artist ||
+        duration !== orig.duration ||
+        youtubeInput !== orig.youtubeId ||
+        coverUrl !== orig.coverUrl ||
+        Boolean(songShowOnHome) !== Boolean(orig.featured) ||
+        songOrder !== origOrder ||
+        songReleaseDate !== (orig.releaseDate ?? '') ||
+        JSON.stringify([...selectedCategories].sort()) !== JSON.stringify([...origCats].sort())
+      )
+    }
+    return (
+      title.trim().length > 0 ||
+      youtubeInput.trim().length > 0 ||
+      coverUrl.trim().length > 0 ||
+      songOrder.trim().length > 0 ||
+      songReleaseDate.trim().length > 0 ||
+      artist.trim() !== 'TAeOH' ||
+      duration.trim() !== '3:45'
+    )
+  })()
+
+  const hasUnsavedMerchForm = (() => {
+    if (!isLoggedIn || tab !== 'merch' || view !== 'form') return false
+    if (editingMerchId !== null) {
+      const orig = merch.find(m => m.id === editingMerchId)
+      if (!orig) return merchName.trim().length > 0 || merchDesc.trim().length > 0
+      const origOrder = orig.displayOrder && orig.displayOrder > 0 ? String(orig.displayOrder) : ''
+      const origCats = resolveMerchCategories(orig, activeMerchCategories)
+      const origStatuses = resolveMerchStatuses(orig)
+      return (
+        merchName !== orig.name ||
+        editionLabel !== orig.editionLabel ||
+        merchDesc !== orig.description ||
+        price !== orig.price ||
+        merchImageUrl !== orig.imageUrl ||
+        googleFormUrl !== orig.googleFormUrl ||
+        merchShowOnHome !== (orig.featured ?? true) ||
+        merchOrder !== origOrder ||
+        JSON.stringify([...merchSelectedCategories].sort()) !== JSON.stringify([...origCats].sort()) ||
+        JSON.stringify([...merchSelectedStatuses].sort()) !== JSON.stringify([...origStatuses].sort())
+      )
+    }
+    return (
+      merchName.trim().length > 0 ||
+      merchDesc.trim().length > 0 ||
+      merchImageUrl.trim().length > 0 ||
+      googleFormUrl.trim().length > 0 ||
+      merchOrder.trim().length > 0 ||
+      price.trim() !== '฿290 THB' ||
+      editionLabel.trim() !== 'LIMITED EDITION'
+    )
+  })()
+
+  const hasUnsavedScheduleDraft =
+    isLoggedIn && tab === 'copy' && copyPage === 'detail' && copySection === 'schedule' && eventTitle.trim().length > 0
+
+  const hasUnsavedChanges =
+    isLoggedIn && (hasCopyChanges || hasUnsavedSongForm || hasUnsavedMerchForm || hasUnsavedScheduleDraft)
+
+  const clearInlineDeleteConfirms = () => {
+    setConfirmDeleteSongId(null)
+    setConfirmDeleteMerchId(null)
+    setConfirmDeleteGalleryId(null)
+    setConfirmDelete(false)
+  }
+
+  const performClose = () => {
+    setConfirmDiscardOpen(false)
+    clearInlineDeleteConfirms()
+    onClose()
+  }
+
+  const requestClose = () => {
+    if (hasUnsavedChanges) {
+      setConfirmDiscardOpen(true)
+      return
+    }
+    performClose()
+  }
+
+  const requestCloseRef = useRef(requestClose)
+  requestCloseRef.current = requestClose
+  const confirmDiscardOpenRef = useRef(confirmDiscardOpen)
+  confirmDiscardOpenRef.current = confirmDiscardOpen
+
+  // Lock body scroll while open and clear transient confirmation states on close
+  useEffect(() => {
+    if (!open) {
+      setConfirmDiscardOpen(false)
+      setConfirmDeleteSongId(null)
+      setConfirmDeleteMerchId(null)
+      setConfirmDeleteGalleryId(null)
+      setConfirmDelete(false)
+      return
+    }
+    const prevOverflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    return () => {
+      document.body.style.overflow = prevOverflow
+    }
+  }, [open])
+
+  // Auto-dismiss discard confirmation if changes are saved or reverted
+  useEffect(() => {
+    if (!hasUnsavedChanges && confirmDiscardOpen) {
+      setConfirmDiscardOpen(false)
+    }
+  }, [hasUnsavedChanges, confirmDiscardOpen])
+
+  // Escape key closes modal while respecting dirty state
+  useEffect(() => {
+    if (!open) return
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || e.defaultPrevented) return
+      e.preventDefault()
+      if (confirmDiscardOpenRef.current) {
+        setConfirmDiscardOpen(false)
+        return
+      }
+      requestCloseRef.current()
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [open])
 
   if (!open) return null
 
@@ -842,14 +994,24 @@ export function AdminModal({
         payload[k] = v
       }
     }
+    if (typeof payload.dropAlertUrl === 'string') {
+      const trimmedUrl = payload.dropAlertUrl.trim()
+      if (trimmedUrl && !/^https?:\/\//i.test(trimmedUrl)) {
+        setErrorMsg('Drop Alerts link must start with https:// or http://')
+        return
+      }
+      payload.dropAlertUrl = trimmedUrl
+    }
     if (Object.keys(payload).length === 0) {
       setStatusMsg('No changes to save.')
       return
     }
 
     const previous = { ...siteCopy }
+    const nextCopy: SiteCopy = { ...copyDraft, ...payload }
     snapshotPreviousCopy(previous)
-    onSiteCopyChange({ ...copyDraft })
+    setCopyDraft(nextCopy)
+    onSiteCopyChange(nextCopy)
     setLoading(true)
     try {
       await saveSiteCopy(payload)
@@ -906,7 +1068,16 @@ export function AdminModal({
       letter: ['letterEyebrow', 'letterGreeting', 'letterStamp', 'letterMessage1', 'letterMessage2', 'letterMessage3'],
       schedule: ['scheduleTitle', 'scheduleSubtitle', 'scheduleEventsJson'],
       songs: ['homeSongsTitle', 'pageSongsTitle'],
-      merch: ['homeMerchTitle', 'pageMerchTitle', 'merchPageSubtitle', 'dropAlertTitle', 'dropAlertSubtitle', 'dropAlertButton'],
+      merch: [
+        'homeMerchTitle',
+        'pageMerchTitle',
+        'merchPageSubtitle',
+        'dropAlertTitle',
+        'dropAlertSubtitle',
+        'dropAlertButton',
+        'dropAlertUrl',
+      ],
+      gallery: ['galleryPageTitle', 'galleryPageSubtitle'],
     }
     setCopyDraft(prev => {
       const next = { ...prev }
@@ -945,13 +1116,29 @@ export function AdminModal({
     }
   }
 
+  const handleGalleryOrderChange = async (item: GalleryItem, nextOrder: number) => {
+    if (!onReorderGallery || gallerySaving) return
+    setErrorMsg(null)
+    setStatusMsg(null)
+    setGallerySaving(true)
+    try {
+      await onReorderGallery(item.id, nextOrder)
+      setStatusMsg(`Gallery order updated to #${nextOrder} — live for all visitors!`)
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Unknown error'
+      if (msg.includes('401') || msg.includes('403')) onAuthChange(false)
+      setErrorMsg(`Could not update gallery order (${msg})`)
+    } finally {
+      setGallerySaving(false)
+    }
+  }
+
   const isEditing =
     (tab === 'songs' && editingSongId !== null) ||
     (tab === 'merch' && editingMerchId !== null) ||
     (tab === 'gallery' && editingGalleryItem !== null)
   const isInSubView =
     isLoggedIn && ((tab !== 'copy' && view === 'form') || (tab === 'copy' && copyPage === 'detail'))
-  const hasCopyChanges = JSON.stringify(copyDraft) !== JSON.stringify(siteCopy)
   const copySectionTitle: Record<SiteCopySection, string> = {
     hero: 'Hero Stage',
     intro: 'Intro & Bio',
@@ -959,6 +1146,7 @@ export function AdminModal({
     schedule: 'Live Schedule',
     songs: 'Songs Headings',
     merch: 'Merch Text & Banner',
+    gallery: 'Fan Art Gallery',
   }
 
   return (
@@ -967,7 +1155,7 @@ export function AdminModal({
       aria-modal="true"
       aria-label="TAeOH Studio"
       onClick={e => {
-        if (e.target === e.currentTarget) onClose()
+        if (e.target === e.currentTarget) requestClose()
       }}
       className="fixed inset-0 z-[100] flex items-end justify-center bg-black/55 p-0 backdrop-blur-sm sm:items-center sm:p-4"
     >
@@ -1083,7 +1271,7 @@ export function AdminModal({
 
               <button
                 type="button"
-                onClick={onClose}
+                onClick={requestClose}
                 aria-label="Close"
                 className="grid h-10 w-10 cursor-pointer place-items-center rounded-full bg-[#f5f5f7] text-[#1d1d1f] transition hover:bg-[#e8e8ed] active:scale-95"
               >
@@ -1098,6 +1286,7 @@ export function AdminModal({
               <button
                 type="button"
                 onClick={() => {
+                  clearInlineDeleteConfirms()
                   setTab('songs')
                   setEditingMerchId(null)
                   setEditingGalleryItem(null)
@@ -1118,6 +1307,7 @@ export function AdminModal({
               <button
                 type="button"
                 onClick={() => {
+                  clearInlineDeleteConfirms()
                   setTab('merch')
                   setEditingSongId(null)
                   setEditingGalleryItem(null)
@@ -1138,6 +1328,7 @@ export function AdminModal({
               <button
                 type="button"
                 onClick={() => {
+                  clearInlineDeleteConfirms()
                   setTab('gallery')
                   setEditingSongId(null)
                   setEditingMerchId(null)
@@ -1161,6 +1352,7 @@ export function AdminModal({
               <button
                 type="button"
                 onClick={() => {
+                  clearInlineDeleteConfirms()
                   setTab('copy')
                   setCopyPage('menu')
                   setEditingSongId(null)
@@ -1179,6 +1371,42 @@ export function AdminModal({
             </div>
           )}
         </div>
+
+        {/* Inline Dirty-Exit Confirmation Bar */}
+        {confirmDiscardOpen && (
+          <div
+            role="alert"
+            className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-amber-200/80 bg-amber-50/95 px-5 py-2.5 sm:px-7"
+          >
+            <p className="text-[12.5px] font-semibold text-amber-950">
+              You have unsaved changes. Discard &amp; close?
+            </p>
+            <div className="flex shrink-0 items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => setConfirmDiscardOpen(false)}
+                className="inline-flex h-8 cursor-pointer items-center rounded-full border border-amber-300/80 bg-white px-3 text-[11.5px] font-semibold text-[#1d1d1f] transition hover:bg-[#f5f5f7] active:scale-95"
+              >
+                Keep Editing
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setCopyDraft(siteCopy)
+                  resetSongForm()
+                  resetMerchForm()
+                  setEditingGalleryItem(null)
+                  setEventTitle('')
+                  setEditingEventId(null)
+                  performClose()
+                }}
+                className="inline-flex h-8 cursor-pointer items-center rounded-full bg-red-600 px-3 text-[11.5px] font-bold text-white transition hover:bg-red-700 active:scale-95"
+              >
+                Discard
+              </button>
+            </div>
+          </div>
+        )}
 
         {/* Smooth Independently Scrolling Sheet Body */}
         <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-5 pb-[max(24px,env(safe-area-inset-bottom))] sm:px-7 sm:py-6 [-webkit-overflow-scrolling:touch]">
@@ -1481,6 +1709,13 @@ export function AdminModal({
               const featuredSongs = songs.filter(s => Boolean(s.featured))
               const hiddenSongs = songs.filter(s => !s.featured)
               const orderedSongs = [...featuredSongs, ...hiddenSongs]
+              const normalizedSongQuery = songManageQuery.trim().toLowerCase()
+              const filteredSongs = normalizedSongQuery
+                ? orderedSongs.filter(s => {
+                    const hay = `${s.title} ${s.artist} ${s.categories.join(' ')} ${s.releaseDate ?? ''}`.toLowerCase()
+                    return hay.includes(normalizedSongQuery)
+                  })
+                : orderedSongs
 
               return (
                 <div>
@@ -1490,6 +1725,7 @@ export function AdminModal({
                   <button
                     type="button"
                     onClick={() => {
+                      clearInlineDeleteConfirms()
                       resetSongForm()
                       setView('form')
                     }}
@@ -1500,79 +1736,156 @@ export function AdminModal({
                     </span>
                     <span>Add New Song</span>
                   </button>
-                  <ul className="space-y-2.5">
-                    {orderedSongs.map(s => {
-                      const featuredIdx = s.featured ? featuredSongs.findIndex(f => f.id === s.id) : -1
 
-                      return (
-                        <li
-                          key={s.id}
-                          className="flex items-center justify-between gap-2.5 rounded-2xl bg-[#f5f5f7] p-3"
+                  {orderedSongs.length > 0 && (
+                    <div className="relative mb-3">
+                      <SearchIcon className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-[#6e6e73]" />
+                      <input
+                        type="search"
+                        value={songManageQuery}
+                        onChange={e => setSongManageQuery(e.target.value)}
+                        placeholder={`Search ${orderedSongs.length} songs by title, artist, or tag...`}
+                        aria-label="Search songs"
+                        className="h-10 w-full rounded-full border border-[#1d1d1f]/10 bg-[#f5f5f7] pr-20 pl-10 text-[16px] text-[#1d1d1f] transition placeholder:text-[#6e6e73] focus:border-[#a288c7] focus:bg-white focus:outline-none sm:text-[13.5px]"
+                      />
+                      {songManageQuery && (
+                        <div className="absolute top-1/2 right-2 flex -translate-y-1/2 items-center gap-1.5">
+                          <span className="text-[11px] font-semibold text-[#6e6e73] tabular-nums">
+                            {filteredSongs.length}/{orderedSongs.length}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => setSongManageQuery('')}
+                            aria-label="Clear song search"
+                            className="grid h-6 w-6 cursor-pointer place-items-center rounded-full bg-[#e8e8ed] text-[#1d1d1f] transition hover:bg-[#d2d2d7]"
+                          >
+                            <XIcon className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  {filteredSongs.length === 0 ? (
+                    <div className="rounded-2xl bg-[#f5f5f7] px-4 py-7 text-center">
+                      <p className="text-[13.5px] font-semibold text-[#1d1d1f]">
+                        {normalizedSongQuery
+                          ? `No songs match "${songManageQuery.trim()}"`
+                          : 'No songs in the archive yet.'}
+                      </p>
+                      {normalizedSongQuery && (
+                        <button
+                          type="button"
+                          onClick={() => setSongManageQuery('')}
+                          className="mt-2.5 inline-flex h-8 cursor-pointer items-center rounded-full bg-white px-3.5 text-[12px] font-semibold text-[#6f5894] ring-1 ring-[#1d1d1f]/10 transition hover:bg-[#f2eef8]"
                         >
-                          <div className="flex min-w-0 items-center gap-2.5">
-                            {s.featured ? (
-                              <OrderNumberInput
-                                value={featuredIdx + 1}
-                                max={featuredSongs.length}
-                                label={s.title}
-                                onCommit={nextOrder => void handleSongOrderChange(s, nextOrder)}
-                              />
-                            ) : (
-                              <span
-                                title="Hidden — toggle On Display to assign a position"
-                                className="grid h-[30px] w-[52px] shrink-0 place-items-center rounded-xl border border-dashed border-[#1d1d1f]/12 text-[11px] font-medium text-[#6e6e73]/60 select-none"
-                              >
-                                —
-                              </span>
-                            )}
-                            <img src={s.coverUrl} alt="" className="h-12 w-12 shrink-0 rounded-xl object-cover" />
-                            <div className="min-w-0">
-                              <p className="truncate text-[14px] font-semibold text-[#1d1d1f]">
-                                {s.title}
-                              </p>
-                              <p className="text-[12px] text-[#6e6e73]">
-                                {s.artist} · {s.duration}
-                                {s.releaseDate ? ` · ${s.releaseDate}` : ''}
-                              </p>
+                          Clear search
+                        </button>
+                      )}
+                    </div>
+                  ) : (
+                    <ul className="space-y-2.5">
+                      {filteredSongs.map(s => {
+                        const featuredIdx = s.featured ? featuredSongs.findIndex(f => f.id === s.id) : -1
+                        const confirmingThis = confirmDeleteSongId === s.id
+
+                        return (
+                          <li
+                            key={s.id}
+                            className="flex items-center justify-between gap-2.5 rounded-2xl bg-[#f5f5f7] p-3"
+                          >
+                            <div className="flex min-w-0 items-center gap-2.5">
+                              {s.featured ? (
+                                <OrderNumberInput
+                                  value={featuredIdx + 1}
+                                  max={featuredSongs.length}
+                                  label={s.title}
+                                  onCommit={nextOrder => void handleSongOrderChange(s, nextOrder)}
+                                />
+                              ) : (
+                                <span
+                                  title="Hidden — toggle On Display to assign a position"
+                                  className="grid h-[30px] w-[52px] shrink-0 place-items-center rounded-xl border border-dashed border-[#1d1d1f]/12 text-[11px] font-medium text-[#6e6e73]/60 select-none"
+                                >
+                                  —
+                                </span>
+                              )}
+                              <img src={s.coverUrl} alt="" className="h-12 w-12 shrink-0 rounded-xl object-cover" />
+                              <div className="min-w-0">
+                                <p className="truncate text-[14px] font-semibold text-[#1d1d1f]">
+                                  {s.title}
+                                </p>
+                                <p className="text-[12px] text-[#6e6e73]">
+                                  {s.artist} · {s.duration}
+                                  {s.releaseDate ? ` · ${s.releaseDate}` : ''}
+                                </p>
+                              </div>
                             </div>
-                          </div>
-                          <div className="flex shrink-0 items-center gap-1.5">
-                            <button
-                              type="button"
-                              onClick={() => void handleToggleSongHome(s)}
-                              className={`inline-flex h-9 w-9 shrink-0 items-center justify-center gap-1.5 rounded-full text-[11px] font-semibold not-italic whitespace-nowrap transition sm:w-[108px] ${
-                                s.featured
-                                  ? 'bg-[#a288c7] text-white'
-                                  : 'bg-white text-[#6e6e73] hover:text-[#1d1d1f]'
-                              }`}
-                              title="Toggle On Display visibility"
-                            >
-                              <HomeIcon className="h-3.5 w-3.5 shrink-0" />
-                              <span className="hidden sm:inline">{s.featured ? 'On Display' : 'Hidden'}</span>
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => startEditSong(s)}
-                              aria-label={`Edit ${s.title}`}
-                              title="Edit song"
-                              className="grid h-9 w-9 place-items-center rounded-full bg-white text-[#1d1d1f] transition hover:bg-[#f2eef8] hover:text-[#6f5894]"
-                            >
-                              <PencilIcon className="h-3.5 w-3.5" />
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => void handleDeleteSong(s.id)}
-                              aria-label={`Delete ${s.title}`}
-                              title="Delete song"
-                              className="grid h-9 w-9 place-items-center rounded-full bg-white text-[#6e6e73] transition hover:bg-red-50 hover:text-red-600"
-                            >
-                              <Trash2Icon className="h-4 w-4" />
-                            </button>
-                          </div>
-                        </li>
-                      )
-                    })}
-                  </ul>
+                            <div className="flex shrink-0 items-center gap-1.5">
+                              {confirmingThis ? (
+                                <>
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setConfirmDeleteSongId(null)
+                                      void handleDeleteSong(s.id)
+                                    }}
+                                    className="inline-flex h-9 cursor-pointer items-center rounded-full bg-red-600 px-3 text-[11.5px] font-bold text-white transition hover:bg-red-700 active:scale-95"
+                                  >
+                                    Delete?
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => setConfirmDeleteSongId(null)}
+                                    className="h-9 cursor-pointer rounded-full px-2 text-[11.5px] font-semibold text-[#6e6e73] transition hover:text-[#1d1d1f]"
+                                  >
+                                    Cancel
+                                  </button>
+                                </>
+                              ) : (
+                                <>
+                                  <button
+                                    type="button"
+                                    onClick={() => void handleToggleSongHome(s)}
+                                    className={`inline-flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-full text-[11px] font-semibold not-italic whitespace-nowrap transition sm:w-[108px] ${
+                                      s.featured
+                                        ? 'bg-[#a288c7] text-white'
+                                        : 'bg-white text-[#6e6e73] hover:text-[#1d1d1f]'
+                                    }`}
+                                    title="Toggle On Display visibility"
+                                  >
+                                    <HomeIcon className="h-3.5 w-3.5 shrink-0" />
+                                    <span className="hidden sm:inline">{s.featured ? 'On Display' : 'Hidden'}</span>
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setConfirmDeleteSongId(null)
+                                      startEditSong(s)
+                                    }}
+                                    aria-label={`Edit ${s.title}`}
+                                    title="Edit song"
+                                    className="grid h-9 w-9 cursor-pointer place-items-center rounded-full bg-white text-[#1d1d1f] transition hover:bg-[#f2eef8] hover:text-[#6f5894]"
+                                  >
+                                    <PencilIcon className="h-3.5 w-3.5" />
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => setConfirmDeleteSongId(s.id)}
+                                    aria-label={`Delete ${s.title}`}
+                                    title="Delete song"
+                                    className="grid h-9 w-9 cursor-pointer place-items-center rounded-full bg-white text-[#6e6e73] transition hover:bg-red-50 hover:text-red-600"
+                                  >
+                                    <Trash2Icon className="h-4 w-4" />
+                                  </button>
+                                </>
+                              )}
+                            </div>
+                          </li>
+                        )
+                      })}
+                    </ul>
+                  )}
                 </div>
               )
             })()}
@@ -1925,6 +2238,14 @@ export function AdminModal({
               const featuredMerch = merch.filter(m => m.featured ?? true)
               const hiddenMerch = merch.filter(m => !(m.featured ?? true))
               const orderedMerch = [...featuredMerch, ...hiddenMerch]
+              const normalizedMerchQuery = merchManageQuery.trim().toLowerCase()
+              const filteredMerch = normalizedMerchQuery
+                ? orderedMerch.filter(m => {
+                    const cats = resolveMerchCategories(m, activeMerchCategories).join(' ')
+                    const hay = `${m.name} ${m.price} ${m.editionLabel} ${cats} ${m.description}`.toLowerCase()
+                    return hay.includes(normalizedMerchQuery)
+                  })
+                : orderedMerch
 
               return (
                 <div>
@@ -1934,6 +2255,7 @@ export function AdminModal({
                   <button
                     type="button"
                     onClick={() => {
+                      clearInlineDeleteConfirms()
                       resetMerchForm()
                       setView('form')
                     }}
@@ -1944,77 +2266,154 @@ export function AdminModal({
                     </span>
                     <span>Add New Merch</span>
                   </button>
-                  <ul className="space-y-2.5">
-                    {orderedMerch.map(m => {
-                      const isFeatured = m.featured ?? true
-                      const featuredIdx = isFeatured ? featuredMerch.findIndex(f => f.id === m.id) : -1
 
-                      return (
-                        <li
-                          key={m.id}
-                          className="flex items-center justify-between gap-2.5 rounded-2xl bg-[#f5f5f7] p-3"
+                  {orderedMerch.length > 0 && (
+                    <div className="relative mb-3">
+                      <SearchIcon className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-[#6e6e73]" />
+                      <input
+                        type="search"
+                        value={merchManageQuery}
+                        onChange={e => setMerchManageQuery(e.target.value)}
+                        placeholder={`Search ${orderedMerch.length} merch items by name, type, or price...`}
+                        aria-label="Search merch"
+                        className="h-10 w-full rounded-full border border-[#1d1d1f]/10 bg-[#f5f5f7] pr-20 pl-10 text-[16px] text-[#1d1d1f] transition placeholder:text-[#6e6e73] focus:border-[#a288c7] focus:bg-white focus:outline-none sm:text-[13.5px]"
+                      />
+                      {merchManageQuery && (
+                        <div className="absolute top-1/2 right-2 flex -translate-y-1/2 items-center gap-1.5">
+                          <span className="text-[11px] font-semibold text-[#6e6e73] tabular-nums">
+                            {filteredMerch.length}/{orderedMerch.length}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => setMerchManageQuery('')}
+                            aria-label="Clear merch search"
+                            className="grid h-6 w-6 cursor-pointer place-items-center rounded-full bg-[#e8e8ed] text-[#1d1d1f] transition hover:bg-[#d2d2d7]"
+                          >
+                            <XIcon className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  {filteredMerch.length === 0 ? (
+                    <div className="rounded-2xl bg-[#f5f5f7] px-4 py-7 text-center">
+                      <p className="text-[13.5px] font-semibold text-[#1d1d1f]">
+                        {normalizedMerchQuery
+                          ? `No merch matches "${merchManageQuery.trim()}"`
+                          : 'No merch items yet.'}
+                      </p>
+                      {normalizedMerchQuery && (
+                        <button
+                          type="button"
+                          onClick={() => setMerchManageQuery('')}
+                          className="mt-2.5 inline-flex h-8 cursor-pointer items-center rounded-full bg-white px-3.5 text-[12px] font-semibold text-[#6f5894] ring-1 ring-[#1d1d1f]/10 transition hover:bg-[#f2eef8]"
                         >
-                          <div className="flex min-w-0 items-center gap-2.5">
-                            {isFeatured ? (
-                              <OrderNumberInput
-                                value={featuredIdx + 1}
-                                max={featuredMerch.length}
-                                label={m.name}
-                                onCommit={nextOrder => void handleMerchOrderChange(m, nextOrder)}
-                              />
-                            ) : (
-                              <span
-                                title="Hidden — toggle On Display to assign a position"
-                                className="grid h-[30px] w-[52px] shrink-0 place-items-center rounded-xl border border-dashed border-[#1d1d1f]/12 text-[11px] font-medium text-[#6e6e73]/60 select-none"
-                              >
-                                —
-                              </span>
-                            )}
-                            <img src={m.imageUrl} alt="" className="h-12 w-12 shrink-0 rounded-xl object-cover" />
-                            <div className="min-w-0">
-                              <p className="truncate text-[14px] font-semibold text-[#1d1d1f]">
-                                {m.name}
-                              </p>
-                              <p className="text-[12px] text-[#6e6e73]">{m.price}</p>
+                          Clear search
+                        </button>
+                      )}
+                    </div>
+                  ) : (
+                    <ul className="space-y-2.5">
+                      {filteredMerch.map(m => {
+                        const isFeatured = m.featured ?? true
+                        const featuredIdx = isFeatured ? featuredMerch.findIndex(f => f.id === m.id) : -1
+                        const confirmingThis = confirmDeleteMerchId === m.id
+
+                        return (
+                          <li
+                            key={m.id}
+                            className="flex items-center justify-between gap-2.5 rounded-2xl bg-[#f5f5f7] p-3"
+                          >
+                            <div className="flex min-w-0 items-center gap-2.5">
+                              {isFeatured ? (
+                                <OrderNumberInput
+                                  value={featuredIdx + 1}
+                                  max={featuredMerch.length}
+                                  label={m.name}
+                                  onCommit={nextOrder => void handleMerchOrderChange(m, nextOrder)}
+                                />
+                              ) : (
+                                <span
+                                  title="Hidden — toggle On Display to assign a position"
+                                  className="grid h-[30px] w-[52px] shrink-0 place-items-center rounded-xl border border-dashed border-[#1d1d1f]/12 text-[11px] font-medium text-[#6e6e73]/60 select-none"
+                                >
+                                  —
+                                </span>
+                              )}
+                              <img src={m.imageUrl} alt="" className="h-12 w-12 shrink-0 rounded-xl object-cover" />
+                              <div className="min-w-0">
+                                <p className="truncate text-[14px] font-semibold text-[#1d1d1f]">
+                                  {m.name}
+                                </p>
+                                <p className="text-[12px] text-[#6e6e73]">{m.price}</p>
+                              </div>
                             </div>
-                          </div>
-                          <div className="flex shrink-0 items-center gap-1.5">
-                            <button
-                              type="button"
-                              onClick={() => void handleToggleMerchHome(m)}
-                              className={`inline-flex h-9 w-9 shrink-0 items-center justify-center gap-1.5 rounded-full text-[11px] font-semibold not-italic whitespace-nowrap transition sm:w-[108px] ${
-                                isFeatured
-                                  ? 'bg-[#a288c7] text-white'
-                                  : 'bg-white text-[#6e6e73] hover:text-[#1d1d1f]'
-                              }`}
-                              title="Toggle On Display visibility"
-                            >
-                              <HomeIcon className="h-3.5 w-3.5 shrink-0" />
-                              <span className="hidden sm:inline">{isFeatured ? 'On Display' : 'Hidden'}</span>
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => startEditMerch(m)}
-                              aria-label={`Edit ${m.name}`}
-                              title="Edit merch"
-                              className="grid h-9 w-9 place-items-center rounded-full bg-white text-[#1d1d1f] transition hover:bg-[#f2eef8] hover:text-[#6f5894]"
-                            >
-                              <PencilIcon className="h-3.5 w-3.5" />
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => void handleDeleteMerch(m.id)}
-                              aria-label={`Delete ${m.name}`}
-                              title="Delete merch"
-                              className="grid h-9 w-9 place-items-center rounded-full bg-white text-[#6e6e73] transition hover:bg-red-50 hover:text-red-600"
-                            >
-                              <Trash2Icon className="h-4 w-4" />
-                            </button>
-                          </div>
-                        </li>
-                      )
-                    })}
-                  </ul>
+                            <div className="flex shrink-0 items-center gap-1.5">
+                              {confirmingThis ? (
+                                <>
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setConfirmDeleteMerchId(null)
+                                      void handleDeleteMerch(m.id)
+                                    }}
+                                    className="inline-flex h-9 cursor-pointer items-center rounded-full bg-red-600 px-3 text-[11.5px] font-bold text-white transition hover:bg-red-700 active:scale-95"
+                                  >
+                                    Delete?
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => setConfirmDeleteMerchId(null)}
+                                    className="h-9 cursor-pointer rounded-full px-2 text-[11.5px] font-semibold text-[#6e6e73] transition hover:text-[#1d1d1f]"
+                                  >
+                                    Cancel
+                                  </button>
+                                </>
+                              ) : (
+                                <>
+                                  <button
+                                    type="button"
+                                    onClick={() => void handleToggleMerchHome(m)}
+                                    className={`inline-flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-full text-[11px] font-semibold not-italic whitespace-nowrap transition sm:w-[108px] ${
+                                      isFeatured
+                                        ? 'bg-[#a288c7] text-white'
+                                        : 'bg-white text-[#6e6e73] hover:text-[#1d1d1f]'
+                                    }`}
+                                    title="Toggle On Display visibility"
+                                  >
+                                    <HomeIcon className="h-3.5 w-3.5 shrink-0" />
+                                    <span className="hidden sm:inline">{isFeatured ? 'On Display' : 'Hidden'}</span>
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setConfirmDeleteMerchId(null)
+                                      startEditMerch(m)
+                                    }}
+                                    aria-label={`Edit ${m.name}`}
+                                    title="Edit merch"
+                                    className="grid h-9 w-9 cursor-pointer place-items-center rounded-full bg-white text-[#1d1d1f] transition hover:bg-[#f2eef8] hover:text-[#6f5894]"
+                                  >
+                                    <PencilIcon className="h-3.5 w-3.5" />
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => setConfirmDeleteMerchId(m.id)}
+                                    aria-label={`Delete ${m.name}`}
+                                    title="Delete merch"
+                                    className="grid h-9 w-9 cursor-pointer place-items-center rounded-full bg-white text-[#6e6e73] transition hover:bg-red-50 hover:text-red-600"
+                                  >
+                                    <Trash2Icon className="h-4 w-4" />
+                                  </button>
+                                </>
+                              )}
+                            </div>
+                          </li>
+                        )
+                      })}
+                    </ul>
+                  )}
                 </div>
               )
             })()}
@@ -2138,10 +2537,20 @@ export function AdminModal({
                 }
               }
 
+              const savedGalleryItems = visibleGallery.filter(g => /^\d+$/.test(g.id))
+
               return (
                 <div>
                   <p className="mb-3 text-[12px] text-[#6e6e73]">
-                    Tap any card to upload/reframe or tap <span className="font-semibold text-[#1d1d1f]">Auto / Wide / Compact</span> to mix layouts — Compact cards always keep their true 1/3 Polaroid size.
+                    {onReorderGallery && savedGalleryItems.length > 0 ? (
+                      <>
+                        Change a <span className="font-semibold text-[#1d1d1f]">#</span> number to arrange Bento rows &amp; marquee order, or tap <span className="font-semibold text-[#1d1d1f]">Auto / Wide / Compact</span> to mix layouts.
+                      </>
+                    ) : (
+                      <>
+                        Tap any card to upload/reframe or tap <span className="font-semibold text-[#1d1d1f]">Auto / Wide / Compact</span> to mix layouts — Compact cards always keep their true 1/3 Polaroid size.
+                      </>
+                    )}
                   </p>
 
                   <button
@@ -2252,6 +2661,7 @@ export function AdminModal({
                       const cardSize = normalizeCardSize(item.cardSize)
                       const frameTone = normalizeFrameTone(item.frameTone)
                       const isSaved = /^\d+$/.test(item.id)
+                      const savedIdx = isSaved ? savedGalleryItems.findIndex(g => g.id === item.id) : -1
                       const confirmingThis = confirmDeleteGalleryId === item.id
                       return (
                         <li
@@ -2265,6 +2675,18 @@ export function AdminModal({
                           }}
                           className="flex cursor-pointer items-center gap-3 rounded-2xl border border-[#1d1d1f]/[0.07] bg-[#fbfbfd] p-2.5 transition hover:border-[#a288c7]/50 hover:bg-white active:scale-[0.995]"
                         >
+                          {isSaved && onReorderGallery && savedIdx >= 0 && (
+                            <div className="shrink-0" onClick={e => e.stopPropagation()}>
+                              <OrderNumberInput
+                                value={savedIdx + 1}
+                                max={savedGalleryItems.length}
+                                label={item.title}
+                                disabled={gallerySaving}
+                                onCommit={nextOrder => void handleGalleryOrderChange(item, nextOrder)}
+                              />
+                            </div>
+                          )}
+
                           <div className="relative h-14 w-20 shrink-0 overflow-hidden rounded-xl border border-[#1d1d1f]/10 bg-[#16151a]">
                             <img
                               src={item.imageUrl}
@@ -2493,8 +2915,14 @@ export function AdminModal({
                         {
                           id: 'merch',
                           title: 'Merch Text & Banner',
-                          subtitle: 'Page intro text, headings & drop alert',
+                          subtitle: 'Page intro text, headings & drop alert link',
                           Icon: ShoppingBagIcon,
+                        },
+                        {
+                          id: 'gallery',
+                          title: 'Fan Art Gallery',
+                          subtitle: 'Gallery page heading & Polaroid archive subtitle',
+                          Icon: ImageIcon,
                         },
                       ] as const
                     ).map(row => (
@@ -2535,7 +2963,7 @@ export function AdminModal({
                       aria-checked={editMode}
                       onClick={() => {
                         onToggleEditMode()
-                        if (!editMode) onClose()
+                        if (!editMode) requestClose()
                       }}
                       className="flex min-h-[60px] w-full cursor-pointer items-center justify-between gap-3.5 px-4 py-3 text-left transition hover:bg-[#faf9fc]"
                     >
@@ -3655,6 +4083,48 @@ export function AdminModal({
                           className="h-11 w-full rounded-2xl border border-[#d2d2d7] bg-[#fbfbfd] px-4 text-[14px] focus:border-[#a288c7] focus:bg-white focus:outline-none"
                         />
                       </div>
+                    </div>
+                    <div>
+                      <label className="mb-1.5 block text-[13px] font-medium text-[#1d1d1f]">
+                        Drop Alerts CTA Link <span className="font-normal text-[#6e6e73]">(e.g. X/Twitter or Form URL)</span>
+                      </label>
+                      <input
+                        type="url"
+                        value={copyDraft.dropAlertUrl}
+                        onChange={e => setCopyDraft(p => ({ ...p, dropAlertUrl: e.target.value }))}
+                        placeholder={DEFAULT_SITE_COPY.dropAlertUrl}
+                        className="h-11 w-full rounded-2xl border border-[#d2d2d7] bg-[#fbfbfd] px-4 text-[16px] focus:border-[#a288c7] focus:bg-white focus:outline-none sm:text-[14px]"
+                      />
+                    </div>
+                  </div>
+                )}
+
+                {copySection === 'gallery' && (
+                  <div className="space-y-4">
+                    <div>
+                      <label className="mb-1.5 block text-[13px] font-medium text-[#1d1d1f]">
+                        Gallery Page Heading
+                      </label>
+                      <input
+                        required
+                        value={copyDraft.galleryPageTitle}
+                        onChange={e => setCopyDraft(p => ({ ...p, galleryPageTitle: e.target.value }))}
+                        placeholder={DEFAULT_SITE_COPY.galleryPageTitle}
+                        className="h-11 w-full rounded-2xl border border-[#d2d2d7] bg-[#fbfbfd] px-4 text-[16px] focus:border-[#a288c7] focus:bg-white focus:outline-none sm:text-[14px]"
+                      />
+                    </div>
+                    <div>
+                      <label className="mb-1.5 block text-[13px] font-medium text-[#1d1d1f]">
+                        Gallery Page Subtitle
+                      </label>
+                      <textarea
+                        required
+                        rows={3}
+                        value={copyDraft.galleryPageSubtitle}
+                        onChange={e => setCopyDraft(p => ({ ...p, galleryPageSubtitle: e.target.value }))}
+                        placeholder={DEFAULT_SITE_COPY.galleryPageSubtitle}
+                        className="w-full rounded-2xl border border-[#d2d2d7] bg-[#fbfbfd] p-3.5 text-[16px] leading-relaxed focus:border-[#a288c7] focus:bg-white focus:outline-none sm:text-[14px]"
+                      />
                     </div>
                   </div>
                 )}

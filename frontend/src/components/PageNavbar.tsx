@@ -14,6 +14,8 @@ interface PageNavbarProps {
 }
 
 const EASE = [0.16, 1, 0.3, 1] as const
+const FOCUS_RING =
+  'focus-visible:ring-2 focus-visible:ring-[#a288c7] focus-visible:ring-offset-2 focus-visible:outline-none'
 
 const DONATE_LINKS = [
   {
@@ -110,7 +112,10 @@ export const PageNavbar = memo(function PageNavbar({
         <button
           type="button"
           onClick={() => go('home')}
-          className="group inline-flex shrink-0 items-center gap-2 lg:justify-self-start"
+          className={cn(
+            'group inline-flex shrink-0 items-center gap-2 rounded-xl lg:justify-self-start',
+            FOCUS_RING
+          )}
         >
           <TaeohLogo size={30} className="transition duration-300 group-hover:scale-105 lg:h-8 lg:w-8" />
           <span className="text-[14px] font-semibold tracking-[-0.01em] text-[#1d1d1f]">
@@ -137,6 +142,7 @@ export const PageNavbar = memo(function PageNavbar({
                 onClick={() => go(item.id)}
                 className={cn(
                   'relative h-9 cursor-pointer rounded-full px-4 text-[12px] font-bold tracking-[0.1em] uppercase transition-colors duration-200',
+                  FOCUS_RING,
                   active
                     ? 'text-white'
                     : 'text-[#1d1d1f] hover:bg-[#f2eef8] hover:text-[#6f5894]'
@@ -169,7 +175,10 @@ export const PageNavbar = memo(function PageNavbar({
                   setMobileOpen(false)
                   setDonateOpen(v => !v)
                 }}
-                className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full bg-gradient-to-r from-[#FCE1EE] via-[#ECE0F8] to-[#E2EEFC] px-3 text-[11px] font-bold tracking-[0.06em] text-[#2A1E35] uppercase not-italic transition hover:brightness-[1.03] lg:h-9 lg:px-3.5"
+                className={cn(
+                  'inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full bg-gradient-to-r from-[#FCE1EE] via-[#ECE0F8] to-[#E2EEFC] px-3 text-[11px] font-bold tracking-[0.06em] text-[#2A1E35] uppercase not-italic transition hover:brightness-[1.03] lg:h-9 lg:px-3.5',
+                  FOCUS_RING
+                )}
               >
                 <HeartIcon className="h-3.5 w-3.5 shrink-0 fill-[#e05793] text-[#e05793]" />
                 <span>Donate</span>
@@ -207,6 +216,7 @@ export const PageNavbar = memo(function PageNavbar({
                         onClick={() => setDonateOpen(false)}
                         className={cn(
                           'group flex items-center justify-between gap-2.5 rounded-xl border-2 border-[#1d1d1f] px-3.5 py-3 shadow-[3px_3px_0px_#1d1d1f] transition-[transform,box-shadow] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-0.5 hover:shadow-[4px_4px_0px_#1d1d1f] active:translate-y-0',
+                          FOCUS_RING,
                           link.primary
                             ? 'bg-gradient-to-r from-[#F9CCE2] via-[#E4C9F5] to-[#CBE2FA]'
                             : 'bg-gradient-to-r from-[#CBE2FA] via-[#D9D0F8] to-[#E8CEF5]'
@@ -256,7 +266,10 @@ export const PageNavbar = memo(function PageNavbar({
               href="https://www.youtube.com/c/TAeOH"
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex h-9 items-center gap-1.5 rounded-full bg-[#1d1d1f] px-4 text-[11px] font-bold tracking-[0.12em] text-white uppercase not-italic transition hover:bg-[#27242c]"
+              className={cn(
+                'inline-flex h-9 items-center gap-1.5 rounded-full bg-[#1d1d1f] px-4 text-[11px] font-bold tracking-[0.12em] text-white uppercase not-italic transition hover:bg-[#27242c]',
+                FOCUS_RING
+              )}
             >
               <span>YouTube</span>
               <ArrowUpRightIcon className="h-3.5 w-3.5 text-[#ff8fa3]" />
@@ -275,7 +288,10 @@ export const PageNavbar = memo(function PageNavbar({
                 }}
                 title="Admin Studio (Signed In)"
                 aria-label="Open Admin Studio (Signed In)"
-                className="grid h-8 w-8 cursor-pointer place-items-center rounded-full bg-[#f2eef8] text-[#6f5894] transition hover:bg-white lg:h-9 lg:w-9"
+                className={cn(
+                  'grid h-8 w-8 cursor-pointer place-items-center rounded-full bg-[#f2eef8] text-[#6f5894] transition hover:bg-white lg:h-9 lg:w-9',
+                  FOCUS_RING
+                )}
               >
                 <LockIcon className="h-4 w-4" />
               </button>
@@ -290,7 +306,10 @@ export const PageNavbar = memo(function PageNavbar({
               }}
               title="Admin Login"
               aria-label="Admin Login"
-              className="grid h-9 w-9 shrink-0 cursor-pointer place-items-center rounded-full border border-[#1d1d1f]/15 bg-white/85 text-[#1d1d1f]/75 transition hover:border-[#a288c7] hover:text-[#6f5894] lg:h-10 lg:w-10"
+              className={cn(
+                'grid h-9 w-9 shrink-0 cursor-pointer place-items-center rounded-full border border-[#1d1d1f]/15 bg-white/85 text-[#1d1d1f]/75 transition hover:border-[#a288c7] hover:text-[#6f5894] lg:h-10 lg:w-10',
+                FOCUS_RING
+              )}
             >
               <LockIcon className="h-4 w-4" />
             </button>
@@ -303,8 +322,13 @@ export const PageNavbar = memo(function PageNavbar({
               setDonateOpen(false)
               setMobileOpen(prev => !prev)
             }}
+            aria-expanded={mobileOpen}
+            aria-controls="mobile-nav-drawer"
             aria-label={mobileOpen ? 'Close menu' : 'Open menu'}
-            className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-[#1d1d1f]/[0.06] text-[#1d1d1f] lg:hidden"
+            className={cn(
+              'grid h-9 w-9 shrink-0 place-items-center rounded-full bg-[#1d1d1f]/[0.06] text-[#1d1d1f] lg:hidden',
+              FOCUS_RING
+            )}
           >
             {mobileOpen ? <XIcon className="h-4 w-4" /> : <MenuIcon className="h-4 w-4" />}
           </button>
@@ -315,6 +339,7 @@ export const PageNavbar = memo(function PageNavbar({
       <AnimatePresence>
         {mobileOpen && (
           <m.nav
+            id="mobile-nav-drawer"
             aria-label="Mobile Navigation"
             initial={{ opacity: 0, height: 0 }}
             animate={{ opacity: 1, height: 'auto' }}
@@ -345,6 +370,7 @@ export const PageNavbar = memo(function PageNavbar({
                   onClick={() => go(item.id)}
                   className={cn(
                     'flex h-12 items-center justify-between rounded-2xl px-4 text-left text-[17px] font-semibold transition-[background-color,color,transform] duration-200 active:scale-[0.985]',
+                    FOCUS_RING,
                     currentPage === item.id
                       ? 'bg-[#f2eef8] text-[#6f5894]'
                       : 'text-[#1d1d1f] active:bg-[#f5f5f7]'
@@ -371,6 +397,7 @@ export const PageNavbar = memo(function PageNavbar({
                     onClick={() => setMobileOpen(false)}
                     className={cn(
                       'flex h-11 items-center justify-center gap-1.5 rounded-full text-[13px] font-bold not-italic transition-[transform,box-shadow] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.98]',
+                      FOCUS_RING,
                       link.primary
                         ? 'p5-prism-donate'
                         : 'border-[1.5px] border-[#1d1d1f] bg-gradient-to-r from-[#D4E7FA] via-[#E1DAFA] to-[#EEDCF8] text-[#2A1E35] shadow-[2px_2px_0px_#1d1d1f]'
@@ -397,7 +424,10 @@ export const PageNavbar = memo(function PageNavbar({
                   href="https://www.youtube.com/c/TAeOH"
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="flex h-11 w-full items-center justify-center gap-2 rounded-full bg-[#1d1d1f] text-[14px] font-semibold text-white not-italic"
+                  className={cn(
+                    'flex h-11 w-full items-center justify-center gap-2 rounded-full bg-[#1d1d1f] text-[14px] font-semibold text-white not-italic',
+                    FOCUS_RING
+                  )}
                 >
                   <span>Watch on YouTube</span>
                   <ArrowUpRightIcon className="h-4 w-4 text-[#ff8fa3]" />

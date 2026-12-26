@@ -50,31 +50,35 @@ async function queryBootstrapFromNeon(sql) {
       try {
         const arr = JSON.parse(siteCopy.upcomingEventsJson)
         if (Array.isArray(arr) && arr.length > 0) {
-          let order = 1
-          for (const ev of arr) {
-            if (!ev?.title || !ev?.eventDate) continue
-            await sql`
-              INSERT INTO public.upcoming_events (
-                title, event_date, subtitle, image_url, cta_label, cta_url, display_order, created_at, updated_at
-              )
-              VALUES (
-                ${String(ev.title).trim()},
-                ${String(ev.eventDate).trim()},
-                ${String(ev.subtitle || 'YouTube Live').trim()},
-                ${String(ev.imageUrl || '/images/Song_1.jpg').trim()},
-                ${String(ev.ctaLabel || 'Set Reminder').trim()},
-                ${String(ev.ctaUrl || 'https://www.youtube.com/c/TAeOH').trim()},
-                ${order++},
-                NOW(),
-                NOW()
-              )
-            `
-          }
-          await sql`
+          const claimed = await sql`
             INSERT INTO public.site_settings (setting_key, setting_value, updated_at)
             VALUES ('upcomingEventsTableSeeded', 'true', NOW())
-            ON CONFLICT (setting_key) DO UPDATE SET setting_value = 'true', updated_at = NOW()
+            ON CONFLICT (setting_key) DO NOTHING
+            RETURNING setting_key
           `
+          if (claimed.length > 0) {
+            let order = 1
+            for (const ev of arr) {
+              if (!ev?.title || !ev?.eventDate) continue
+              await sql`
+                INSERT INTO public.upcoming_events (
+                  title, event_date, subtitle, image_url, cta_label, cta_url, display_order, created_at, updated_at
+                )
+                VALUES (
+                  ${String(ev.title).trim()},
+                  ${String(ev.eventDate).trim()},
+                  ${String(ev.subtitle || 'YouTube Live').trim()},
+                  ${String(ev.imageUrl || '/images/Song_1.jpg').trim()},
+                  ${String(ev.ctaLabel || 'Set Reminder').trim()},
+                  ${String(ev.ctaUrl || 'https://www.youtube.com/c/TAeOH').trim()},
+                  ${order++},
+                  NOW(),
+                  NOW()
+                )
+              `
+            }
+          }
+          siteCopy.upcomingEventsTableSeeded = 'true'
           finalUpcoming = await loadActiveUpcomingEvents(sql)
         }
       } catch {
@@ -100,7 +104,9 @@ async function queryBootstrapFromNeon(sql) {
   const ytKey = (process.env.YOUTUBE_API_KEY || '').trim()
   if (!ytBackfillDone && ytKey && songs.some(s => !s.releaseDate)) {
     ytBackfillDone = true
-    backfillMissingSongDates(sql, songs, ytKey).catch(() => {})
+    backfillMissingSongDates(sql, songs, ytKey).catch(() => {
+      ytBackfillDone = false
+    })
   }
 
   return {
@@ -217,7 +223,8 @@ export default async function handler(req, res) {
     const upstreamRes = await fetchRenderBootstrapWithRetry(base)
     if (upstreamRes.ok) {
       const data = await upstreamRes.json()
-      res.setHeader('Cache-Control', EDGE_CACHE_CONTROL)
+      const isCacheBust = typeof req.url === 'string' && req.url.includes('_t=')
+      res.setHeader('Cache-Control', isCacheBust ? 'no-store' : EDGE_CACHE_CONTROL)
       res.setHeader('Content-Type', 'application/json; charset=utf-8')
       res.setHeader('X-TAeOH-Engine', 'render-fallback')
       return res.status(200).send(JSON.stringify(data))

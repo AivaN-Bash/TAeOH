@@ -1,6 +1,6 @@
 import type { GalleryItem, MerchCategory, MerchItem, MerchStatus } from '@/types'
 
-export type SiteCopySection = 'hero' | 'intro' | 'letter' | 'schedule' | 'songs' | 'merch'
+export type SiteCopySection = 'hero' | 'intro' | 'letter' | 'schedule' | 'songs' | 'merch' | 'gallery'
 
 export type HeroViewport = 'desktop' | 'tablet' | 'mobile'
 
@@ -172,6 +172,7 @@ export interface ScheduleEvent {
   title: string
   category: StreamCategory
   platform: 'YouTube' | 'Twitch'
+  streamUrl?: string
 }
 
 /** Returns today's YYYY-MM-DD key in Asia/Bangkok (UTC+7), matching TAeOH's official schedule timezone. */
@@ -499,6 +500,7 @@ export interface SiteCopy {
   dropAlertTitle: string
   dropAlertSubtitle: string
   dropAlertButton: string
+  dropAlertUrl: string
 
   // Fan Art Gallery Section
   galleryPageTitle: string
@@ -620,6 +622,7 @@ export const DEFAULT_SITE_COPY: SiteCopy = {
   dropAlertTitle: 'Want early access to the next TAeOH drop?',
   dropAlertSubtitle: 'Pre-register via Google Form to reserve limited acrylic stands & vinyls.',
   dropAlertButton: 'Open Order Form',
+  dropAlertUrl: 'https://x.com/taeotsunaide',
 
   galleryPageTitle: 'FAN ART GALLERY',
   galleryPageSubtitle:

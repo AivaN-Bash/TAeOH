@@ -1,4 +1,5 @@
-import { memo, useEffect, useMemo, useRef, useState } from 'react'
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { AnimatePresence, m, useReducedMotion } from 'motion/react'
 import {
   ArchiveIcon,
@@ -8,18 +9,23 @@ import {
   BellIcon,
   CheckIcon,
   ChevronDownIcon,
+  ChevronLeftIcon,
+  ChevronRightIcon,
   ClockIcon,
   ExternalLinkIcon,
   LayoutGridIcon,
+  Link2Icon,
   PackageCheckIcon,
   PackageIcon,
   PencilIcon,
   PlusIcon,
   RotateCcwIcon,
+  SearchIcon,
   ShoppingBagIcon,
-  SparklesIcon,
   TagIcon,
   XIcon,
+  ZoomInIcon,
+  ZoomOutIcon,
 } from 'lucide-react'
 import { APPLE_SPRING_SNAPPY } from '@/components/AppleMotion'
 import { HandwritingHighlightBadge } from '@/components/HandwritingHighlightBadge'
@@ -151,7 +157,7 @@ const STATUS_TABS: readonly {
   { id: 'ALL', label: 'All Drops', icon: LayoutGridIcon },
   { id: 'AVAILABLE', label: 'In Stock', icon: PackageCheckIcon },
   { id: 'PRE_ORDER', label: 'Pre-Order', icon: ClockIcon },
-  { id: 'LIMITED', label: 'Limited', icon: SparklesIcon },
+  { id: 'LIMITED', label: 'Limited', icon: TagIcon },
   { id: 'COMING_SOON', label: 'Coming Soon', icon: BellIcon },
   { id: 'SOLD_OUT', label: 'Sold Out', icon: ArchiveIcon },
 ] as const
@@ -179,6 +185,7 @@ interface MerchSectionProps {
   onEditMerchItem?: (itemId: number) => void
   editMode?: boolean
   onEditSection?: () => void
+  dataSource?: 'api' | 'local'
 }
 
 const STATUS_BADGE: Record<MerchItem['status'], string> = {
@@ -244,6 +251,480 @@ const STATUS_VISUAL: Record<
   },
 }
 
+function clampNumber(value: number, min: number, max: number): number {
+  return Math.max(min, Math.min(max, value))
+}
+
+interface MerchInspectModalProps {
+  item: MerchItem
+  itemCategories: MerchCategory[]
+  itemStatuses: MerchStatus[]
+  currentIndex: number
+  totalCount: number
+  copied: boolean
+  prefersReduced: boolean
+  onStep: (delta: -1 | 1) => void
+  onCopyLink: (itemId: number) => void
+  onClose: () => void
+}
+
+const MerchInspectModal = memo(function MerchInspectModal({
+  item,
+  itemCategories,
+  itemStatuses,
+  currentIndex,
+  totalCount,
+  copied,
+  prefersReduced,
+  onStep,
+  onCopyLink,
+  onClose,
+}: MerchInspectModalProps) {
+  const dialogRef = useRef<HTMLDivElement>(null)
+  const stageRef = useRef<HTMLDivElement>(null)
+  const closeBtnRef = useRef<HTMLButtonElement>(null)
+
+  const [view, setView] = useState({ zoom: 1, x: 0, y: 0 })
+  const [isDragging, setIsDragging] = useState(false)
+  const dragRef = useRef<{
+    pointerId: number
+    startX: number
+    startY: number
+    originX: number
+    originY: number
+    zoom: number
+    moved: boolean
+  } | null>(null)
+
+  const canStep = totalCount > 1
+  const onCloseRef = useRef(onClose)
+  onCloseRef.current = onClose
+  const onStepRef = useRef(onStep)
+  onStepRef.current = onStep
+  const canStepRef = useRef(canStep)
+  canStepRef.current = canStep
+
+  const isSoldOut = itemStatuses.includes('SOLD_OUT')
+  const isComingSoon = !isSoldOut && itemStatuses.includes('COMING_SOON')
+
+  // Reset zoom & pan cleanly whenever switching to another merch item
+  useEffect(() => {
+    setView({ zoom: 1, x: 0, y: 0 })
+    setIsDragging(false)
+    dragRef.current = null
+  }, [item.id])
+
+  // Body scroll-lock while modal is open
+  useEffect(() => {
+    const prevOverflow = document.body.style.overflow
+    const prevPaddingRight = document.body.style.paddingRight
+    const scrollbarWidth = window.innerWidth - document.documentElement.clientWidth
+    document.body.style.overflow = 'hidden'
+    if (scrollbarWidth > 0) {
+      document.body.style.paddingRight = `${scrollbarWidth}px`
+    }
+    return () => {
+      document.body.style.overflow = prevOverflow
+      document.body.style.paddingRight = prevPaddingRight
+    }
+  }, [])
+
+  // Focus entry, Tab focus trap, Escape / Arrow keys, and restore focus on close
+  useEffect(() => {
+    const prevFocused =
+      document.activeElement instanceof HTMLElement ? document.activeElement : null
+    const focusTimer = window.setTimeout(() => {
+      closeBtnRef.current?.focus({ preventScroll: true })
+    }, 0)
+
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault()
+        onCloseRef.current()
+        return
+      }
+      if (e.key === 'ArrowLeft' && canStepRef.current) {
+        e.preventDefault()
+        onStepRef.current(-1)
+        return
+      }
+      if (e.key === 'ArrowRight' && canStepRef.current) {
+        e.preventDefault()
+        onStepRef.current(1)
+        return
+      }
+      if (e.key === 'Tab') {
+        const container = dialogRef.current
+        if (!container) return
+        const focusables = Array.from(
+          container.querySelectorAll<HTMLElement>(
+            'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+          )
+        ).filter(el => el.offsetParent !== null || el === document.activeElement)
+        if (focusables.length === 0) {
+          e.preventDefault()
+          return
+        }
+        const first = focusables[0]
+        const last = focusables[focusables.length - 1]
+        const active = document.activeElement as HTMLElement | null
+        if (e.shiftKey) {
+          if (!active || active === first || !container.contains(active)) {
+            e.preventDefault()
+            last.focus()
+          }
+        } else if (!active || active === last || !container.contains(active)) {
+          e.preventDefault()
+          first.focus()
+        }
+      }
+    }
+
+    document.addEventListener('keydown', onKeyDown)
+    return () => {
+      window.clearTimeout(focusTimer)
+      document.removeEventListener('keydown', onKeyDown)
+      if (prevFocused && prevFocused.isConnected) {
+        prevFocused.focus({ preventScroll: true })
+      }
+    }
+  }, [])
+
+  // Non-passive wheel zoom on the product photo stage
+  useEffect(() => {
+    const stage = stageRef.current
+    if (!stage) return
+    const onWheel = (e: WheelEvent) => {
+      e.preventDefault()
+      const delta = -e.deltaY * 0.0022
+      setView(prev => {
+        const nextZoom = clampNumber(prev.zoom + delta, 1, 3)
+        if (nextZoom <= 1.02) return { zoom: 1, x: 0, y: 0 }
+        const maxX = (stage.clientWidth * (nextZoom - 1)) / 2
+        const maxY = (stage.clientHeight * (nextZoom - 1)) / 2
+        return {
+          zoom: nextZoom,
+          x: clampNumber(prev.x, -maxX, maxX),
+          y: clampNumber(prev.y, -maxY, maxY),
+        }
+      })
+    }
+    stage.addEventListener('wheel', onWheel, { passive: false })
+    return () => stage.removeEventListener('wheel', onWheel)
+  }, [])
+
+  const toggleZoom = useCallback(() => {
+    setView(prev => (prev.zoom > 1.05 ? { zoom: 1, x: 0, y: 0 } : { zoom: 2, x: 0, y: 0 }))
+  }, [])
+
+  const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    if ((e.target as HTMLElement).closest('button, a')) return
+    if (e.pointerType === 'mouse' && e.button !== 0) return
+    dragRef.current = {
+      pointerId: e.pointerId,
+      startX: e.clientX,
+      startY: e.clientY,
+      originX: view.x,
+      originY: view.y,
+      zoom: view.zoom,
+      moved: false,
+    }
+    if (view.zoom > 1.02) {
+      setIsDragging(true)
+      e.currentTarget.setPointerCapture(e.pointerId)
+    }
+  }
+
+  const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    const drag = dragRef.current
+    if (!drag || drag.pointerId !== e.pointerId) return
+    const dx = e.clientX - drag.startX
+    const dy = e.clientY - drag.startY
+    if (Math.hypot(dx, dy) > 5) {
+      drag.moved = true
+    }
+    if (drag.zoom > 1.02 && stageRef.current) {
+      const maxX = (stageRef.current.clientWidth * (drag.zoom - 1)) / 2
+      const maxY = (stageRef.current.clientHeight * (drag.zoom - 1)) / 2
+      setView({
+        zoom: drag.zoom,
+        x: clampNumber(drag.originX + dx, -maxX, maxX),
+        y: clampNumber(drag.originY + dy, -maxY, maxY),
+      })
+    }
+  }
+
+  const handlePointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
+    const drag = dragRef.current
+    if (!drag || drag.pointerId !== e.pointerId) return
+    dragRef.current = null
+    setIsDragging(false)
+    if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+      e.currentTarget.releasePointerCapture(e.pointerId)
+    }
+    if (!drag.moved) {
+      toggleZoom()
+    }
+  }
+
+  const handlePointerCancel = () => {
+    dragRef.current = null
+    setIsDragging(false)
+  }
+
+  const isZoomed = view.zoom > 1.02
+
+  return (
+    <m.div
+      key="merch-inspect-backdrop"
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      exit={{ opacity: 0 }}
+      transition={{ duration: prefersReduced ? 0 : 0.2 }}
+      onClick={onClose}
+      className="fixed inset-0 z-[120] flex items-center justify-center bg-[#0d0b14]/82 p-3 backdrop-blur-sm sm:p-6"
+    >
+      <m.div
+        ref={dialogRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="merch-lightbox-title"
+        initial={prefersReduced ? false : { opacity: 0, scale: 0.94, y: 14 }}
+        animate={{ opacity: 1, scale: 1, y: 0 }}
+        exit={prefersReduced ? undefined : { opacity: 0, scale: 0.96, y: 10 }}
+        transition={prefersReduced ? { duration: 0 } : APPLE_SPRING_SNAPPY}
+        onClick={e => e.stopPropagation()}
+        className="relative flex max-h-[92svh] w-full max-w-[640px] flex-col overflow-hidden rounded-[26px] border-2 border-[#1d1d1f] bg-white text-[#1d1d1f] not-italic shadow-[8px_8px_0px_#a288c7,0_32px_80px_-20px_rgba(0,0,0,0.55)] lg:grid lg:h-[min(86svh,680px)] lg:max-w-[1040px] lg:grid-cols-[minmax(0,1.25fr)_minmax(340px,0.85fr)]"
+      >
+        {/* Close Button */}
+        <button
+          ref={closeBtnRef}
+          type="button"
+          onClick={onClose}
+          aria-label="Close product viewer"
+          className="absolute top-3.5 right-3.5 z-30 grid h-9 w-9 cursor-pointer place-items-center rounded-full border-2 border-[#1d1d1f] bg-white text-[#1d1d1f] shadow-[2px_2px_0px_#1d1d1f] transition-colors hover:bg-[#a288c7] hover:text-white focus-visible:ring-2 focus-visible:ring-[#a288c7] focus-visible:ring-offset-2 focus-visible:outline-none active:scale-95"
+        >
+          <XIcon className="h-4 w-4" />
+        </button>
+
+        {/* Interactive Zoom & Pan Product Photo Stage */}
+        <div
+          ref={stageRef}
+          onPointerDown={handlePointerDown}
+          onPointerMove={handlePointerMove}
+          onPointerUp={handlePointerUp}
+          onPointerCancel={handlePointerCancel}
+          style={{ touchAction: 'none' }}
+          className={cn(
+            'relative flex h-[42svh] min-h-[240px] max-h-[380px] w-full shrink-0 items-center justify-center overflow-hidden bg-[#16151a] select-none sm:h-[48svh] lg:h-full lg:max-h-none',
+            isZoomed ? (isDragging ? 'cursor-grabbing' : 'cursor-grab') : 'cursor-zoom-in'
+          )}
+        >
+          <img
+            src={item.imageUrl}
+            alt={item.name}
+            draggable={false}
+            style={{
+              transform: `translate3d(${view.x.toFixed(1)}px, ${view.y.toFixed(1)}px, 0) scale(${view.zoom.toFixed(3)})`,
+              transition:
+                isDragging || prefersReduced
+                  ? 'none'
+                  : 'transform 220ms cubic-bezier(0.22, 1, 0.36, 1)',
+            }}
+            className="h-full w-full object-contain will-change-transform"
+          />
+
+          {/* Top-Left Zoom Control + Counter HUD */}
+          <div className="absolute top-3.5 left-3.5 z-20 flex items-center gap-2">
+            <button
+              type="button"
+              onClick={toggleZoom}
+              aria-label={isZoomed ? 'Reset zoom to 1x' : 'Zoom in to 2x'}
+              className="inline-flex h-8.5 cursor-pointer items-center gap-1.5 rounded-full border border-white/20 bg-[#16151a]/82 px-3 text-[11px] font-bold tracking-[0.06em] text-white uppercase shadow-md backdrop-blur-xs transition-colors hover:border-[#d4c4ec] hover:bg-[#a288c7] focus-visible:ring-2 focus-visible:ring-white focus-visible:outline-none"
+            >
+              {isZoomed ? (
+                <ZoomOutIcon className="h-3.5 w-3.5" />
+              ) : (
+                <ZoomInIcon className="h-3.5 w-3.5" />
+              )}
+              <span className="tabular-nums">{Math.round(view.zoom * 100)}%</span>
+            </button>
+
+            {canStep && currentIndex >= 0 && (
+              <span className="inline-flex h-8.5 items-center rounded-full border border-white/15 bg-[#16151a]/75 px-3 text-[11px] font-bold tracking-[0.08em] text-white/85 tabular-nums backdrop-blur-xs">
+                {String(currentIndex + 1).padStart(2, '0')} / {String(totalCount).padStart(2, '0')}
+              </span>
+            )}
+          </div>
+
+          {/* Prev / Next Item Stepping */}
+          {canStep && (
+            <>
+              <button
+                type="button"
+                onClick={() => onStep(-1)}
+                aria-label="Previous merch item"
+                className="absolute top-1/2 left-3 z-20 grid h-10 w-10 -translate-y-1/2 cursor-pointer place-items-center rounded-full border border-white/20 bg-[#16151a]/82 text-white shadow-lg backdrop-blur-xs transition-colors hover:bg-[#a288c7] focus-visible:ring-2 focus-visible:ring-white focus-visible:outline-none active:scale-95"
+              >
+                <ChevronLeftIcon className="h-5 w-5" />
+              </button>
+              <button
+                type="button"
+                onClick={() => onStep(1)}
+                aria-label="Next merch item"
+                className="absolute top-1/2 right-3 z-20 grid h-10 w-10 -translate-y-1/2 cursor-pointer place-items-center rounded-full border border-white/20 bg-[#16151a]/82 text-white shadow-lg backdrop-blur-xs transition-colors hover:bg-[#a288c7] focus-visible:ring-2 focus-visible:ring-white focus-visible:outline-none active:scale-95"
+              >
+                <ChevronRightIcon className="h-5 w-5" />
+              </button>
+            </>
+          )}
+
+          {/* Subtle Bottom Gesture Hint */}
+          <span className="pointer-events-none absolute bottom-3 left-1/2 z-10 -translate-x-1/2 rounded-full border border-white/15 bg-[#16151a]/78 px-3 py-1 text-[11px] font-semibold tracking-[0.02em] whitespace-nowrap text-white/85 backdrop-blur-xs">
+            {isZoomed ? 'Drag to pan · Tap to reset' : 'Tap or scroll to zoom'}
+          </span>
+        </div>
+
+        {/* Product Details & Action Panel */}
+        <div className="flex min-h-0 flex-1 flex-col justify-between bg-white p-5 sm:p-6 lg:border-l lg:border-[#1d1d1f]/10 lg:p-7">
+          <div className="min-h-0 flex-1 overflow-y-auto pr-1">
+            {/* Categories + Status Pills */}
+            <div className="flex flex-wrap items-center gap-1.5 lg:pr-10">
+              {itemCategories.map(cat => {
+                const isOutOfDateCat = cat === OUT_OF_DATE_MERCH_CATEGORY
+                return (
+                  <span
+                    key={cat}
+                    className={cn(
+                      'rounded-full px-2.5 py-1 text-[11.5px] leading-[1.15] font-semibold',
+                      isOutOfDateCat
+                        ? 'border border-amber-400/85 bg-amber-50 text-amber-900'
+                        : 'border border-[#d8d3e2] bg-[#f2eef8]/80 text-[#3a3545]'
+                    )}
+                  >
+                    {cat}
+                  </span>
+                )
+              })}
+              {itemStatuses.map(st =>
+                st === 'LIMITED' ? (
+                  <span key={st} className="p5-prism-pill inline-flex shrink-0">
+                    <span className="rounded-full bg-gradient-to-r from-[#FDF1F6] via-[#F3EAF9] to-[#EDF4FC] px-3 py-1 text-[11.5px] leading-[1.15] font-bold text-[#2A1E35]">
+                      {STATUS_BADGE[st]}
+                    </span>
+                  </span>
+                ) : (
+                  <span
+                    key={st}
+                    className={cn(
+                      'shrink-0 rounded-full px-2.5 py-1 text-[11.5px] leading-[1.15] font-semibold',
+                      STATUS_VISUAL[st].pillClass
+                    )}
+                  >
+                    {STATUS_BADGE[st]}
+                  </span>
+                )
+              )}
+            </div>
+
+            {item.editionLabel?.trim() && (
+              <p className="mt-3 text-[11.5px] font-bold tracking-[0.09em] text-[#6f5894] uppercase">
+                {item.editionLabel}
+              </p>
+            )}
+
+            <h3
+              id="merch-lightbox-title"
+              className={cn(
+                'mt-1.5 text-[22px] leading-tight font-bold tracking-[-0.025em] sm:text-[26px]',
+                isSoldOut ? 'text-[#6e6e73]' : 'text-[#1d1d1f]'
+              )}
+            >
+              {item.name}
+            </h3>
+
+            <div className="mt-3.5 flex flex-wrap items-center gap-3">
+              <span
+                className={cn(
+                  'inline-flex -skew-x-6 rounded-xl border-2 border-[#1d1d1f] bg-[#f5f5f7] px-4 py-1.5 text-[17px] leading-none font-black tracking-[-0.015em] text-[#1d1d1f] tabular-nums shadow-[3px_3px_0px_#a288c7]',
+                  isSoldOut && 'line-through opacity-70'
+                )}
+              >
+                {item.price}
+              </span>
+              {!isSoldOut && (
+                <span className="inline-flex items-center gap-1.5 text-[12px] font-semibold text-[#6e6e73]">
+                  <PackageIcon className="h-3.5 w-3.5 text-[#6f5894]" />
+                  <span>Shipping calculated in form</span>
+                </span>
+              )}
+            </div>
+
+            <p className="mt-4 text-[14.5px] leading-relaxed font-medium whitespace-pre-line text-[#52525b] sm:text-[15px]">
+              {item.description}
+            </p>
+          </div>
+
+          <div className="mt-5 flex flex-col gap-2.5 border-t border-[#1d1d1f]/10 pt-4">
+            {isSoldOut && (
+              <p className="text-[12px] font-medium text-[#6e6e73]">
+                Sold out — archived here for collectors to inspect.
+              </p>
+            )}
+            <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center">
+              <button
+                type="button"
+                onClick={() => onCopyLink(item.id)}
+                className={cn(
+                  'inline-flex h-11 shrink-0 cursor-pointer items-center justify-center gap-2 rounded-full border-2 border-[#1d1d1f] px-4.5 text-xs font-bold tracking-[0.08em] uppercase transition-colors focus-visible:ring-2 focus-visible:ring-[#a288c7] focus-visible:outline-none active:scale-95',
+                  copied
+                    ? 'bg-[#a288c7] text-white shadow-[2px_2px_0px_#1d1d1f]'
+                    : 'bg-white text-[#1d1d1f] shadow-[3px_3px_0px_#a288c7] hover:bg-[#f2eef8]'
+                )}
+              >
+                {copied ? (
+                  <>
+                    <CheckIcon className="h-4 w-4 shrink-0" />
+                    <span>Copied!</span>
+                  </>
+                ) : (
+                  <>
+                    <Link2Icon className="h-4 w-4 shrink-0 text-[#6f5894]" />
+                    <span>Copy Link</span>
+                  </>
+                )}
+              </button>
+
+              {isSoldOut ? (
+                <button
+                  type="button"
+                  disabled
+                  aria-disabled="true"
+                  className="inline-flex h-11 flex-1 cursor-not-allowed items-center justify-center gap-2 rounded-full bg-[#e8e8ed] px-5 text-xs font-bold tracking-[0.12em] text-[#6e6e73] uppercase select-none"
+                >
+                  <ShoppingBagIcon className="h-4 w-4 opacity-60" />
+                  <span>Sold Out</span>
+                </button>
+              ) : (
+                <a
+                  href={safeExternalHref(item.googleFormUrl, 'https://docs.google.com/forms')}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-full bg-[#1d1d1f] px-5 text-xs font-bold tracking-[0.12em] text-white uppercase transition-colors hover:bg-[#a288c7] focus-visible:ring-2 focus-visible:ring-[#a288c7] focus-visible:outline-none"
+                >
+                  <ShoppingBagIcon className="h-4 w-4 shrink-0" />
+                  <span>{isComingSoon ? 'Notify · Google Form' : 'Buy · Google Form'}</span>
+                  <ExternalLinkIcon className="h-3.5 w-3.5 shrink-0" />
+                </a>
+              )}
+            </div>
+          </div>
+        </div>
+      </m.div>
+    </m.div>
+  )
+})
+
 export const MerchSection = memo(function MerchSection({
   items,
   mode = 'page',
@@ -259,6 +740,7 @@ export const MerchSection = memo(function MerchSection({
   onEditMerchItem,
   editMode,
   onEditSection,
+  dataSource = 'api',
 }: MerchSectionProps) {
   const activeMerchCategories = useMemo(
     () =>
@@ -269,14 +751,20 @@ export const MerchSection = memo(function MerchSection({
   )
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('ALL')
   const [categoryFilter, setCategoryFilter] = useState<'ALL' | MerchCategory>('ALL')
+  const [searchQuery, setSearchQuery] = useState('')
   const [sortBy, setSortBy] = useState<MerchSortId>('featured')
   const [sortOpen, setSortOpen] = useState(false)
   const sortRef = useRef<HTMLDivElement>(null)
+  const [inspectedItemId, setInspectedItemId] = useState<number | null>(null)
+  const [copiedItemId, setCopiedItemId] = useState<number | null>(null)
+  const handledDeepLinkRef = useRef(false)
+  const copyTimerRef = useRef<number | null>(null)
   const [editingTypes, setEditingTypes] = useState(false)
   const [newTypeName, setNewTypeName] = useState('')
   const [savingTypes, setSavingTypes] = useState(false)
   const [typeNotice, setTypeNotice] = useState<string | null>(null)
   const [typeError, setTypeError] = useState<string | null>(null)
+  const typeNoticeTimerRef = useRef<number | null>(null)
   const [editingSubtitle, setEditingSubtitle] = useState(false)
   const [subtitleDraft, setSubtitleDraft] = useState(siteCopy.merchPageSubtitle)
   const [savingSubtitle, setSavingSubtitle] = useState(false)
@@ -286,6 +774,100 @@ export const MerchSection = memo(function MerchSection({
   const prefersReduced = useReducedMotion()
   const [filterPulse, setFilterPulse] = useState(0)
   const didMountFilterRef = useRef(false)
+
+  const syncMerchQueryParam = useCallback(
+    (id: number | null) => {
+      if (mode !== 'page' || typeof window === 'undefined') return
+      try {
+        const url = new URL(window.location.href)
+        if (id !== null) {
+          url.searchParams.set('merch', String(id))
+        } else {
+          url.searchParams.delete('merch')
+        }
+        window.history.replaceState(window.history.state, '', `${url.pathname}${url.search}${url.hash}`)
+      } catch {
+        // Ignore History API errors
+      }
+    },
+    [mode]
+  )
+
+  const openInspectItem = useCallback(
+    (id: number) => {
+      setInspectedItemId(id)
+      syncMerchQueryParam(id)
+    },
+    [syncMerchQueryParam]
+  )
+
+  const closeInspectItem = useCallback(() => {
+    setInspectedItemId(null)
+    syncMerchQueryParam(null)
+  }, [syncMerchQueryParam])
+
+  // Deep-link ?merch={id} on mount / API hydration (mode === 'page') -> open matching product inspect modal
+  useEffect(() => {
+    if (mode !== 'page' || handledDeepLinkRef.current || items.length === 0) return
+    const rawParam = new URLSearchParams(window.location.search).get('merch')
+    if (!rawParam) {
+      handledDeepLinkRef.current = true
+      return
+    }
+    const targetId = Number(rawParam)
+    if (!Number.isInteger(targetId) || targetId <= 0) {
+      handledDeepLinkRef.current = true
+      return
+    }
+    if (items.some(i => i.id === targetId)) {
+      handledDeepLinkRef.current = true
+      setInspectedItemId(targetId)
+      return
+    }
+    // Wait for API hydration if we're still showing local seed items
+    if (dataSource === 'api') {
+      handledDeepLinkRef.current = true
+    }
+  }, [items, mode, dataSource])
+
+  const handleCopyMerchLink = useCallback(async (itemId: number) => {
+    const url = `${window.location.origin}/merch?merch=${encodeURIComponent(String(itemId))}`
+    let ok = false
+    try {
+      if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+        await navigator.clipboard.writeText(url)
+        ok = true
+      }
+    } catch {
+      ok = false
+    }
+    if (!ok) {
+      try {
+        const ta = document.createElement('textarea')
+        ta.value = url
+        ta.setAttribute('readonly', '')
+        ta.style.position = 'fixed'
+        ta.style.opacity = '0'
+        ta.style.pointerEvents = 'none'
+        document.body.appendChild(ta)
+        ta.select()
+        ok = document.execCommand('copy')
+        document.body.removeChild(ta)
+      } catch {
+        ok = false
+      }
+    }
+    if (ok) {
+      setCopiedItemId(itemId)
+      if (copyTimerRef.current !== null) {
+        window.clearTimeout(copyTimerRef.current)
+      }
+      copyTimerRef.current = window.setTimeout(() => {
+        setCopiedItemId(null)
+        copyTimerRef.current = null
+      }, 1800)
+    }
+  }, [])
 
   useEffect(() => {
     if (!didMountFilterRef.current) {
@@ -315,12 +897,26 @@ export const MerchSection = memo(function MerchSection({
     }
   }, [sortOpen])
 
-  // Compute live counts per category (scoped to current statusFilter so counts never lie!)
+  // Compute live counts per category (scoped to current statusFilter + searchQuery so counts never lie!)
   // Matches any item whose 1..3 selected statuses include statusFilter (LIMITED is NOT forced into AVAILABLE).
   const statusScopedItems = useMemo(() => {
     if (mode !== 'page' || statusFilter === 'ALL') return items
     return items.filter(item => resolveMerchStatuses(item).includes(statusFilter))
   }, [items, mode, statusFilter])
+
+  const normalizedSearch = searchQuery.trim().toLowerCase()
+  const searchScopedItems = useMemo(() => {
+    if (mode !== 'page' || !normalizedSearch) return statusScopedItems
+    return statusScopedItems.filter(item => {
+      const cats = resolveMerchCategories(item, activeMerchCategories)
+      return (
+        item.name.toLowerCase().includes(normalizedSearch) ||
+        item.description.toLowerCase().includes(normalizedSearch) ||
+        (item.editionLabel ?? '').toLowerCase().includes(normalizedSearch) ||
+        cats.some(c => c.toLowerCase().includes(normalizedSearch))
+      )
+    })
+  }, [activeMerchCategories, mode, normalizedSearch, statusScopedItems])
 
   const allCategoryCounts = useMemo(() => {
     const counts = new Map<MerchCategory, number>()
@@ -334,13 +930,13 @@ export const MerchSection = memo(function MerchSection({
 
   const categoryCounts = useMemo(() => {
     const counts = new Map<MerchCategory, number>()
-    for (const item of statusScopedItems) {
+    for (const item of searchScopedItems) {
       for (const cat of resolveMerchCategories(item, activeMerchCategories)) {
         counts.set(cat, (counts.get(cat) ?? 0) + 1)
       }
     }
     return counts
-  }, [statusScopedItems, activeMerchCategories])
+  }, [searchScopedItems, activeMerchCategories])
 
   const visibleCategories = useMemo(() => {
     const ordered: string[] = []
@@ -367,7 +963,7 @@ export const MerchSection = memo(function MerchSection({
 
   const displayedItems = useMemo(() => {
     if (mode !== 'page') return items
-    const filtered = statusScopedItems.filter(item =>
+    const filtered = searchScopedItems.filter(item =>
       categoryFilter === 'ALL'
         ? true
         : resolveMerchCategories(item, activeMerchCategories).some(
@@ -388,7 +984,33 @@ export const MerchSection = memo(function MerchSection({
       default:
         return copy
     }
-  }, [activeMerchCategories, categoryFilter, items, mode, sortBy, statusScopedItems])
+  }, [activeMerchCategories, categoryFilter, items, mode, searchScopedItems, sortBy])
+
+  const inspectedItem = useMemo(
+    () => (inspectedItemId !== null ? (items.find(i => i.id === inspectedItemId) ?? null) : null),
+    [items, inspectedItemId]
+  )
+
+  const inspectStepList = useMemo(() => {
+    if (!inspectedItem) return displayedItems
+    return displayedItems.some(i => i.id === inspectedItem.id) ? displayedItems : items
+  }, [displayedItems, inspectedItem, items])
+
+  const inspectedIndex = useMemo(
+    () => (inspectedItem ? inspectStepList.findIndex(i => i.id === inspectedItem.id) : -1),
+    [inspectStepList, inspectedItem]
+  )
+
+  const handleStepInspect = useCallback(
+    (delta: -1 | 1) => {
+      if (inspectStepList.length <= 1 || inspectedIndex < 0) return
+      const nextIdx = (inspectedIndex + delta + inspectStepList.length) % inspectStepList.length
+      const nextId = inspectStepList[nextIdx].id
+      setInspectedItemId(nextId)
+      syncMerchQueryParam(nextId)
+    },
+    [inspectStepList, inspectedIndex, syncMerchQueryParam]
+  )
 
   const handleAddMerchType = async (e?: React.FormEvent) => {
     e?.preventDefault()
@@ -410,7 +1032,13 @@ export const MerchSection = memo(function MerchSection({
       await onSaveMerchCategories([...activeMerchCategories, trimmed])
       setNewTypeName('')
       setTypeNotice(`Added merch type "${trimmed}".`)
-      window.setTimeout(() => setTypeNotice(null), 2600)
+      if (typeNoticeTimerRef.current !== null) {
+        window.clearTimeout(typeNoticeTimerRef.current)
+      }
+      typeNoticeTimerRef.current = window.setTimeout(() => {
+        setTypeNotice(null)
+        typeNoticeTimerRef.current = null
+      }, 2600)
     } catch (err) {
       setTypeError(`Could not add type (${err instanceof Error ? err.message : 'error'})`)
     } finally {
@@ -434,7 +1062,13 @@ export const MerchSection = memo(function MerchSection({
           ? `Deleted "${cat}" — ${moved} existing item(s) moved to "${OUT_OF_DATE_MERCH_CATEGORY}".`
           : `Deleted merch type "${cat}".`
       )
-      window.setTimeout(() => setTypeNotice(null), 3500)
+      if (typeNoticeTimerRef.current !== null) {
+        window.clearTimeout(typeNoticeTimerRef.current)
+      }
+      typeNoticeTimerRef.current = window.setTimeout(() => {
+        setTypeNotice(null)
+        typeNoticeTimerRef.current = null
+      }, 3500)
     } catch (err) {
       setTypeError(`Could not delete type (${err instanceof Error ? err.message : 'error'})`)
     } finally {
@@ -453,6 +1087,12 @@ export const MerchSection = memo(function MerchSection({
     return () => {
       if (subtitleTimerRef.current !== null) {
         window.clearTimeout(subtitleTimerRef.current)
+      }
+      if (typeNoticeTimerRef.current !== null) {
+        window.clearTimeout(typeNoticeTimerRef.current)
+      }
+      if (copyTimerRef.current !== null) {
+        window.clearTimeout(copyTimerRef.current)
       }
     }
   }, [])
@@ -491,7 +1131,8 @@ export const MerchSection = memo(function MerchSection({
 
   const { ref: sectionRef, inView } = useSectionInView<HTMLElement>()
   const activeSort = SORT_OPTIONS.find(o => o.id === sortBy) ?? SORT_OPTIONS[0]
-  const hasActiveFilters = statusFilter !== 'ALL' || categoryFilter !== 'ALL'
+  const hasActiveFilters =
+    statusFilter !== 'ALL' || categoryFilter !== 'ALL' || searchQuery.trim().length > 0
 
   return (
     <section
@@ -857,103 +1498,129 @@ export const MerchSection = memo(function MerchSection({
               </div>
             </div>
 
-            {/* Row 2: Category Chips with Live Item Counts */}
-            <div className="flex flex-wrap items-center gap-2">
-              <button
-                type="button"
-                onClick={() => setCategoryFilter('ALL')}
-                className={cn(
-                  'inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full px-3.5 text-[11.5px] font-bold not-italic transition-colors duration-150',
-                  categoryFilter === 'ALL'
-                    ? 'border border-[#1d1d1f] bg-[#a288c7] text-white shadow-[2px_2px_0px_#1d1d1f]'
-                    : 'border border-[#1d1d1f]/15 bg-white text-[#1d1d1f] hover:border-[#a288c7] hover:text-[#6f5894]'
-                )}
-              >
-                <span>All</span>
-                <span
+            {/* Row 2: Category Chips with Live Item Counts + Compact Keyword Search Pill */}
+            <div className="flex flex-col-reverse gap-3 lg:flex-row lg:items-center lg:justify-between">
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setCategoryFilter('ALL')}
                   className={cn(
-                    'rounded-full px-1.5 py-0.5 text-[10px] leading-none font-extrabold tabular-nums',
+                    'inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full px-3.5 text-[11.5px] font-bold not-italic transition-colors duration-150',
                     categoryFilter === 'ALL'
-                      ? 'bg-[#1d1d1f]/25 text-white'
-                      : 'bg-[#f2eef8] text-[#6f5894]'
+                      ? 'border border-[#1d1d1f] bg-[#a288c7] text-white shadow-[2px_2px_0px_#1d1d1f]'
+                      : 'border border-[#1d1d1f]/15 bg-white text-[#1d1d1f] hover:border-[#a288c7] hover:text-[#6f5894]'
                   )}
                 >
-                  {statusScopedItems.length}
-                </span>
-              </button>
-
-              {visibleCategories.map(cat => {
-                const count = categoryCounts.get(cat) ?? 0
-                const active = categoryFilter === cat
-                const isOutOfDate = cat === OUT_OF_DATE_MERCH_CATEGORY
-                return (
-                  <button
-                    key={cat}
-                    type="button"
-                    onClick={() => setCategoryFilter(cat)}
+                  <span>All</span>
+                  <span
                     className={cn(
-                      'inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full px-3.5 text-[11.5px] font-bold not-italic transition-colors duration-150',
-                      active
-                        ? isOutOfDate
-                          ? 'border border-[#1d1d1f] bg-amber-500 text-white shadow-[2px_2px_0px_#1d1d1f]'
-                          : 'border border-[#1d1d1f] bg-[#a288c7] text-white shadow-[2px_2px_0px_#1d1d1f]'
-                        : isOutOfDate
-                          ? 'border border-amber-300 bg-amber-50 text-amber-800 hover:border-amber-500'
-                          : count === 0
-                            ? 'border border-[#1d1d1f]/10 bg-white/70 text-[#6e6e73]/65 hover:border-[#a288c7]'
-                            : 'border border-[#1d1d1f]/15 bg-white text-[#1d1d1f] hover:border-[#a288c7] hover:text-[#6f5894]'
+                      'rounded-full px-1.5 py-0.5 text-[10px] leading-none font-extrabold tabular-nums',
+                      categoryFilter === 'ALL'
+                        ? 'bg-[#1d1d1f]/25 text-white'
+                        : 'bg-[#f2eef8] text-[#6f5894]'
                     )}
                   >
-                    <span>{cat}</span>
-                    <span
+                    {searchScopedItems.length}
+                  </span>
+                </button>
+
+                {visibleCategories.map(cat => {
+                  const count = categoryCounts.get(cat) ?? 0
+                  const active = categoryFilter === cat
+                  const isOutOfDate = cat === OUT_OF_DATE_MERCH_CATEGORY
+                  return (
+                    <button
+                      key={cat}
+                      type="button"
+                      onClick={() => setCategoryFilter(cat)}
                       className={cn(
-                        'rounded-full px-1.5 py-0.5 text-[10px] leading-none font-extrabold tabular-nums',
+                        'inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full px-3.5 text-[11.5px] font-bold not-italic transition-colors duration-150',
                         active
-                          ? 'bg-[#1d1d1f]/25 text-white'
+                          ? isOutOfDate
+                            ? 'border border-[#1d1d1f] bg-amber-500 text-white shadow-[2px_2px_0px_#1d1d1f]'
+                            : 'border border-[#1d1d1f] bg-[#a288c7] text-white shadow-[2px_2px_0px_#1d1d1f]'
                           : isOutOfDate
-                            ? 'bg-amber-200/70 text-amber-900'
-                            : 'bg-[#f2eef8] text-[#6f5894]'
+                            ? 'border border-amber-300 bg-amber-50 text-amber-800 hover:border-amber-500'
+                            : count === 0
+                              ? 'border border-[#1d1d1f]/10 bg-white/70 text-[#6e6e73]/65 hover:border-[#a288c7]'
+                              : 'border border-[#1d1d1f]/15 bg-white text-[#1d1d1f] hover:border-[#a288c7] hover:text-[#6f5894]'
                       )}
                     >
-                      {count}
-                    </span>
+                      <span>{cat}</span>
+                      <span
+                        className={cn(
+                          'rounded-full px-1.5 py-0.5 text-[10px] leading-none font-extrabold tabular-nums',
+                          active
+                            ? 'bg-[#1d1d1f]/25 text-white'
+                            : isOutOfDate
+                              ? 'bg-amber-200/70 text-amber-900'
+                              : 'bg-[#f2eef8] text-[#6f5894]'
+                        )}
+                      >
+                        {count}
+                      </span>
+                    </button>
+                  )
+                })}
+
+                {hasActiveFilters && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setStatusFilter('ALL')
+                      setCategoryFilter('ALL')
+                      setSearchQuery('')
+                    }}
+                    className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-full px-3 text-[11px] font-semibold text-[#6f5894] not-italic transition hover:bg-[#f2eef8]"
+                  >
+                    <RotateCcwIcon className="h-3 w-3" />
+                    <span>Reset</span>
                   </button>
-                )
-              })}
+                )}
 
-              {hasActiveFilters && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setStatusFilter('ALL')
-                    setCategoryFilter('ALL')
-                  }}
-                  className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-full px-3 text-[11px] font-semibold text-[#6f5894] not-italic transition hover:bg-[#f2eef8]"
-                >
-                  <RotateCcwIcon className="h-3 w-3" />
-                  <span>Reset</span>
-                </button>
-              )}
+                {isAdminLoggedIn && onSaveMerchCategories && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setEditingTypes(v => !v)
+                      setTypeError(null)
+                      setTypeNotice(null)
+                    }}
+                    className={cn(
+                      'inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full px-3.5 text-[11px] font-bold tracking-[0.04em] uppercase not-italic transition-colors',
+                      editingTypes
+                        ? 'border border-[#1d1d1f] bg-[#1d1d1f] text-white'
+                        : 'border border-[#a288c7]/70 bg-[#f2eef8] text-[#6f5894] hover:bg-[#a288c7] hover:text-white'
+                    )}
+                  >
+                    <TagIcon className="h-3 w-3" />
+                    <span>{editingTypes ? 'Done Types' : 'Edit Types'}</span>
+                  </button>
+                )}
+              </div>
 
-              {isAdminLoggedIn && onSaveMerchCategories && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setEditingTypes(v => !v)
-                    setTypeError(null)
-                    setTypeNotice(null)
-                  }}
-                  className={cn(
-                    'inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full px-3.5 text-[11px] font-bold tracking-[0.04em] uppercase not-italic transition-colors',
-                    editingTypes
-                      ? 'border border-[#1d1d1f] bg-[#1d1d1f] text-white'
-                      : 'border border-[#a288c7]/70 bg-[#f2eef8] text-[#6f5894] hover:bg-[#a288c7] hover:text-white'
-                  )}
-                >
-                  <TagIcon className="h-3 w-3" />
-                  <span>{editingTypes ? 'Done Types' : 'Edit Types'}</span>
-                </button>
-              )}
+              {/* Compact Keyword Search Pill */}
+              <div className="relative w-full shrink-0 lg:w-[272px] xl:w-[300px]">
+                <SearchIcon className="pointer-events-none absolute top-1/2 left-3.5 h-3.5 w-3.5 -translate-y-1/2 text-[#8d72b5]" />
+                <input
+                  type="text"
+                  value={searchQuery}
+                  onChange={e => setSearchQuery(e.target.value)}
+                  placeholder="Search merch, edition, or type..."
+                  aria-label="Search merchandise"
+                  className="h-9.5 w-full rounded-full border-2 border-[#1d1d1f] bg-white pr-9 pl-9.5 text-[16px] font-medium text-[#1d1d1f] not-italic placeholder:text-[#6e6e73] shadow-[3px_3px_0px_#a288c7] transition-shadow focus:shadow-[3px_3px_0px_#1d1d1f] focus:outline-none sm:text-[13px]"
+                />
+                {searchQuery && (
+                  <button
+                    type="button"
+                    onClick={() => setSearchQuery('')}
+                    aria-label="Clear merchandise search"
+                    className="absolute top-1/2 right-2.5 grid h-6 w-6 -translate-y-1/2 cursor-pointer place-items-center rounded-full text-[#6e6e73] transition-colors hover:bg-[#f2eef8] hover:text-[#1d1d1f] focus-visible:ring-2 focus-visible:ring-[#a288c7] focus-visible:outline-none"
+                  >
+                    <XIcon className="h-3.5 w-3.5" />
+                  </button>
+                )}
+              </div>
             </div>
 
             {/* Inline Admin Merch Types Manager (Add / Delete Types -> Reassigns Items to "Out of Date") */}
@@ -1051,25 +1718,36 @@ export const MerchSection = memo(function MerchSection({
         {items.length === 0 ? (
           <div className="rounded-3xl border border-[#1d1d1f]/10 bg-white px-6 py-16 text-center">
             <p className="font-display text-2xl font-extrabold uppercase">
-              {mode === 'home' ? 'No merch selected for Home yet' : 'No merchandise available yet'}
+              {mode === 'home'
+                ? isAdminLoggedIn
+                  ? 'No merch selected for Home yet'
+                  : 'Starlight drops coming soon'
+                : 'No merchandise available yet'}
             </p>
             <p className="mt-2 text-sm text-[#6e6e73]">
-              Open Admin Studio to toggle which merch drops appear on the Home page.
+              {isAdminLoggedIn
+                ? mode === 'home'
+                  ? 'Open Admin Studio to toggle which merch drops appear on the Home page.'
+                  : 'Open Admin Studio or click Add First Item to publish your first drop.'
+                : 'New Starlight drops are on the way — check back soon.'}
             </p>
           </div>
         ) : displayedItems.length === 0 ? (
           <div className="rounded-3xl border-2 border-dashed border-[#1d1d1f]/18 bg-white px-6 py-14 text-center">
             <p className="text-lg font-bold text-[#1d1d1f] not-italic">
-              No merchandise matches this filter right now
+              No merch matches this filter right now.
             </p>
             <p className="mt-1.5 text-sm text-[#6e6e73] not-italic">
-              Try switching availability or category to browse all official TAeOH drops.
+              {searchQuery.trim()
+                ? 'Try a different keyword or reset filters to browse all official TAeOH drops.'
+                : 'Try switching availability or category to browse all official TAeOH drops.'}
             </p>
             <button
               type="button"
               onClick={() => {
                 setStatusFilter('ALL')
                 setCategoryFilter('ALL')
+                setSearchQuery('')
               }}
               className="mt-5 inline-flex h-10 cursor-pointer items-center gap-1.5 rounded-full bg-[#1d1d1f] px-5 text-xs font-bold tracking-[0.1em] text-white uppercase not-italic transition hover:bg-[#a288c7]"
             >
@@ -1196,14 +1874,21 @@ export const MerchSection = memo(function MerchSection({
                       </div>
                     </div>
 
-                    <div className="relative aspect-[16/10] w-full overflow-hidden bg-[#1d1d1f]">
-                      <img
-                        src={item.imageUrl}
-                        alt={item.name}
-                        loading="lazy"
-                        decoding="async"
-                        className={cn('h-full w-full object-cover transition duration-500', visual.imgClass)}
-                      />
+                    <div className="group/photo relative aspect-[16/10] w-full overflow-hidden bg-[#1d1d1f]">
+                      <button
+                        type="button"
+                        onClick={() => openInspectItem(item.id)}
+                        aria-label={`Inspect ${item.name} product photo`}
+                        className="block h-full w-full cursor-zoom-in text-left focus-visible:ring-2 focus-visible:ring-[#a288c7] focus-visible:outline-none focus-visible:ring-inset"
+                      >
+                        <img
+                          src={item.imageUrl}
+                          alt={item.name}
+                          loading="lazy"
+                          decoding="async"
+                          className={cn('h-full w-full object-cover transition duration-500', visual.imgClass)}
+                        />
+                      </button>
                       <div className={cn('pointer-events-none absolute inset-0', visual.scrimClass)} />
 
                       {/* If item is LIMITED + (SOLD_OUT or COMING_SOON), keep LIMITED corner badge while showing centered overlay */}
@@ -1257,9 +1942,17 @@ export const MerchSection = memo(function MerchSection({
                         </span>
                       )}
 
+                      {/* Subtle Bottom-Left Inspect Zoom Cue */}
+                      <span
+                        aria-hidden="true"
+                        className="pointer-events-none absolute bottom-4 left-4 z-10 grid h-8.5 w-8.5 place-items-center rounded-xl border border-white/25 bg-[#16151a]/72 text-white/90 shadow-sm backdrop-blur-xs transition-colors duration-200 group-hover/photo:border-[#d4c4ec] group-hover/photo:bg-[#a288c7] group-hover/photo:text-white sm:left-5"
+                      >
+                        <ZoomInIcon className="h-4 w-4" />
+                      </span>
+
                       <span
                         className={cn(
-                          'absolute right-4 bottom-4 -skew-x-6 rounded-xl border-2 border-[#1d1d1f] bg-white px-4.5 py-2 text-[15px] leading-none font-black tracking-[-0.015em] text-[#1d1d1f] tabular-nums shadow-[4px_4px_0px_#1d1d1f] sm:right-5 sm:px-5 sm:py-2.5 sm:text-[17px]',
+                          'pointer-events-none absolute right-4 bottom-4 -skew-x-6 rounded-xl border-2 border-[#1d1d1f] bg-white px-4.5 py-2 text-[15px] leading-none font-black tracking-[-0.015em] text-[#1d1d1f] tabular-nums shadow-[4px_4px_0px_#1d1d1f] sm:right-5 sm:px-5 sm:py-2.5 sm:text-[17px]',
                           isSoldOut && 'line-through opacity-70'
                         )}
                       >
@@ -1282,28 +1975,63 @@ export const MerchSection = memo(function MerchSection({
                         </p>
                       </div>
 
-                      <div className="flex flex-col gap-2.5 border-t border-[#1d1d1f]/8 pt-5 sm:flex-row sm:items-center sm:justify-between">
-                        {/* Mobile: symmetric row pairing Edit + Shipping pill; Desktop: Edit on left, Shipping + Buy on right */}
-                        <div className="flex items-center gap-2.5 sm:contents">
-                          {isAdminLoggedIn && onEditMerchItem ? (
-                            <button
-                              type="button"
-                              onClick={() => onEditMerchItem(item.id)}
-                              className="inline-flex h-[42px] shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-full border border-[#a288c7]/70 bg-[#f2eef8] px-4 text-xs font-bold tracking-[0.1em] text-[#6f5894] uppercase not-italic transition hover:bg-[#a288c7] hover:text-white"
-                            >
-                              <PencilIcon className="h-3.5 w-3.5" />
-                              <span>Edit</span>
-                            </button>
-                          ) : (
-                            <span className="hidden sm:inline" />
-                          )}
+                      <div
+                        className={cn(
+                          'flex border-t border-[#1d1d1f]/8 pt-5 sm:flex-row sm:items-center sm:justify-between',
+                          isSoldOut ? 'flex-row items-center gap-2.5' : 'flex-col gap-2.5'
+                        )}
+                      >
+                        {/* Mobile: symmetric row pairing Copy Link + Edit + Shipping/Sold Out; Desktop: Copy/Edit on left, Shipping + Buy on right */}
+                        {(mode === 'page' || (isAdminLoggedIn && onEditMerchItem) || !isSoldOut) && (
+                          <div className="flex items-center gap-2 sm:flex-nowrap">
+                            {mode === 'page' && (
+                              <button
+                                type="button"
+                                onClick={() => void handleCopyMerchLink(item.id)}
+                                aria-label={
+                                  copiedItemId === item.id
+                                    ? `Copied link for ${item.name}`
+                                    : `Copy link to ${item.name}`
+                                }
+                                title={copiedItemId === item.id ? 'Copied!' : 'Copy direct link'}
+                                className={cn(
+                                  'inline-flex h-[42px] w-[42px] shrink-0 cursor-pointer items-center justify-center rounded-full border-2 border-[#1d1d1f] not-italic transition-colors focus-visible:ring-2 focus-visible:ring-[#a288c7] focus-visible:outline-none active:scale-95',
+                                  copiedItemId === item.id
+                                    ? 'bg-[#a288c7] text-white shadow-[2px_2px_0px_#1d1d1f]'
+                                    : 'bg-white text-[#6f5894] shadow-[3px_3px_0px_#a288c7] hover:bg-[#f2eef8] hover:text-[#1d1d1f]'
+                                )}
+                              >
+                                {copiedItemId === item.id ? (
+                                  <CheckIcon className="h-4 w-4" />
+                                ) : (
+                                  <Link2Icon className="h-4 w-4" />
+                                )}
+                              </button>
+                            )}
 
-                          {!isSoldOut && (
-                            <ShippingPostBoxButton className="flex-1 sm:hidden" />
-                          )}
-                        </div>
+                            {isAdminLoggedIn && onEditMerchItem && (
+                              <button
+                                type="button"
+                                onClick={() => onEditMerchItem(item.id)}
+                                className="inline-flex h-[42px] shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-full border border-[#a288c7]/70 bg-[#f2eef8] px-4 text-xs font-bold tracking-[0.1em] text-[#6f5894] uppercase not-italic transition hover:bg-[#a288c7] hover:text-white"
+                              >
+                                <PencilIcon className="h-3.5 w-3.5" />
+                                <span>Edit</span>
+                              </button>
+                            )}
 
-                        <div className="flex items-center gap-2.5 sm:justify-end">
+                            {!isSoldOut && (
+                              <ShippingPostBoxButton className="flex-1 sm:hidden" />
+                            )}
+                          </div>
+                        )}
+
+                        <div
+                          className={cn(
+                            'flex items-center gap-2.5 sm:ml-auto sm:justify-end',
+                            isSoldOut && 'min-w-0 flex-1 sm:flex-none'
+                          )}
+                        >
                           {!isSoldOut && <ShippingPostBoxButton className="hidden sm:block" />}
 
                           {isSoldOut ? (
@@ -1352,7 +2080,7 @@ export const MerchSection = memo(function MerchSection({
             </div>
             <div className="shrink-0">
               <StarlightButton
-                href={safeExternalHref(items[0]?.googleFormUrl, 'https://docs.google.com/forms')}
+                href={safeExternalHref(siteCopy.dropAlertUrl, 'https://x.com/taeotsunaide')}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="h-11 px-6 text-[12.5px]"
@@ -1364,6 +2092,28 @@ export const MerchSection = memo(function MerchSection({
           </ScrollReveal>
         )}
       </div>
+
+      {/* Product Photo Inspect Lightbox Portal */}
+      {typeof document !== 'undefined' &&
+        createPortal(
+          <AnimatePresence>
+            {inspectedItem && (
+              <MerchInspectModal
+                item={inspectedItem}
+                itemCategories={resolveMerchCategories(inspectedItem, activeMerchCategories)}
+                itemStatuses={resolveMerchStatuses(inspectedItem)}
+                currentIndex={inspectedIndex}
+                totalCount={inspectStepList.length}
+                copied={copiedItemId === inspectedItem.id}
+                prefersReduced={Boolean(prefersReduced)}
+                onStep={handleStepInspect}
+                onCopyLink={id => void handleCopyMerchLink(id)}
+                onClose={closeInspectItem}
+              />
+            )}
+          </AnimatePresence>,
+          document.body
+        )}
     </section>
   )
 })

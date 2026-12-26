@@ -45,6 +45,7 @@ import {
   reassignMerchCategory,
   saveSiteCopy,
   updateGalleryItem,
+  updateGalleryOrder,
   updateMerch,
   updateUpcomingEvent,
   writeCachedSnapshot,
@@ -171,15 +172,30 @@ export function App() {
   const [adminOpen, setAdminOpen] = useState(false)
   const [isAdminLoggedIn, setIsAdminLoggedIn] = useState(() => hasValidStoredToken())
   const [editMode, setEditMode] = useState(false)
+  const [sessionExpiredNotice, setSessionExpiredNotice] = useState(false)
+  const sessionToastTimerRef = useRef<number | null>(null)
 
   // Immediately clear stale admin UI state whenever any API call detects an expired/revoked JWT
   useEffect(() => {
     const onAuthExpired = () => {
       setIsAdminLoggedIn(false)
       setEditMode(false)
+      setSessionExpiredNotice(true)
+      if (sessionToastTimerRef.current !== null) {
+        window.clearTimeout(sessionToastTimerRef.current)
+      }
+      sessionToastTimerRef.current = window.setTimeout(() => {
+        sessionToastTimerRef.current = null
+        setSessionExpiredNotice(false)
+      }, 8000)
     }
     window.addEventListener(AUTH_EXPIRED_EVENT, onAuthExpired)
-    return () => window.removeEventListener(AUTH_EXPIRED_EVENT, onAuthExpired)
+    return () => {
+      window.removeEventListener(AUTH_EXPIRED_EVENT, onAuthExpired)
+      if (sessionToastTimerRef.current !== null) {
+        window.clearTimeout(sessionToastTimerRef.current)
+      }
+    }
   }, [])
   const [initialAdminTab, setInitialAdminTab] = useState<'songs' | 'merch' | 'gallery' | 'copy' | null>(null)
   const [initialCreateTab, setInitialCreateTab] = useState<'songs' | 'merch' | null>(null)
@@ -375,6 +391,35 @@ export function App() {
     [markAdminMutation]
   )
 
+  const handleReorderGallery = useCallback(
+    async (id: string, displayOrder: number): Promise<void> => {
+      if (!/^\d+$/.test(id)) return
+      markAdminMutation()
+      const snapshot = galleryItemsRef.current
+      const sorted = [...snapshot].sort(
+        (a, b) => (a.displayOrder ?? 9999) - (b.displayOrder ?? 9999) || String(a.id).localeCompare(String(b.id))
+      )
+      const oldIdx = sorted.findIndex(item => item.id === id)
+      if (oldIdx >= 0 && sorted.length > 1) {
+        const clampedIdx = Math.max(0, Math.min(sorted.length - 1, displayOrder - 1))
+        const next = [...sorted]
+        const [moved] = next.splice(oldIdx, 1)
+        next.splice(clampedIdx, 0, moved)
+        setGalleryItems(next.map((item, idx) => ({ ...item, displayOrder: idx + 1 })))
+      }
+      try {
+        const res = await updateGalleryOrder(id, displayOrder)
+        if (Array.isArray(res) && res.length > 0) {
+          setGalleryItems(res)
+        }
+      } catch (err) {
+        setGalleryItems(snapshot)
+        throw err
+      }
+    },
+    [markAdminMutation]
+  )
+
   const merchCategories = useMemo(
     () => parseMerchCategories(siteCopy.merchCategoriesJson),
     [siteCopy.merchCategoriesJson]
@@ -429,13 +474,24 @@ export function App() {
               // Plan B: if Render is still rolling out /reassign-category, update each affected item individually
               if (err instanceof Error && err.message.startsWith('HTTP 404')) {
                 for (const item of affected) {
+                  const cur = resolveMerchCategories(item, merchCategories)
+                  const nextCats: string[] = []
+                  for (const c of cur) {
+                    const mapped = c.toLowerCase() === targetLower ? OUT_OF_DATE_MERCH_CATEGORY : c
+                    if (!nextCats.some(x => x.toLowerCase() === mapped.toLowerCase())) {
+                      nextCats.push(mapped)
+                    }
+                  }
+                  const finalCats = nextCats.length > 0 ? nextCats.slice(0, 3) : [OUT_OF_DATE_MERCH_CATEGORY]
                   await updateMerch(item.id, {
                     name: item.name,
                     editionLabel: item.editionLabel,
-                    category: OUT_OF_DATE_MERCH_CATEGORY,
+                    category: finalCats[0],
+                    categories: finalCats,
                     description: item.description,
                     price: item.price,
                     status: item.status,
+                    statuses: item.statuses,
                     imageUrl: item.imageUrl,
                     googleFormUrl: item.googleFormUrl,
                     featured: item.featured,
@@ -877,7 +933,7 @@ export function App() {
       stampVariant: calendarStamp.variant,
       postmark: 'TAEOH',
       seal: 'T',
-      sealing: nextCalendarStreamDate ? 'Sealing for next stream' : 'Hope you rest well ✨',
+      sealing: nextCalendarStreamDate ? 'Sealing for next stream' : 'Hope you rest well',
       sealingDate: nextCalendarStreamDate ?? '',
       postmarkDate: nextCalendarStreamDate ?? 'REST WELL',
       counter: 'Note',
@@ -972,6 +1028,7 @@ export function App() {
                   items={homeMerch}
                   totalCount={merch.length}
                   mode="home"
+                  dataSource={dataSource}
                   onViewAll={handleViewAllMerch}
                   siteCopy={siteCopy}
                   merchCategories={merchCategories}
@@ -985,6 +1042,7 @@ export function App() {
                 />
                 <LiveScheduleSection
                   siteCopy={siteCopy}
+                  bkkTodayKey={bkkTodayKey}
                   isAdminLoggedIn={isAdminLoggedIn}
                   onSaveScheduleEvents={handleSaveScheduleEvents}
                   editMode={isAdminLoggedIn && editMode}
@@ -1020,6 +1078,7 @@ export function App() {
               <MerchSection
                 items={merch}
                 mode="page"
+                dataSource={dataSource}
                 siteCopy={siteCopy}
                 merchCategories={merchCategories}
                 onSaveMerchCategories={handleSaveMerchCategories}
@@ -1063,6 +1122,34 @@ export function App() {
 
         <BackToTop />
 
+        {sessionExpiredNotice && (
+          <div
+            role="status"
+            aria-live="polite"
+            className="fixed bottom-5 left-1/2 z-50 flex -translate-x-1/2 items-center gap-3 rounded-full border-2 border-[#a288c7] bg-[#1d1d1f]/95 px-4 py-2.5 text-xs font-semibold text-white shadow-[0_12px_32px_rgba(29,29,31,0.35)]"
+          >
+            <span>Admin session expired — sign in again.</span>
+            <button
+              type="button"
+              onClick={() => {
+                setSessionExpiredNotice(false)
+                setAdminOpen(true)
+              }}
+              className="rounded-full bg-[#a288c7] px-3 py-1 text-[11px] font-bold text-white transition hover:bg-[#8f71ba]"
+            >
+              Sign In
+            </button>
+            <button
+              type="button"
+              onClick={() => setSessionExpiredNotice(false)}
+              aria-label="Dismiss session expired notice"
+              className="rounded-full px-1.5 py-0.5 text-white/70 transition hover:text-white"
+            >
+              ×
+            </button>
+          </div>
+        )}
+
         {isAdminLoggedIn && editMode && (
           <div className="fixed bottom-5 left-4 z-40 flex items-center gap-2 rounded-full border border-white/15 bg-[#1d1d1f]/95 px-3.5 py-2 text-xs font-semibold text-white shadow-xl sm:bottom-7 sm:left-7">
             <PencilIcon className="h-3.5 w-3.5 text-[#c4b1e1]" />
@@ -1094,6 +1181,7 @@ export function App() {
             onCreateGalleryItem={handleCreateGalleryItem}
             onUpdateGalleryItem={handleUpdateGalleryItem}
             onDeleteGalleryItem={handleDeleteGalleryItem}
+            onReorderGallery={handleReorderGallery}
             merchCategories={merchCategories}
             onSaveMerchCategories={handleSaveMerchCategories}
             siteCopy={siteCopy}

@@ -93,9 +93,16 @@ async function batchUpdateDisplayOrder(sql, tableName, ids, orders) {
       FROM unnest(${ids}::bigint[], ${orders}::integer[]) AS v(id, ord)
       WHERE t.id = v.id
     `
-  } else {
+  } else if (tableName === 'merch_items') {
     await sql`
       UPDATE public.merch_items AS t
+      SET display_order = v.ord, updated_at = NOW()
+      FROM unnest(${ids}::bigint[], ${orders}::integer[]) AS v(id, ord)
+      WHERE t.id = v.id
+    `
+  } else if (tableName === 'gallery_items') {
+    await sql`
+      UPDATE public.gallery_items AS t
       SET display_order = v.ord, updated_at = NOW()
       FROM unnest(${ids}::bigint[], ${orders}::integer[]) AS v(id, ord)
       WHERE t.id = v.id
@@ -832,13 +839,15 @@ export default async function handler(req, res) {
         return res.status(201).json(mapGalleryItem(inserted[0]))
       }
 
-      const galleryIdMatch = /^\/api\/admin\/gallery\/(\d{1,15})$/.exec(pathname)
+      const galleryIdMatch = /^\/api\/admin\/gallery\/(\d{1,15})(?:\/(order))?$/.exec(pathname)
       if (galleryIdMatch) {
         const id = Number(galleryIdMatch[1])
         if (!Number.isSafeInteger(id) || id <= 0) {
           return res.status(400).json({ error: 'Invalid gallery item ID' })
         }
-        if (method === 'PUT') {
+        const subAction = galleryIdMatch[2] || ''
+
+        if (!subAction && method === 'PUT') {
           const b = parseJsonBody(req)
           const vErr = validateGalleryBody(b)
           if (vErr) return res.status(400).json({ error: vErr })
@@ -865,7 +874,44 @@ export default async function handler(req, res) {
           return res.status(200).json(mapGalleryItem(updated[0]))
         }
 
-        if (method === 'DELETE') {
+        if (subAction === 'order' && method === 'PATCH') {
+          const b = parseJsonBody(req)
+          if (!b || typeof b !== 'object' || Array.isArray(b)) {
+            return res.status(400).json({ error: 'Invalid request body' })
+          }
+          const rawOrder = b.displayOrder !== undefined ? b.displayOrder : b.order
+          const reqOrder =
+            typeof rawOrder === 'boolean' || rawOrder === null || rawOrder === '' ? NaN : Number(rawOrder)
+          if (!Number.isInteger(reqOrder) || reqOrder < 1 || reqOrder > 9999) {
+            return res.status(400).json({ error: 'Invalid displayOrder' })
+          }
+          const rows = await sql`SELECT id, display_order FROM public.gallery_items ORDER BY display_order ASC, id ASC`
+          const targetIdx = rows.findIndex(r => Number(r.id) === id)
+          if (targetIdx < 0) return res.status(404).json({ error: 'Gallery item not found' })
+
+          const reordered = rows.slice()
+          const [target] = reordered.splice(targetIdx, 1)
+          const clampedIdx = Math.max(0, Math.min(reordered.length, reqOrder - 1))
+          reordered.splice(clampedIdx, 0, target)
+
+          const dirtyIds = []
+          const dirtyOrders = []
+          for (let i = 0; i < reordered.length; i++) {
+            const expected = i + 1
+            if (Number(reordered[i].display_order) !== expected) {
+              dirtyIds.push(Number(reordered[i].id))
+              dirtyOrders.push(expected)
+            }
+          }
+          if (dirtyIds.length > 0) {
+            await batchUpdateDisplayOrder(sql, 'gallery_items', dirtyIds, dirtyOrders)
+          }
+
+          const items = await loadGalleryItems(sql)
+          return res.status(200).json(items)
+        }
+
+        if (!subAction && method === 'DELETE') {
           const deleted = await sql`DELETE FROM public.gallery_items WHERE id = ${id} RETURNING id`
           if (deleted.length === 0) return res.status(404).json({ error: 'Gallery item not found' })
           return res.status(204).end()
@@ -918,9 +964,27 @@ export default async function handler(req, res) {
                   }
                 }
               }
+              if (key === 'scheduleEventsJson' && Array.isArray(parsed)) {
+                for (const ev of parsed) {
+                  if (
+                    ev?.streamUrl &&
+                    String(ev.streamUrl).trim() &&
+                    !isSafeHttpUrl(String(ev.streamUrl), { allowRelativePath: false })
+                  ) {
+                    return res.status(400).json({ error: 'Invalid streamUrl in scheduleEventsJson' })
+                  }
+                }
+              }
             } catch {
               return res.status(400).json({ error: 'Invalid JSON setting value' })
             }
+          }
+          if (
+            key === 'dropAlertUrl' &&
+            val.trim() &&
+            !isSafeHttpUrl(val, { allowRelativePath: false })
+          ) {
+            return res.status(400).json({ error: 'Invalid dropAlertUrl' })
           }
           if (key.endsWith('ImageUrl') && val.trim() && !isSafeImageUri(val)) {
             return res.status(400).json({ error: 'Invalid or unsafe image URL' })
