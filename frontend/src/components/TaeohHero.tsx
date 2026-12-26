@@ -465,7 +465,6 @@ const TRAIL_SPRING = { stiffness: 420, damping: 34, mass: 0.5 }
 
 const modeFor = (target: EventTarget | null): CursorMode => {
   if (!(target instanceof Element)) return 'dot'
-  if (target.closest('.ea-book-frame')) return 'read'
   if (target.closest('a, button')) return 'link'
   return 'dot'
 }
@@ -1506,27 +1505,54 @@ const FeaturedDiscShowcase = memo(() => {
     setIndex(current => (current + 1) % total)
   }
 
-  const handlePointerEnter = (event: ReactPointerEvent<HTMLButtonElement>) => {
-    if (event.pointerType === 'mouse') {
-      setHovered(true)
+  const jumpToDisc = (targetIdx: number) => {
+    if (total <= 1) return
+    if (!reduceMotion) {
+      setFlashing(true)
+      if (flashTimerRef.current !== null) window.clearTimeout(flashTimerRef.current)
+      flashTimerRef.current = window.setTimeout(() => setFlashing(false), 160)
     }
+    setIndex(((targetIdx % total) + total) % total)
+  }
+
+  const handleStageEnter = (event: ReactPointerEvent<HTMLDivElement>) => {
     if (turnActive) {
       cardRectRef.current = event.currentTarget.getBoundingClientRect()
     }
   }
 
-  const handlePointerMove = (event: ReactPointerEvent<HTMLButtonElement>) => {
+  const handleStageMove = (event: ReactPointerEvent<HTMLDivElement>) => {
     if (!turnActive) return
     const rect = cardRectRef.current ?? (cardRectRef.current = event.currentTarget.getBoundingClientRect())
     pointerX.set(((event.clientX - rect.left) / rect.width) * 2 - 1)
     pointerY.set(((event.clientY - rect.top) / rect.height) * 2 - 1)
   }
 
-  const handlePointerLeave = () => {
-    setHovered(false)
+  const handleStageLeave = () => {
     cardRectRef.current = null
     pointerX.set(0)
     pointerY.set(0)
+  }
+
+  const handleFigureEnter = (event: ReactPointerEvent<HTMLElement>) => {
+    if (event.pointerType === 'mouse') {
+      setHovered(true)
+    }
+  }
+
+  const handleFigureLeave = () => {
+    setHovered(false)
+    handleStageLeave()
+  }
+
+  const handleFigureFocus = () => {
+    setHovered(true)
+  }
+
+  const handleFigureBlur = (event: React.FocusEvent<HTMLElement>) => {
+    if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
+      setHovered(false)
+    }
   }
 
   const listenHref = disc.youtubeId
@@ -1550,31 +1576,33 @@ const FeaturedDiscShowcase = memo(() => {
   const formattedDuration = /^\d:\d{2}$/.test(rawDuration) ? `0${rawDuration}` : rawDuration
   const scrubberStatic = Boolean(reduceMotion) || total <= 1
   const scrubberPaused = hovered || !started || !onScreen
+  const eqPaused = scrubberPaused || scrubberStatic
 
   return (
-    <figure className="ea-book">
-      <m.button
-        type="button"
-        aria-label={`Next polaroid snapshot (${disc.title})`}
+    <figure
+      className="ea-book"
+      onPointerEnter={handleFigureEnter}
+      onPointerLeave={handleFigureLeave}
+      onFocus={handleFigureFocus}
+      onBlur={handleFigureBlur}
+    >
+      <m.div
         className="ea-book-frame relative block w-full overflow-hidden !bg-transparent"
         initial={instantReveal ? false : { opacity: 0, y: 16 }}
         animate={started ? { opacity: 1, y: 0 } : undefined}
         transition={instantReveal ? { duration: 0 } : reveal(reduceMotion, delays.book, 0.85)}
-        onPointerEnter={handlePointerEnter}
-        onPointerMove={handlePointerMove}
-        onPointerLeave={handlePointerLeave}
-        onClick={handleClick}
+        onPointerEnter={handleStageEnter}
+        onPointerMove={handleStageMove}
+        onPointerLeave={handleStageLeave}
       >
         {/* Static edge-fade overlays avoid flattening 3D Polaroid transforms into an offscreen mask every frame */}
-        <span
-          aria-hidden
-          className="relative flex h-full w-full items-center justify-center overflow-hidden [perspective:900px]"
-        >
-          {/* Soft ambient lavender glow behind center Polaroid (pure radial gradient, zero blur pass) */}
+        <span className="relative flex h-full w-full items-center justify-center overflow-hidden [perspective:900px]">
+          {/* Subtle grounded contact shadow under center Polaroid (zero color blob) */}
           <span
-            className="pointer-events-none absolute h-[88%] w-[68%] rounded-full"
+            aria-hidden
+            className="pointer-events-none absolute bottom-[5%] h-[18%] w-[56%] rounded-full"
             style={{
-              background: 'radial-gradient(closest-side, rgba(162, 136, 199, 0.2), rgba(162, 136, 199, 0))',
+              background: 'radial-gradient(closest-side, rgba(29, 29, 31, 0.14), rgba(29, 29, 31, 0))',
             }}
           />
 
@@ -1583,23 +1611,37 @@ const FeaturedDiscShowcase = memo(() => {
             const isCenter = offset === 0
             const isVisible = Math.abs(offset) <= 1
             const itemTitle = item.title.replace(/〖歌ってみた〗/g, '').trim()
+            const shotIndex = `${String(idx + 1).padStart(2, '0')}/${String(total).padStart(2, '0')}`
 
             return (
-              <m.span
+              <m.button
                 key={`${item.title}-${idx}`}
+                type="button"
+                tabIndex={isVisible ? 0 : -1}
+                aria-label={
+                  isCenter
+                    ? `Next polaroid snapshot (${itemTitle})`
+                    : `View polaroid ${itemTitle}`
+                }
+                onClick={() => (isCenter ? handleClick() : jumpToDisc(idx))}
                 initial={false}
                 animate={{
-                  x: `${offset * 78}%`,
-                  scale: isCenter ? 1 : 0.82,
-                  rotate: isCenter ? 0 : offset * 7,
-                  opacity: isCenter ? 1 : isVisible ? 0.55 : 0,
+                  x: `${offset * (hovered ? 74 : 70)}%`,
+                  y: isCenter ? (hovered ? -2 : 0) : 8,
+                  scale: isCenter ? (hovered ? 1.015 : 1) : 0.84,
+                  rotate: isCenter ? -0.5 : offset * (hovered ? 8.5 : 7),
+                  opacity: isCenter ? 1 : isVisible ? 0.78 : 0,
                   zIndex: isCenter ? 20 : isVisible ? 10 : 0,
                 }}
+                whileTap={reduceMotion ? undefined : { scale: isCenter ? 0.98 : 0.82 }}
                 transition={slideSpring}
                 style={isCenter ? { rotateX, rotateY } : undefined}
-                className="pointer-events-none absolute flex h-[89cqh] w-[79.1cqh] transform-gpu flex-col overflow-hidden rounded-[14px] border border-[#1d1d1f]/[0.07] bg-white p-[6px] pb-0 shadow-[0_14px_34px_-12px_rgba(29,29,31,0.28)] [backface-visibility:hidden] [-webkit-backface-visibility:hidden]"
+                className={cn(
+                  'absolute flex h-[89cqh] w-[79.1cqh] transform-gpu cursor-pointer flex-col overflow-hidden rounded-[14px] border border-[#1d1d1f]/[0.14] bg-white p-[6px] pb-0 text-left shadow-[0_2px_6px_rgba(29,29,31,0.08),0_16px_32px_-12px_rgba(29,29,31,0.3)] [backface-visibility:hidden] [-webkit-backface-visibility:hidden] focus-visible:ring-2 focus-visible:ring-[#a288c7] focus-visible:outline-none',
+                  !isVisible && 'pointer-events-none'
+                )}
               >
-                <span className="relative min-h-0 w-full flex-1 overflow-hidden rounded-[10px] bg-[#1d1d1f]">
+                <span className="relative min-h-0 w-full flex-1 overflow-hidden rounded-[9px] bg-[#1d1d1f] ring-1 ring-inset ring-black/[0.08]">
                   {item.imageUrl ? (
                     <img
                       src={item.imageUrl}
@@ -1612,102 +1654,117 @@ const FeaturedDiscShowcase = memo(() => {
                     <span className="block h-full w-full bg-gradient-to-br from-[#a288c7] to-[#1d1d1f]" />
                   )}
                 </span>
-                <span className="flex h-[clamp(30px,16.5cqh,38px)] w-full min-w-0 shrink-0 items-center justify-center overflow-hidden px-2">
-                  <span className="block w-full min-w-0 truncate text-center text-[clamp(12.5px,7cqh,15px)] leading-[1.3] font-bold tracking-[-0.01em] text-[#1d1d1f] not-italic">
+                <span className="flex h-[clamp(28px,16cqh,36px)] w-full min-w-0 shrink-0 items-center justify-between gap-1.5 overflow-hidden px-2">
+                  <span className="block min-w-0 flex-1 truncate text-[clamp(12px,6.6cqh,14px)] leading-[1.25] font-bold tracking-[-0.02em] text-[#1d1d1f] not-italic">
                     {itemTitle}
                   </span>
+                  <span className="shrink-0 font-mono text-[9.5px] leading-none font-semibold tracking-[0.04em] text-[#6e6e73] tabular-nums not-italic">
+                    {shotIndex}
+                  </span>
                 </span>
-              </m.span>
+              </m.button>
             )
           })}
 
           {/* Subtle Polaroid Camera Flash Pulse on Click */}
           <m.span
             aria-hidden
-            animate={{ opacity: flashing ? 0.55 : 0 }}
+            animate={{ opacity: flashing ? 0.5 : 0 }}
             transition={{ duration: 0.16 }}
             className="pointer-events-none absolute inset-0 z-[24] bg-white"
           />
 
-          {/* Seamless #f5f5f7 horizontal edge fades for peeking Polaroids */}
+          {/* Narrow #f5f5f7 horizontal edge fades for peeking Polaroids */}
           <span
             aria-hidden
-            className="pointer-events-none absolute inset-y-0 left-0 z-[25] w-[14%] bg-gradient-to-r from-[#f5f5f7] to-transparent"
+            className="pointer-events-none absolute inset-y-0 left-0 z-[25] w-[8%] bg-gradient-to-r from-[#f5f5f7] to-transparent"
           />
           <span
             aria-hidden
-            className="pointer-events-none absolute inset-y-0 right-0 z-[25] w-[14%] bg-gradient-to-l from-[#f5f5f7] to-transparent"
+            className="pointer-events-none absolute inset-y-0 right-0 z-[25] w-[8%] bg-gradient-to-l from-[#f5f5f7] to-transparent"
           />
         </span>
-      </m.button>
+      </m.div>
 
-      <figcaption className="ea-book-caption flex flex-col gap-2">
-        {/* Row 1: Release label + full-width flowing prism artist + symmetrical obsidian Play circle */}
-        <div className="ea-book-row flex items-center gap-2.5">
-          <m.span
-            className="ea-book-label text-ea-ink shrink-0 text-[15px] leading-none font-semibold whitespace-nowrap"
-            initial={{ opacity: 0, transform: 'translateX(-12px)' }}
-            animate={started ? { opacity: 1, transform: 'translateX(0px)' } : undefined}
-            transition={reveal(reduceMotion, delays.book + 0.45, 0.8)}
-          >
-            <m.span
-              key={safeIndex}
-              className="block leading-none"
-              initial={{ opacity: 0, transform: 'translateY(6px)' }}
-              animate={{ opacity: 1, transform: 'translateY(0px)' }}
-            >
-              {disc.label}
-            </m.span>
-          </m.span>
-
-          {artistText && (
-            <m.span
-              className="ea-book-topics mr-auto flex min-w-0 items-center gap-1.5 text-[14px] leading-none font-semibold whitespace-nowrap"
-              initial={{ opacity: 0 }}
-              animate={started ? { opacity: 1 } : undefined}
-              transition={reveal(reduceMotion, delays.book + 0.56, 0.8)}
-            >
-              <span aria-hidden className="shrink-0 text-[#a288c7]">
-                ·
+      <figcaption className="ea-book-caption flex flex-col gap-2 rounded-[15px] border border-[#1d1d1f]/[0.12] bg-white px-3.5 py-2.5 shadow-[0_1px_2px_rgba(29,29,31,0.06),0_12px_26px_-14px_rgba(29,29,31,0.2)]">
+        {/* Row 1: Editorial Eyebrow + Artist + Docked Snap Control + Obsidian Play Circle */}
+        <div className="ea-book-row flex items-center gap-2">
+          <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+            <div className="flex items-center gap-1.5">
+              <span
+                aria-hidden
+                className={cn(
+                  'inline-flex h-2.5 shrink-0 items-end gap-[2px]',
+                  eqPaused && 'ea-eq-paused'
+                )}
+              >
+                <span className="taeoh-eq-bar h-full w-[2px] rounded-full bg-[#7d5fb2]" />
+                <span className="taeoh-eq-bar taeoh-eq-bar--2 h-full w-[2px] rounded-full bg-[#7d5fb2]" />
+                <span className="taeoh-eq-bar taeoh-eq-bar--3 h-full w-[2px] rounded-full bg-[#7d5fb2]" />
               </span>
               <m.span
-                key={safeIndex}
-                className="prism-meta-text inline-block min-w-0 truncate pr-[0.12em] leading-[1.25]"
-                initial={{ opacity: 0, transform: 'translateY(6px)' }}
+                key={`lbl-${safeIndex}`}
+                className="ea-book-label truncate font-mono text-[10px] leading-none font-bold tracking-[0.12em] text-[#6e6e73] uppercase not-italic"
+                initial={{ opacity: 0, transform: 'translateY(4px)' }}
+                animate={{ opacity: 1, transform: 'translateY(0px)' }}
+              >
+                {disc.label}
+              </m.span>
+            </div>
+
+            {artistText && (
+              <m.span
+                key={`art-${safeIndex}`}
+                className="ea-book-topics block min-w-0 truncate text-[13.5px] leading-[1.25] font-bold tracking-[-0.015em] text-[#1d1d1f] not-italic"
+                initial={{ opacity: 0, transform: 'translateY(4px)' }}
                 animate={{ opacity: 1, transform: 'translateY(0px)' }}
               >
                 {artistText}
               </m.span>
-            </m.span>
-          )}
+            )}
+          </div>
 
-          <m.span
-            className="ml-auto flex shrink-0 items-center"
-            initial={{ opacity: 0, scale: 0.84 }}
-            animate={started ? { opacity: 1, scale: 1 } : undefined}
-            transition={reveal(reduceMotion, delays.book + 0.64, 0.55)}
-          >
-            <a
-              href={listenHref}
-              target={disc.youtubeId ? '_blank' : undefined}
-              rel={disc.youtubeId ? 'noreferrer' : undefined}
-              title={`Play ${disc.title} on YouTube`}
-              aria-label={`Play ${disc.title} on YouTube`}
-              className="ea-book-listen relative after:absolute after:-inset-2"
-            >
-              <svg
-                aria-hidden
-                viewBox="0 0 16 16"
-                className="ea-book-listen-play"
-                fill="currentColor"
+          <div className="ml-auto flex shrink-0 items-center gap-1.5">
+            {total > 1 && (
+              <button
+                type="button"
+                onClick={handleClick}
+                aria-label="Next release snapshot"
+                className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-full border border-[#1d1d1f]/[0.14] bg-[#f5f5f7] px-2.5 text-[10.5px] leading-none font-bold tracking-[0.08em] text-[#1d1d1f] uppercase not-italic transition hover:border-[#a288c7] hover:bg-[#f2eef8] hover:text-[#5a4280] active:scale-[0.96] focus-visible:ring-2 focus-visible:ring-[#a288c7] focus-visible:outline-none"
               >
-                <path d="M4.8 4.1 Q4.8 2.85 5.88 3.48 L12.62 7.38 Q13.7 8 12.62 8.62 L5.88 12.52 Q4.8 13.15 4.8 11.9 Z" />
-              </svg>
-            </a>
-          </m.span>
+                <span>Snap</span>
+                <span aria-hidden>→</span>
+              </button>
+            )}
+
+            <m.span
+              className="flex shrink-0 items-center"
+              initial={{ opacity: 0, scale: 0.84 }}
+              animate={started ? { opacity: 1, scale: 1 } : undefined}
+              transition={reveal(reduceMotion, delays.book + 0.64, 0.55)}
+            >
+              <a
+                href={listenHref}
+                target={disc.youtubeId ? '_blank' : undefined}
+                rel={disc.youtubeId ? 'noreferrer' : undefined}
+                title={`Play ${disc.title} on YouTube`}
+                aria-label={`Play ${disc.title} on YouTube`}
+                className="ea-book-listen relative after:absolute after:-inset-1.5"
+              >
+                <svg
+                  aria-hidden
+                  viewBox="0 0 16 16"
+                  className="ea-book-listen-play"
+                  fill="currentColor"
+                >
+                  <path d="M4.8 4.1 Q4.8 2.85 5.88 3.48 L12.62 7.38 Q13.7 8 12.62 8.62 L5.88 12.52 Q4.8 13.15 4.8 11.9 Z" />
+                </svg>
+              </a>
+            </m.span>
+          </div>
         </div>
 
-        {/* Row 2: Adapted TAeOH Starlight Audio Scrubber — live 60fps cycle indicator synced to Polaroid snap */}
+        {/* Row 2: Flush-Aligned Starlight Audio Scrubber — live 60fps cycle indicator synced to Polaroid snap */}
         <m.div
           className="ea-book-scrubber flex items-center gap-2 select-none"
           aria-hidden
@@ -1715,12 +1772,6 @@ const FeaturedDiscShowcase = memo(() => {
           animate={started ? { opacity: 1, y: 0 } : undefined}
           transition={reveal(reduceMotion, delays.book + 0.68, 0.65)}
         >
-          <span className="ea-scrubber-swatches" aria-hidden>
-            <span className="bg-[#a288c7]" />
-            <span className="bg-[#e278ab]" />
-            <span className="bg-[#6b8ee6]" />
-          </span>
-
           <span className="ea-scrubber-time text-[#6e6e73]">00:00</span>
 
           <span
@@ -1750,7 +1801,7 @@ const FeaturedDiscShowcase = memo(() => {
           </span>
 
           {formattedDuration && (
-            <span className="ea-scrubber-time font-semibold text-[#3f3159]">
+            <span className="ea-scrubber-time font-semibold text-[#1d1d1f]">
               {formattedDuration}
             </span>
           )}
@@ -4168,12 +4219,16 @@ const HERO_CSS = `
     right: 0;
     width: clamp(296px, calc(376 * var(--ea-u)), calc(100cqw - 820 * var(--ea-u)));
   }
-  .ea-book-frame { border-radius: calc(14 * var(--ea-u)); height: calc(184 * var(--ea-u)); aspect-ratio: auto; }
-  .ea-book-caption { gap: calc(8 * var(--ea-u)); margin-top: calc(10 * var(--ea-u)); }
+  .ea-book-frame { border-radius: calc(14 * var(--ea-u)); height: calc(168 * var(--ea-u)); aspect-ratio: auto; }
+  .ea-book-caption { gap: calc(7 * var(--ea-u)); margin-top: calc(8 * var(--ea-u)); }
   .ea-book-row { gap: calc(8 * var(--ea-u)); }
-  .ea-book-label { font-size: max(13.5px, 15 * var(--ea-u)); }
-  .ea-book-topics { font-size: max(12.5px, 14 * var(--ea-u)); }
-  .ea-scrubber-time { font-size: max(11px, 11.5 * var(--ea-u)); }
+  .ea-book-label { font-size: max(9.5px, 10 * var(--ea-u)); }
+  .ea-book-topics { font-size: max(12.5px, 13.5 * var(--ea-u)); }
+  .ea-scrubber-time { font-size: max(10.5px, 11 * var(--ea-u)); }
+}
+
+.ea-eq-paused .taeoh-eq-bar {
+  animation-play-state: paused !important;
 }
 
 .ea-link { position: relative; }
@@ -4198,6 +4253,10 @@ const HERO_CSS = `
   width: 18px;
   height: 18px;
 }
+.ea-book-listen:hover {
+  background: #5a4280;
+  box-shadow: 0 0 0 3px rgba(162, 136, 199, 0.28), 0 4px 12px -4px rgba(90, 66, 128, 0.45);
+}
 .ea-book-listen:active {
   transform: scale(0.92);
   transition-duration: 90ms;
@@ -4206,22 +4265,10 @@ const HERO_CSS = `
   outline: 2px solid #a288c7;
   outline-offset: 2px;
 }
-.ea-scrubber-swatches {
-  display: inline-flex;
-  align-items: center;
-  gap: 3px;
-  flex-shrink: 0;
-}
-.ea-scrubber-swatches > span {
-  display: block;
-  width: 7px;
-  height: 3px;
-  border-radius: 999px;
-}
 .ea-scrubber-time {
   flex-shrink: 0;
   font-family: var(--font-ea-mono);
-  font-size: 11.5px;
+  font-size: 11px;
   line-height: 1;
   letter-spacing: 0.04em;
   font-variant-numeric: tabular-nums;
@@ -4231,10 +4278,10 @@ const HERO_CSS = `
   position: relative;
   flex: 1;
   min-width: 52px;
-  height: 2.5px;
-  margin-inline: 7px;
+  height: 3px;
+  margin-inline: 6px;
   border-radius: 999px;
-  background: rgba(29, 29, 31, 0.13);
+  background: rgba(29, 29, 31, 0.12);
 }
 .ea-scrubber-fill-clip {
   position: absolute;
@@ -4247,7 +4294,7 @@ const HERO_CSS = `
   width: 100%;
   height: 100%;
   border-radius: 999px;
-  background: linear-gradient(90deg, #9b7fd1 0%, #c86ba4 55%, #5b82e3 100%);
+  background: #7d5fb2;
   transform-origin: left center;
   transform: scaleX(0);
   will-change: transform;
@@ -4270,7 +4317,6 @@ const HERO_CSS = `
   width: 13px;
   height: 13px;
   transform: translate(50%, -50%);
-  filter: drop-shadow(0 0 2.5px rgba(162, 136, 199, 0.55));
 }
 .ea-scrubber-track.is-paused .ea-scrubber-fill,
 .ea-scrubber-track.is-paused .ea-scrubber-head-rail {

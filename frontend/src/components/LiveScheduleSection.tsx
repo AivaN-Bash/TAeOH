@@ -104,7 +104,7 @@ export const LiveScheduleSection = memo(function LiveScheduleSection({
     [events, todayKey]
   )
 
-  const [tzMode, setTzMode] = useState<DisplayTimezoneMode>('ict')
+  const [tzMode, setTzMode] = useState<DisplayTimezoneMode>('local')
   const viewerTzShort = useMemo(() => getViewerTimezoneShort(), [])
   const inBangkokTz = useMemo(() => isViewerInBangkokTimezone(), [])
   const localTzButtonLabel =
@@ -381,26 +381,13 @@ export const LiveScheduleSection = memo(function LiveScheduleSection({
           </div>
 
           <div className="flex shrink-0 flex-wrap items-center gap-2 self-start sm:justify-end sm:self-end">
-            {/* Compact P5R Timezone Segmented Pill (ICT UTC+7 vs Viewer Local TZ) */}
+            {/* Compact P5R Timezone Segmented Pill (Viewer Local TZ first vs ICT UTC+7) */}
             <div
               role="group"
               aria-label="Schedule timezone display"
               className="inline-flex h-9 items-center rounded-full border-2 border-[#1d1d1f] bg-white p-0.5 shadow-[2.5px_2.5px_0px_#a288c7]"
             >
               <GlobeIcon className="mr-1 ml-2 h-3.5 w-3.5 shrink-0 text-[#6f5894]" aria-hidden="true" />
-              <button
-                type="button"
-                aria-pressed={tzMode === 'ict'}
-                title="Bangkok Time (ICT · UTC+7)"
-                onClick={() => setTzMode('ict')}
-                className={`h-7 cursor-pointer rounded-full px-2.5 text-[11px] font-bold tracking-[0.03em] whitespace-nowrap transition focus-visible:ring-2 focus-visible:ring-[#a288c7] focus-visible:outline-none ${
-                  tzMode === 'ict'
-                    ? 'bg-[#1d1d1f] text-white'
-                    : 'text-[#6e6e73] hover:text-[#1d1d1f]'
-                }`}
-              >
-                ICT
-              </button>
               <button
                 type="button"
                 aria-pressed={tzMode === 'local'}
@@ -413,6 +400,19 @@ export const LiveScheduleSection = memo(function LiveScheduleSection({
                 }`}
               >
                 {localTzButtonLabel}
+              </button>
+              <button
+                type="button"
+                aria-pressed={tzMode === 'ict'}
+                title="Bangkok Time (ICT · UTC+7)"
+                onClick={() => setTzMode('ict')}
+                className={`h-7 cursor-pointer rounded-full px-2.5 text-[11px] font-bold tracking-[0.03em] whitespace-nowrap transition focus-visible:ring-2 focus-visible:ring-[#a288c7] focus-visible:outline-none ${
+                  tzMode === 'ict'
+                    ? 'bg-[#1d1d1f] text-white'
+                    : 'text-[#6e6e73] hover:text-[#1d1d1f]'
+                }`}
+              >
+                ICT
               </button>
             </div>
 
