@@ -27,7 +27,7 @@ import {
   ZoomInIcon,
   ZoomOutIcon,
 } from 'lucide-react'
-import { APPLE_SPRING_SNAPPY } from '@/components/AppleMotion'
+import { APPLE_SPRING_SNAPPY, AppleShowcaseStage } from '@/components/AppleMotion'
 import { HandwritingHighlightBadge } from '@/components/HandwritingHighlightBadge'
 import { ScrollReveal } from '@/components/ScrollReveal'
 import { StarlightButton } from '@/components/ui/starlight-button'
@@ -2069,27 +2069,32 @@ export const MerchSection = memo(function MerchSection({
 
         {/* Compact Modern Drop Alerts Card on Merch Page */}
         {mode === 'page' && (
-          <ScrollReveal delay={70} scale className="relative z-[2] mx-auto mt-14 flex max-w-3xl flex-col items-start justify-between gap-6 rounded-[24px] border-2 border-[#1d1d1f] bg-[#16151a] px-6 py-6 text-white shadow-[5px_5px_0px_#a288c7] sm:flex-row sm:items-center sm:px-8 sm:py-7">
-            <div className="min-w-0 space-y-1.5">
-              <h3 className="text-[19px] leading-snug font-bold tracking-[-0.02em] text-white sm:text-[22px]">
-                {siteCopy.dropAlertTitle}
-              </h3>
-              <p className="text-[13.5px] leading-relaxed text-white/65">
-                {siteCopy.dropAlertSubtitle}
-              </p>
+          <AppleShowcaseStage fromScale={0.98} fromY={14} className="relative z-[2] mx-auto mt-14 max-w-3xl">
+            <div className="relative flex flex-col items-start justify-between gap-6 overflow-hidden rounded-[24px] border-2 border-[#1d1d1f] bg-[#16151a] px-6 py-6 text-white shadow-[5px_5px_0px_#a288c7] sm:flex-row sm:items-center sm:px-8 sm:py-7">
+              <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 h-[2px] overflow-hidden">
+                <div className="gallery-prism-ribbon animate-prism h-full w-[200%]" />
+              </div>
+              <div className="min-w-0 space-y-1.5">
+                <h3 className="text-[19px] leading-snug font-bold tracking-[-0.02em] text-white sm:text-[22px]">
+                  {siteCopy.dropAlertTitle}
+                </h3>
+                <p className="text-[13.5px] leading-relaxed text-white/65">
+                  {siteCopy.dropAlertSubtitle}
+                </p>
+              </div>
+              <div className="shrink-0">
+                <StarlightButton
+                  href={safeExternalHref(siteCopy.dropAlertUrl, 'https://x.com/taeotsunaide')}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="h-11 px-6 text-[12.5px]"
+                >
+                  <span>{siteCopy.dropAlertButton}</span>
+                  <ArrowUpRightIcon className="h-4 w-4 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
+                </StarlightButton>
+              </div>
             </div>
-            <div className="shrink-0">
-              <StarlightButton
-                href={safeExternalHref(siteCopy.dropAlertUrl, 'https://x.com/taeotsunaide')}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="h-11 px-6 text-[12.5px]"
-              >
-                <span>{siteCopy.dropAlertButton}</span>
-                <ArrowUpRightIcon className="h-4 w-4 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
-              </StarlightButton>
-            </div>
-          </ScrollReveal>
+          </AppleShowcaseStage>
         )}
       </div>
 

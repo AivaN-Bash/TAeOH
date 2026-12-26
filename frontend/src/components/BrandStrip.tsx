@@ -93,7 +93,7 @@ export const BrandStrip = memo(function BrandStrip({ onNavigate }: BrandStripPro
       <div aria-hidden="true" className="pointer-events-none relative w-full overflow-hidden">
         <div className="animate-prism h-[2px] w-[200%] bg-[linear-gradient(90deg,#a288c7,#9da8e8,#d4c4ec,#e5b8dc,#a288c7,#9da8e8,#d4c4ec,#e5b8dc,#a288c7)]" />
         <div
-          className="pointer-events-none absolute top-0 left-1/2 h-8 w-full max-w-[780px] -translate-x-1/2 opacity-40"
+          className="taeoh-horizon-breath pointer-events-none absolute top-0 left-1/2 h-8 w-full max-w-[780px] -translate-x-1/2 opacity-40"
           style={{
             background:
               'radial-gradient(ellipse 50% 100% at 50% 0%, rgba(162, 136, 199, 0.72) 0%, rgba(157, 168, 232, 0.28) 46%, transparent 74%)',
@@ -122,16 +122,20 @@ export const BrandStrip = memo(function BrandStrip({ onNavigate }: BrandStripPro
                         }
                       : undefined
                   }
-                  className="group flex w-full flex-col items-center justify-center gap-2.5 text-center transition-[transform,opacity] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] hover:-translate-y-1 active:scale-95"
+                  className="group flex w-full flex-col items-center justify-center gap-2.5 text-center transition-[transform,opacity] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] hover:-translate-y-0.5 active:scale-95 focus-visible:outline-none"
                 >
                   <span
-                    className="grid h-8 w-8 place-items-center transition-transform duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:scale-110"
+                    className="grid h-8 w-8 place-items-center transition-transform duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:-translate-y-0.5"
                     style={{ color: item.color }}
                   >
                     {item.icon}
                   </span>
-                  <span className="not-italic text-[11.5px] leading-none font-medium tracking-wide text-white/75 transition group-hover:text-white sm:text-[12px]">
+                  <span className="relative inline-block not-italic text-[11.5px] leading-none font-medium tracking-wide text-white/75 transition group-hover:text-white group-focus-visible:text-white sm:text-[12px]">
                     {item.name}
+                    <span
+                      aria-hidden="true"
+                      className="pointer-events-none absolute right-0 -bottom-1.5 left-0 h-[1.5px] origin-left scale-x-0 rounded-full bg-[#c4b1e1] transition-transform duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:scale-x-100 group-focus-visible:scale-x-100"
+                    />
                   </span>
                 </a>
               </ScrollReveal>

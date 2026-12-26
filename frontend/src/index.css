@@ -1285,6 +1285,126 @@ html[data-page-dir='back']::view-transition-new(root) {
   transform: scale(0.985);
 }
 
+@keyframes taeoh-lanyard-sway {
+  0%, 100% {
+    transform: rotate(-0.45deg);
+  }
+  50% {
+    transform: rotate(0.45deg);
+  }
+}
+
+.taeoh-lanyard-sway {
+  transform-origin: 50% 0px;
+  animation: taeoh-lanyard-sway 8.2s ease-in-out infinite;
+}
+
+.taeoh-lanyard-sway:hover {
+  animation-play-state: paused;
+}
+
+@keyframes taeoh-chrono-tick {
+  0% {
+    opacity: 0.65;
+    transform: translate3d(0, -3px, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.taeoh-chrono-tick {
+  animation: taeoh-chrono-tick 0.18s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes taeoh-eq-bar {
+  0%, 100% {
+    transform: scaleY(0.28);
+  }
+  50% {
+    transform: scaleY(1);
+  }
+}
+
+.taeoh-eq-bar {
+  transform-origin: bottom;
+  animation: taeoh-eq-bar 1.15s ease-in-out infinite;
+}
+.taeoh-eq-bar--2 {
+  animation-duration: 1.38s;
+  animation-delay: -0.42s;
+}
+.taeoh-eq-bar--3 {
+  animation-duration: 0.96s;
+  animation-delay: -0.78s;
+}
+
+.taeoh-track-sheen {
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  opacity: 0;
+  transform: translate3d(-115%, 0, 0) skewX(-18deg);
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.04) 36%,
+    rgba(255, 255, 255, 0.24) 50%,
+    rgba(212, 196, 236, 0.08) 64%,
+    transparent 100%
+  );
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .group:hover .taeoh-track-sheen {
+    opacity: 1;
+    transform: translate3d(125%, 0, 0) skewX(-18deg);
+    transition: transform 0.68s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.15s ease;
+  }
+}
+
+@keyframes taeoh-live-beacon-ring {
+  0% {
+    opacity: 0.65;
+    transform: scale(1);
+  }
+  75%, 100% {
+    opacity: 0;
+    transform: scale(2.5);
+  }
+}
+
+.taeoh-live-beacon {
+  position: relative;
+}
+
+.taeoh-live-beacon::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 9999px;
+  border: 1.5px solid currentColor;
+  pointer-events: none;
+  animation: taeoh-live-beacon-ring 2.6s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+}
+
+@keyframes taeoh-horizon-breath {
+  0%, 100% {
+    opacity: 0.28;
+    transform: translate3d(-50%, 0, 0) scaleX(0.92);
+  }
+  50% {
+    opacity: 0.52;
+    transform: translate3d(-50%, 0, 0) scaleX(1.06);
+  }
+}
+
+.taeoh-horizon-breath {
+  animation: taeoh-horizon-breath 6.5s ease-in-out infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .animate-card-settle-a,
   .animate-card-settle-b,
@@ -1292,6 +1412,11 @@ html[data-page-dir='back']::view-transition-new(root) {
   .animate-wave-fast,
   .animate-prism,
   .animate-prism-reverse,
+  .taeoh-lanyard-sway,
+  .taeoh-chrono-tick,
+  .taeoh-eq-bar,
+  .taeoh-live-beacon::after,
+  .taeoh-horizon-breath,
   .apple-content-swap,
   .apple-content-swap-fwd,
   .apple-content-swap-back,
@@ -1343,6 +1468,10 @@ html.is-route-gliding .ea-cheki-sheen,
 html.is-route-gliding .ea-cheki-mote,
 html.is-route-gliding .ea-cheki-focus,
 html.is-route-gliding .gallery-hang-track,
+html.is-route-gliding .taeoh-lanyard-sway,
+html.is-route-gliding .taeoh-eq-bar,
+html.is-route-gliding .taeoh-live-beacon::after,
+html.is-route-gliding .taeoh-horizon-breath,
 html.is-tab-hidden .animate-prism,
 html.is-tab-hidden .animate-prism-reverse,
 html.is-tab-hidden .script-prism-text,
@@ -1381,6 +1510,10 @@ html.is-tab-hidden .ea-cheki-aura::after,
 html.is-tab-hidden .ea-cheki-sheen,
 html.is-tab-hidden .ea-cheki-mote,
 html.is-tab-hidden .ea-cheki-focus,
+html.is-tab-hidden .taeoh-lanyard-sway,
+html.is-tab-hidden .taeoh-eq-bar,
+html.is-tab-hidden .taeoh-live-beacon::after,
+html.is-tab-hidden .taeoh-horizon-breath,
 [data-offscreen="true"] .animate-prism,
 [data-offscreen="true"] .animate-prism-reverse,
 [data-offscreen="true"] .script-prism-text,
@@ -1409,6 +1542,10 @@ html.is-tab-hidden .ea-cheki-focus,
 [data-offscreen="true"] .ea-cheki-aura::after,
 [data-offscreen="true"] .ea-cheki-sheen,
 [data-offscreen="true"] .ea-cheki-mote,
-[data-offscreen="true"] .ea-cheki-focus {
+[data-offscreen="true"] .ea-cheki-focus,
+[data-offscreen="true"] .taeoh-lanyard-sway,
+[data-offscreen="true"] .taeoh-eq-bar,
+[data-offscreen="true"] .taeoh-live-beacon::after,
+[data-offscreen="true"] .taeoh-horizon-breath {
   animation-play-state: paused !important;
 }

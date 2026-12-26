@@ -816,8 +816,9 @@ export const SongsSection = memo(function SongsSection({
                           alt={song.title}
                           loading="lazy"
                           decoding="async"
-                          className="block h-full w-full scale-[1.01] object-cover transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-[1.06]"
+                          className="block h-full w-full scale-[1.01] object-cover transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-[1.03]"
                         />
+                        <span aria-hidden="true" className="taeoh-track-sheen" />
                         <div className="pointer-events-none absolute -inset-px bg-[linear-gradient(to_top,rgba(16,14,22,0.9)_0%,rgba(16,14,22,0.72)_16%,rgba(16,14,22,0.44)_32%,rgba(16,14,22,0.2)_48%,rgba(16,14,22,0.06)_62%,rgba(16,14,22,0)_76%)] opacity-92 transition-opacity duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:opacity-100" />
                         <div className="absolute right-3.5 bottom-3 left-3.5 flex items-center justify-between gap-3 text-white">
                           <p className="-m-2 min-w-0 flex-1 truncate p-2 text-[17px] leading-snug font-bold tracking-[-0.015em] [text-shadow:0_1px_2px_rgba(0,0,0,0.82),1px_1.5px_0_rgba(16,14,22,0.88),0_3px_10px_rgba(0,0,0,0.58),0_6px_16px_rgba(0,0,0,0.36)] sm:text-[18px] lg:text-[19px]">
@@ -872,10 +873,19 @@ export const SongsSection = memo(function SongsSection({
               {/* Top Obsidian Chrome Bar */}
               <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-white/10 bg-[#1a1820] px-4 py-3 sm:px-5">
                 <div className="flex min-w-0 flex-wrap items-center gap-2">
-                  <span className="inline-flex shrink-0 -skew-x-6 items-center rounded-md bg-[#a288c7] px-2.5 py-1 text-[11.5px] leading-none font-extrabold tracking-[0.08em] text-[#1d1d1f] tabular-nums uppercase">
-                    {activeFilteredIndex >= 0
-                      ? `TRACK ${String(activeFilteredIndex + 1).padStart(2, '0')} / ${String(filtered.length).padStart(2, '0')}`
-                      : 'SPOTLIGHT'}
+                  <span className="inline-flex shrink-0 -skew-x-6 items-center gap-1.5 rounded-md bg-[#a288c7] px-2.5 py-1 text-[11.5px] leading-none font-extrabold tracking-[0.08em] text-[#1d1d1f] tabular-nums uppercase">
+                    {isValidYoutubeId && (
+                      <span aria-hidden="true" className="inline-flex h-2.5 items-end gap-[2px]">
+                        <span className="taeoh-eq-bar h-full w-[2px] rounded-full bg-[#1d1d1f]" />
+                        <span className="taeoh-eq-bar taeoh-eq-bar--2 h-full w-[2px] rounded-full bg-[#1d1d1f]" />
+                        <span className="taeoh-eq-bar taeoh-eq-bar--3 h-full w-[2px] rounded-full bg-[#1d1d1f]" />
+                      </span>
+                    )}
+                    <span>
+                      {activeFilteredIndex >= 0
+                        ? `TRACK ${String(activeFilteredIndex + 1).padStart(2, '0')} / ${String(filtered.length).padStart(2, '0')}`
+                        : 'SPOTLIGHT'}
+                    </span>
                   </span>
                   {activeSongYear && (
                     <span className="inline-flex items-center rounded-full border border-white/15 bg-white/5 px-2.5 py-0.5 text-[11px] font-bold tracking-[0.06em] text-white/80 tabular-nums">

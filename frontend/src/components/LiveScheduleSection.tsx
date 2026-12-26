@@ -532,7 +532,11 @@ export const LiveScheduleSection = memo(function LiveScheduleSection({
                   }`}
                 >
                   {selectedEvents.length > 0 && (
-                    <span className="h-1.5 w-1.5 rounded-full bg-white" />
+                    <span
+                      className={`h-1.5 w-1.5 rounded-full bg-white text-white ${
+                        selectedKey === todayKey ? 'taeoh-live-beacon' : ''
+                      }`}
+                    />
                   )}
                   {selectedEvents.length > 0 ? 'Live Day' : 'Rest Day'}
                 </span>
@@ -890,6 +894,13 @@ export const LiveScheduleSection = memo(function LiveScheduleSection({
                                   : 'border-[#1d1d1f]/20 bg-[#fbfafd] text-[#1d1d1f] shadow-[3px_3px_0px_#dcd0ef] hover:border-[#1d1d1f] hover:bg-white hover:shadow-[4px_4px_0px_#a288c7]'
                             }`}
                           >
+                            {/* Atlus crisp top accent hairline draw on hover/focus */}
+                            <span
+                              aria-hidden="true"
+                              className={`pointer-events-none absolute inset-x-0 top-0 h-[2px] origin-left scale-x-0 transition-transform duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:scale-x-100 group-focus-visible:scale-x-100 ${
+                                isSelected ? 'bg-[#d4c4ec]' : 'bg-[#a288c7]'
+                              }`}
+                            />
                             {/* Stacked Persona Tear-Off Date Block (mirrors Live Schedule header tile) */}
                             <span
                               className={`relative z-10 flex h-[44px] w-[44px] shrink-0 flex-col overflow-hidden rounded-[11px] border transition-colors duration-200 sm:h-[46px] sm:w-[46px] ${

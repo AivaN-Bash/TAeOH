@@ -279,7 +279,12 @@ const EventCountdown = memo(function EventCountdown({
                 : 'border-white/8 bg-white/[0.06]'
             }`}
           >
-            <span className="text-[15px] leading-none font-bold text-white tabular-nums xl:text-[16px]">
+            <span
+              key={idx === 3 ? `sec-${unit.value}` : unit.label}
+              className={`inline-block text-[15px] leading-none font-bold text-white tabular-nums xl:text-[16px] ${
+                idx === 3 ? 'taeoh-chrono-tick' : ''
+              }`}
+            >
               {unit.value}
             </span>
             <span className="mt-1 text-[9.5px] font-medium text-white/55">
@@ -395,6 +400,21 @@ const HangingEventCard = memo(function HangingEventCard({
       />
 
       {/* Swinging Pendulum Assembly */}
+      <div
+        className={
+          prefersReduced
+            ? 'flex w-full flex-col items-center'
+            : 'taeoh-lanyard-sway flex w-full flex-col items-center'
+        }
+        style={
+          prefersReduced
+            ? undefined
+            : {
+                animationDuration: `${7.8 + (index % 3) * 0.9}s`,
+                animationDelay: `${-(index * 1.45)}s`,
+              }
+        }
+      >
       <m.div
         style={{ rotate: prefersReduced ? 0 : swing, transformOrigin: '50% 0px' }}
         onMouseEnter={() => {
@@ -577,6 +597,7 @@ const HangingEventCard = memo(function HangingEventCard({
           </article>
         </m.div>
       </m.div>
+      </div>
     </div>
   )
 })
