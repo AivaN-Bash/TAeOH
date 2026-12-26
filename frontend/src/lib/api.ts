@@ -10,13 +10,15 @@ import type {
   Song,
 } from '@/types'
 
-const LEGACY_API_BASE = (import.meta.env.VITE_API_BASE_URL || '').replace(/\/$/, '')
-// In production on Vercel, always use same-origin Vercel Serverless (sin1 + Neon) first!
+// In production on Vercel, always use same-origin Vercel Serverless (sin1 + Neon).
 // In local Vite dev (localhost:5173), use VITE_API_BASE_URL if provided.
-const PRIMARY_API_BASE = import.meta.env.DEV ? LEGACY_API_BASE : ''
+const PRIMARY_API_BASE = import.meta.env.DEV
+  ? (import.meta.env.VITE_API_BASE_URL || '').replace(/\/$/, '')
+  : ''
 const TOKEN_KEY = 'taeoh_admin_jwt'
 const SNAPSHOT_KEY = 'taeoh_catalog_snapshot_v1'
 const LAST_ADMIN_WRITE_KEY = 'taeoh_last_admin_write_at'
+const MAX_SNAPSHOT_CHARS = 300_000
 
 function getLastAdminWriteAt(): number {
   try {
@@ -117,9 +119,69 @@ export function setStoredToken(token: string | null) {
   }
 }
 
+function isDataUri(value: unknown): value is string {
+  return typeof value === 'string' && /^\s*data:/i.test(value)
+}
+
+function sanitizeSiteCopyForSnapshot(raw: Record<string, string>): Record<string, string> {
+  const clean: Record<string, string> = {}
+  for (const [key, value] of Object.entries(raw)) {
+    if (typeof value !== 'string' || isDataUri(value)) continue
+    if (key === 'upcomingEventsJson') {
+      try {
+        const parsed = JSON.parse(value) as unknown
+        if (Array.isArray(parsed)) {
+          const sanitizedEvents = parsed.map(item => {
+            if (item && typeof item === 'object' && !Array.isArray(item)) {
+              const ev = item as Record<string, unknown>
+              return isDataUri(ev.imageUrl) ? { ...ev, imageUrl: '/images/Song_1.jpg' } : ev
+            }
+            return item
+          })
+          clean[key] = JSON.stringify(sanitizedEvents)
+        }
+      } catch {
+        // Drop malformed legacy upcomingEventsJson
+      }
+      continue
+    }
+    clean[key] = value
+  }
+  return clean
+}
+
+function sanitizeSnapshotData(snapshot: CatalogSnapshot): CatalogSnapshot {
+  return {
+    songs: snapshot.songs.map(s =>
+      isDataUri(s.coverUrl) ? { ...s, coverUrl: '/images/Song_1.jpg' } : s
+    ),
+    merch: snapshot.merch.map(m =>
+      isDataUri(m.imageUrl) ? { ...m, imageUrl: '/images/Merch_1.jpg' } : m
+    ),
+    ...(Array.isArray(snapshot.upcomingEvents)
+      ? {
+          upcomingEvents: snapshot.upcomingEvents.map(ev =>
+            isDataUri(ev.imageUrl) ? { ...ev, imageUrl: '/images/Song_1.jpg' } : ev
+          ),
+        }
+      : {}),
+    ...(Array.isArray(snapshot.galleryItems)
+      ? {
+          galleryItems: snapshot.galleryItems.map(g =>
+            isDataUri(g.imageUrl) ? { ...g, imageUrl: '/images/Body.jpg' } : g
+          ),
+        }
+      : {}),
+    siteCopy: sanitizeSiteCopyForSnapshot(
+      snapshot.siteCopy && typeof snapshot.siteCopy === 'object' ? snapshot.siteCopy : {}
+    ),
+    savedAt: typeof snapshot.savedAt === 'number' ? snapshot.savedAt : 0,
+  }
+}
+
 /**
  * Synchronously reads the last real catalog & settings snapshot from localStorage
- * so the site renders the exact latest admin state in 0ms even when the backend is asleep.
+ * and strips any legacy data: URIs so the site renders cleanly in 0ms offline or during cold boots.
  */
 export function readCachedSnapshot(): CatalogSnapshot | null {
   try {
@@ -129,14 +191,14 @@ export function readCachedSnapshot(): CatalogSnapshot | null {
     if (!Array.isArray(parsed.songs) || !Array.isArray(parsed.merch)) {
       return null
     }
-    return {
+    return sanitizeSnapshotData({
       songs: parsed.songs,
       merch: parsed.merch,
       ...(Array.isArray(parsed.upcomingEvents) ? { upcomingEvents: parsed.upcomingEvents } : {}),
       ...(Array.isArray(parsed.galleryItems) ? { galleryItems: parsed.galleryItems } : {}),
       siteCopy: parsed.siteCopy && typeof parsed.siteCopy === 'object' ? parsed.siteCopy : {},
       savedAt: typeof parsed.savedAt === 'number' ? parsed.savedAt : 0,
-    }
+    })
   } catch {
     return null
   }
@@ -158,53 +220,36 @@ export function writeCachedSnapshot(partial: {
   const prev = hasAll ? null : readCachedSnapshot()
   const resolvedUpcoming = partial.upcomingEvents !== undefined ? partial.upcomingEvents : prev?.upcomingEvents
   const resolvedGallery = partial.galleryItems !== undefined ? partial.galleryItems : prev?.galleryItems
-  const next: CatalogSnapshot = {
+  const sanitized = sanitizeSnapshotData({
     songs: partial.songs ?? prev?.songs ?? SEED_SONGS,
     merch: partial.merch ?? prev?.merch ?? SEED_MERCH,
     ...(resolvedUpcoming !== undefined ? { upcomingEvents: resolvedUpcoming } : {}),
     ...(resolvedGallery !== undefined ? { galleryItems: resolvedGallery } : {}),
     siteCopy: partial.siteCopy ?? prev?.siteCopy ?? {},
     savedAt: Date.now(),
-  }
+  })
+
   try {
-    localStorage.setItem(SNAPSHOT_KEY, JSON.stringify(next))
-  } catch {
-    // If large base64 data URIs exceed localStorage quota, store a compact fallback stripping data URIs
-    try {
-      const compact: CatalogSnapshot = {
-        songs: next.songs.map(s => ({
-          ...s,
-          coverUrl: s.coverUrl?.startsWith('data:') ? '/images/Song_1.jpg' : s.coverUrl,
-        })),
-        merch: next.merch.map(m => ({
-          ...m,
-          imageUrl: m.imageUrl?.startsWith('data:') ? '/images/Merch_1.jpg' : m.imageUrl,
-        })),
-        ...(next.upcomingEvents
-          ? {
-              upcomingEvents: next.upcomingEvents.map(ev => ({
-                ...ev,
-                imageUrl: ev.imageUrl?.startsWith('data:') ? '/images/Song_1.jpg' : ev.imageUrl,
-              })),
-            }
-          : {}),
-        ...(next.galleryItems
-          ? {
-              galleryItems: next.galleryItems.map(g => ({
-                ...g,
-                imageUrl: g.imageUrl?.startsWith('data:') ? '/images/Body.jpg' : g.imageUrl,
-              })),
-            }
-          : {}),
-        siteCopy: Object.fromEntries(
-          Object.entries(next.siteCopy).filter(([, v]) => typeof v === 'string' && !v.startsWith('data:'))
-        ),
-        savedAt: next.savedAt,
-      }
-      localStorage.setItem(SNAPSHOT_KEY, JSON.stringify(compact))
-    } catch {
-      // Ignore if storage is completely unavailable
+    let serialized = JSON.stringify(sanitized)
+    if (serialized.length > MAX_SNAPSHOT_CHARS) {
+      const compactSiteCopy = Object.fromEntries(
+        Object.entries(sanitized.siteCopy).filter(
+          ([key, value]) => key !== 'upcomingEventsJson' && value.length <= 4000
+        )
+      )
+      serialized = JSON.stringify({
+        songs: sanitized.songs,
+        merch: sanitized.merch,
+        siteCopy: compactSiteCopy,
+        savedAt: sanitized.savedAt,
+      })
     }
+    if (serialized.length > MAX_SNAPSHOT_CHARS) {
+      return
+    }
+    localStorage.setItem(SNAPSHOT_KEY, serialized)
+  } catch {
+    // Ignore storage quota or restricted-mode errors (iOS Private Mode / WebViews)
   }
 }
 
@@ -352,56 +397,7 @@ async function apiFetch<T>(
     }
   }
 
-  // Plan-C Safety Net: for public GET reads only, try legacy upstream once if same-origin fails
-  const method = (init?.method || 'GET').toUpperCase()
-  const isAuthError = lastErr instanceof Error && /^HTTP (401|403|400|404|429):/.test(lastErr.message)
-  if (!init?.signal?.aborted && !isAuthError && !isAdminPath && method === 'GET' && base === '' && LEGACY_API_BASE) {
-    const fbTimeout = init?.signal ? null : createTimeoutController(35000)
-    try {
-      const fallbackRes = await fetch(`${LEGACY_API_BASE}${path}`, {
-        ...init,
-        headers,
-        signal: init?.signal ?? fbTimeout?.signal,
-      })
-      if (fallbackRes.ok) {
-        if (fallbackRes.status === 204) return undefined as T
-        return await parseJsonResponse<T>(fallbackRes)
-      }
-    } catch {
-      // Keep primary error
-    } finally {
-      fbTimeout?.cancel()
-    }
-  }
-
   throw lastErr instanceof Error ? lastErr : new Error('Network error')
-}
-
-async function fetchDirectLegacyBundle(): Promise<BootstrapPayload> {
-  const [songs, merch, upcomingEvents, galleryItems, siteCopy] = await Promise.all([
-    apiFetch<Song[]>('/api/songs', undefined, { timeoutMs: 25000, retriesOnWake: 0 }),
-    apiFetch<MerchItem[]>('/api/merch', undefined, { timeoutMs: 25000, retriesOnWake: 0 }),
-    apiFetch<UpcomingEvent[]>('/api/upcoming-events', undefined, {
-      timeoutMs: 25000,
-      retriesOnWake: 0,
-    }).catch(() => undefined),
-    apiFetch<GalleryItem[]>('/api/gallery', undefined, {
-      timeoutMs: 25000,
-      retriesOnWake: 0,
-    }).catch(() => undefined),
-    apiFetch<Record<string, string>>('/api/site-copy', undefined, {
-      timeoutMs: 25000,
-      retriesOnWake: 0,
-    }).catch(() => ({})),
-  ])
-  return {
-    songs,
-    merch,
-    ...(Array.isArray(upcomingEvents) ? { upcomingEvents } : {}),
-    ...(Array.isArray(galleryItems) ? { galleryItems } : {}),
-    siteCopy,
-    generatedAt: Date.now(),
-  }
 }
 
 type BootstrapResult = {
@@ -413,10 +409,9 @@ type BootstrapResult = {
 const inFlightBootstrap = new Map<boolean, Promise<BootstrapResult>>()
 
 /**
- * Fetches songs, merch, and siteCopy in a single round-trip:
- * 1. Hits same-origin /api/bootstrap first (served in ~20ms from Vercel Edge CDN even when Render is asleep!).
- * 2. If API_BASE is configured and Edge isn't primed yet, falls back to direct API_BASE/api/bootstrap
- *    (or legacy 3-endpoint bundle during rollout).
+ * Fetches songs, merch, upcoming events, gallery items, and siteCopy in a single round-trip:
+ * 1. Hits same-origin /api/bootstrap (served from Vercel Edge CDN / Serverless sin1 + Neon).
+ * 2. Falls back cleanly to sanitized localStorage snapshot or local seed data when offline.
  * Concurrent calls with the same bypassEdgeCache mode share a single in-flight Promise.
  */
 export function fetchBootstrap(options?: {
@@ -469,47 +464,7 @@ export function fetchBootstrap(options?: {
         }
       }
     } catch {
-      // Fall through to legacy upstream or localStorage snapshot
-    }
-
-    if (LEGACY_API_BASE && LEGACY_API_BASE !== PRIMARY_API_BASE) {
-      try {
-        const directData = await apiFetch<BootstrapPayload>('/api/bootstrap', undefined, {
-          baseOverride: LEGACY_API_BASE,
-          timeoutMs,
-          retriesOnWake: 0,
-        })
-        if (Array.isArray(directData?.songs) && Array.isArray(directData?.merch)) {
-          writeCachedSnapshot({
-            songs: directData.songs,
-            merch: directData.merch,
-            ...(Array.isArray(directData.upcomingEvents) ? { upcomingEvents: directData.upcomingEvents } : {}),
-            ...(Array.isArray(directData.galleryItems) ? { galleryItems: directData.galleryItems } : {}),
-            siteCopy: directData.siteCopy ?? {},
-          })
-          return {
-            data: {
-              songs: directData.songs,
-              merch: directData.merch,
-              ...(Array.isArray(directData.upcomingEvents) ? { upcomingEvents: directData.upcomingEvents } : {}),
-              ...(Array.isArray(directData.galleryItems) ? { galleryItems: directData.galleryItems } : {}),
-              siteCopy: directData.siteCopy ?? {},
-              generatedAt: directData.generatedAt,
-            },
-            source: 'api',
-          }
-        }
-      } catch (err) {
-        if (err instanceof Error && err.message.startsWith('HTTP 404')) {
-          try {
-            const legacy = await fetchDirectLegacyBundle()
-            writeCachedSnapshot(legacy)
-            return { data: legacy, source: 'api' }
-          } catch {
-            // Fall through to cached snapshot
-          }
-        }
-      }
+      // Fall through to cached localStorage snapshot
     }
 
     const cached = readCachedSnapshot()

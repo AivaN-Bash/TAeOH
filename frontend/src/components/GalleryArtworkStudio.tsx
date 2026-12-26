@@ -134,7 +134,9 @@ export const GalleryArtworkStudio = memo(function GalleryArtworkStudio({
 
   const [showUrlInput, setShowUrlInput] = useState(false)
   const [linkInput, setLinkInput] = useState(
-    editingItem?.imageUrl && !editingItem.imageUrl.startsWith('data:image/')
+    editingItem?.imageUrl &&
+      !editingItem.imageUrl.startsWith('data:image/') &&
+      !editingItem.imageUrl.startsWith('/api/media/')
       ? editingItem.imageUrl
       : ''
   )
@@ -176,7 +178,9 @@ export const GalleryArtworkStudio = memo(function GalleryArtworkStudio({
     setDraftFrameTone(normalizeFrameTone(editingItem?.frameTone))
     setShowUrlInput(false)
     setLinkInput(
-      editingItem?.imageUrl && !editingItem.imageUrl.startsWith('data:image/')
+      editingItem?.imageUrl &&
+        !editingItem.imageUrl.startsWith('data:image/') &&
+        !editingItem.imageUrl.startsWith('/api/media/')
         ? editingItem.imageUrl
         : ''
     )
@@ -213,9 +217,7 @@ export const GalleryArtworkStudio = memo(function GalleryArtworkStudio({
     setProcessingPhoto(true)
     try {
       const optimized = await optimizeUploadedImageFile(file, {
-        maxEdge: 1280,
-        softTargetChars: 150_000,
-        maxChars: 240_000,
+        maxEdge: 1600,
       })
       setDraftImageUrl(optimized)
       setLinkInput('')

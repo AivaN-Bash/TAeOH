@@ -162,9 +162,8 @@ export function PhotoUploader({
     setProcessingFile(true)
     try {
       const optimized = await optimizeUploadedImageFile(file, {
-        maxEdge: 1800,
+        maxEdge: 1600,
         preserveTransparency,
-        maxChars: 800_000,
       })
       openEditorWithSrc(optimized)
     } catch {

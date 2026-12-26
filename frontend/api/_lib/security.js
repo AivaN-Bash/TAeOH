@@ -1,4 +1,5 @@
 import crypto from 'node:crypto'
+import { estimateBase64Bytes, MAX_IMAGE_DATA_URI_CHARS, MAX_IMAGE_UPLOAD_BYTES } from './media.js'
 import bcrypt from 'bcryptjs'
 import { resolveDatabaseUrl } from './db.js'
 
@@ -310,15 +311,16 @@ export function isSafeHttpUrl(raw, { allowRelativePath = false, maxLen = 1000 } 
 }
 
 /**
- * Strict prefix + full-payload validator for image URLs and data:image URIs — blocks SVG/HTML XSS
- * while allowing base64 raster images and safe /relative or http(s) URLs.
+ * Strict raster-only validator for image URLs and data:image URIs — blocks image/svg+xml & HTML XSS,
+ * enforces the 350 KB decoded byte ceiling on uploaded data URIs, and allows safe /relative or http(s) URLs.
  */
-export function isSafeImageUri(raw, maxLen = 850_000) {
+export function isSafeImageUri(raw, maxBytes = MAX_IMAGE_UPLOAD_BYTES) {
   if (typeof raw !== 'string') return false
   const trimmed = raw.trim()
-  if (!trimmed || trimmed.length > maxLen) return false
+  if (!trimmed) return false
 
   if (trimmed.startsWith('data:')) {
+    if (trimmed.length > MAX_IMAGE_DATA_URI_CHARS) return false
     const comma = trimmed.indexOf(',')
     if (comma <= 5 || comma > 64) return false
     const header = trimmed.slice(0, comma).toLowerCase()
@@ -326,12 +328,12 @@ export function isSafeImageUri(raw, maxLen = 850_000) {
       header === 'data:image/webp;base64' ||
       header === 'data:image/png;base64' ||
       header === 'data:image/jpeg;base64' ||
-      header === 'data:image/jpg;base64' ||
-      header === 'data:image/gif;base64'
+      header === 'data:image/jpg;base64'
     if (!allowedHeader) return false
     const payload = trimmed.slice(comma + 1)
-    if (payload.length < 16) return false
-    return /^[A-Za-z0-9+/=\r\n]+$/.test(payload)
+    if (payload.length < 16 || !/^[A-Za-z0-9+/=\r\n]+$/.test(payload)) return false
+    const decodedBytes = estimateBase64Bytes(payload)
+    return decodedBytes > 0 && decodedBytes <= maxBytes
   }
 
   return isSafeHttpUrl(trimmed, { allowRelativePath: true, maxLen: 2048 })

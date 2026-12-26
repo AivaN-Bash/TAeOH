@@ -1,5 +1,5 @@
 -- TAeOH テオ — Production PostgreSQL Schema for Neon (ap-southeast-1 Singapore)
--- Used by Vercel Serverless API (sin1) and optional Java Spring Boot backup.
+-- Used by Vercel Serverless API (sin1).
 -- Note: The API also runs idempotent ensureSchema() automatically on startup/writes.
 
 CREATE EXTENSION IF NOT EXISTS pg_trgm;

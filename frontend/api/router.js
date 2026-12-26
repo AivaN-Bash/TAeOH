@@ -13,6 +13,12 @@ import {
   withSchemaRecovery,
 } from './_lib/db.js'
 import {
+  decodeStoredRasterDataUri,
+  isSelfMediaUrl,
+  MAX_IMAGE_DATA_URI_CHARS,
+  toMediaUrl,
+} from './_lib/media.js'
+import {
   checkLoginRateLimitDistributed,
   clearLoginFailuresDistributed,
   generateJwt,
@@ -23,13 +29,13 @@ import {
   requireAdmin,
   verifyAdminCredentials,
 } from './_lib/security.js'
-import { proxyToRenderFallback } from './_lib/upstreamFallback.js'
 import { resolveXPostMeta } from './_lib/xPost.js'
 import { resolveYouTubeMeta } from './_lib/youtube.js'
 
 export const maxDuration = 30
 
 const HIDDEN_ORDER = 9999
+const IMAGE_UPLOAD_ERROR = 'Image must be WebP/PNG/JPEG and <= 350 KB'
 const PUBLIC_READ_CACHE_CONTROL =
   'public, max-age=5, s-maxage=15, stale-while-revalidate=300, stale-if-error=3600'
 const VALID_MERCH_STATUS = new Set([
@@ -109,9 +115,21 @@ function resolveRequestPathAndQuery(req) {
     parsed.searchParams.delete('__path')
   }
 
-  const search = parsed.searchParams.toString()
-  const cleanPathAndQuery = search ? `${pathname}?${search}` : pathname
-  return { pathname: pathname.replace(/\/+$/, '') || '/', searchParams: parsed.searchParams, cleanPathAndQuery }
+  return { pathname: pathname.replace(/\/+$/, '') || '/', searchParams: parsed.searchParams }
+}
+
+function matchesIfNoneMatch(headerVal, etag) {
+  if (!headerVal) return false
+  const raw = Array.isArray(headerVal) ? headerVal.join(',') : String(headerVal)
+  const target = etag.replace(/^W\//i, '')
+  for (const part of raw.split(',')) {
+    const token = part.trim()
+    if (!token) continue
+    if (token === '*' || token === etag || token.replace(/^W\//i, '') === target) {
+      return true
+    }
+  }
+  return false
 }
 
 function escapeLike(raw) {
@@ -218,42 +236,42 @@ async function swapFeaturedOrder(sql, tableName, id, reqOrder) {
 
 export default async function handler(req, res) {
   if (req.method === 'OPTIONS') {
-    res.setHeader('Allow', 'GET, POST, PUT, PATCH, DELETE, OPTIONS')
+    res.setHeader('Allow', 'GET, HEAD, POST, PUT, PATCH, DELETE, OPTIONS')
     return res.status(204).end()
   }
 
-  const { pathname, searchParams, cleanPathAndQuery } = resolveRequestPathAndQuery(req)
+  const { pathname, searchParams } = resolveRequestPathAndQuery(req)
   const method = (req.method || 'GET').toUpperCase()
 
   // Health endpoint wakes Neon immediately when Admin Studio opens and honestly reports DB status
   if (pathname === '/api/health' && method === 'GET') {
-    if (hasDatabaseConfig()) {
-      const sql = getSql()
-      res.setHeader('Cache-Control', 'no-store')
-      res.setHeader('X-TAeOH-Engine', 'vercel-sin1-neon')
-      try {
-        await withDbRetry(() => sql`SELECT 1`)
-        return res.status(200).json({
-          status: 'UP',
-          db: 'up',
-          engine: 'vercel-sin1-neon',
-          region: process.env.VERCEL_REGION || 'sin1',
-        })
-      } catch {
-        return res.status(503).json({
-          status: 'DEGRADED',
-          db: 'down',
-          engine: 'vercel-sin1-neon',
-          region: process.env.VERCEL_REGION || 'sin1',
-        })
-      }
+    res.setHeader('Cache-Control', 'no-store')
+    if (!hasDatabaseConfig()) {
+      return res.status(503).json({ error: 'Database not configured' })
     }
-    return proxyToRenderFallback(req, res, cleanPathAndQuery)
+    const sql = getSql()
+    res.setHeader('X-TAeOH-Engine', 'vercel-sin1-neon')
+    try {
+      await withDbRetry(() => sql`SELECT 1`)
+      return res.status(200).json({
+        status: 'UP',
+        db: 'up',
+        engine: 'vercel-sin1-neon',
+        region: process.env.VERCEL_REGION || 'sin1',
+      })
+    } catch {
+      return res.status(503).json({
+        status: 'DEGRADED',
+        db: 'down',
+        engine: 'vercel-sin1-neon',
+        region: process.env.VERCEL_REGION || 'sin1',
+      })
+    }
   }
 
-  // Zero-downtime fallback if DATABASE_URL hasn't been configured on Vercel yet
   if (!hasDatabaseConfig()) {
-    return proxyToRenderFallback(req, res, cleanPathAndQuery)
+    res.setHeader('Cache-Control', 'no-store')
+    return res.status(503).json({ error: 'Database not configured' })
   }
 
   res.setHeader('X-TAeOH-Engine', 'vercel-sin1-neon')
@@ -350,7 +368,11 @@ export default async function handler(req, res) {
         ])
       )
       const copy = {}
-      for (const r of settingRows) copy[r.setting_key] = r.setting_value
+      for (const r of settingRows) {
+        copy[r.setting_key] = r.setting_key.endsWith('ImageUrl')
+          ? toMediaUrl('settings', r.setting_key, r.setting_value)
+          : r.setting_value
+      }
       const nearestId = computeNearestUpcomingEventId(upcomingEvents, copy.upcomingEventsJson)
       if (nearestId) copy.nearestUpcomingEventId = nearestId
       if (upcomingEvents.length > 0 || copy.upcomingEventsTableSeeded === 'true') {
@@ -358,6 +380,81 @@ export default async function handler(req, res) {
       }
       res.setHeader('Cache-Control', isCacheBust ? 'no-store' : PUBLIC_READ_CACHE_CONTROL)
       return res.status(200).json(copy)
+    }
+
+    // 5b. PUBLIC BINARY MEDIA ENDPOINT (serves stored raster images with immutable ETag caching)
+    const mediaMatch = /^\/api\/media\/(songs|merch|upcoming|gallery|settings)\/([a-zA-Z0-9_-]+)$/.exec(pathname)
+    if (mediaMatch && (method === 'GET' || method === 'HEAD')) {
+      const kind = mediaMatch[1]
+      const rawId = mediaMatch[2]
+      let rows = []
+
+      if (kind === 'settings') {
+        if (!ALLOWED_SITE_COPY_KEYS.has(rawId) || !rawId.endsWith('ImageUrl')) {
+          res.setHeader('Cache-Control', 'no-store')
+          return res.status(404).json({ error: 'Media not found' })
+        }
+        rows = await withSchemaRecovery(
+          sql,
+          () => sql`SELECT setting_value AS raw FROM public.site_settings WHERE setting_key = ${rawId} LIMIT 1`
+        )
+      } else {
+        if (!/^\d{1,15}$/.test(rawId)) {
+          res.setHeader('Cache-Control', 'no-store')
+          return res.status(404).json({ error: 'Media not found' })
+        }
+        const numId = Number(rawId)
+        if (!Number.isSafeInteger(numId) || numId <= 0) {
+          res.setHeader('Cache-Control', 'no-store')
+          return res.status(404).json({ error: 'Media not found' })
+        }
+        rows = await withSchemaRecovery(sql, () => {
+          if (kind === 'songs') {
+            return sql`SELECT cover_url AS raw FROM public.songs WHERE id = ${numId} LIMIT 1`
+          }
+          if (kind === 'merch') {
+            return sql`SELECT image_url AS raw FROM public.merch_items WHERE id = ${numId} LIMIT 1`
+          }
+          if (kind === 'upcoming') {
+            return sql`SELECT image_url AS raw FROM public.upcoming_events WHERE id = ${numId} LIMIT 1`
+          }
+          return sql`SELECT image_url AS raw FROM public.gallery_items WHERE id = ${numId} LIMIT 1`
+        })
+      }
+
+      const raw = typeof rows[0]?.raw === 'string' ? rows[0].raw.trim() : ''
+      if (!raw) {
+        res.setHeader('Cache-Control', 'no-store')
+        return res.status(404).json({ error: 'Media not found' })
+      }
+
+      if (raw.startsWith('data:')) {
+        const decoded = decodeStoredRasterDataUri(raw)
+        if (!decoded) {
+          res.setHeader('Cache-Control', 'no-store')
+          res.setHeader('X-Content-Type-Options', 'nosniff')
+          return res.status(415).json({ error: 'Unsupported media type' })
+        }
+        res.setHeader('Content-Type', decoded.contentType)
+        res.setHeader('Cache-Control', 'public, max-age=31536000, immutable')
+        res.setHeader('ETag', decoded.etag)
+        res.setHeader('X-Content-Type-Options', 'nosniff')
+        if (matchesIfNoneMatch(req.headers?.['if-none-match'], decoded.etag)) {
+          return res.status(304).end()
+        }
+        res.setHeader('Content-Length', String(decoded.buffer.length))
+        if (method === 'HEAD') return res.status(200).end()
+        return res.status(200).send(decoded.buffer)
+      }
+
+      if (!isSelfMediaUrl(kind, rawId, raw) && isSafeHttpUrl(raw, { allowRelativePath: true, maxLen: 2048 })) {
+        res.setHeader('Cache-Control', 'public, max-age=300')
+        res.setHeader('Location', raw)
+        return res.status(302).end()
+      }
+
+      res.setHeader('Cache-Control', 'no-store')
+      return res.status(404).json({ error: 'Media not found' })
     }
 
     // --- ALL /api/admin/** ROUTES REQUIRE VALID ADMIN JWT ---
@@ -473,13 +570,16 @@ export default async function handler(req, res) {
             nextOrder = b.displayOrder
           }
 
+          const incomingCoverUrl = b.coverUrl.trim()
+          const preserveCover = isSelfMediaUrl('songs', id, incomingCoverUrl)
+
           await sql`
             UPDATE public.songs
             SET title = ${b.title.trim()},
                 artist = ${b.artist.trim()},
                 duration = ${b.duration.trim()},
                 youtube_id = ${b.youtubeId.trim()},
-                cover_url = ${b.coverUrl.trim()},
+                cover_url = CASE WHEN ${preserveCover} THEN cover_url ELSE ${incomingCoverUrl} END,
                 categories = ${cats},
                 release_year = ${nextYear},
                 release_date = ${nextDate},
@@ -687,6 +787,9 @@ export default async function handler(req, res) {
             nextOrder = b.displayOrder
           }
 
+          const incomingImageUrl = b.imageUrl.trim()
+          const preserveImage = isSelfMediaUrl('merch', id, incomingImageUrl)
+
           await sql`
             UPDATE public.merch_items
             SET name = ${b.name.trim()},
@@ -697,7 +800,7 @@ export default async function handler(req, res) {
                 price = ${b.price.trim()},
                 status = ${primaryStatus},
                 statuses = ${statuses},
-                image_url = ${b.imageUrl.trim()},
+                image_url = CASE WHEN ${preserveImage} THEN image_url ELSE ${incomingImageUrl} END,
                 google_form_url = ${b.googleFormUrl.trim()},
                 featured = ${nextFeatured},
                 display_order = ${nextOrder},
@@ -814,12 +917,15 @@ export default async function handler(req, res) {
           const vErr = validateUpcomingEventBody(b)
           if (vErr) return res.status(400).json({ error: vErr })
 
+          const incomingImageUrl = b.imageUrl.trim()
+          const preserveImage = isSelfMediaUrl('upcoming', id, incomingImageUrl)
+
           const updated = await sql`
             UPDATE public.upcoming_events
             SET title = ${b.title.trim()},
                 event_date = ${b.eventDate.trim().replace(' ', 'T')},
                 subtitle = ${String(b.subtitle || '').trim() || 'YouTube Live'},
-                image_url = ${b.imageUrl.trim()},
+                image_url = CASE WHEN ${preserveImage} THEN image_url ELSE ${incomingImageUrl} END,
                 cta_label = ${String(b.ctaLabel || '').trim() || 'Set Reminder'},
                 cta_url = ${b.ctaUrl.trim()},
                 updated_at = NOW()
@@ -898,13 +1004,16 @@ export default async function handler(req, res) {
           if (vErr) return res.status(400).json({ error: vErr })
 
           const framing = sanitizeGalleryFraming(b)
+          const incomingImageUrl = b.imageUrl.trim()
+          const preserveImage = isSelfMediaUrl('gallery', id, incomingImageUrl)
+
           const updated = await sql`
             UPDATE public.gallery_items
             SET title = ${b.title.trim()},
                 artist = ${b.artist.trim()},
                 artist_url = ${String(b.artistUrl || '').trim()},
                 description = ${String(b.description || '').trim()},
-                image_url = ${b.imageUrl.trim()},
+                image_url = CASE WHEN ${preserveImage} THEN image_url ELSE ${incomingImageUrl} END,
                 image_fit = ${framing.imageFit},
                 focus_x = ${framing.focusX},
                 focus_y = ${framing.focusY},
@@ -985,9 +1094,11 @@ export default async function handler(req, res) {
           if (typeof val !== 'string') {
             return res.status(400).json({ error: 'Invalid setting value' })
           }
-          const maxLen = key.endsWith('ImageUrl') ? 850_000 : key.endsWith('Json') ? 1_200_000 : 2000
+          const maxLen = key.endsWith('ImageUrl') ? MAX_IMAGE_DATA_URI_CHARS : key.endsWith('Json') ? 1_200_000 : 2000
           if (val.length > maxLen) {
-            return res.status(400).json({ error: 'Setting value too long' })
+            return res.status(400).json({
+              error: key.endsWith('ImageUrl') ? IMAGE_UPLOAD_ERROR : 'Setting value too long',
+            })
           }
           if (key.endsWith('Json') && val.trim()) {
             try {
@@ -997,8 +1108,8 @@ export default async function handler(req, res) {
                   if (ev?.ctaUrl && !isSafeHttpUrl(String(ev.ctaUrl), { allowRelativePath: true })) {
                     return res.status(400).json({ error: 'Invalid URL in upcomingEventsJson' })
                   }
-                  if (ev?.imageUrl && !isSafeImageUri(String(ev.imageUrl), 450_000)) {
-                    return res.status(400).json({ error: 'Invalid image URL in upcomingEventsJson' })
+                  if (ev?.imageUrl && !isSafeImageUri(String(ev.imageUrl))) {
+                    return res.status(400).json({ error: IMAGE_UPLOAD_ERROR })
                   }
                 }
               }
@@ -1025,12 +1136,16 @@ export default async function handler(req, res) {
             return res.status(400).json({ error: 'Invalid dropAlertUrl' })
           }
           if (key.endsWith('ImageUrl') && val.trim() && !isSafeImageUri(val)) {
-            return res.status(400).json({ error: 'Invalid or unsafe image URL' })
+            return res.status(400).json({ error: IMAGE_UPLOAD_ERROR })
+          }
+          if (key.endsWith('ImageUrl') && isSelfMediaUrl('settings', key, val)) {
+            response[key] = val.trim()
+            continue
           }
 
           keys.push(key)
           vals.push(val)
-          response[key] = val
+          response[key] = key.endsWith('ImageUrl') ? toMediaUrl('settings', key, val) : val
         }
 
         if (keys.length > 0) {
@@ -1083,7 +1198,7 @@ function validateSongBody(b) {
     return 'Valid YouTube video ID is required'
   }
   if (!isSafeImageUri(b.coverUrl)) {
-    return 'coverUrl must be a safe /path, http(s) URL, or data:image base64 URI'
+    return IMAGE_UPLOAD_ERROR
   }
   if (!Array.isArray(b.categories) || b.categories.length === 0 || b.categories.length > 10) {
     return 'At least one song category is required'
@@ -1174,7 +1289,7 @@ function validateMerchBody(b) {
     }
   }
   if (!isSafeImageUri(b.imageUrl)) {
-    return 'imageUrl must be a safe /path, http(s) URL, or data:image base64 URI'
+    return IMAGE_UPLOAD_ERROR
   }
   if (b.editionLabel && String(b.editionLabel).length > 120) {
     return 'Edition label is too long'
@@ -1194,7 +1309,7 @@ function validateUpcomingEventBody(b) {
     return 'eventDate must be YYYY-MM-DDTHH:mm'
   }
   if (!isSafeImageUri(b.imageUrl)) {
-    return 'imageUrl must be a safe /path, http(s) URL, or data:image base64 URI'
+    return IMAGE_UPLOAD_ERROR
   }
   if (b.subtitle && String(b.subtitle).length > 200) {
     return 'Subtitle is too long'
@@ -1241,8 +1356,8 @@ function validateGalleryBody(b) {
   if (b.description && String(b.description).length > 1500) {
     return 'Description is too long (max 1500 chars)'
   }
-  if (!isSafeImageUri(b.imageUrl, 450_000)) {
-    return 'imageUrl must be a safe /path, http(s) URL, or compact data:image base64 URI (under 450KB)'
+  if (!isSafeImageUri(b.imageUrl)) {
+    return IMAGE_UPLOAD_ERROR
   }
   return null
 }

@@ -23,13 +23,15 @@ flowchart LR
 
 ### Public Read Path
 1. HTML routes are served uncached so deploys take effect immediately, while versioned JS/CSS assets are cached long-term as a single atomic bundle (preventing stale-chunk errors across Chromium, Safari, Firefox, and Vivaldi).
-2. On boot, the client paints immediately from its local snapshot (or bundled defaults) and hydrates from a single `/api/bootstrap` round trip covering songs, merch, schedule, countdown events, gallery artwork, and editable copy.
-3. Edge responses use stale-while-revalidate so repeat traffic stays fast even when the database scales to zero.
+2. On boot, the client paints immediately from its sanitized `localStorage` snapshot (with strict size caps and `data:` URI stripping) or bundled defaults, then hydrates from a single `/api/bootstrap` round trip covering songs, merch, schedule, countdown events, gallery artwork, and editable copy with zero inline base64 blobs.
+3. Uploaded artwork and cover images are streamed as raw raster bytes via `/api/media/:kind/:id?v=<hash>` (`image/webp`, `image/png`, `image/jpeg` allowlist only, `X-Content-Type-Options: nosniff`, `ETag`/`304`, and `Cache-Control: public, max-age=31536000, immutable` with content-hash cache busting).
+4. Edge responses use stale-while-revalidate so repeat traffic stays fast even when the database scales to zero.
 
-### Live Admin Workflow
+### Live Admin Workflow & Security
 1. Content updates run through an authenticated in-app workspace instead of code edits or manual redeploys.
-2. Auth uses signed short-lived bearer tokens with boundary input validation, URL/media sanitization, and distributed database-backed rate limiting.
-3. Mutations apply optimistically with automatic rollback on failure and cache-bust guards so fresh edits are never overwritten by slightly older edge snapshots.
+2. Admin authentication verifies a high-entropy environment secret by comparing SHA-256 digests with `crypto.timingSafeEqual` (no user passwords are stored); sessions use short-lived signed bearer tokens. If multi-user accounts are added in the future, password storage should use a memory-hard KDF (`Argon2id` or `scrypt`).
+3. Boundary validation enforces strict URL/media sanitization, distributed database-backed rate limiting, and a `350 KB` WebP (`1600px` max edge) upload ceiling enforced both client-side and server-side before database writes.
+4. Mutations apply optimistically with automatic rollback on failure and cache-bust guards so fresh edits are never overwritten by slightly older edge snapshots.
 
 ### Reliability & Mobile Guardrails
 - **Schedule & Timezone:** Streams and countdowns support viewer-local timezone conversion alongside Bangkok time (`ICT`), with calendar export (`.ics` and Google Calendar).
@@ -40,7 +42,7 @@ flowchart LR
 
 ```text
 frontend/
-  api/                # Vercel serverless handlers, schema bootstrap, and security boundary
+  api/                # Vercel serverless handlers, /api/media binary delivery, schema bootstrap, and security boundary
   src/
     app/              # Route table, page metadata, and ordering helpers
     features/         # Domain entry contracts: hero, songs, merch, gallery, schedule, admin
@@ -48,8 +50,9 @@ frontend/
     components/       # Domain views and interactive studios
     data/ & lib/      # Copy defaults, layout engines, and transport utilities
 database/             # Reference PostgreSQL schema
-backend/              # Legacy Spring Boot fallback (production traffic runs on Vercel serverless)
 ```
+
+> The retired Spring Boot fallback previously under `backend/` is archived at git tag `legacy-spring-backend`.
 
 ## Local Development
 

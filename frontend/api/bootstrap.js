@@ -10,20 +10,16 @@ import {
   mapSong,
   withDbRetry,
 } from './_lib/db.js'
+import { toMediaUrl } from './_lib/media.js'
 
 export const maxDuration = 30
 
-const DEFAULT_UPSTREAM = 'https://taeoh-spring-api.onrender.com'
 const EDGE_CACHE_CONTROL =
   'public, max-age=5, s-maxage=5, stale-while-revalidate=604800, stale-if-error=604800'
 
 let seededCheckDone = false
 let ytBackfillDone = false
 let lastGoodBootstrapJson = null
-
-function sleep(ms) {
-  return new Promise(resolve => setTimeout(resolve, ms))
-}
 
 function computeWeakEtag(jsonStr) {
   const canonical = jsonStr.replace(/,?"generatedAt":\d+,?/, m => (m.startsWith(',') && m.endsWith(',') ? ',' : ''))
@@ -62,7 +58,12 @@ async function queryBootstrapFromNeon(sql) {
 
   const siteCopy = {}
   for (const r of settingRows) {
-    siteCopy[r.setting_key] = r.setting_value
+    const key = r.setting_key
+    const val = r.setting_value
+    siteCopy[key] =
+      typeof key === 'string' && key.endsWith('ImageUrl') && typeof val === 'string'
+        ? toMediaUrl('settings', key, val)
+        : val
   }
 
   // One-time migration if site_settings had upcomingEventsJson before upcoming_events table existed
@@ -125,6 +126,21 @@ async function queryBootstrapFromNeon(sql) {
   // Strip redundant legacy upcomingEventsJson blob (~137KB) once dedicated upcoming_events table is active
   if (finalUpcoming.length > 0 || siteCopy.upcomingEventsTableSeeded === 'true') {
     delete siteCopy.upcomingEventsJson
+  } else if (typeof siteCopy.upcomingEventsJson === 'string' && siteCopy.upcomingEventsJson.includes('data:')) {
+    try {
+      const parsed = JSON.parse(siteCopy.upcomingEventsJson)
+      if (Array.isArray(parsed)) {
+        siteCopy.upcomingEventsJson = JSON.stringify(
+          parsed.map(ev =>
+            ev && typeof ev.imageUrl === 'string' && ev.imageUrl.trim().startsWith('data:')
+              ? { ...ev, imageUrl: '/images/Song_1.jpg' }
+              : ev
+          )
+        )
+      }
+    } catch {
+      delete siteCopy.upcomingEventsJson
+    }
   }
 
   // Optional one-time YouTube release_date backfill per container if YOUTUBE_API_KEY is present
@@ -182,29 +198,6 @@ async function backfillMissingSongDates(sql, songs, ytKey) {
   }
 }
 
-async function fetchRenderBootstrapWithRetry(base) {
-  for (let attempt = 0; attempt < 2; attempt++) {
-    try {
-      const res = await fetch(`${base}/api/bootstrap`, {
-        headers: { Accept: 'application/json' },
-        signal: AbortSignal.timeout(attempt === 0 ? 13000 : 10000),
-      })
-      if ((res.status === 502 || res.status === 503 || res.status === 504) && attempt === 0) {
-        await sleep(1500)
-        continue
-      }
-      return res
-    } catch (err) {
-      if (attempt === 0) {
-        await sleep(1500)
-        continue
-      }
-      throw err
-    }
-  }
-  throw new Error('Upstream unavailable')
-}
-
 export default async function handler(req, res) {
   if (req.method !== 'GET' && req.method !== 'HEAD') {
     res.setHeader('Allow', 'GET, HEAD')
@@ -213,63 +206,41 @@ export default async function handler(req, res) {
 
   const isCacheBust = typeof req.url === 'string' && req.url.includes('_t=')
 
-  // Plan A: Direct Vercel (sin1) -> Neon PostgreSQL (~45ms warm / 0.8-2.2s cold wake!)
-  if (hasDatabaseConfig()) {
-    const sql = getSql()
-    try {
-      let payload
-      try {
-        payload = await withDbRetry(() => queryBootstrapFromNeon(sql))
-      } catch (dbErr) {
-        const code = dbErr?.code || ''
-        if (code === '42P01' || code === '42703') {
-          await ensureSchema(sql)
-          payload = await queryBootstrapFromNeon(sql)
-        } else {
-          throw dbErr
-        }
-      }
-      const jsonStr = JSON.stringify(payload)
-      lastGoodBootstrapJson = jsonStr
-      return sendBootstrapJson(req, res, jsonStr, {
-        cacheControl: isCacheBust ? 'no-store' : EDGE_CACHE_CONTROL,
-        engine: 'vercel-sin1-neon',
-        isCacheBust,
-      })
-    } catch {
-      if (!isCacheBust && lastGoodBootstrapJson) {
-        return sendBootstrapJson(req, res, lastGoodBootstrapJson, {
-          cacheControl: 'public, max-age=5, s-maxage=10, stale-while-revalidate=604800',
-          engine: 'vercel-sin1-neon-stale',
-          isCacheBust,
-        })
-      }
-      res.setHeader('Cache-Control', 'no-store')
-      return res.status(503).json({ error: 'Database waking up' })
-    }
+  if (!hasDatabaseConfig()) {
+    res.setHeader('Cache-Control', 'no-store')
+    return res.status(503).json({ error: 'Database not configured' })
   }
 
-  // Plan B: Zero-downtime fallback to Render if DATABASE_URL hasn't been added to Vercel yet
-  const base = (
-    process.env.LEGACY_UPSTREAM_API_URL ||
-    process.env.VITE_API_BASE_URL ||
-    DEFAULT_UPSTREAM
-  ).replace(/\/$/, '')
-
+  const sql = getSql()
   try {
-    const upstreamRes = await fetchRenderBootstrapWithRetry(base)
-    if (upstreamRes.ok) {
-      const data = await upstreamRes.json()
-      return sendBootstrapJson(req, res, JSON.stringify(data), {
-        cacheControl: isCacheBust ? 'no-store' : EDGE_CACHE_CONTROL,
-        engine: 'render-fallback',
+    let payload
+    try {
+      payload = await withDbRetry(() => queryBootstrapFromNeon(sql))
+    } catch (dbErr) {
+      const code = dbErr?.code || ''
+      if (code === '42P01' || code === '42703') {
+        await ensureSchema(sql)
+        payload = await queryBootstrapFromNeon(sql)
+      } else {
+        throw dbErr
+      }
+    }
+    const jsonStr = JSON.stringify(payload)
+    lastGoodBootstrapJson = jsonStr
+    return sendBootstrapJson(req, res, jsonStr, {
+      cacheControl: isCacheBust ? 'no-store' : EDGE_CACHE_CONTROL,
+      engine: 'vercel-sin1-neon',
+      isCacheBust,
+    })
+  } catch {
+    if (!isCacheBust && lastGoodBootstrapJson) {
+      return sendBootstrapJson(req, res, lastGoodBootstrapJson, {
+        cacheControl: 'public, max-age=5, s-maxage=10, stale-while-revalidate=604800',
+        engine: 'vercel-sin1-neon-stale',
         isCacheBust,
       })
     }
     res.setHeader('Cache-Control', 'no-store')
-    return res.status(503).json({ error: `Upstream unavailable (${upstreamRes.status})` })
-  } catch {
-    res.setHeader('Cache-Control', 'no-store')
-    return res.status(503).json({ error: 'Backend waking up' })
+    return res.status(503).json({ error: 'Database waking up' })
   }
 }

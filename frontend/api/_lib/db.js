@@ -1,4 +1,5 @@
 import { neon } from '@neondatabase/serverless'
+import { toMediaUrl } from './media.js'
 
 let cachedSql = null
 let cachedUrl = null
@@ -329,13 +330,14 @@ export async function ensureSchema(sql) {
 }
 
 export function mapSong(row) {
+  const id = Number(row.id)
   return {
-    id: Number(row.id),
+    id,
     title: row.title,
     artist: row.artist,
     duration: row.duration,
     youtubeId: row.youtube_id,
-    coverUrl: row.cover_url,
+    coverUrl: toMediaUrl('songs', id, row.cover_url),
     categories: Array.isArray(row.categories) ? row.categories : [],
     releaseYear: row.release_year !== null && row.release_year !== undefined ? Number(row.release_year) : null,
     releaseDate: row.release_date || null,
@@ -355,8 +357,9 @@ export function mapMerch(row) {
   const rawStatuses = Array.isArray(row.statuses) ? row.statuses.filter(Boolean) : []
   const statuses = rawStatuses.length > 0 ? rawStatuses.slice(0, 3) : [fallbackStatus]
 
+  const id = Number(row.id)
   return {
-    id: Number(row.id),
+    id,
     name: row.name,
     editionLabel: row.edition_label,
     category: categories[0] || fallbackCat,
@@ -365,7 +368,7 @@ export function mapMerch(row) {
     price: row.price,
     status: statuses[0] || fallbackStatus,
     statuses,
-    imageUrl: row.image_url,
+    imageUrl: toMediaUrl('merch', id, row.image_url),
     googleFormUrl: row.google_form_url,
     featured: Boolean(row.featured),
     displayOrder: row.display_order !== null && row.display_order !== undefined ? Number(row.display_order) : 0,
@@ -375,12 +378,13 @@ export function mapMerch(row) {
 }
 
 export function mapUpcomingEvent(row) {
+  const id = String(row.id)
   return {
-    id: String(row.id),
+    id,
     title: row.title,
     eventDate: row.event_date,
     subtitle: row.subtitle || 'YouTube Live',
-    imageUrl: row.image_url,
+    imageUrl: toMediaUrl('upcoming', id, row.image_url),
     ctaLabel: row.cta_label || 'Set Reminder',
     ctaUrl: row.cta_url || 'https://www.youtube.com/c/TAeOH',
     displayOrder: row.display_order !== null && row.display_order !== undefined ? Number(row.display_order) : 0,
@@ -398,13 +402,14 @@ export function mapGalleryItem(row) {
   const rawX = Number(row.focus_x)
   const rawY = Number(row.focus_y)
   const rawScale = Number(row.image_scale)
+  const id = String(row.id)
   return {
-    id: String(row.id),
+    id,
     title: row.title,
     artist: row.artist,
     artistUrl: row.artist_url || '',
     description: row.description || '',
-    imageUrl: row.image_url,
+    imageUrl: toMediaUrl('gallery', id, row.image_url),
     imageFit: fit,
     focusX: Number.isFinite(rawX) ? Math.max(0, Math.min(100, Math.round(rawX))) : 50,
     focusY: Number.isFinite(rawY) ? Math.max(0, Math.min(100, Math.round(rawY))) : 20,
