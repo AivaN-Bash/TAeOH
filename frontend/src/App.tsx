@@ -11,7 +11,13 @@ import {
   type DocumentWithViewTransition,
   type ViewTransitionLike,
 } from '@/app/routes'
-import { AdminModal, AUTH_EXPIRED_EVENT, hasValidStoredToken, saveSiteCopy } from '@/features/admin'
+import {
+  AdminModal,
+  AUTH_EXPIRED_EVENT,
+  fetchAdminMerch,
+  hasValidStoredToken,
+  saveSiteCopy,
+} from '@/features/admin'
 import {
   createGalleryItem,
   deleteGalleryItem,
@@ -130,6 +136,7 @@ export function App() {
     const onAuthExpired = () => {
       setIsAdminLoggedIn(false)
       setEditMode(false)
+      setMerch(prev => prev.filter(m => !m.isDraft))
       setSessionExpiredNotice(true)
       if (sessionToastTimerRef.current !== null) {
         window.clearTimeout(sessionToastTimerRef.current)
@@ -679,7 +686,13 @@ export function App() {
 
     if (res.source === 'api' || res.source === 'edge' || res.source === 'cache') {
       setSongs(sortByDisplayOrder(res.data.songs))
-      setMerch(sortByDisplayOrder(res.data.merch))
+      setMerch(prev => {
+        const nextPublic = res.data.merch
+        if (!hasValidStoredToken()) return sortByDisplayOrder(nextPublic)
+        const pubIds = new Set(nextPublic.map(m => m.id))
+        const preservedDrafts = prev.filter(m => m.isDraft && !pubIds.has(m.id))
+        return sortByDisplayOrder([...nextPublic, ...preservedDrafts])
+      })
       const mergedCopy = mergeSiteCopy(res.data.siteCopy)
       setSiteCopy(mergedCopy)
       if (Array.isArray(res.data.upcomingEvents)) {
@@ -709,7 +722,13 @@ export function App() {
         if (state?.cancelled || mutationVersionRef.current !== startVersion) return
         if (direct.source === 'api' || direct.source === 'edge') {
           setSongs(sortByDisplayOrder(direct.data.songs))
-          setMerch(sortByDisplayOrder(direct.data.merch))
+          setMerch(prev => {
+            const nextPublic = direct.data.merch
+            if (!hasValidStoredToken()) return sortByDisplayOrder(nextPublic)
+            const pubIds = new Set(nextPublic.map(m => m.id))
+            const preservedDrafts = prev.filter(m => m.isDraft && !pubIds.has(m.id))
+            return sortByDisplayOrder([...nextPublic, ...preservedDrafts])
+          })
           const mergedCopy = mergeSiteCopy(direct.data.siteCopy)
           setSiteCopy(mergedCopy)
           if (Array.isArray(direct.data.upcomingEvents)) {
@@ -745,20 +764,44 @@ export function App() {
     }
   }, [loadCatalog])
 
+  // When signed in as admin, hydrate full merch catalog (including hidden drafts) for Admin Studio.
+  // When signed out, strip any drafts from client memory immediately.
+  useEffect(() => {
+    if (!isAdminLoggedIn) {
+      setMerch(prev => (prev.some(m => m.isDraft) ? prev.filter(m => !m.isDraft) : prev))
+      return
+    }
+    let cancelled = false
+    void fetchAdminMerch()
+      .then(allMerch => {
+        if (!cancelled && Array.isArray(allMerch)) {
+          setMerch(sortByDisplayOrder(allMerch))
+        }
+      })
+      .catch(() => {
+        // Keep current public merch list if admin fetch fails transiently
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [isAdminLoggedIn])
+
+  const publicMerch = useMemo(() => merch.filter(m => !m.isDraft), [merch])
+
   // Persist admin edits into localStorage (initial load is already cached inside fetchBootstrap)
   useEffect(() => {
     if (!hasRealSnapshot || mutationVersionRef.current === 0) return
     writeCachedSnapshot({
       songs,
-      merch,
+      merch: publicMerch,
       upcomingEvents,
       galleryItems,
       siteCopy: siteCopy as unknown as Record<string, string>,
     })
-  }, [hasRealSnapshot, songs, merch, upcomingEvents, galleryItems, siteCopy])
+  }, [hasRealSnapshot, songs, publicMerch, upcomingEvents, galleryItems, siteCopy])
 
   const homeSongs = useMemo(() => songs.filter(s => Boolean(s.featured)), [songs])
-  const homeMerch = useMemo(() => merch.filter(m => m.featured ?? true), [merch])
+  const homeMerch = useMemo(() => publicMerch.filter(m => m.featured ?? true), [publicMerch])
 
   const [bkkTodayKey, setBkkTodayKey] = useState(() => getBangkokTodayKey())
 
@@ -914,7 +957,7 @@ export function App() {
 
   const heroPortrait = useMemo(
     () => ({
-      src: siteCopy.heroImageUrl || '/images/vtuber-model-hd.png',
+      src: siteCopy.heroImageUrl || '/images/vtuber-model-hd.webp',
       alt: 'TAeOH VTuber cut-out portrait',
       width: 1251,
       height: 1380,
@@ -1114,7 +1157,7 @@ export function App() {
             className={mainClassName}
           >
               <MerchSection
-                items={merch}
+                items={publicMerch}
                 mode="page"
                 dataSource={dataSource}
                 siteCopy={siteCopy}
@@ -1252,9 +1295,22 @@ export function App() {
             isLoggedIn={isAdminLoggedIn}
             onAuthChange={loggedIn => {
               setIsAdminLoggedIn(loggedIn)
-              if (!loggedIn) setEditMode(false)
+              if (!loggedIn) {
+                setEditMode(false)
+                setMerch(prev => prev.filter(m => !m.isDraft))
+              }
             }}
-            onCatalogUpdated={() => loadCatalog()}
+            onCatalogUpdated={async () => {
+              await loadCatalog()
+              if (hasValidStoredToken()) {
+                try {
+                  const allMerch = await fetchAdminMerch()
+                  if (Array.isArray(allMerch)) setMerch(sortByDisplayOrder(allMerch))
+                } catch {
+                  // Ignore transient admin refresh failure
+                }
+              }
+            }}
             onLocalSongAdd={song => {
               markAdminMutation()
               setSongs(prev => sortByDisplayOrder([...prev, song]))

@@ -152,6 +152,10 @@ export async function ensureSchema(sql) {
           ) AS has_merch_categories,
           EXISTS (
             SELECT 1 FROM information_schema.columns
+            WHERE table_schema = 'public' AND table_name = 'merch_items' AND column_name = 'is_draft'
+          ) AS has_merch_is_draft,
+          EXISTS (
+            SELECT 1 FROM information_schema.columns
             WHERE table_schema = 'public' AND table_name = 'songs' AND column_name = 'release_date'
           ) AS has_song_release_date,
           EXISTS (
@@ -185,6 +189,7 @@ export async function ensureSchema(sql) {
         row?.has_rate_limits &&
         row?.has_merch_statuses &&
         row?.has_merch_categories &&
+        row?.has_merch_is_draft &&
         row?.has_song_release_date &&
         row?.has_gallery_framing &&
         row?.has_gallery_card_size &&
@@ -243,6 +248,7 @@ export async function ensureSchema(sql) {
           image_url TEXT NOT NULL,
           google_form_url VARCHAR(1000) NOT NULL,
           featured BOOLEAN NOT NULL DEFAULT TRUE,
+          is_draft BOOLEAN NOT NULL DEFAULT FALSE,
           display_order INTEGER NOT NULL DEFAULT 0,
           created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
           updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
@@ -252,6 +258,7 @@ export async function ensureSchema(sql) {
       await sql`ALTER TABLE IF EXISTS public.merch_items ADD COLUMN IF NOT EXISTS categories TEXT[]`
       await sql`ALTER TABLE IF EXISTS public.merch_items ADD COLUMN IF NOT EXISTS statuses TEXT[]`
       await sql`ALTER TABLE IF EXISTS public.merch_items ADD COLUMN IF NOT EXISTS featured BOOLEAN NOT NULL DEFAULT TRUE`
+      await sql`ALTER TABLE IF EXISTS public.merch_items ADD COLUMN IF NOT EXISTS is_draft BOOLEAN NOT NULL DEFAULT FALSE`
       await sql`ALTER TABLE IF EXISTS public.merch_items ADD COLUMN IF NOT EXISTS display_order INTEGER NOT NULL DEFAULT 0`
       await sql`ALTER TABLE IF EXISTS public.merch_items DROP CONSTRAINT IF EXISTS merch_items_status_check`
       await sql`
@@ -371,6 +378,7 @@ export function mapMerch(row) {
     imageUrl: toMediaUrl('merch', id, row.image_url),
     googleFormUrl: row.google_form_url,
     featured: Boolean(row.featured),
+    isDraft: Boolean(row.is_draft),
     displayOrder: row.display_order !== null && row.display_order !== undefined ? Number(row.display_order) : 0,
     createdAt: row.created_at ? new Date(row.created_at).toISOString() : undefined,
     updatedAt: row.updated_at ? new Date(row.updated_at).toISOString() : undefined,

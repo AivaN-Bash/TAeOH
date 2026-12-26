@@ -155,9 +155,9 @@ function sanitizeSnapshotData(snapshot: CatalogSnapshot): CatalogSnapshot {
     songs: snapshot.songs.map(s =>
       isDataUri(s.coverUrl) ? { ...s, coverUrl: '/images/Song_1.jpg' } : s
     ),
-    merch: snapshot.merch.map(m =>
-      isDataUri(m.imageUrl) ? { ...m, imageUrl: '/images/Merch_1.jpg' } : m
-    ),
+    merch: snapshot.merch
+      .filter(m => !m.isDraft)
+      .map(m => (isDataUri(m.imageUrl) ? { ...m, imageUrl: '/images/Merch_1.jpg' } : m)),
     ...(Array.isArray(snapshot.upcomingEvents)
       ? {
           upcomingEvents: snapshot.upcomingEvents.map(ev =>
@@ -617,6 +617,27 @@ export async function updateMerch(id: number, payload: CreateMerchPayload): Prom
       body: JSON.stringify(payload),
     },
     { timeoutMs: 45000, retriesOnWake: 1 }
+  )
+  scheduleEdgeCacheRefresh()
+  return updated
+}
+
+export async function fetchAdminMerch(): Promise<MerchItem[]> {
+  return apiFetch<MerchItem[]>(
+    '/api/admin/merch',
+    { method: 'GET' },
+    { timeoutMs: 25000, retriesOnWake: 1 }
+  )
+}
+
+export async function setMerchDraft(id: number, isDraft: boolean): Promise<MerchItem> {
+  const updated = await apiFetch<MerchItem>(
+    `/api/admin/merch/${id}/draft`,
+    {
+      method: 'PATCH',
+      body: JSON.stringify({ isDraft }),
+    },
+    { timeoutMs: 40000, retriesOnWake: 1 }
   )
   scheduleEdgeCacheRefresh()
   return updated

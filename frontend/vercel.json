@@ -204,6 +204,10 @@
       "destination": "/api/router?__path=:path*"
     },
     {
+      "source": "/images/vtuber-model-hd.png",
+      "destination": "/images/vtuber-model-hd.webp"
+    },
+    {
       "source": "/((?!api/|assets/|images/|favicon\\.svg|favicon\\.ico|robots\\.txt|sitemap\\.xml|manifest\\.webmanifest).*)",
       "destination": "/index.html"
     }

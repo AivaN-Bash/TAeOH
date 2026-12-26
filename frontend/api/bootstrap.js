@@ -50,7 +50,7 @@ function sendBootstrapJson(req, res, jsonStr, { cacheControl, engine, isCacheBus
 async function queryBootstrapFromNeon(sql) {
   const [songRows, merchRows, upcomingEvents, galleryItems, settingRows] = await Promise.all([
     sql`SELECT * FROM public.songs ORDER BY display_order ASC, id ASC`,
-    sql`SELECT * FROM public.merch_items ORDER BY display_order ASC, id ASC`,
+    sql`SELECT * FROM public.merch_items WHERE is_draft = FALSE ORDER BY display_order ASC, id ASC`,
     loadActiveUpcomingEvents(sql),
     loadGalleryItems(sql),
     sql`SELECT setting_key, setting_value FROM public.site_settings`,

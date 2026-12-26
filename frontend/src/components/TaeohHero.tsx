@@ -636,8 +636,9 @@ const InkSplash = ({ onOpen }: { onOpen: () => void }) => {
   const openedRef = useRef(false)
   const doneTimerRef = useRef<number | null>(null)
 
-  const portraitSrc = IMAGES.portrait?.src ?? '/images/vtuber-model-hd.png'
-  const isDefaultPortrait = portraitSrc === '/images/vtuber-model-hd.png'
+  const portraitSrc = IMAGES.portrait?.src ?? '/images/vtuber-model-hd.webp'
+  const isDefaultPortrait =
+    portraitSrc === '/images/vtuber-model-hd.webp' || portraitSrc === '/images/vtuber-model-hd.png'
   const cutinSrc = isDefaultPortrait ? '/images/taeoh-eye-cutin.jpg' : portraitSrc
 
   const open = useCallback(() => {
@@ -1939,7 +1940,7 @@ const HeroStage = memo(() => {
     }
   }, [isEditingStage, currentViewport])
 
-  const activePortraitSrc = isEditingStage ? draftSrc : IMAGES.portrait?.src ?? '/images/vtuber-model-hd.png'
+  const activePortraitSrc = isEditingStage ? draftSrc : IMAGES.portrait?.src ?? '/images/vtuber-model-hd.webp'
   const activeX = isEditingStage ? draftX : savedViewportLayout.imageOffsetX
   const activeY = isEditingStage ? draftY : savedViewportLayout.imageOffsetY
   const activeZ = isEditingStage ? draftZ : savedViewportLayout.imageScale

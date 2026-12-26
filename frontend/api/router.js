@@ -178,7 +178,7 @@ async function repackFeaturedTable(sql, tableName, pinnedId, requestedPos) {
   const rows =
     tableName === 'songs'
       ? await sql`SELECT id, featured, display_order FROM public.songs ORDER BY display_order ASC, id ASC`
-      : await sql`SELECT id, featured, display_order FROM public.merch_items ORDER BY display_order ASC, id ASC`
+      : await sql`SELECT id, featured, display_order FROM public.merch_items WHERE is_draft = FALSE ORDER BY display_order ASC, id ASC`
 
   const featured = []
   let pinned = null
@@ -211,7 +211,7 @@ async function swapFeaturedOrder(sql, tableName, id, reqOrder) {
   const featured =
     tableName === 'songs'
       ? await sql`SELECT id, display_order FROM public.songs WHERE featured = TRUE ORDER BY display_order ASC, id ASC`
-      : await sql`SELECT id, display_order FROM public.merch_items WHERE featured = TRUE ORDER BY display_order ASC, id ASC`
+      : await sql`SELECT id, display_order FROM public.merch_items WHERE featured = TRUE AND is_draft = FALSE ORDER BY display_order ASC, id ASC`
 
   const oldIdx = featured.findIndex(r => Number(r.id) === id)
   if (oldIdx < 0 || featured.length <= 1) return
@@ -335,11 +335,11 @@ export default async function handler(req, res) {
       return res.status(200).json(songs)
     }
 
-    // 3. PUBLIC MERCH LIST
+    // 3. PUBLIC MERCH LIST (published items only — drafts stay hidden)
     if (pathname === '/api/merch' && method === 'GET') {
       const rows = await withSchemaRecovery(
         sql,
-        () => sql`SELECT * FROM public.merch_items ORDER BY display_order ASC, id ASC`
+        () => sql`SELECT * FROM public.merch_items WHERE is_draft = FALSE ORDER BY display_order ASC, id ASC`
       )
       res.setHeader('Cache-Control', isCacheBust ? 'no-store' : PUBLIC_READ_CACHE_CONTROL)
       return res.status(200).json(rows.map(mapMerch))
@@ -704,12 +704,22 @@ export default async function handler(req, res) {
         return res.status(200).json(all.map(mapMerch))
       }
 
+      if (pathname === '/api/admin/merch' && method === 'GET') {
+        const rows = await sql`SELECT * FROM public.merch_items ORDER BY is_draft ASC, display_order ASC, id ASC`
+        return res.status(200).json(rows.map(mapMerch))
+      }
+
       if (pathname === '/api/admin/merch' && method === 'POST') {
         const b = parseJsonBody(req)
         const vErr = validateMerchBody(b)
         if (vErr) return res.status(400).json({ error: vErr })
 
-        const isFeatured = b.featured === undefined || b.featured === null ? true : Boolean(b.featured)
+        const isDraft = Boolean(b.isDraft)
+        const isFeatured = isDraft
+          ? false
+          : b.featured === undefined || b.featured === null
+            ? true
+            : Boolean(b.featured)
         const editionLabel = String(b.editionLabel || '').trim() || 'LIMITED EDITION'
         const categories = normalizeMerchCategories(b.categories, b.category)
         const statuses = normalizeMerchStatuses(b.statuses, b.status)
@@ -721,7 +731,7 @@ export default async function handler(req, res) {
           if (Number.isInteger(b.displayOrder) && b.displayOrder >= 1 && b.displayOrder < HIDDEN_ORDER) {
             displayOrder = b.displayOrder
           } else {
-            const cRows = await sql`SELECT COUNT(*)::int AS cnt FROM public.merch_items WHERE featured = TRUE`
+            const cRows = await sql`SELECT COUNT(*)::int AS cnt FROM public.merch_items WHERE featured = TRUE AND is_draft = FALSE`
             displayOrder = (cRows[0]?.cnt ?? 0) + 1
           }
         }
@@ -729,11 +739,11 @@ export default async function handler(req, res) {
         const inserted = await sql`
           INSERT INTO public.merch_items (
             name, edition_label, category, categories, description, price,
-            status, statuses, image_url, google_form_url, featured, display_order, created_at, updated_at
+            status, statuses, image_url, google_form_url, featured, is_draft, display_order, created_at, updated_at
           ) VALUES (
             ${b.name.trim()}, ${editionLabel}, ${primaryCategory}, ${categories},
             ${b.description.trim()}, ${b.price.trim()}, ${primaryStatus}, ${statuses},
-            ${b.imageUrl.trim()}, ${b.googleFormUrl.trim()}, ${isFeatured}, ${displayOrder},
+            ${b.imageUrl.trim()}, ${b.googleFormUrl.trim()}, ${isFeatured}, ${isDraft}, ${displayOrder},
             NOW(), NOW()
           )
           RETURNING *
@@ -752,7 +762,7 @@ export default async function handler(req, res) {
         return res.status(201).json(mapMerch(saved))
       }
 
-      const merchIdMatch = /^\/api\/admin\/merch\/(\d{1,15})(?:\/(featured|order))?$/.exec(pathname)
+      const merchIdMatch = /^\/api\/admin\/merch\/(\d{1,15})(?:\/(featured|order|draft))?$/.exec(pathname)
       if (merchIdMatch) {
         const id = Number(merchIdMatch[1])
         if (!Number.isSafeInteger(id) || id <= 0) {
@@ -769,8 +779,13 @@ export default async function handler(req, res) {
           if (existingRows.length === 0) return res.status(404).json({ error: 'Merch item not found' })
           const existing = existingRows[0]
 
-          const wasFeatured = Boolean(existing.featured)
-          const nextFeatured = b.featured !== undefined && b.featured !== null ? Boolean(b.featured) : wasFeatured
+          const wasFeatured = Boolean(existing.featured) && !Boolean(existing.is_draft)
+          const nextDraft = typeof b.isDraft === 'boolean' ? b.isDraft : Boolean(existing.is_draft)
+          const nextFeatured = nextDraft
+            ? false
+            : b.featured !== undefined && b.featured !== null
+              ? Boolean(b.featured)
+              : wasFeatured
           const editionLabel = String(b.editionLabel || '').trim() || 'LIMITED EDITION'
           const categories = normalizeMerchCategories(b.categories, b.category || existing.category)
           const statuses = normalizeMerchStatuses(b.statuses, b.status || existing.status)
@@ -781,7 +796,7 @@ export default async function handler(req, res) {
           if (!nextFeatured) {
             nextOrder = HIDDEN_ORDER
           } else if (!wasFeatured && (!Number.isInteger(b.displayOrder) || b.displayOrder >= HIDDEN_ORDER)) {
-            const cRows = await sql`SELECT COUNT(*)::int AS cnt FROM public.merch_items WHERE featured = TRUE`
+            const cRows = await sql`SELECT COUNT(*)::int AS cnt FROM public.merch_items WHERE featured = TRUE AND is_draft = FALSE`
             nextOrder = (cRows[0]?.cnt ?? 0) + 1
           } else if (Number.isInteger(b.displayOrder) && b.displayOrder >= 1 && b.displayOrder < HIDDEN_ORDER) {
             nextOrder = b.displayOrder
@@ -803,6 +818,7 @@ export default async function handler(req, res) {
                 image_url = CASE WHEN ${preserveImage} THEN image_url ELSE ${incomingImageUrl} END,
                 google_form_url = ${b.googleFormUrl.trim()},
                 featured = ${nextFeatured},
+                is_draft = ${nextDraft},
                 display_order = ${nextOrder},
                 updated_at = NOW()
             WHERE id = ${id}
@@ -821,6 +837,24 @@ export default async function handler(req, res) {
           return res.status(200).json(mapMerch(updated[0]))
         }
 
+        if (subAction === 'draft' && method === 'PATCH') {
+          const b = parseJsonBody(req)
+          if (!b || typeof b.isDraft !== 'boolean') {
+            return res.status(400).json({ error: 'isDraft boolean is required' })
+          }
+          const existing = await sql`SELECT * FROM public.merch_items WHERE id = ${id}`
+          if (existing.length === 0) return res.status(404).json({ error: 'Merch item not found' })
+          const nextDraft = b.isDraft
+          if (nextDraft) {
+            await sql`UPDATE public.merch_items SET is_draft = TRUE, featured = FALSE, display_order = ${HIDDEN_ORDER}, updated_at = NOW() WHERE id = ${id}`
+          } else {
+            await sql`UPDATE public.merch_items SET is_draft = FALSE, updated_at = NOW() WHERE id = ${id}`
+          }
+          await repackFeaturedTable(sql, 'merch_items', null, null)
+          const refreshed = await sql`SELECT * FROM public.merch_items WHERE id = ${id}`
+          return res.status(200).json(mapMerch(refreshed[0]))
+        }
+
         if (subAction === 'featured' && method === 'PATCH') {
           const b = parseJsonBody(req)
           if (!b || typeof b.featured !== 'boolean') {
@@ -829,8 +863,11 @@ export default async function handler(req, res) {
           const nextFeatured = b.featured
           const existing = await sql`SELECT * FROM public.merch_items WHERE id = ${id}`
           if (existing.length === 0) return res.status(404).json({ error: 'Merch item not found' })
+          if (nextFeatured && existing[0].is_draft) {
+            return res.status(400).json({ error: 'Publish this draft merch before featuring it on Home' })
+          }
           if (nextFeatured) {
-            const cRows = await sql`SELECT COUNT(*)::int AS cnt FROM public.merch_items WHERE featured = TRUE AND id <> ${id}`
+            const cRows = await sql`SELECT COUNT(*)::int AS cnt FROM public.merch_items WHERE featured = TRUE AND is_draft = FALSE AND id <> ${id}`
             await sql`UPDATE public.merch_items SET featured = TRUE, display_order = ${(cRows[0]?.cnt ?? 0) + 1}, updated_at = NOW() WHERE id = ${id}`
           } else {
             await sql`UPDATE public.merch_items SET featured = FALSE, display_order = ${HIDDEN_ORDER}, updated_at = NOW() WHERE id = ${id}`

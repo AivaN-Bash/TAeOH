@@ -6,6 +6,8 @@ import {
   ChevronDownIcon,
   ChevronLeftIcon,
   ChevronRightIcon,
+  EyeIcon,
+  EyeOffIcon,
   HistoryIcon,
   HomeIcon,
   ImageIcon,
@@ -60,6 +62,7 @@ import {
   loginAdmin,
   prewarmBackend,
   saveSiteCopy,
+  setMerchDraft,
   setStoredToken,
   toggleMerchFeatured,
   toggleSongFeatured,
@@ -529,6 +532,7 @@ export function AdminModal({
   const [merchSelectedStatuses, setMerchSelectedStatuses] = useState<MerchStatus[]>(['PRE_ORDER'])
   const [merchImageUrl, setMerchImageUrl] = useState('')
   const [googleFormUrl, setGoogleFormUrl] = useState('')
+  const [merchIsDraft, setMerchIsDraft] = useState(false)
   const [merchShowOnHome, setMerchShowOnHome] = useState(true)
   const [merchOrder, setMerchOrder] = useState('')
   const [newMerchTypeInput, setNewMerchTypeInput] = useState('')
@@ -726,6 +730,7 @@ export function AdminModal({
     setMerchSelectedStatuses(['PRE_ORDER'])
     setMerchImageUrl('')
     setGoogleFormUrl('')
+    setMerchIsDraft(false)
     setMerchShowOnHome(true)
     setMerchOrder('')
   }
@@ -767,6 +772,7 @@ export function AdminModal({
     setMerchSelectedStatuses(resolveMerchStatuses(item))
     setMerchImageUrl(item.imageUrl)
     setGoogleFormUrl(item.googleFormUrl)
+    setMerchIsDraft(Boolean(item.isDraft))
     setMerchShowOnHome(item.featured ?? true)
     setMerchOrder(item.displayOrder && item.displayOrder > 0 ? String(item.displayOrder) : '')
     setView('form')
@@ -929,8 +935,11 @@ export function AdminModal({
       statuses: cleanStatuses,
       imageUrl: finalImg,
       googleFormUrl,
-      featured: merchShowOnHome,
-      ...(parsedOrder && parsedOrder >= 1 && parsedOrder <= 9999 ? { displayOrder: parsedOrder } : {}),
+      isDraft: merchIsDraft,
+      featured: merchIsDraft ? false : merchShowOnHome,
+      ...(parsedOrder && !merchIsDraft && parsedOrder >= 1 && parsedOrder <= 9999
+        ? { displayOrder: parsedOrder }
+        : {}),
     }
 
     setLoading(true)
@@ -939,12 +948,20 @@ export function AdminModal({
         const updated = await updateMerch(editingMerchId, payload)
         onLocalMerchUpdate(updated)
         if (parsedOrder) void onCatalogUpdated()
-        setStatusMsg('Merch updated — live for all visitors!')
+        setStatusMsg(
+          updated.isDraft
+            ? 'Merch saved as Draft (hidden from visitors).'
+            : 'Merch updated — live for all visitors!'
+        )
       } else {
         const created = await createMerch(payload)
         onLocalMerchAdd(created)
         if (parsedOrder) void onCatalogUpdated()
-        setStatusMsg('Merch published — live for all visitors!')
+        setStatusMsg(
+          created.isDraft
+            ? 'Draft saved — hidden until you publish it.'
+            : 'Merch published — live for all visitors!'
+        )
       }
       resetMerchForm()
       setView('list')
@@ -1102,6 +1119,10 @@ export function AdminModal({
   }
 
   const handleToggleMerchHome = async (item: MerchItem) => {
+    if (item.isDraft) {
+      setErrorMsg('Publish this draft merch first before featuring it on Home.')
+      return
+    }
     const next = !(item.featured ?? true)
     setErrorMsg(null)
     setStatusMsg(null)
@@ -1113,6 +1134,32 @@ export function AdminModal({
     } catch {
       onLocalMerchToggleHome(item.id, !next)
       setErrorMsg('Could not save to database. Please sign in again or wait a moment for the API to wake up.')
+    }
+  }
+
+  const handleToggleMerchDraft = async (item: MerchItem) => {
+    const nextDraft = !Boolean(item.isDraft)
+    setErrorMsg(null)
+    setStatusMsg(null)
+    const prevSnapshot = item
+    onLocalMerchUpdate({
+      ...item,
+      isDraft: nextDraft,
+      featured: nextDraft ? false : item.featured,
+    })
+    try {
+      const updated = await setMerchDraft(item.id, nextDraft)
+      onLocalMerchUpdate(updated)
+      setStatusMsg(
+        nextDraft
+          ? `"${item.name}" moved to Draft — hidden from visitors.`
+          : `"${item.name}" published — now live on the Merch page!`
+      )
+    } catch (err) {
+      onLocalMerchUpdate(prevSnapshot)
+      const msg = err instanceof Error ? err.message : 'Unknown error'
+      if (msg.includes('401') || msg.includes('403')) onAuthChange(false)
+      setErrorMsg(`Could not update draft state (${msg})`)
     }
   }
 
@@ -2162,22 +2209,61 @@ export function AdminModal({
                 <button
                   type="button"
                   role="switch"
-                  aria-checked={merchShowOnHome}
-                  onClick={() => setMerchShowOnHome(v => !v)}
+                  aria-checked={merchIsDraft}
+                  onClick={() =>
+                    setMerchIsDraft(v => {
+                      const next = !v
+                      if (next) setMerchShowOnHome(false)
+                      return next
+                    })
+                  }
                   className="flex w-full items-center justify-between rounded-2xl bg-[#f5f5f7] px-4 py-3 text-left"
                 >
                   <div>
-                    <p className="text-[13px] font-semibold text-[#1d1d1f]">Show on Home page</p>
-                    <p className="text-[11px] text-[#6e6e73]">Turn off to show only on the Merch page</p>
+                    <p className="text-[13px] font-semibold text-[#1d1d1f]">Save as Draft</p>
+                    <p className="text-[11px] text-[#6e6e73]">
+                      Hidden from public Home &amp; Merch pages until you publish
+                    </p>
                   </div>
                   <span
                     className={`inline-flex h-7 w-12 items-center rounded-full p-0.5 transition ${
-                      merchShowOnHome ? 'bg-[#a288c7]' : 'bg-[#d2d2d7]'
+                      merchIsDraft ? 'bg-[#1d1d1f]' : 'bg-[#d2d2d7]'
                     }`}
                   >
                     <span
                       className={`h-6 w-6 rounded-full bg-white shadow transition ${
-                        merchShowOnHome ? 'translate-x-5' : 'translate-x-0'
+                        merchIsDraft ? 'translate-x-5' : 'translate-x-0'
+                      }`}
+                    />
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  role="switch"
+                  disabled={merchIsDraft}
+                  aria-checked={!merchIsDraft && merchShowOnHome}
+                  onClick={() => setMerchShowOnHome(v => !v)}
+                  className={`flex w-full items-center justify-between rounded-2xl bg-[#f5f5f7] px-4 py-3 text-left transition ${
+                    merchIsDraft ? 'cursor-not-allowed opacity-50' : ''
+                  }`}
+                >
+                  <div>
+                    <p className="text-[13px] font-semibold text-[#1d1d1f]">Show on Home page</p>
+                    <p className="text-[11px] text-[#6e6e73]">
+                      {merchIsDraft
+                        ? 'Turn off Draft to feature this item on Home'
+                        : 'Turn off to show only on the Merch page'}
+                    </p>
+                  </div>
+                  <span
+                    className={`inline-flex h-7 w-12 items-center rounded-full p-0.5 transition ${
+                      !merchIsDraft && merchShowOnHome ? 'bg-[#a288c7]' : 'bg-[#d2d2d7]'
+                    }`}
+                  >
+                    <span
+                      className={`h-6 w-6 rounded-full bg-white shadow transition ${
+                        !merchIsDraft && merchShowOnHome ? 'translate-x-5' : 'translate-x-0'
                       }`}
                     />
                   </span>
@@ -2189,7 +2275,15 @@ export function AdminModal({
                   className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-full bg-[#1d1d1f] text-[14px] font-semibold text-white transition hover:bg-[#a288c7] disabled:opacity-50"
                 >
                   {editingMerchId !== null ? <SaveIcon className="h-4 w-4" /> : <PlusIcon className="h-4 w-4" />}
-                  {loading ? 'Saving...' : editingMerchId !== null ? 'Save Changes' : 'Publish Merch'}
+                  {loading
+                    ? 'Saving...'
+                    : merchIsDraft
+                      ? editingMerchId !== null
+                        ? 'Save Draft'
+                        : 'Create Draft'
+                      : editingMerchId !== null
+                        ? 'Save Changes'
+                        : 'Publish Merch'}
                 </button>
 
                 {editingMerchId !== null && (
@@ -2235,14 +2329,15 @@ export function AdminModal({
 
             {/* MERCH MANAGE LIST */}
             {tab === 'merch' && view === 'list' && (() => {
-              const featuredMerch = merch.filter(m => m.featured ?? true)
-              const hiddenMerch = merch.filter(m => !(m.featured ?? true))
-              const orderedMerch = [...featuredMerch, ...hiddenMerch]
+              const featuredMerch = merch.filter(m => !m.isDraft && (m.featured ?? true))
+              const hiddenMerch = merch.filter(m => !m.isDraft && !(m.featured ?? true))
+              const draftMerch = merch.filter(m => Boolean(m.isDraft))
+              const orderedMerch = [...featuredMerch, ...hiddenMerch, ...draftMerch]
               const normalizedMerchQuery = merchManageQuery.trim().toLowerCase()
               const filteredMerch = normalizedMerchQuery
                 ? orderedMerch.filter(m => {
                     const cats = resolveMerchCategories(m, activeMerchCategories).join(' ')
-                    const hay = `${m.name} ${m.price} ${m.editionLabel} ${cats} ${m.description}`.toLowerCase()
+                    const hay = `${m.name} ${m.price} ${m.editionLabel} ${cats} ${m.description} ${m.isDraft ? 'draft' : ''}`.toLowerCase()
                     return hay.includes(normalizedMerchQuery)
                   })
                 : orderedMerch
@@ -2316,14 +2411,19 @@ export function AdminModal({
                   ) : (
                     <ul className="space-y-2.5">
                       {filteredMerch.map(m => {
-                        const isFeatured = m.featured ?? true
+                        const isDraft = Boolean(m.isDraft)
+                        const isFeatured = !isDraft && (m.featured ?? true)
                         const featuredIdx = isFeatured ? featuredMerch.findIndex(f => f.id === m.id) : -1
                         const confirmingThis = confirmDeleteMerchId === m.id
 
                         return (
                           <li
                             key={m.id}
-                            className="flex items-center justify-between gap-2.5 rounded-2xl bg-[#f5f5f7] p-3"
+                            className={`flex items-center justify-between gap-2.5 rounded-2xl p-3 ${
+                              isDraft
+                                ? 'border border-dashed border-[#1d1d1f]/18 bg-[#faf9fc]'
+                                : 'bg-[#f5f5f7]'
+                            }`}
                           >
                             <div className="flex min-w-0 items-center gap-2.5">
                               {isFeatured ? (
@@ -2335,17 +2435,36 @@ export function AdminModal({
                                 />
                               ) : (
                                 <span
-                                  title="Hidden — toggle On Display to assign a position"
-                                  className="grid h-[30px] w-[52px] shrink-0 place-items-center rounded-xl border border-dashed border-[#1d1d1f]/12 text-[11px] font-medium text-[#6e6e73]/60 select-none"
+                                  title={
+                                    isDraft
+                                      ? 'Draft — hidden from public visitors until published'
+                                      : 'Hidden — toggle On Display to assign a position'
+                                  }
+                                  className={`grid h-[30px] w-[52px] shrink-0 place-items-center rounded-xl border border-dashed text-[10.5px] font-bold tracking-wider uppercase select-none ${
+                                    isDraft
+                                      ? 'border-[#1d1d1f]/25 bg-white text-[#1d1d1f]'
+                                      : 'border-[#1d1d1f]/12 text-[#6e6e73]/60'
+                                  }`}
                                 >
-                                  —
+                                  {isDraft ? 'DRAFT' : '—'}
                                 </span>
                               )}
-                              <img src={m.imageUrl} alt="" className="h-12 w-12 shrink-0 rounded-xl object-cover" />
+                              <img
+                                src={m.imageUrl}
+                                alt=""
+                                className={`h-12 w-12 shrink-0 rounded-xl object-cover ${isDraft ? 'opacity-70 grayscale-[35%]' : ''}`}
+                              />
                               <div className="min-w-0">
-                                <p className="truncate text-[14px] font-semibold text-[#1d1d1f]">
-                                  {m.name}
-                                </p>
+                                <div className="flex items-center gap-1.5">
+                                  <p className="truncate text-[14px] font-semibold text-[#1d1d1f]">
+                                    {m.name}
+                                  </p>
+                                  {isDraft && (
+                                    <span className="shrink-0 rounded-full border border-[#1d1d1f]/15 bg-[#1d1d1f] px-2 py-0.5 text-[9.5px] font-bold tracking-wider text-white uppercase">
+                                      Draft
+                                    </span>
+                                  )}
+                                </div>
                                 <p className="text-[12px] text-[#6e6e73]">{m.price}</p>
                               </div>
                             </div>
@@ -2374,13 +2493,33 @@ export function AdminModal({
                                 <>
                                   <button
                                     type="button"
-                                    onClick={() => void handleToggleMerchHome(m)}
-                                    className={`inline-flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-full text-[11px] font-semibold not-italic whitespace-nowrap transition sm:w-[108px] ${
-                                      isFeatured
-                                        ? 'bg-[#a288c7] text-white'
+                                    onClick={() => void handleToggleMerchDraft(m)}
+                                    className={`inline-flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-full text-[11px] font-semibold not-italic whitespace-nowrap transition sm:w-[92px] ${
+                                      isDraft
+                                        ? 'bg-[#1d1d1f] text-white hover:bg-[#a288c7]'
                                         : 'bg-white text-[#6e6e73] hover:text-[#1d1d1f]'
                                     }`}
-                                    title="Toggle On Display visibility"
+                                    title={isDraft ? 'Publish draft so visitors can see it' : 'Move to Draft (hide from public)'}
+                                  >
+                                    {isDraft ? (
+                                      <EyeIcon className="h-3.5 w-3.5 shrink-0" />
+                                    ) : (
+                                      <EyeOffIcon className="h-3.5 w-3.5 shrink-0" />
+                                    )}
+                                    <span className="hidden sm:inline">{isDraft ? 'Publish' : 'Draft'}</span>
+                                  </button>
+                                  <button
+                                    type="button"
+                                    disabled={isDraft}
+                                    onClick={() => void handleToggleMerchHome(m)}
+                                    className={`inline-flex h-9 w-9 shrink-0 items-center justify-center gap-1.5 rounded-full text-[11px] font-semibold not-italic whitespace-nowrap transition sm:w-[104px] ${
+                                      isDraft
+                                        ? 'cursor-not-allowed bg-white/60 text-[#6e6e73]/40'
+                                        : isFeatured
+                                          ? 'cursor-pointer bg-[#a288c7] text-white'
+                                          : 'cursor-pointer bg-white text-[#6e6e73] hover:text-[#1d1d1f]'
+                                    }`}
+                                    title={isDraft ? 'Publish draft first to feature on Home' : 'Toggle On Display visibility'}
                                   >
                                     <HomeIcon className="h-3.5 w-3.5 shrink-0" />
                                     <span className="hidden sm:inline">{isFeatured ? 'On Display' : 'Hidden'}</span>
@@ -3381,7 +3520,7 @@ export function AdminModal({
                         <div className="divide-y divide-[#1d1d1f]/[0.07] overflow-hidden rounded-[20px] border border-[#1d1d1f]/[0.08] bg-white">
                           <div className="p-4">
                             <PhotoUploader
-                              label="Model Cut-Out (Shared PNG)"
+                              label="Model Cut-Out (Auto-WebP <= 350 KB)"
                               aspect="portrait"
                               preserveTransparency
                               value={copyDraft.heroImageUrl || DEFAULT_SITE_COPY.heroImageUrl}

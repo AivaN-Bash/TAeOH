@@ -13,6 +13,7 @@ import {
 import {
   encodeOpaqueCanvasSafe,
   encodeTransparentCanvasSafe,
+  estimateDataUriBytes,
   optimizeUploadedImageFile,
 } from '@/lib/imageUtils'
 
@@ -554,11 +555,24 @@ export function PhotoUploader({
               </button>
             </div>
           </div>
-          {uploadedName && value.startsWith('data:image/') && (
-            <div className="border-t border-[#1d1d1f]/6 bg-[#faf9fc] px-3.5 py-1.5 text-[11px] font-medium text-[#6f5894]">
-              Uploaded: <span className="font-semibold text-[#1d1d1f]">{uploadedName}</span>
-            </div>
-          )}
+          {uploadedName && value.startsWith('data:image/') && (() => {
+            const kb = Math.max(1, Math.round(estimateDataUriBytes(value) / 1024))
+            const fmt = value.startsWith('data:image/webp')
+              ? 'WebP'
+              : value.startsWith('data:image/png')
+                ? 'PNG'
+                : 'JPEG'
+            return (
+              <div className="flex items-center justify-between gap-2 border-t border-[#1d1d1f]/6 bg-[#faf9fc] px-3.5 py-1.5 text-[11px] font-medium text-[#6f5894]">
+                <span className="truncate">
+                  Uploaded: <span className="font-semibold text-[#1d1d1f]">{uploadedName}</span>
+                </span>
+                <span className="shrink-0 rounded-full bg-[#f2eef8] px-2 py-0.5 text-[10.5px] font-semibold tabular-nums text-[#6f5894]">
+                  {kb} KB {fmt}
+                </span>
+              </div>
+            )
+          })()}
         </div>
       ) : (
         <label

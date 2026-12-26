@@ -32,6 +32,7 @@ export interface MerchItem {
   imageUrl: string
   googleFormUrl: string
   featured?: boolean
+  isDraft?: boolean
   displayOrder?: number
 }
 
@@ -67,6 +68,7 @@ export interface CreateMerchPayload {
   imageUrl: string
   googleFormUrl: string
   featured?: boolean
+  isDraft?: boolean
   displayOrder?: number
 }
 
