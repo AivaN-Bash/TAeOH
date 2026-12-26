@@ -147,7 +147,7 @@ function parsePriceNumber(price: string): number {
 }
 
 type StatusFilter = 'ALL' | MerchItem['status']
-type MerchSortId = 'featured' | 'newest' | 'price-asc' | 'price-desc' | 'name-asc'
+type MerchSortId = 'newest' | 'price-asc' | 'price-desc' | 'name-asc'
 
 const STATUS_TABS: readonly {
   id: StatusFilter
@@ -163,7 +163,6 @@ const STATUS_TABS: readonly {
 ] as const
 
 const SORT_OPTIONS: readonly { id: MerchSortId; label: string; shortLabel: string }[] = [
-  { id: 'featured', label: 'Recommended', shortLabel: 'Recommended' },
   { id: 'newest', label: 'Newest Added', shortLabel: 'Newest' },
   { id: 'price-asc', label: 'Price: Low → High', shortLabel: 'Price ↑' },
   { id: 'price-desc', label: 'Price: High → Low', shortLabel: 'Price ↓' },
@@ -757,7 +756,7 @@ export const MerchSection = memo(function MerchSection({
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('ALL')
   const [categoryFilter, setCategoryFilter] = useState<'ALL' | MerchCategory>('ALL')
   const [searchQuery, setSearchQuery] = useState('')
-  const [sortBy, setSortBy] = useState<MerchSortId>('featured')
+  const [sortBy, setSortBy] = useState<MerchSortId>('newest')
   const [sortOpen, setSortOpen] = useState(false)
   const sortRef = useRef<HTMLDivElement>(null)
   const [inspectedItemId, setInspectedItemId] = useState<number | null>(null)
@@ -977,17 +976,15 @@ export const MerchSection = memo(function MerchSection({
     )
     const copy = [...filtered]
     switch (sortBy) {
-      case 'newest':
-        return copy.sort((a, b) => b.id - a.id)
       case 'price-asc':
         return copy.sort((a, b) => parsePriceNumber(a.price) - parsePriceNumber(b.price) || a.id - b.id)
       case 'price-desc':
         return copy.sort((a, b) => parsePriceNumber(b.price) - parsePriceNumber(a.price) || a.id - b.id)
       case 'name-asc':
         return copy.sort((a, b) => a.name.localeCompare(b.name))
-      case 'featured':
+      case 'newest':
       default:
-        return copy
+        return copy.sort((a, b) => b.id - a.id)
     }
   }, [activeMerchCategories, categoryFilter, items, mode, searchScopedItems, sortBy])
 
